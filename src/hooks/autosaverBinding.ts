@@ -34,6 +34,20 @@ export function autosaverFor<V, R>(
   return autosaver
 }
 
+/**
+ * From now on, closing or reloading the page asks first while `pending()` is
+ * true (in-app navigation is not asked about: the queues outlive the page).
+ * The app has no such moment, so its copy accepts this and never asks.
+ */
+export function warnBeforeLeaving(pending: () => boolean, message: string): void {
+  if (typeof window === 'undefined') return
+  window.addEventListener('beforeunload', (e) => {
+    if (!pending()) return
+    e.preventDefault()
+    e.returnValue = message
+  })
+}
+
 const SERVER_SNAPSHOT: QueueState<never> = emptyQueue<never>()
 const serverSnapshot = () => SERVER_SNAPSHOT
 

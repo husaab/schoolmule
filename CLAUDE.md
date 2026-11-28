@@ -71,6 +71,9 @@ School Mule is a comprehensive school management system with separate frontend a
 - **Fields**: work_habits, behavior, comment
 - **Purpose**: Teacher feedback for report cards
 
+#### progress_report_feedback: every field (2026-11-28)
+- `report_comment_limits.require_complete` on the school's `progress_report` row (no row = on; Report templates → Comments, `PUT /api/report-comments/required`): grades 1-8 feedback saves only with Core Standards, Work Habits, Behavior and the comment filled in (a goals-and-comment class: its rating and the comment). Clearing every field still saves. The server refuses a partial entry with 400 `FEEDBACK_INCOMPLETE` (`schoolmule-backend/middleware/commentRules.js`, rule in `services/reportComments/complete.js`); the client twin is `src/lib/commentRules.ts`. The comments grid holds a partly filled student instead of queueing it (`useCommentAutosave` `heldKeys`: "Not saved: still needs …", the pill's "fields missing · Discard", a prompt before the tab closes); the one-student window keeps Save off until every field is in.
+
 ### Security
 
 #### password_reset_tokens

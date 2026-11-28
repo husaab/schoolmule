@@ -14,25 +14,42 @@
 // rating beside it still saves. And a save the
 // server refuses because the comments were locked meanwhile tells the page
 // (onLocked), so it can show the lock instead of a Retry that can't succeed.
+//
+// Progress reports whose school requires every field: an entry with only some
+// of its fields filled in is held here, not queued (heldKeys). It is "not
+// saved yet" rather than a failed save, so picking ratings one at a time never
+// shows an error; it queues as usual once every field is in, or every field is
+// cleared. Held entries last the session like the queue, and closing or
+// reloading the tab while any are held asks first. A save the server refuses
+// as incomplete (the rules hadn't loaded yet) reads the rules again (onLocked).
 'use client'
 
-import { useCallback, useEffect, useMemo } from 'react'
-import { createAutosaver, PartialSaveError, type SaveOptions } from '@/lib/scoreAutosaver'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { createAutosaver, PartialSaveError, type Autosaver, type SaveOptions } from '@/lib/scoreAutosaver'
 import { statusOf } from '@/lib/scoreAutosaveQueue'
 import {
   PROGRESS_FIELDS,
   REPORT_CARD_FIELDS,
+  createHeldStore,
   sameFeedback,
   type FeedbackEntry,
+  type HeldEntry,
 } from '@/lib/commentAutosave'
-import { COMMENTS_LOCKED, countWords, heldForLength } from '@/lib/commentRules'
+import {
+  COMMENTS_LOCKED,
+  FEEDBACK_INCOMPLETE,
+  countWords,
+  heldForLength,
+  progressIncomplete,
+  type ProgressEntry,
+} from '@/lib/commentRules'
 import { isApiError } from '@/services/apiClient'
 import { upsertBulkReportCardFeedback } from '@/services/reportCardService'
 import { upsertBulkProgressReportFeedback } from '@/services/progressReportService'
 import type { ReportCardFeedbackPayload } from '@/services/types/reportCard'
 import type { BulkProgressReportFeedbackPayload } from '@/services/progressReportService'
 import { useUserStore } from '@/store/useUserStore'
-import { autosaverFor, useBoundAutosaver } from './autosaverBinding'
+import { autosaverFor, useBoundAutosaver, warnBeforeLeaving } from './autosaverBinding'
 import type { AutosaveStatus } from './useScoreAutosave'
 
 export type CommentKind = 'report' | 'progress'
@@ -67,41 +84,94 @@ const SAVE: Record<CommentKind, (entries: AnyEntry[], opts: SaveOptions) => Prom
 // here rather than from a render.
 interface AutosaveRules {
   maxWords: number | null
+  /** Progress reports: hold an entry until every field is filled in. */
+  requireComplete: boolean
+  /** A goals-and-comment class: its rating and the comment are every field. */
+  commentsOnly: boolean
+  /** A save was refused under rules the page doesn't have yet (locked, incomplete): read them again. */
   onLocked?: () => void
 }
 const rulesByKey = new Map<string, AutosaveRules>()
-// Each student's comment as saved, by autosaver key: noted whenever an entry
+// Each student's entry as saved, by autosaver key: noted whenever an entry
 // is queued (the page hands over the saved entry) and whenever one saves.
-const savedCommentsByKey = new Map<string, Map<string, string>>()
-const savedCommentsOf = (key: string): Map<string, string> => {
-  let saved = savedCommentsByKey.get(key)
-  if (!saved) savedCommentsByKey.set(key, (saved = new Map()))
+const savedEntriesByKey = new Map<string, Map<string, AnyEntry>>()
+const savedEntriesOf = (key: string): Map<string, AnyEntry> => {
+  let saved = savedEntriesByKey.get(key)
+  if (!saved) savedEntriesByKey.set(key, (saved = new Map()))
   return saved
+}
+
+const held = createHeldStore<HeldEntry<string>>()
+const NOTHING_HELD: ReadonlyMap<string, HeldEntry<string>> = new Map()
+
+/** The school requires every field and this progress entry has only some. */
+const isHeld = (key: string, kind: CommentKind, entry: AnyEntry): boolean => {
+  const rules = rulesByKey.get(key)
+  return kind === 'progress' && Boolean(rules?.requireComplete) && progressIncomplete(entry as ProgressEntry, rules?.commentsOnly ?? false)
+}
+
+// Closing or reloading the tab loses held entries (in-app navigation keeps
+// them), so it asks first while any are held. Added once, on the first hold.
+const HELD_LEAVE_WARNING = "Some progress report feedback isn't saved: it needs every field filled in. Leave anyway?"
+let warnsOnLeave = false
+const warnOnLeave = () => {
+  if (warnsOnLeave) return
+  warnsOnLeave = true
+  warnBeforeLeaving(() => held.any(), HELD_LEAVE_WARNING)
+}
+
+const hold = (key: string, studentId: string, value: HeldEntry<string>) => {
+  held.hold(key, studentId, value)
+  warnOnLeave()
+}
+
+/**
+ * The rules changed (or loaded): held entries they now let through are
+ * queued, and entries queued or failed before the rules said to hold them
+ * come out of the queue and are held.
+ */
+function applyHoldRules(key: string, kind: CommentKind, autosaver: Autosaver<AnyEntry, unknown>) {
+  for (const [studentId, { entry, saved }] of held.get(key)) {
+    if (isHeld(key, kind, entry)) continue
+    held.release(key, studentId)
+    autosaver.queue(studentId, entry, saved)
+  }
+  const { pending, failed } = autosaver.getState()
+  const queued: [string, AnyEntry][] = [
+    ...Object.entries(pending),
+    ...Object.entries(failed).map(([studentId, f]): [string, AnyEntry] => [studentId, f.value]),
+  ]
+  for (const [studentId, entry] of queued) {
+    const saved = savedEntriesOf(key).get(studentId)
+    if (!saved || !isHeld(key, kind, entry)) continue
+    autosaver.drop(studentId)
+    hold(key, studentId, { entry, saved })
+  }
 }
 
 /** Sends a batch, holding back the comments over the maximum words. */
 async function saveWithinRules(key: string, kind: CommentKind, batch: [string, AnyEntry][], opts: SaveOptions): Promise<unknown> {
   const rules = rulesByKey.get(key)
-  const savedComments = savedCommentsOf(key)
-  const held = batch.filter(([studentId, entry]) =>
-    heldForLength(entry.comment, savedComments.get(studentId), { maxWords: rules?.maxWords ?? null }),
+  const savedEntries = savedEntriesOf(key)
+  const tooLong = batch.filter(([studentId, entry]) =>
+    heldForLength(entry.comment, savedEntries.get(studentId)?.comment, { maxWords: rules?.maxWords ?? null }),
   )
-  const sendable = held.length ? batch.filter((pair) => !held.includes(pair)) : batch
+  const sendable = tooLong.length ? batch.filter((pair) => !tooLong.includes(pair)) : batch
   let res: unknown = null
   if (sendable.length) {
     try {
       res = await SAVE[kind](sendable.map(([, entry]) => entry), opts)
     } catch (err) {
-      if (isApiError(err) && err.code === COMMENTS_LOCKED) rulesByKey.get(key)?.onLocked?.()
+      if (isApiError(err) && (err.code === COMMENTS_LOCKED || err.code === FEEDBACK_INCOMPLETE)) rulesByKey.get(key)?.onLocked?.()
       throw err
     }
-    for (const [studentId, entry] of sendable) savedComments.set(studentId, entry.comment ?? '')
+    for (const [studentId, entry] of sendable) savedEntries.set(studentId, entry)
   }
-  if (held.length) {
+  if (tooLong.length) {
     const max = rules?.maxWords ?? 0
-    const longest = Math.max(...held.map(([, entry]) => countWords(entry.comment)))
+    const longest = Math.max(...tooLong.map(([, entry]) => countWords(entry.comment)))
     throw new PartialSaveError(
-      held.map(([studentId]) => studentId),
+      tooLong.map(([studentId]) => studentId),
       `Over the limit of ${max} words (${longest}). Shorten the comment to save it.`,
       sendable.length ? { res } : undefined,
     )
@@ -117,13 +187,19 @@ export interface CommentAutosave<F extends string> {
   retry: () => Promise<void>
   /** Forget every entry that didn't save (the pill's Discard). */
   discard: () => void
-  /** The student's entry not yet confirmed by the server (pending, in flight or failed), else null. */
+  /** The student's entry not yet confirmed by the server (held, pending, in flight or failed), else null. */
   entryFor: (studentId: string) => FeedbackEntry<F> | null
   failedKeys: Set<string>
   /** Whether anything failed to save, read now (not from the last render): after `await flush()`. */
   hasFailures: () => boolean
   /** Students whose comments are not saved yet. */
   unsavedCount: number
+  /** Progress reports: students held back until every field is filled in. */
+  heldKeys: ReadonlySet<string>
+  /** Forget every held entry (the pill's Discard): the saved values come back. */
+  discardHeld: () => void
+  /** Forget one student's held entry (their feedback was saved another way). */
+  releaseHeld: (studentId: string) => void
 }
 
 export function useCommentAutosave<K extends CommentKind>({
@@ -131,6 +207,8 @@ export function useCommentAutosave<K extends CommentKind>({
   kind,
   onSaved,
   maxWords,
+  requireComplete,
+  commentsOnly,
   onLocked,
 }: {
   classId: string
@@ -139,20 +217,16 @@ export function useCommentAutosave<K extends CommentKind>({
   onSaved?: (entries: FeedbackEntry<CommentFieldOf<K>>[]) => void
   /** The school's maximum words for a comment (null for none). Leave out to keep what the autosaver already has. */
   maxWords?: number | null
-  /** A save was refused because the comments are locked: read the rules again. */
+  /** Progress reports: the school requires every field. Leave out to keep what the autosaver already has. */
+  requireComplete?: boolean
+  /** Progress reports: a goals-and-comment class. Leave out to keep what the autosaver already has. */
+  commentsOnly?: boolean
+  /** A save was refused because the comments are locked (or incomplete): read the rules again. */
   onLocked?: () => void
 }): CommentAutosave<CommentFieldOf<K>> {
   type F = CommentFieldOf<K>
   const userId = useUserStore((s) => s.user.id) ?? ''
   const key = `${userId}|${classId}|comments-${kind}`
-  useEffect(() => {
-    if (maxWords === undefined && onLocked === undefined) return
-    const current = rulesByKey.get(key)
-    rulesByKey.set(key, {
-      maxWords: maxWords === undefined ? (current?.maxWords ?? null) : maxWords,
-      onLocked: onLocked ?? current?.onLocked,
-    })
-  }, [key, maxWords, onLocked])
   const autosaver = useMemo(
     () =>
       autosaverFor(
@@ -168,31 +242,73 @@ export function useCommentAutosave<K extends CommentKind>({
       ),
     [key, kind],
   )
+  useEffect(() => {
+    if (maxWords === undefined && requireComplete === undefined && commentsOnly === undefined && onLocked === undefined) return
+    const current = rulesByKey.get(key)
+    rulesByKey.set(key, {
+      maxWords: maxWords === undefined ? (current?.maxWords ?? null) : maxWords,
+      requireComplete: requireComplete ?? current?.requireComplete ?? false,
+      commentsOnly: commentsOnly ?? current?.commentsOnly ?? false,
+      onLocked: onLocked ?? current?.onLocked,
+    })
+    applyHoldRules(key, kind, autosaver)
+  }, [key, kind, autosaver, maxWords, requireComplete, commentsOnly, onLocked])
   const state = useBoundAutosaver(
     autosaver,
     onSaved ? (_res, batch) => onSaved(batch.map(([, entry]) => entry as FeedbackEntry<F>)) : undefined,
   )
+  const heldEntries = useSyncExternalStore(
+    useCallback((listener: () => void) => held.subscribe(key, listener), [key]),
+    () => held.get(key),
+    () => NOTHING_HELD,
+  )
 
   const queue = useCallback(
     (studentId: string, entry: FeedbackEntry<F>, saved: FeedbackEntry<F>) => {
-      savedCommentsOf(key).set(studentId, (saved as AnyEntry).comment ?? '')
-      autosaver.queue(studentId, entry as AnyEntry, saved as AnyEntry)
+      const value = entry as AnyEntry
+      const savedValue = saved as AnyEntry
+      savedEntriesOf(key).set(studentId, savedValue)
+      // Only some fields filled in, and not what is saved: hold it rather than send it.
+      if (!sameFeedback(FIELDS[kind])(value, savedValue) && isHeld(key, kind, value)) {
+        autosaver.drop(studentId)
+        hold(key, studentId, { entry: value, saved: savedValue })
+        return
+      }
+      held.release(key, studentId)
+      autosaver.queue(studentId, value, savedValue)
     },
-    [autosaver, key],
+    [autosaver, key, kind],
   )
   const flush = useCallback((opts?: SaveOptions) => autosaver.flush(opts), [autosaver])
   const retry = useCallback(() => autosaver.retry(), [autosaver])
   const discard = useCallback(() => autosaver.discard(), [autosaver])
   const entryFor = useCallback(
     (studentId: string): FeedbackEntry<F> | null => {
-      const local = state.pending[studentId] ?? state.inFlight[studentId] ?? state.failed[studentId]?.value
+      const local =
+        heldEntries.get(studentId)?.entry ?? state.pending[studentId] ?? state.inFlight[studentId] ?? state.failed[studentId]?.value
       return (local as FeedbackEntry<F> | undefined) ?? null
     },
-    [state],
+    [state, heldEntries],
   )
   const failedKeys = useMemo(() => new Set(Object.keys(state.failed)), [state.failed])
+  const heldKeys = useMemo(() => new Set(heldEntries.keys()), [heldEntries])
   const hasFailures = useCallback(() => Object.keys(autosaver.getState().failed).length > 0, [autosaver])
-  const unsavedCount = new Set([...Object.keys(state.pending), ...Object.keys(state.inFlight), ...failedKeys]).size
+  const unsavedCount = new Set([...Object.keys(state.pending), ...Object.keys(state.inFlight), ...failedKeys, ...heldKeys]).size
+  const discardHeld = useCallback(() => held.clear(key), [key])
+  const releaseHeld = useCallback((studentId: string) => void held.release(key, studentId), [key])
 
-  return { status: statusOf(state), queue, flush, retry, discard, entryFor, failedKeys, hasFailures, unsavedCount }
+  return {
+    status: statusOf(state),
+    queue,
+    flush,
+    retry,
+    discard,
+    entryFor,
+    failedKeys,
+    hasFailures,
+    unsavedCount,
+    heldKeys,
+    discardHeld,
+    releaseHeld,
+  }
 }
