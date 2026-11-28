@@ -126,6 +126,10 @@ export const setMeetingTeacher = (eventId: string, teacherId: string, change: Te
 export const closeTeacherTimes = (eventId: string, teacherId: string, body: { dayId: string; start: number; end: number; label?: string | null }) =>
   apiClient<MeetingsEnvelope<{ breakId: string }>>(`${ev(eventId)}/teachers/${encodeURIComponent(teacherId)}/closed`, { method: 'POST', body })
 
+/** The office reopens a teacher's times from start to end (only those, even inside a longer closed block). */
+export const openTeacherTimes = (eventId: string, teacherId: string, body: { dayId: string; start: number; end: number }) =>
+  apiClient<MeetingsEnvelope<{ reopened: number }>>(`${ev(eventId)}/teachers/${encodeURIComponent(teacherId)}/open`, { method: 'POST', body })
+
 export const getMeetingBoard = (eventId: string, dayId?: string) =>
   apiClient<MeetingsEnvelope<MeetingBoard>>(`${ev(eventId)}/board${dayId ? `?dayId=${encodeURIComponent(dayId)}` : ''}`)
 

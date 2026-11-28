@@ -3,16 +3,18 @@
 // The office's Board: every teacher's day as a grid, booked, open and closed.
 // Click a booked time to move, switch (in person ↔ phone call) or cancel it
 // (the family is emailed), click an open one to book a family there, or use
-// Book for a family from the top.
+// Book for a family from the top. "Open or close times" turns clicks on open
+// and closed times into closing and reopening them for that teacher.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowPathIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, CheckIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import Spinner from '@/components/Spinner'
 import { Button, Field, FormSection, ModalBody, ModalFooter, ModalHeader, RecordFacts, inputClass, selectClass } from '@/components/shared/modalKit'
 import type { BoardCell, BoardColumn, MeetingBoard, MeetingFamily } from '@/services/types/meetings'
 import {
-  getMeetingBoard, officeBookMeeting, officeCancelMeeting, officeChangeMeeting, searchMeetingFamilies, sendMeetingsLastCall,
+  closeTeacherTimes, getMeetingBoard, officeBookMeeting, officeCancelMeeting, officeChangeMeeting, openTeacherTimes,
+  searchMeetingFamilies, sendMeetingsLastCall,
 } from '@/services/meetingsService'
 import { dayShort, howBody, howChanged, howReady, joinNames, placeLabel, timeLabel, type HowChoice } from '@/lib/meetings'
 import HowPicker from '../HowPicker'
@@ -34,6 +36,9 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
   const [managing, setManaging] = useState<{ column: BoardColumn; cell: BoardCell } | null>(null)
   const [booking, setBooking] = useState<{ teacherId?: string; time?: OpenTime } | null>(null)
   const [busy, setBusy] = useState(false)
+  // "Open or close times": clicks on open and closed times change them.
+  const [editTimes, setEditTimes] = useState(false)
+  const [pending, setPending] = useState<Set<string>>(new Set())
 
   const load = useCallback(async () => {
     try {
@@ -48,6 +53,38 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
   }, [eventId])
 
   useEffect(() => { void load() }, [load])
+
+  /** Close an open time or reopen a closed one for a teacher, at once on screen, then as the server has it. */
+  const toggleTime = async (dayIdOf: string, column: BoardColumn, cell: BoardCell) => {
+    const key = `${dayIdOf}|${column.teacherId}|${cell.start}`
+    if (pending.has(key) || cell.kind === 'booked') return
+    const closing = cell.kind === 'open'
+    const flip = (b: MeetingBoard): MeetingBoard => ({
+      ...b,
+      columns: b.columns.map((c) => c.teacherId !== column.teacherId ? c : {
+        ...c,
+        open: c.open + (closing ? -1 : 1),
+        cells: c.cells.map((x) => x.start === cell.start ? { ...x, kind: closing ? 'closed' as const : 'open' as const } : x),
+      }),
+    })
+    setBoards((all) => (all[dayIdOf] ? { ...all, [dayIdOf]: flip(all[dayIdOf]) } : all))
+    setPending((s) => new Set(s).add(key))
+    const time = { dayId: dayIdOf, start: cell.start, end: cell.end }
+    try {
+      if (closing) await closeTeacherTimes(eventId, column.teacherId, time)
+      else await openTeacherTimes(eventId, column.teacherId, time)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : `Could not ${closing ? 'close' : 'open'} that time`, 'error')
+    } finally {
+      setPending((s) => { const next = new Set(s); next.delete(key); return next })
+    }
+    try {
+      const fresh = (await getMeetingBoard(eventId, dayIdOf)).data
+      setBoards((all) => ({ ...all, [dayIdOf]: fresh }))
+    } catch {
+      // The next refresh catches up.
+    }
+  }
 
   const board = (dayId && boards[dayId]) || (first?.day ? boards[first.day.dayId] : null)
   const openTimesOf = useCallback((teacherId: string): OpenTime[] =>
@@ -107,8 +144,20 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
           <input aria-label="Find a teacher or family" placeholder="Find a teacher or family" className={`${inputClass} !w-64 !pl-9`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <button type="button" onClick={() => void load()} aria-label="Refresh" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ArrowPathIcon className="h-5 w-5" /></button>
-        <Button className="ml-auto" onClick={() => setBooking({})}><PlusIcon className="h-4 w-4" /> Book for a family</Button>
+        <Button variant="secondary" className="ml-auto" aria-pressed={editTimes} onClick={() => setEditTimes((v) => !v)}>
+          {editTimes ? <><CheckIcon className="h-4 w-4" /> Done</> : <><ClockIcon className="h-4 w-4" /> Open or close times</>}
+        </Button>
+        <Button onClick={() => setBooking({})}><PlusIcon className="h-4 w-4" /> Book for a family</Button>
       </div>
+
+      {editTimes && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-cyan-200 bg-cyan-50/70 px-4 py-3 text-sm text-slate-700">
+          <ClockIcon className="h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+          <p className="min-w-0 flex-1">
+            Click an open time to close it, or a closed time to open it again, for that teacher. Booked times stay put. Families see the change right away, and so does the teacher in My Meetings. Press Done when you’re finished.
+          </p>
+        </div>
+      )}
 
       {columns.length === 0 ? (
         <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">No teachers have times on {dayShort(board.day.date)}.</p>
@@ -148,8 +197,23 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
                         </button>
                       )
                     }
+                    const striped = 'bg-[repeating-linear-gradient(135deg,#f1f5f9_0_8px,#e2e8f0_8px_16px)]'
+                    if (editTimes) {
+                      const closed = cell.kind === 'closed'
+                      const waiting = pending.has(`${board.day!.dayId}|${c.teacherId}|${cell.start}`)
+                      return (
+                        <button key={c.teacherId} type="button" disabled={waiting} onClick={() => void toggleTime(board.day!.dayId, c, cell)}
+                          aria-label={`${closed ? 'Open' : 'Close'} ${timeLabel(cell.start)} for ${c.name}`}
+                          className={`group h-11 rounded-lg px-2 text-left text-xs font-medium disabled:opacity-60 ${closed
+                            ? `${striped} text-slate-600 ring-1 ring-inset ring-transparent hover:ring-cyan-400`
+                            : 'border border-dashed border-slate-300 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50'}`}>
+                          <span className="group-hover:hidden">{closed ? 'Closed' : 'Open'}</span>
+                          <span className={`hidden group-hover:inline ${closed ? 'text-cyan-700' : 'text-rose-700'}`}>{closed ? 'Open it' : 'Close it'}</span>
+                        </button>
+                      )
+                    }
                     if (cell.kind === 'closed') {
-                      return <div key={c.teacherId} className="flex h-11 items-center rounded-lg bg-[repeating-linear-gradient(135deg,#f1f5f9_0_8px,#e2e8f0_8px_16px)] px-2 text-xs font-medium text-slate-600">Closed</div>
+                      return <div key={c.teacherId} title="Use Open or close times to open it" className={`flex h-11 items-center rounded-lg ${striped} px-2 text-xs font-medium text-slate-600`}>Closed</div>
                     }
                     return (
                       <button key={c.teacherId} type="button" onClick={() => setBooking({ teacherId: c.teacherId, time: { dayId: board.day!.dayId, start: cell.start, end: cell.end } })}
@@ -164,7 +228,11 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
           </div>
         </div>
       )}
-      <p className="text-xs text-slate-500">Booked · Open · Closed by the teacher{board.allowPhone ? ' · the phone icon is a phone call' : ''}. Click a booked time to move, change or cancel it; click an open time to book a family there. The family gets an email either way.</p>
+      <p className="text-xs text-slate-500">
+        {editTimes
+          ? 'Booked · Open · Closed. Booked times can’t be closed; move or cancel the meeting first.'
+          : `Booked · Open · Closed${board.allowPhone ? ' · the phone icon is a phone call' : ''}. Click a booked time to move, change or cancel it; click an open time to book a family there. The family gets an email either way. To change which times a teacher has open, use Open or close times.`}
+      </p>
 
       <ManageModal
         eventId={eventId}
