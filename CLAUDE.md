@@ -123,6 +123,10 @@ School Mule is a comprehensive school management system with separate frontend a
 - `npm run dev`: Start development server
 - `npm run lint`: Code linting
 - `npm run build`: Production build
+- `npm run sync:fonts`: Download the site's fonts (Roboto, Outfit, Instrument Serif) from Google into `src/app/fonts` and regenerate their `next/font/local` modules
+
+### Fonts (2026-11-28)
+Fonts are committed in `src/app/fonts/` and served with `next/font/local`; the build never fetches them. `next/font/google` is blocked by lint: Google sometimes answered Roboto with `fonts.gstatic.com/l/font?kit=…&skey=…` links, which Turbopack can't resolve ("next/font/google queries have exactly one entry"), and about one Vercel build in five failed. Each family keeps Google's split by unicode-range (one face per subset, joined into one list by `src/app/fonts/stack.ts`), so browsers still download only the subsets a page uses. To add or change a family, edit `scripts/sync-fonts.mjs` and run `npm run sync:fonts`.
 
 ## Backend Architecture
 
