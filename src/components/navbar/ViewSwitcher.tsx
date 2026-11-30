@@ -154,7 +154,7 @@ const LabelSwitch: React.FC = () => {
           className="absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg"
         >
           <p className="border-b border-slate-100 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Viewing School Mule as
+            Viewing SchoolMule as
           </p>
           <div className="p-1.5">
             {views.map((view) => {

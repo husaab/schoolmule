@@ -28,7 +28,7 @@ const UserImpersonateModal: React.FC<UserImpersonateModalProps> = ({ isOpen, onC
   const asParent = (view ?? user.role) === 'PARENT'
   // A restricted admin opens in the admin view, limited exactly as their access role limits them.
   const asAdmin = !asParent && user.role === 'ADMIN'
-  const portal = asParent ? 'the parent portal' : asAdmin ? `School Mule (${user.accessRoleName ?? 'their access role'})` : 'the teacher portal'
+  const portal = asParent ? 'the parent portal' : asAdmin ? `SchoolMule (${user.accessRoleName ?? 'their access role'})` : 'the teacher portal'
   // A teacher being previewed as a parent: say so, since the role fact below reads "Teacher".
   const crossView = asParent && user.role !== 'PARENT'
 

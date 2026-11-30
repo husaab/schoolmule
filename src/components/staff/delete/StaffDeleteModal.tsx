@@ -74,7 +74,7 @@ const StaffDeleteModal: React.FC<StaffDeleteModalProps> = ({
           }}
         >
           <strong className="font-semibold text-slate-900">{staff.fullName}</strong> will be
-          permanently removed from the staff directory. Their School Mule login and any classes
+          permanently removed from the staff directory. Their SchoolMule login and any classes
           they are attached to are untouched.
         </ConfirmBody>
 

@@ -1,6 +1,6 @@
 'use client'
 
-// The always-visible sign that an admin is previewing School Mule as someone
+// The always-visible sign that an admin is previewing SchoolMule as someone
 // else: a violet frame around the viewport plus a floating bar with who is
 // being viewed and a one-click way out. Mounted once in the (user) layout so
 // it shows on every page, whichever shell that page uses.

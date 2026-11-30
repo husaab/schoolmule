@@ -321,7 +321,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
                   <span className="block text-sm font-medium text-slate-900">School access</span>
                   <span className="block text-xs text-slate-500">
                     {hasAccess
-                      ? 'They can sign in and use School Mule.'
+                      ? 'They can sign in and use SchoolMule.'
                       : 'They can sign in but are held at the approval screen.'}
                   </span>
                 </span>

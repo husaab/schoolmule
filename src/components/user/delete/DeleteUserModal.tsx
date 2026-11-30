@@ -85,7 +85,7 @@ const DeleteUserModal: React.FC<DeleteUserModalProps> = ({ isOpen, onClose, onDe
         >
           Type{' '}
           <strong className="font-semibold text-slate-900">{user.username}</strong> below to confirm
-          you want your School Mule account permanently removed.
+          you want your SchoolMule account permanently removed.
         </ConfirmBody>
 
         <RecordFacts

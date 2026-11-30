@@ -163,7 +163,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
         )}
         {status === 'awaiting' && (
           <div className="rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
-            This account can&apos;t use School Mule until you give it school access (Edit → School access).
+            This account can&apos;t use SchoolMule until you give it school access (Edit → School access).
           </div>
         )}
 
@@ -358,7 +358,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
                   title={
                     view === 'PARENT' && views.length > 1
                       ? 'See the parent portal exactly as this user does (read-only)'
-                      : 'See School Mule exactly as this user does (read-only)'
+                      : 'See SchoolMule exactly as this user does (read-only)'
                   }
                 >
                   <EyeIcon className="h-4 w-4" />

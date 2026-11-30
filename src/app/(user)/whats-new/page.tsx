@@ -47,7 +47,7 @@ export default function WhatsNewPage() {
         <div className="bg-gradient-to-r from-cyan-600 to-teal-600 px-6 lg:px-10 py-8">
           <h1 className="text-2xl font-bold text-white">What&apos;s New</h1>
           <p className="text-sm text-white/80 mt-1">
-            Stay up to date with the latest improvements to School Mule
+            Stay up to date with the latest improvements to SchoolMule
           </p>
         </div>
 

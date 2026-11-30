@@ -51,7 +51,7 @@ const UserDeleteModal: React.FC<UserDeleteModalProps> = ({ isOpen, onClose, user
           consequences={{
             title: 'Deleting this account:',
             items: [
-              'Stops them signing in to School Mule',
+              'Stops them signing in to SchoolMule',
               'Unlinks them from any children and additional-teacher slots',
               'Removes their staff attendance history',
               'Is blocked while they still lead a class or have homeroom students. Reassign those first',

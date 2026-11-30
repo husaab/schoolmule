@@ -1,7 +1,7 @@
 // src/lib/server/aiSession.ts
 // Server only (route handlers under src/app/api/ai). The AI routes spend the
 // school's OpenAI key, so each one first proves the caller is a signed-in
-// staff member: the browser sends its School Mule Bearer token, and the
+// staff member: the browser sends its SchoolMule Bearer token, and the
 // backend's GET /auth/me says whose it is (and refuses a dead, archived or
 // revoked session). Nothing here trusts the token on its own: Next has no
 // JWT secret, and the backend is the one place that decides.

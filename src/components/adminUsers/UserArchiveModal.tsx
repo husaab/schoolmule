@@ -81,7 +81,7 @@ const UserArchiveModal: React.FC<UserArchiveModalProps> = ({ isOpen, onClose, us
           consequences={{
             title: 'While archived:',
             items: [
-              'They can no longer sign in to School Mule',
+              'They can no longer sign in to SchoolMule',
               'Hidden from staff attendance, pay periods and the hours sheet',
               'Left out of teacher pickers and the dashboard count',
               'Their classes, grades and attendance history are all kept',

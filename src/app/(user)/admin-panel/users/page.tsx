@@ -175,7 +175,7 @@ const UsersContent = () => {
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Users</h1>
-              <p className="text-slate-500 mt-1">Everyone with a School Mule account at your school</p>
+              <p className="text-slate-500 mt-1">Everyone with a SchoolMule account at your school</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {fullAdmin && (
@@ -408,7 +408,7 @@ const UsersContent = () => {
                                 <button
                                   onClick={() => setPreviewing({ user: u })}
                                   title="View as (read-only)"
-                                  aria-label={`View School Mule as ${u.fullName}`}
+                                  aria-label={`View SchoolMule as ${u.fullName}`}
                                   className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600 cursor-pointer"
                                 >
                                   <EyeIcon className="h-4 w-4" />

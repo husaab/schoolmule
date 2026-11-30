@@ -187,7 +187,7 @@ const ResetPasswordPage: FC = () => {
                 </div>
 
                 <h1 className="text-2xl font-bold text-slate-900 text-center mb-2">
-                  {isInvite ? 'Welcome to School Mule' : 'Reset your password'}
+                  {isInvite ? 'Welcome to SchoolMule' : 'Reset your password'}
                 </h1>
                 <p className="text-slate-600 text-center mb-8">
                   {isInvite ? 'Choose a password to finish setting up your account.' : 'Enter a new secure password for your account.'}
