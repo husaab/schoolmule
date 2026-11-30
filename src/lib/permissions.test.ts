@@ -23,10 +23,11 @@ import { guardedRoutes } from '@/test/routeDiscovery'
 const GUARDED_ROUTES = guardedRoutes()
 
 // The "Office Staff" preset (spec section 7, config/permissions.js): everything
-// except Finance, Analytics and other teachers' classes and gradebooks.
+// except Finance, Analytics and other teachers' classes and gradebooks. The
+// preset is every key but those, so it took the Shop when the Shop came.
 const OFFICE_STAFF: Permission[] = [
   'students', 'report_cards', 'attendance.daily', 'attendance.classes', 'staff_attendance', 'users',
-  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms',
+  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms', 'shop',
 ]
 
 const legacyAdmin: AccessUser = { role: 'ADMIN' }
@@ -220,8 +221,18 @@ describe('canOpenPath', () => {
     expect(canOpenPath('/classes', restrictedAdmin(['attendance.classes']))).toBe(false)
   })
 
+  it('the shop pages need the shop key, like the forms need forms', () => {
+    for (const p of ['/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/settings']) {
+      expect(canOpenPath(p, restrictedAdmin(['shop'])), p).toBe(true)
+      expect(canOpenPath(p, restrictedAdmin(['forms', 'finance'])), p).toBe(false)
+      expect(canOpenPath(p, builtInTeacher), p).toBe(false)
+      expect(canOpenPath(p, fullAdmin), p).toBe(true)
+    }
+    expect(TEACHER_DEFAULT).not.toContain('shop')
+  })
+
   it('any admin-panel key opens the overview', () => {
-    for (const key of ['users', 'school_setup', 'scheduling', 'forms', 'messages.all'] as Permission[]) {
+    for (const key of ['users', 'school_setup', 'scheduling', 'forms', 'shop', 'messages.all'] as Permission[]) {
       expect(canOpenPath('/admin-panel', restrictedAdmin([key])), key).toBe(true)
     }
     for (const key of ['finance', 'staff_attendance', 'students', 'analytics'] as Permission[]) {
@@ -257,6 +268,7 @@ describe('Office Staff test user (spec section 7)', () => {
     '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
     '/admin-panel/school-calendar', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
+    '/admin-panel/shop',
     // The old bookmark redirects to /school-schedule.
     '/admin-panel/school-schedule',
   ]

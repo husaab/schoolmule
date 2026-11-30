@@ -29,6 +29,7 @@ export const ADMIN_TOOL_ICONS = [
   'clock',
   'book',
   'forms',
+  'shop',
   'finance',
   'sparkles',
 ] as const
@@ -172,6 +173,14 @@ const pageOnlyGroups: AdminToolGroup[] = [
         description: 'Forms for families to fill in, and what they sent back.',
         keywords: ['registration', 'submissions', 'surveys', 'statuses'],
         icon: 'forms',
+      },
+      {
+        href: '/admin-panel/shop/products',
+        label: 'Shop',
+        group: 'formsFinance',
+        description: 'What your school shop sells: products, sizes, prices, photos and stock.',
+        keywords: ['store', 'products', 'uniforms', 'spirit wear', 'stock', 'inventory', 'sizes'],
+        icon: 'shop',
       },
       {
         href: '/finance/tuition',

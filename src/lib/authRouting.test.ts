@@ -51,7 +51,7 @@ const OWNER = [true, false, undefined]
 // Analytics and other teachers' classes.
 const OFFICE_STAFF = [
   'students', 'report_cards', 'attendance.daily', 'attendance.classes', 'staff_attendance', 'users',
-  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms',
+  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms', 'shop',
 ]
 
 // What the session says about access (lib/permissions). Every fully
@@ -549,6 +549,19 @@ describe('permission-aware routing', () => {
     expect(resolveRedirect('/admin-panel/forms/submissions/x-slug', signedInState(forms))).toBeNull()
     expect(resolveRedirect('/admin-panel', signedInState(forms))).toBeNull()
     expect(resolveRedirect('/admin-panel/users', signedInState(forms))).toBe('/dashboard')
+  })
+
+  it('a shop holder opens the shop and the overview; without it, a shop page goes home as a forms page does', () => {
+    const shop = restricted(['shop'])
+    for (const p of ['/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/settings', '/admin-panel']) {
+      expect(resolveRedirect(p, signedInState(shop)), p).toBeNull()
+    }
+    expect(resolveRedirect('/admin-panel/forms', signedInState(shop))).toBe('/dashboard')
+    const forms = restricted(['forms'])
+    expect(resolveRedirect('/admin-panel/shop/products', signedInState(forms))).toBe('/dashboard')
+    expect(isAccessDenied('/admin-panel/shop/products', forms)).toBe(true)
+    expect(isAccessDenied('/admin-panel/forms', shop)).toBe(true)
+    expect(resolveRedirect('/admin-panel/shop/products', signedInState(teacher))).toBe('/dashboard')
   })
 
   it('roles and patch notes are full-admin only, even with every key', () => {

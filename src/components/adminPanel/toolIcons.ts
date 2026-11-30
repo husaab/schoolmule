@@ -16,6 +16,7 @@ import {
   LockClosedIcon,
   PhotoIcon,
   ShieldCheckIcon,
+  ShoppingBagIcon,
   SparklesIcon,
   TableCellsIcon,
   UserGroupIcon,
@@ -39,6 +40,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   clock: ClockIcon,
   book: BookOpenIcon,
   forms: ClipboardDocumentListIcon,
+  shop: ShoppingBagIcon,
   finance: CurrencyDollarIcon,
   sparkles: SparklesIcon,
 }

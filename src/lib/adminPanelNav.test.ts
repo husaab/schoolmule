@@ -4,7 +4,7 @@ import { PERMISSIONS, TEACHER_DEFAULT, canOpenPath, type AccessUser } from './pe
 
 const OFFICE_STAFF = [
   'students', 'report_cards', 'attendance.daily', 'attendance.classes', 'staff_attendance', 'users',
-  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms',
+  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms', 'shop',
 ]
 
 const fullAdmin: AccessUser = { role: 'ADMIN', isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null, teachesClasses: false }
@@ -44,6 +44,8 @@ describe('adminPanelNavFor', () => {
   it('has no dropdown for teachers or a forms-only role (School Schedule alone is not a reason)', () => {
     expect(adminPanelNavFor(teacher).show).toBe(false)
     expect(adminPanelNavFor(restricted(['forms'])).show).toBe(false)
+    // The Shop has its own sidebar group, like Forms.
+    expect(adminPanelNavFor(restricted(['shop'])).show).toBe(false)
     expect(adminPanelNavFor({ role: 'PARENT', isFullAdmin: true, permissions: [...PERMISSIONS] }).show).toBe(false)
   })
 

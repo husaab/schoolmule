@@ -31,6 +31,7 @@ export const PERMISSIONS = [
   'messages.all',
   'announcements.school',
   'forms',
+  'shop',
   'scheduling',
   'school_setup',
   'finance',
@@ -156,7 +157,7 @@ const NEEDS = (...anyOf: Permission[]): Rule => ({ kind: 'permission', anyOf })
 const TEACHING_OR = (...anyOf: Permission[]): Rule => ({ kind: 'permission', anyOf, orTeaching: true })
 
 /** Any one of these opens the Admin Panel overview, which then lists only the cards the user can open. */
-export const ADMIN_PANEL_KEYS: readonly Permission[] = ['users', 'school_setup', 'scheduling', 'forms', 'messages.all']
+export const ADMIN_PANEL_KEYS: readonly Permission[] = ['users', 'school_setup', 'scheduling', 'forms', 'shop', 'messages.all']
 
 export type RouteRule = {
   path: string
@@ -207,6 +208,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/relations', rule: NEEDS('users') },
   { path: '/admin-panel/messages', rule: NEEDS('messages.all') },
   { path: '/admin-panel/forms', rule: NEEDS('forms') },
+  { path: '/admin-panel/shop', rule: NEEDS('shop') },
   { path: '/admin-panel/school-settings', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-calendar', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-assets', rule: NEEDS('school_setup') },
