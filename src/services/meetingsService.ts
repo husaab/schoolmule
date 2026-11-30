@@ -160,7 +160,7 @@ export const officeChangeMeeting = (eventId: string, bookingId: string, change: 
 export const officeCancelMeeting = (eventId: string, bookingId: string) =>
   apiClient<MeetingsEnvelope<{ bookingId: string }>>(`${ev(eventId)}/bookings/${encodeURIComponent(bookingId)}`, { method: 'DELETE' })
 
-/** Download a day (the office): every family A to Z, then each teacher's schedule; `phones` prints the numbers. */
+/** Download meetings (the office): a day's families A to Z, then each teacher's schedule; dayId 'all' is every day; `phones` prints the numbers. */
 export const printMeetingsDaySheet = (eventId: string, dayId: string, phones: boolean): Promise<Blob> =>
   postForPdf(`${ev(eventId)}/print-day?${new URLSearchParams({ dayId, ...(phones ? { phones: '1' } : {}) })}`)
 
