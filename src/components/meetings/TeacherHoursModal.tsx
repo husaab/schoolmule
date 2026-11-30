@@ -241,7 +241,7 @@ const TeacherHoursModal: React.FC<Props> = ({ isOpen, onClose, teacher, days, de
             </FieldRow>
             <div className="rounded-xl bg-cyan-50/70 px-4 py-3 text-sm text-slate-700">
               {office ? 'They can change these themselves in My Meetings, if the school allows it. ' : ''}
-              Booked times stay put: if new hours would leave out a family who already booked, {office ? 'move them on the Board first' : 'ask the office to move them first'}.
+              Booked times stay put: if new hours would leave out a family who already booked, {office ? 'move them on the Meetings tab first' : 'ask the office to move them first'}.
             </div>
             {error && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

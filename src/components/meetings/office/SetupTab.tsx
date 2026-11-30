@@ -319,7 +319,7 @@ const SetupTab: React.FC<Props> = ({ setup, onChange, reload, notify }) => {
         <ModalHeader title={removingDay ? `Remove ${dayLong(removingDay.date)}?` : 'Remove this day?'} tone="danger" />
         <ModalBody>
           <ConfirmBody>
-            {removingDay?.bookings ? `${removingDay.bookings} ${removingDay.bookings === 1 ? 'family is' : 'families are'} booked that day. Move or cancel them on the Board first.` : 'Its times and breaks go with it.'}
+            {removingDay?.bookings ? `${removingDay.bookings} ${removingDay.bookings === 1 ? 'family is' : 'families are'} booked that day. Move or cancel them on the Meetings tab first.` : 'Its times and breaks go with it.'}
           </ConfirmBody>
         </ModalBody>
         <ModalFooter>

@@ -4,7 +4,9 @@
 // Times are minutes from midnight (930 = 3:30 PM); the server computes every
 // teacher's open times, so this only ever picks among them.
 
-import type { MeetingHow, MeetingMode, ParentMeetingEvent, ParentMeetingTeacher, SetupDay, SetupTeacher, TimeRange } from '@/services/types/meetings'
+import type {
+  BoardCell, BoardColumn, MeetingBoard, MeetingFamily, MeetingHow, MeetingMode, ParentMeetingEvent, ParentMeetingTeacher, SetupDay, SetupTeacher, TimeRange,
+} from '@/services/types/meetings'
 import { cleanPhone } from './phone'
 
 export { cleanPhone, telHref } from './phone'
@@ -303,3 +305,67 @@ export function whoLabel(day: Pick<SetupDay, 'everyone' | 'teacherIds'>, teacher
 /** The teachers the office can tick for a day: those taking part, and anyone already on it. */
 export const pickableTeachers = <T extends Pick<SetupTeacher, 'teacherId' | 'takingPart'>>(teachers: T[], day?: Pick<SetupDay, 'teacherIds'> | null): T[] =>
   teachers.filter((t) => t.takingPart || Boolean(day?.teacherIds.includes(t.teacherId)))
+
+// ── The office's Meetings tab: by family ───────────────────
+
+/** One booked meeting, with the teacher's column and the day it is on. */
+export interface FamilyMeeting {
+  dayId: string
+  date: string
+  column: BoardColumn
+  cell: BoardCell & { booking: NonNullable<BoardCell['booking']> }
+}
+
+/** A family and every meeting it has booked, on any day, in time order. */
+export interface FamilyRow {
+  family: MeetingFamily
+  meetings: FamilyMeeting[]
+}
+
+export type FamilyShow = 'all' | 'booked' | 'unbooked'
+
+/** Every family with its meetings across all the days' boards, in name order. */
+export function familyRows(families: MeetingFamily[], boards: MeetingBoard[]): FamilyRow[] {
+  const familyOf = new Map<string, string>()
+  for (const f of families) for (const c of f.children) familyOf.set(c.studentId, f.familyKey)
+  const meetings = new Map<string, FamilyMeeting[]>()
+  for (const b of boards) {
+    if (!b.day) continue
+    for (const column of b.columns) {
+      for (const cell of column.cells) {
+        if (!cell.booking) continue
+        const key = cell.booking.studentIds.map((id) => familyOf.get(id)).find(Boolean)
+        if (!key) continue
+        if (!meetings.has(key)) meetings.set(key, [])
+        meetings.get(key)!.push({ dayId: b.day.dayId, date: b.day.date, column, cell: cell as FamilyMeeting['cell'] })
+      }
+    }
+  }
+  return families
+    .map((family) => ({
+      family,
+      meetings: (meetings.get(family.familyKey) || []).sort((a, b) => a.date.localeCompare(b.date) || a.cell.start - b.cell.start),
+    }))
+    .sort((a, b) => a.family.label.localeCompare(b.family.label))
+}
+
+const familyText = (f: MeetingFamily): string =>
+  [f.label, ...f.children.map((c) => c.name), ...f.guardians].join(' ').toLowerCase()
+
+/** The families shown for a search (family, child, parent or one of their teachers) and Booked / Not booked yet. */
+export function filterFamilyRows(rows: FamilyRow[], query: string, show: FamilyShow = 'all'): FamilyRow[] {
+  const q = query.trim().toLowerCase()
+  return rows.filter((r) => {
+    if (show === 'booked' && !r.meetings.length) return false
+    if (show === 'unbooked' && r.meetings.length) return false
+    if (!q) return true
+    return familyText(r.family).includes(q) || r.meetings.some((m) => m.column.name.toLowerCase().includes(q))
+  })
+}
+
+/** The children of every family whose name, child or parent matches the search (none for an empty one). */
+export function studentsMatching(families: MeetingFamily[], query: string): Set<string> {
+  const q = query.trim().toLowerCase()
+  if (!q) return new Set()
+  return new Set(families.filter((f) => familyText(f).includes(q)).flatMap((f) => f.children.map((c) => c.studentId)))
+}

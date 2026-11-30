@@ -133,7 +133,7 @@ const Sidebar = () => {
   const adminPanel = adminPanelNavFor(user);
   const showAdminPanel = adminPanel.show;
   // Parent–teacher meetings: Meetings (parents), My Meetings (teachers) and
-  // the office's Meetings (setup and the Board) appear only while there is
+  // the office's Meetings (Setup and the Meetings tab) appear only while there is
   // something to book, meet or set up.
   const meetingParentEvents = useMeetingsStore((s) => s.parentEvents);
   const meetingTeacherEvents = useMeetingsStore((s) => s.teacherEvents);

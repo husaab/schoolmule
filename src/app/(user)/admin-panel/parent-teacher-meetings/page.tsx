@@ -2,7 +2,7 @@
 
 // Admin Panel → Planning → Parent–Teacher Meetings: every meetings event of
 // the year, and New meetings (prefilled from the school calendar's
-// "Parent Teacher Meeting" days). Each opens to Setup and Board.
+// "Parent Teacher Meeting" days). Each opens to Setup and Meetings.
 
 import React, { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'

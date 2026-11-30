@@ -2,7 +2,7 @@
 
 // How a meeting happens: in person at the school, or a phone call, with the
 // number the teacher calls. Used wherever a meeting is booked or changed:
-// the parent's time picker, Change, Plan my visit, and the office's Board.
+// the parent's time picker, Change, Plan my visit, and the office's Meetings tab.
 
 import React, { useId, useState } from 'react'
 import { MapPinIcon, PhoneIcon } from '@heroicons/react/24/outline'
@@ -16,7 +16,7 @@ interface Props {
   teacherName?: string
   /** Where an in-person meeting is, when it's one room. */
   room?: string | null
-  /** The parent pages are amber; the office's Board is cyan. */
+  /** The parent pages are amber; the office's Meetings tab is cyan. */
   tone?: 'amber' | 'cyan'
   /** The office books for a family: "the family" rather than "you". */
   forOffice?: boolean

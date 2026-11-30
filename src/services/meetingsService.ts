@@ -137,8 +137,13 @@ export const getMeetingBoard = (eventId: string, dayId?: string) =>
 export const getMeetingBoards = (eventId: string) =>
   apiClient<MeetingsEnvelope<MeetingBoard & { boards: MeetingBoard[] }>>(`${ev(eventId)}/board?all=1`)
 
+/** Book for a family's search: the first 25 families whose child or parent matches. */
 export const searchMeetingFamilies = (eventId: string, q: string) =>
   apiClient<MeetingsEnvelope<MeetingFamily[]>>(`${ev(eventId)}/families?q=${encodeURIComponent(q)}`)
+
+/** Every family with a child in the meetings, booked or not (the Meetings tab's By family list). */
+export const getMeetingFamilies = (eventId: string) =>
+  apiClient<MeetingsEnvelope<MeetingFamily[]>>(`${ev(eventId)}/families?all=1`)
 
 export const officeBookMeeting = (eventId: string, item: BookingItem) =>
   apiClient<MeetingsEnvelope<{ bookingIds: string[] }>>(`${ev(eventId)}/bookings`, { method: 'POST', body: item })

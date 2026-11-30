@@ -114,7 +114,7 @@ export const DayTeachersModal: React.FC<ModalProps> = ({ day, teachers, onClose,
               {who.everyone
                 ? 'A teacher you switched off for this day stays off.'
                 : 'Teachers you leave unticked don’t meet families that day. A ticked teacher keeps any hours of their own.'}
-              {day.bookings > 0 ? ' Booked times stay put: if a family is booked with a teacher you take off, move them on the Board first.' : ''}
+              {day.bookings > 0 ? ' Booked times stay put: if a family is booked with a teacher you take off, move them on the Meetings tab first.' : ''}
             </div>
             {error && (
               <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { planVisit, rangeLabel, timeLabel, wantsFor, freeTimes, parseTime, toTimeInput, cutoffText, cleanPhone, defaultHow, howReady, howBody, howChanged, placeLabel, telHref } from './meetings'
-import type { ParentMeetingEvent, ParentMeetingTeacher } from '@/services/types/meetings'
+import { planVisit, rangeLabel, timeLabel, wantsFor, freeTimes, parseTime, toTimeInput, cutoffText, cleanPhone, defaultHow, howReady, howBody, howChanged, placeLabel, telHref, familyRows, filterFamilyRows, studentsMatching, type FamilyShow } from './meetings'
+import type { BoardCell, BoardColumn, MeetingBoard, MeetingFamily, ParentMeetingEvent, ParentMeetingTeacher } from '@/services/types/meetings'
 
 const H = (h: number, m = 0) => h * 60 + m
 const MON = 'mon'
@@ -188,5 +188,61 @@ describe('who a day is for', () => {
     // Someone not taking part is only offered on a day they are already on.
     expect(pickableTeachers(staff).map((x) => x.teacherId)).toEqual(['Khalil', 'Saleh', 'Farouk', 'Aziz'])
     expect(pickableTeachers(staff, { teacherIds: ['Noor'] }).map((x) => x.teacherId)).toContain('Noor')
+  })
+})
+
+describe('the office by family', () => {
+  const fam = (familyKey: string, label: string, kids: [string, string][], guardians: string[]): MeetingFamily => ({
+    familyKey, label, guardians, bookings: 0, phone: null, teachers: [],
+    children: kids.map(([studentId, name]) => ({ studentId, name, firstName: name.split(' ')[0], grade: '5', gradeLabel: 'Gr 5' })),
+  })
+  const booked = (start: number, studentIds: string[]): BoardCell => ({
+    start, end: start + 10, kind: 'booked',
+    booking: { bookingId: `b-${start}-${studentIds[0]}`, byOffice: false, studentIds, family: 'x', kids: 'x', mode: 'in_person', phone: null, room: null },
+  })
+  const column = (teacherId: string, name: string, cells: BoardCell[]): BoardColumn => ({
+    teacherId, name, teaches: '', hoursLabel: null, slotMinutes: 10, booked: 0, open: 0, cells,
+  })
+  const board = (dayId: string, date: string, columns: BoardColumn[]): MeetingBoard => ({
+    ...({} as MeetingBoard), days: [], breaks: [], times: [], stats: { bookings: 0 },
+    day: { dayId, date, start: H(9), end: H(15), everyone: true, cutoffAt: '', bookable: true, label: date }, columns,
+  })
+  const families = [
+    fam('k1', 'Lee family', [['s1', 'Sam Lee'], ['s2', 'Ava Lee']], ['Jordan Lee']),
+    fam('k2', 'Grey family', [['s3', 'Max Grey']], ['Robin Grey']),
+    fam('k3', 'Abbot family', [['s4', 'Kai Abbot']], []),
+  ]
+  const boards = [
+    board('tue', '2026-12-01', [column('t1', 'Ms. Field', [booked(H(9), ['s1']), { start: H(9, 10), end: H(9, 20), kind: 'open' }])]),
+    board('mon', '2026-11-30', [
+      column('t1', 'Ms. Field', [booked(H(10), ['s3'])]),
+      column('t2', 'Mr. Stone', [booked(H(11), ['s2', 's1']), booked(H(9), ['s9'])]),
+    ]),
+  ]
+
+  it('gathers each family\'s meetings across every day, in time order, families by name', () => {
+    const rows = familyRows(families, boards)
+    expect(rows.map((r) => r.family.label)).toEqual(['Abbot family', 'Grey family', 'Lee family'])
+    const lee = rows[2]
+    expect(lee.meetings.map((m) => `${m.dayId} ${m.column.name} ${timeLabel(m.cell.start)}`)).toEqual(['mon Mr. Stone 11:00 AM', 'tue Ms. Field 9:00 AM'])
+    expect(rows[0].meetings).toEqual([])
+    // A meeting for a child in no listed family is left out.
+    expect(rows.flatMap((r) => r.meetings).some((m) => m.cell.booking.studentIds.includes('s9'))).toBe(false)
+  })
+
+  it('filters by a parent, a child, a teacher, and booked or not', () => {
+    const rows = familyRows(families, boards)
+    const labels = (q: string, show?: FamilyShow) => filterFamilyRows(rows, q, show).map((r) => r.family.label)
+    expect(labels('robin')).toEqual(['Grey family'])
+    expect(labels('AVA')).toEqual(['Lee family'])
+    expect(labels('stone')).toEqual(['Lee family'])
+    expect(labels('', 'unbooked')).toEqual(['Abbot family'])
+    expect(labels('', 'booked')).toEqual(['Grey family', 'Lee family'])
+    expect(labels('grey', 'unbooked')).toEqual([])
+  })
+
+  it('finds the children of the families a search names', () => {
+    expect([...studentsMatching(families, 'jordan')]).toEqual(['s1', 's2'])
+    expect(studentsMatching(families, '  ').size).toBe(0)
   })
 })

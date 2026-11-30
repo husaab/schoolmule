@@ -1,55 +1,86 @@
 'use client'
 
-// The office's Board: every teacher's day as a grid, booked, open and closed.
-// Click a booked time to move, switch (in person ↔ phone call) or cancel it
-// (the family is emailed), click an open one to book a family there, or use
-// Book for a family from the top. "Open or close times" turns clicks on open
-// and closed times into closing and reopening them for that teacher.
+// The office's Meetings tab (the page's ?tab=meetings; files and the API still
+// say "board"). Two views of the same bookings:
+// - By teacher: every teacher's day as a grid, booked, open and closed. Click
+//   a booked time to move, switch (in person ↔ phone call) or cancel it (the
+//   family is emailed), click an open one to book a family there. "Open or
+//   close times" turns clicks on open and closed times into closing and
+//   reopening them for that teacher. A search for a family or parent dims
+//   everyone else's meetings and counts what it found on each day.
+// - By family: every family with its parents, children and all its meetings
+//   on every day, filtered by a search and Booked / Not booked yet.
+// The view, day, search and filter live in the URL (?view=family&show=&q=&day=).
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowPathIcon, CheckIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowPathIcon, CheckIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, PlusIcon, TableCellsIcon, UserGroupIcon,
+} from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import Spinner from '@/components/Spinner'
 import { Button, Field, FormSection, ModalBody, ModalFooter, ModalHeader, RecordFacts, inputClass, selectClass } from '@/components/shared/modalKit'
 import type { BoardCell, BoardColumn, MeetingBoard, MeetingFamily } from '@/services/types/meetings'
 import {
-  closeTeacherTimes, getMeetingBoard, officeBookMeeting, officeCancelMeeting, officeChangeMeeting, openTeacherTimes,
-  searchMeetingFamilies, sendMeetingsLastCall,
+  closeTeacherTimes, getMeetingBoard, getMeetingBoards, getMeetingFamilies, officeBookMeeting, officeCancelMeeting, officeChangeMeeting,
+  openTeacherTimes, searchMeetingFamilies, sendMeetingsLastCall,
 } from '@/services/meetingsService'
-import { dayShort, howBody, howChanged, howReady, joinNames, placeLabel, timeLabel, type HowChoice } from '@/lib/meetings'
+import {
+  dayShort, familyRows, filterFamilyRows, howBody, howChanged, howReady, joinNames, placeLabel, studentsMatching, timeLabel,
+  type FamilyRow, type FamilyShow, type HowChoice,
+} from '@/lib/meetings'
+import { useDebouncedParam, type FilterParams } from '@/hooks/useFilterParams'
 import HowPicker from '../HowPicker'
 
 interface Props {
   eventId: string
-  dayId: string | null
-  setDayId: (dayId: string) => void
+  filters: Pick<FilterParams, 'get' | 'setParams' | 'remember'>
   notify: (message: string, type: 'success' | 'error') => void
 }
 
 type OpenTime = { dayId: string; start: number; end: number }
+type Managing = { dayId: string; column: BoardColumn; cell: BoardCell }
+type BookingPreset = { teacherId?: string; time?: OpenTime; family?: MeetingFamily }
 
-const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
+const SHOWS: { key: FamilyShow; label: string }[] = [
+  { key: 'all', label: 'All families' },
+  { key: 'booked', label: 'Booked' },
+  { key: 'unbooked', label: 'Not booked yet' },
+]
+
+const BoardTab: React.FC<Props> = ({ eventId, filters, notify }) => {
   const [boards, setBoards] = useState<Record<string, MeetingBoard>>({})
   const [first, setFirst] = useState<MeetingBoard | null>(null)
+  const [families, setFamilies] = useState<MeetingFamily[] | null>(null)
+  const [familiesError, setFamiliesError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
-  const [managing, setManaging] = useState<{ column: BoardColumn; cell: BoardCell } | null>(null)
-  const [booking, setBooking] = useState<{ teacherId?: string; time?: OpenTime } | null>(null)
+  const [query, setQuery] = useDebouncedParam(filters, 'q')
+  const [managing, setManaging] = useState<Managing | null>(null)
+  const [booking, setBooking] = useState<BookingPreset | null>(null)
   const [busy, setBusy] = useState(false)
   // "Open or close times": clicks on open and closed times change them.
   const [editTimes, setEditTimes] = useState(false)
   const [pending, setPending] = useState<Set<string>>(new Set())
 
+  const view = filters.get('view') === 'family' ? 'family' : 'teacher'
+  const show = (SHOWS.find((s) => s.key === filters.get('show'))?.key ?? 'all') as FamilyShow
+  const dayId = filters.get('day') || null
+
   const load = useCallback(async () => {
+    // The families feed the By family list and the search for a parent; the
+    // grid still works when they can't be loaded.
+    const familiesLoad = getMeetingFamilies(eventId).then(
+      (r) => { setFamilies(r.data); setFamiliesError(null) },
+      (err) => setFamiliesError(err instanceof Error ? err.message : 'Could not load the families'),
+    )
     try {
-      const head = (await getMeetingBoard(eventId)).data
-      const all = await Promise.all(head.days.map((d) => getMeetingBoard(eventId, d.dayId).then((r) => r.data)))
-      setBoards(Object.fromEntries(all.map((b) => [b.day!.dayId, b])))
+      const head = (await getMeetingBoards(eventId)).data
+      setBoards(Object.fromEntries(head.boards.map((b) => [b.day!.dayId, b])))
       setFirst(head)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load the board')
+      setError(err instanceof Error ? err.message : 'Could not load the meetings')
     }
+    await familiesLoad
   }, [eventId])
 
   useEffect(() => { void load() }, [load])
@@ -91,12 +122,34 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
     Object.values(boards).flatMap((b) => (b.columns.find((c) => c.teacherId === teacherId)?.cells || [])
       .filter((c) => c.kind === 'open').map((c) => ({ dayId: b.day!.dayId, start: c.start, end: c.end }))), [boards])
 
+  // ── The search ──
+  const q = query.trim().toLowerCase()
+  const kidsFound = useMemo(() => studentsMatching(families || [], q), [families, q])
+  const cellFound = useCallback((cell: BoardCell) => Boolean(q && cell.booking && (
+    cell.booking.studentIds.some((id) => kidsFound.has(id)) || `${cell.booking.family} ${cell.booking.kids}`.toLowerCase().includes(q)
+  )), [q, kidsFound])
+  // Meetings the search found on each day (a family or parent search; a teacher's name finds columns instead).
+  const foundByDay = useMemo(() => {
+    const out: Record<string, number> = {}
+    if (!q) return out
+    for (const b of Object.values(boards)) out[b.day!.dayId] = b.columns.reduce((n, c) => n + c.cells.filter(cellFound).length, 0)
+    return out
+  }, [boards, q, cellFound])
+  const findingFamilies = Object.values(foundByDay).some((n) => n > 0)
+
   const columns = useMemo(() => {
     if (!board) return []
-    const q = query.trim().toLowerCase()
     if (!q) return board.columns
-    return board.columns.filter((c) => c.name.toLowerCase().includes(q) || c.cells.some((x) => x.booking && `${x.booking.family} ${x.booking.kids}`.toLowerCase().includes(q)))
-  }, [board, query])
+    return board.columns.filter((c) => c.name.toLowerCase().includes(q) || c.cells.some(cellFound))
+  }, [board, q, cellFound])
+
+  const rows = useMemo<FamilyRow[] | null>(() => (families ? familyRows(families, Object.values(boards)) : null), [families, boards])
+  const shown = useMemo(() => (rows ? filterFamilyRows(rows, query, show) : []), [rows, query, show])
+  const counts = useMemo(() => ({
+    all: rows?.length ?? 0,
+    booked: rows?.filter((r) => r.meetings.length).length ?? 0,
+    unbooked: rows?.filter((r) => !r.meetings.length).length ?? 0,
+  }), [rows])
 
   if (error) return <p className="py-16 text-center text-sm text-slate-500">{error}</p>
   if (!board || !first) return <div className="flex justify-center py-24"><Spinner size="lg" /></div>
@@ -108,137 +161,196 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
   const inBreak = (t: number) => board.breaks.some((b) => t > b.start && t < b.end)
   // Every meeting time, plus each everyone-break's start (its own row).
   const rowTimes = [...new Set([...board.times, ...board.breaks.map((b) => b.start)])].sort((a, b) => a - b)
+  const dayLabel = (id: string) => dayShort(first.days.find((d) => d.dayId === id)!.date)
+  const setView = (v: 'teacher' | 'family') => {
+    if (v === 'family') setEditTimes(false)
+    filters.setParams({ view: v === 'family' ? 'family' : null })
+  }
 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <Tile label="Meetings booked" value={totalBooked} />
         <Tile label="Open times left" value={totalOpen} />
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-sm text-slate-600">Families who haven’t booked</p>
-          <Button variant="secondary" className="!py-1.5" loading={busy} disabled={first.status !== 'open'} onClick={async () => {
-            setBusy(true)
-            try {
-              const res = await sendMeetingsLastCall(eventId)
-              notify(res.data.queued ? `Emailing ${res.data.queued} ${res.data.queued === 1 ? 'family' : 'families'}.` : 'Every family has booked.', 'success')
-            } catch (err) {
-              notify(err instanceof Error ? err.message : 'Could not send', 'error')
-            } finally {
-              setBusy(false)
-            }
-          }}><EnvelopeIcon className="h-4 w-4" /> <span className="whitespace-nowrap">Email them</span></Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <div>
+            <p className="text-sm text-slate-600">Families who haven’t booked</p>
+            <p className="text-2xl font-bold text-slate-900">{rows ? counts.unbooked : '–'}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" className="!px-3 !py-1.5" disabled={!rows || !counts.unbooked}
+              onClick={() => { setEditTimes(false); filters.setParams({ view: 'family', show: 'unbooked' }) }}>
+              See them
+            </Button>
+            <Button variant="secondary" className="!px-3 !py-1.5" loading={busy} disabled={first.status !== 'open'} onClick={async () => {
+              setBusy(true)
+              try {
+                const res = await sendMeetingsLastCall(eventId)
+                notify(res.data.queued ? `Emailing ${res.data.queued} ${res.data.queued === 1 ? 'family' : 'families'}.` : 'Every family has booked.', 'success')
+              } catch (err) {
+                notify(err instanceof Error ? err.message : 'Could not send', 'error')
+              } finally {
+                setBusy(false)
+              }
+            }}><EnvelopeIcon className="h-4 w-4" /> <span className="whitespace-nowrap">Email them</span></Button>
+          </div>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
-          {first.days.map((d) => (
-            <button key={d.dayId} type="button" onClick={() => setDayId(d.dayId)}
-              className={`rounded-lg px-3 py-1.5 text-sm ${d.dayId === board.day!.dayId ? 'bg-cyan-50 font-medium text-cyan-700' : 'text-slate-600'}`}>
-              {dayShort(d.date)} · {d.bookings}
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1" role="tablist" aria-label="View">
+          {([['teacher', 'By teacher', TableCellsIcon], ['family', 'By family', UserGroupIcon]] as const).map(([key, label, Icon]) => (
+            <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${view === key ? 'bg-cyan-50 font-medium text-cyan-700' : 'text-slate-600 hover:text-slate-800'}`}>
+              <Icon className="h-4 w-4" aria-hidden="true" /> {label}
             </button>
           ))}
         </div>
         <label className="relative">
           <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input aria-label="Find a teacher or family" placeholder="Find a teacher or family" className={`${inputClass} !w-64 !pl-9`} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="Find a family, parent or teacher" placeholder="Find a family, parent or teacher" className={`${inputClass} !w-72 !pl-9`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <button type="button" onClick={() => void load()} aria-label="Refresh" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ArrowPathIcon className="h-5 w-5" /></button>
-        <Button variant="secondary" className="ml-auto" aria-pressed={editTimes} onClick={() => setEditTimes((v) => !v)}>
-          {editTimes ? <><CheckIcon className="h-4 w-4" /> Done</> : <><ClockIcon className="h-4 w-4" /> Open or close times</>}
-        </Button>
-        <Button onClick={() => setBooking({})}><PlusIcon className="h-4 w-4" /> Book for a family</Button>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {view === 'teacher' && (
+            <Button variant="secondary" aria-pressed={editTimes} onClick={() => setEditTimes((v) => !v)}>
+              {editTimes ? <><CheckIcon className="h-4 w-4" /> Done</> : <><ClockIcon className="h-4 w-4" /> Open or close times</>}
+            </Button>
+          )}
+          <Button onClick={() => setBooking({})}><PlusIcon className="h-4 w-4" /> Book for a family</Button>
+        </div>
       </div>
 
-      {editTimes && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-cyan-200 bg-cyan-50/70 px-4 py-3 text-sm text-slate-700">
-          <ClockIcon className="h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
-          <p className="min-w-0 flex-1">
-            Click an open time to close it, or a closed time to open it again, for that teacher. Booked times stay put. Families see the change right away, and so does the teacher in My Meetings. Press Done when you’re finished.
-          </p>
+      {view === 'teacher' ? (
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1">
+          {first.days.map((d) => {
+            const found = foundByDay[d.dayId] ?? 0
+            return (
+              <button key={d.dayId} type="button" onClick={() => filters.setParams({ day: d.dayId })}
+                className={`rounded-lg px-3 py-1.5 text-sm ${d.dayId === board.day!.dayId ? 'bg-cyan-50 font-medium text-cyan-700' : findingFamilies && !found ? 'text-slate-400' : 'text-slate-600'}`}>
+                {dayShort(d.date)} · {findingFamilies ? `${found} found` : d.bookings}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1" role="tablist" aria-label="Show">
+          {SHOWS.map((s) => (
+            <button key={s.key} type="button" role="tab" aria-selected={show === s.key} onClick={() => filters.setParams({ show: s.key === 'all' ? null : s.key })}
+              className={`rounded-lg px-3 py-1.5 text-sm ${show === s.key ? 'bg-cyan-50 font-medium text-cyan-700' : 'text-slate-600 hover:text-slate-800'}`}>
+              {s.label} · {rows ? counts[s.key] : '–'}
+            </button>
+          ))}
         </div>
       )}
 
-      {columns.length === 0 ? (
-        <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">No teachers have times on {dayShort(board.day.date)}.</p>
+      {view === 'family' ? (
+        <FamilyList
+          rows={rows}
+          shown={shown}
+          error={familiesError}
+          searching={Boolean(q)}
+          show={show}
+          onManage={setManaging}
+          onBook={(family) => setBooking({ family })}
+        />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="grid min-w-max gap-1.5 p-3" style={{ gridTemplateColumns: `64px repeat(${columns.length}, minmax(132px, 1fr))` }}>
-            <div />
-            {columns.map((c) => (
-              <div key={c.teacherId} className="px-1.5 pb-2">
-                <p className="truncate text-sm font-semibold text-slate-900">{c.name}</p>
-                <p className="truncate text-xs text-slate-500">{[c.teaches, c.hoursLabel].filter(Boolean).join(' · ')}</p>
-                <p className="text-xs text-slate-600">{c.open ? `${c.open} open` : 'Full'}</p>
+        <>
+          {editTimes && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-cyan-200 bg-cyan-50/70 px-4 py-3 text-sm text-slate-700">
+              <ClockIcon className="h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+              <p className="min-w-0 flex-1">
+                Click an open time to close it, or a closed time to open it again, for that teacher. Booked times stay put. Families see the change right away, and so does the teacher in My Meetings. Press Done when you’re finished.
+              </p>
+            </div>
+          )}
+
+          {columns.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
+              {q ? `No meetings found for “${query.trim()}” on ${dayShort(board.day.date)}.` : `No teachers have times on ${dayShort(board.day.date)}.`}
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="grid min-w-max gap-1.5 p-3" style={{ gridTemplateColumns: `64px repeat(${columns.length}, minmax(132px, 1fr))` }}>
+                <div />
+                {columns.map((c) => (
+                  <div key={c.teacherId} className="px-1.5 pb-2">
+                    <p className="truncate text-sm font-semibold text-slate-900">{c.name}</p>
+                    <p className="truncate text-xs text-slate-500">{[c.teaches, c.hoursLabel].filter(Boolean).join(' · ')}</p>
+                    <p className="text-xs text-slate-600">{c.open ? `${c.open} open` : 'Full'}</p>
+                  </div>
+                ))}
+                {rowTimes.map((t) => {
+                  if (inBreak(t)) return null
+                  const br = breakAt(t)
+                  return (
+                    <React.Fragment key={t}>
+                      <div className="pr-1 pt-3 text-right text-xs font-medium text-slate-500">{timeLabel(t).replace(' ', ' ')}</div>
+                      {br ? (
+                        <div className="flex h-11 items-center justify-center rounded-lg bg-[repeating-linear-gradient(135deg,#f8fafc_0_10px,#eef2f6_10px_20px)] text-xs text-slate-500" style={{ gridColumn: `2 / span ${columns.length}` }}>
+                          Break for everyone{br.label ? ` · ${br.label}` : ''} · {timeLabel(br.start)} – {timeLabel(br.end)}
+                        </div>
+                      ) : columns.map((c) => {
+                        const cell = c.cells.find((x) => x.start === t)
+                        if (!cell) return <div key={c.teacherId} />
+                        // A family search keeps the meetings it found bright and fades the rest.
+                        const faded = findingFamilies && !c.name.toLowerCase().includes(q) && !cellFound(cell) ? 'opacity-35' : ''
+                        if (cell.kind === 'booked') {
+                          const found = findingFamilies && cellFound(cell)
+                          return (
+                            <button key={c.teacherId} type="button" onClick={() => setManaging({ dayId: board.day!.dayId, column: c, cell })}
+                              className={`h-11 overflow-hidden rounded-lg border px-2 text-left hover:border-cyan-400 ${found ? 'border-cyan-500 bg-cyan-100 ring-1 ring-cyan-500' : 'border-cyan-100 bg-cyan-50'} ${faded}`}>
+                              <span className="flex items-center gap-1 truncate text-xs font-semibold text-cyan-900">
+                                {cell.booking!.mode === 'phone' && <PhoneIcon className="h-3 w-3 shrink-0" aria-label="Phone call" />}
+                                {cell.booking!.family}
+                              </span>
+                              <span className="block truncate text-[11px] text-cyan-700">{cell.booking!.kids}</span>
+                            </button>
+                          )
+                        }
+                        const striped = 'bg-[repeating-linear-gradient(135deg,#f1f5f9_0_8px,#e2e8f0_8px_16px)]'
+                        if (editTimes) {
+                          const closed = cell.kind === 'closed'
+                          const waiting = pending.has(`${board.day!.dayId}|${c.teacherId}|${cell.start}`)
+                          return (
+                            <button key={c.teacherId} type="button" disabled={waiting} onClick={() => void toggleTime(board.day!.dayId, c, cell)}
+                              aria-label={`${closed ? 'Open' : 'Close'} ${timeLabel(cell.start)} for ${c.name}`}
+                              className={`group h-11 rounded-lg px-2 text-left text-xs font-medium disabled:opacity-60 ${faded} ${closed
+                                ? `${striped} text-slate-600 ring-1 ring-inset ring-transparent hover:ring-cyan-400`
+                                : 'border border-dashed border-slate-300 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50'}`}>
+                              <span className="group-hover:hidden">{closed ? 'Closed' : 'Open'}</span>
+                              <span className={`hidden group-hover:inline ${closed ? 'text-cyan-700' : 'text-rose-700'}`}>{closed ? 'Open it' : 'Close it'}</span>
+                            </button>
+                          )
+                        }
+                        if (cell.kind === 'closed') {
+                          return <div key={c.teacherId} title="Use Open or close times to open it" className={`flex h-11 items-center rounded-lg ${striped} px-2 text-xs font-medium text-slate-600 ${faded}`}>Closed</div>
+                        }
+                        return (
+                          <button key={c.teacherId} type="button" onClick={() => setBooking({ teacherId: c.teacherId, time: { dayId: board.day!.dayId, start: cell.start, end: cell.end } })}
+                            className={`h-11 rounded-lg border border-dashed border-slate-300 bg-white px-2 text-left text-xs text-slate-500 hover:border-cyan-400 hover:text-cyan-700 ${faded}`}>
+                            Open
+                          </button>
+                        )
+                      })}
+                    </React.Fragment>
+                  )
+                })}
               </div>
-            ))}
-            {rowTimes.map((t) => {
-              if (inBreak(t)) return null
-              const br = breakAt(t)
-              return (
-                <React.Fragment key={t}>
-                  <div className="pr-1 pt-3 text-right text-xs font-medium text-slate-500">{timeLabel(t).replace(' ', ' ')}</div>
-                  {br ? (
-                    <div className="flex h-11 items-center justify-center rounded-lg bg-[repeating-linear-gradient(135deg,#f8fafc_0_10px,#eef2f6_10px_20px)] text-xs text-slate-500" style={{ gridColumn: `2 / span ${columns.length}` }}>
-                      Break for everyone{br.label ? ` · ${br.label}` : ''} · {timeLabel(br.start)} – {timeLabel(br.end)}
-                    </div>
-                  ) : columns.map((c) => {
-                    const cell = c.cells.find((x) => x.start === t)
-                    if (!cell) return <div key={c.teacherId} />
-                    if (cell.kind === 'booked') {
-                      return (
-                        <button key={c.teacherId} type="button" onClick={() => setManaging({ column: c, cell })}
-                          className="h-11 overflow-hidden rounded-lg border border-cyan-100 bg-cyan-50 px-2 text-left hover:border-cyan-400">
-                          <span className="flex items-center gap-1 truncate text-xs font-semibold text-cyan-900">
-                            {cell.booking!.mode === 'phone' && <PhoneIcon className="h-3 w-3 shrink-0" aria-label="Phone call" />}
-                            {cell.booking!.family}
-                          </span>
-                          <span className="block truncate text-[11px] text-cyan-700">{cell.booking!.kids}</span>
-                        </button>
-                      )
-                    }
-                    const striped = 'bg-[repeating-linear-gradient(135deg,#f1f5f9_0_8px,#e2e8f0_8px_16px)]'
-                    if (editTimes) {
-                      const closed = cell.kind === 'closed'
-                      const waiting = pending.has(`${board.day!.dayId}|${c.teacherId}|${cell.start}`)
-                      return (
-                        <button key={c.teacherId} type="button" disabled={waiting} onClick={() => void toggleTime(board.day!.dayId, c, cell)}
-                          aria-label={`${closed ? 'Open' : 'Close'} ${timeLabel(cell.start)} for ${c.name}`}
-                          className={`group h-11 rounded-lg px-2 text-left text-xs font-medium disabled:opacity-60 ${closed
-                            ? `${striped} text-slate-600 ring-1 ring-inset ring-transparent hover:ring-cyan-400`
-                            : 'border border-dashed border-slate-300 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50'}`}>
-                          <span className="group-hover:hidden">{closed ? 'Closed' : 'Open'}</span>
-                          <span className={`hidden group-hover:inline ${closed ? 'text-cyan-700' : 'text-rose-700'}`}>{closed ? 'Open it' : 'Close it'}</span>
-                        </button>
-                      )
-                    }
-                    if (cell.kind === 'closed') {
-                      return <div key={c.teacherId} title="Use Open or close times to open it" className={`flex h-11 items-center rounded-lg ${striped} px-2 text-xs font-medium text-slate-600`}>Closed</div>
-                    }
-                    return (
-                      <button key={c.teacherId} type="button" onClick={() => setBooking({ teacherId: c.teacherId, time: { dayId: board.day!.dayId, start: cell.start, end: cell.end } })}
-                        className="h-11 rounded-lg border border-dashed border-slate-300 bg-white px-2 text-left text-xs text-slate-500 hover:border-cyan-400 hover:text-cyan-700">
-                        Open
-                      </button>
-                    )
-                  })}
-                </React.Fragment>
-              )
-            })}
-          </div>
-        </div>
+            </div>
+          )}
+          <p className="text-xs text-slate-500">
+            {editTimes
+              ? 'Booked · Open · Closed. Booked times can’t be closed; move or cancel the meeting first.'
+              : `Booked · Open · Closed${board.allowPhone ? ' · the phone icon is a phone call' : ''}. Click a booked time to move, change or cancel it; click an open time to book a family there. The family gets an email either way. To change which times a teacher has open, use Open or close times.`}
+          </p>
+        </>
       )}
-      <p className="text-xs text-slate-500">
-        {editTimes
-          ? 'Booked · Open · Closed. Booked times can’t be closed; move or cancel the meeting first.'
-          : `Booked · Open · Closed${board.allowPhone ? ' · the phone icon is a phone call' : ''}. Click a booked time to move, change or cancel it; click an open time to book a family there. The family gets an email either way. To change which times a teacher has open, use Open or close times.`}
-      </p>
 
       <ManageModal
         eventId={eventId}
         managing={managing}
-        day={board.day}
-        dayLabel={(id) => dayShort(first.days.find((d) => d.dayId === id)!.date)}
+        dayLabel={dayLabel}
         openTimes={managing ? openTimesOf(managing.column.teacherId) : []}
         allowPhone={board.allowPhone}
         onClose={() => setManaging(null)}
@@ -248,15 +360,74 @@ const BoardTab: React.FC<Props> = ({ eventId, dayId, setDayId, notify }) => {
       <BookModal
         eventId={eventId}
         preset={booking}
-        teachers={Object.values(boards)[0]?.columns || []}
         allColumns={Object.values(boards).flatMap((b) => b.columns)}
         openTimesOf={openTimesOf}
-        dayLabel={(id) => dayShort(first.days.find((d) => d.dayId === id)!.date)}
+        dayLabel={dayLabel}
         allowPhone={board.allowPhone}
         onClose={() => setBooking(null)}
         onDone={async (m) => { setBooking(null); notify(m, 'success'); await load() }}
         onError={(m) => notify(m, 'error')}
       />
+    </div>
+  )
+}
+
+/** By family: each family's parents and children, and every meeting it has on any day. */
+const FamilyList: React.FC<{
+  rows: FamilyRow[] | null
+  shown: FamilyRow[]
+  error: string | null
+  searching: boolean
+  show: FamilyShow
+  onManage: (m: Managing) => void
+  onBook: (family: MeetingFamily) => void
+}> = ({ rows, shown, error, searching, show, onManage, onBook }) => {
+  if (!rows) {
+    return error
+      ? <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">{error}</p>
+      : <div className="flex justify-center py-16"><Spinner size="lg" /></div>
+  }
+  if (!shown.length) {
+    return (
+      <p className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
+        {searching ? 'No families match that search.' : show === 'unbooked' ? 'Every family has booked.' : show === 'booked' ? 'No family has booked yet.' : 'No families have children in these meetings.'}
+      </p>
+    )
+  }
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-4 border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500 md:grid">
+        <span>Family</span><span>Meetings</span><span className="w-[84px]" />
+      </div>
+      <ul className="divide-y divide-slate-100">
+        {shown.map(({ family, meetings }) => (
+          <li key={family.familyKey} className="grid gap-3 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] md:gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900">{family.label}</p>
+              <p className="text-xs text-slate-600">{joinNames(family.children.map((c) => `${c.firstName} (${c.gradeLabel})`))}</p>
+              <p className="text-xs text-slate-500">
+                {family.guardians.length ? `${family.guardians.length === 1 ? 'Parent' : 'Parents'}: ${joinNames(family.guardians)}` : 'No parent on file'}
+              </p>
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              {meetings.length ? meetings.map((m) => (
+                <button key={m.cell.booking.bookingId} type="button" onClick={() => onManage({ dayId: m.dayId, column: m.column, cell: m.cell })}
+                  className="flex w-full items-center gap-3 rounded-lg border border-cyan-100 bg-cyan-50 px-3 py-1.5 text-left text-sm hover:border-cyan-400">
+                  <span className="w-[136px] shrink-0 font-medium tabular-nums text-cyan-900">{dayShort(m.date)}, {timeLabel(m.cell.start)}</span>
+                  <span className="min-w-0 flex-1 truncate text-slate-800">{m.column.name}</span>
+                  {family.children.length > 1 && <span className="hidden max-w-[40%] truncate text-xs text-cyan-700 lg:inline">{m.cell.booking.kids}</span>}
+                  {m.cell.booking.mode === 'phone' && <PhoneIcon className="h-4 w-4 shrink-0 text-cyan-700" aria-label="Phone call" />}
+                </button>
+              )) : (
+                <p className="py-1.5 text-sm text-amber-700">No meetings yet</p>
+              )}
+            </div>
+            <div>
+              <Button variant="secondary" className="!px-3 !py-1.5" onClick={() => onBook(family)}><PlusIcon className="h-4 w-4" /> Book</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -272,15 +443,14 @@ const timeKey = (t: OpenTime) => `${t.dayId}|${t.start}`
 
 const ManageModal: React.FC<{
   eventId: string
-  managing: { column: BoardColumn; cell: BoardCell } | null
-  day: NonNullable<MeetingBoard['day']>
+  managing: Managing | null
   dayLabel: (dayId: string) => string
   openTimes: OpenTime[]
   allowPhone: boolean
   onClose: () => void
   onDone: (message: string) => void
   onError: (message: string) => void
-}> = ({ eventId, managing, day, dayLabel, openTimes, allowPhone, onClose, onDone, onError }) => {
+}> = ({ eventId, managing, dayLabel, openTimes, allowPhone, onClose, onDone, onError }) => {
   const [to, setTo] = useState('')
   const [how, setHow] = useState<HowChoice>({ mode: 'in_person', phone: '' })
   const [saving, setSaving] = useState<string | null>(null)
@@ -315,7 +485,7 @@ const ManageModal: React.FC<{
     <Modal isOpen={Boolean(managing)} onClose={onClose} size="md" ariaLabel="Booked meeting">
       {managing && b && (
         <>
-          <ModalHeader title={`${b.family} family`} subtitle={`${managing.column.name} · ${dayLabel(day.dayId)}, ${timeLabel(managing.cell.start)}`} icon={UserGroupIcon} />
+          <ModalHeader title={`${b.family} family`} subtitle={`${managing.column.name} · ${dayLabel(managing.dayId)}, ${timeLabel(managing.cell.start)}`} icon={UserGroupIcon} />
           <ModalBody>
             <RecordFacts facts={[
               { label: 'Children', value: b.kids },
@@ -345,8 +515,7 @@ const ManageModal: React.FC<{
 
 const BookModal: React.FC<{
   eventId: string
-  preset: { teacherId?: string; time?: OpenTime } | null
-  teachers: BoardColumn[]
+  preset: BookingPreset | null
   allColumns: BoardColumn[]
   openTimesOf: (teacherId: string) => OpenTime[]
   dayLabel: (dayId: string) => string
@@ -366,13 +535,14 @@ const BookModal: React.FC<{
 
   useEffect(() => {
     if (!preset) return
-    setQ(''); setFamily(null); setKids(new Set()); setHow({ mode: 'in_person', phone: '' })
+    // From a family's row (By family) the family comes chosen.
+    setQ(''); setFamily(preset.family ?? null); setKids(new Set()); setHow({ mode: 'in_person', phone: preset.family?.phone ?? '' })
     setTeacherId(preset.teacherId || '')
     setTime(preset.time ? timeKey(preset.time) : '')
   }, [preset])
 
   useEffect(() => {
-    if (!preset) return
+    if (!preset || preset.family) return
     const handle = setTimeout(() => {
       searchMeetingFamilies(eventId, q).then((r) => setFamilies(r.data)).catch(() => setFamilies([]))
     }, 250)
@@ -402,7 +572,7 @@ const BookModal: React.FC<{
 
   return (
     <Modal isOpen={Boolean(preset)} onClose={onClose} size="lg" ariaLabel="Book for a family">
-      <ModalHeader title="Book for a family" subtitle={preset?.teacherId ? `${name(preset.teacherId)}${preset.time ? ` · ${dayLabel(preset.time.dayId)}, ${timeLabel(preset.time.start)}` : ''}` : 'A family who phoned or came to the office.'} icon={UserGroupIcon} />
+      <ModalHeader title="Book for a family" subtitle={preset?.teacherId ? `${name(preset.teacherId)}${preset.time ? ` · ${dayLabel(preset.time.dayId)}, ${timeLabel(preset.time.start)}` : ''}` : preset?.family ? preset.family.label : 'A family who phoned or came to the office.'} icon={UserGroupIcon} />
       <ModalBody>
         <FormSection label="Family">
           {family ? (

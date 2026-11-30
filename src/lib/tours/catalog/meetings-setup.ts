@@ -1,5 +1,5 @@
 // The office: set up parent–teacher meetings, from New meetings to opening
-// booking. Web only: in the app, Setup and the Board open on the website.
+// booking. Web only: in the app, Setup and Meetings open on the website.
 // Offered on the home page after sign-in to anyone with the scheduling
 // permission, and listed under ?, even before their school has any meetings
 // (that's when they need it); starting it opens the meetings list. Create is theirs to press (realAction): the tour never makes a
@@ -78,8 +78,8 @@ export default defineTour({
       kind: 'look',
       target: 'meetings.tabs',
       platforms: ['web'],
-      title: 'The Board',
-      body: 'Once families book, the Board shows every teacher’s day. Book, move or cancel for a family who calls the office.',
+      title: 'Meetings',
+      body: 'Once families book, Meetings shows every teacher’s day, or every family’s meetings with By family. Book, move or cancel for a family who calls the office.'
     },
   ],
 })

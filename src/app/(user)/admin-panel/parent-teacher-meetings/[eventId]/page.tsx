@@ -1,8 +1,9 @@
 'use client'
 
 // One parent–teacher meetings event for the office: Setup (days, hours,
-// emails, teachers, opening) and Board (every teacher's day). ?tab=board,
-// &day= keep the place on Back and refresh.
+// emails, teachers, opening) and Meetings (every booking, by teacher or by
+// family). ?tab=meetings (the old ?tab=board still opens it) and the
+// Meetings tab's own filters keep the place on Back and refresh.
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
@@ -24,12 +25,13 @@ import { dayShort, joinNames } from '@/lib/meetings'
 
 const EventContent: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>()
-  const { get, setParams } = useFilterParams()
+  const filters = useFilterParams()
+  const { get, setParams } = filters
   const showNotification = useNotificationStore((s) => s.showNotification)
   const [setup, setSetup] = useState<MeetingSetup | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const tab = get('tab') === 'board' ? 'board' : 'setup'
+  const tab = get('tab') === 'meetings' || get('tab') === 'board' ? 'meetings' : 'setup'
 
   const reload = useCallback(async () => {
     try {
@@ -94,17 +96,17 @@ const EventContent: React.FC = () => {
                 </div>
               </div>
               <div data-tour="meetings.tabs" className="mb-6 mt-5 flex gap-1 border-b border-slate-200" role="tablist">
-                {(['setup', 'board'] as const).map((t) => (
+                {(['setup', 'meetings'] as const).map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setParams({ tab: t === 'setup' ? null : t })}
                     className={`-mb-px border-b-2 px-4 py-2.5 text-sm ${tab === t ? 'border-cyan-600 font-medium text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
-                    {t === 'setup' ? 'Setup' : `Board · ${setup.stats.bookings}`}
+                    {t === 'setup' ? 'Setup' : `Meetings · ${setup.stats.bookings}`}
                   </button>
                 ))}
               </div>
               {tab === 'setup' ? (
                 <SetupTab setup={setup} onChange={setSetup} reload={reload} notify={(m, t) => showNotification(m, t)} />
               ) : (
-                <BoardTab eventId={setup.eventId} dayId={get('day') || null} setDayId={(d) => setParams({ day: d })} notify={(m, t) => showNotification(m, t)} />
+                <BoardTab eventId={setup.eventId} filters={filters} notify={(m, t) => showNotification(m, t)} />
               )}
             </>
           )}
