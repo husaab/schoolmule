@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planVisit, rangeLabel, timeLabel, wantsFor, freeTimes, parseTime, toTimeInput, cutoffText, cleanPhone, defaultHow, howReady, howBody, howChanged, placeLabel, telHref, familyRows, filterFamilyRows, studentsMatching, type FamilyShow } from './meetings'
+import { planVisit, rangeLabel, timeLabel, wantsFor, freeTimes, parseTime, toTimeInput, cutoffText, cleanPhone, defaultHow, howReady, howBody, howChanged, placeLabel, telHref, familyRows, filterFamilyRows, studentsMatching, dayToDownload, type FamilyShow } from './meetings'
 import type { BoardCell, BoardColumn, MeetingBoard, MeetingFamily, ParentMeetingEvent, ParentMeetingTeacher } from '@/services/types/meetings'
 
 const H = (h: number, m = 0) => h * 60 + m
@@ -244,5 +244,16 @@ describe('the office by family', () => {
   it('finds the children of the families a search names', () => {
     expect([...studentsMatching(families, 'jordan')]).toEqual(['s1', 's2'])
     expect(studentsMatching(families, '  ').size).toBe(0)
+  })
+})
+
+describe('Download a day', () => {
+  const days = [{ dayId: 'tue', date: '2026-12-01' }, { dayId: 'mon', date: '2026-11-30' }, { dayId: 'fri', date: '2026-12-04' }]
+  it('offers today, else the next day ahead, else the last', () => {
+    expect(dayToDownload(days, '2026-11-30')?.dayId).toBe('mon')
+    expect(dayToDownload(days, '2026-12-02')?.dayId).toBe('fri')
+    expect(dayToDownload(days, '2026-11-01')?.dayId).toBe('mon')
+    expect(dayToDownload(days, '2027-01-05')?.dayId).toBe('fri')
+    expect(dayToDownload([], '2026-11-30')).toBeNull()
   })
 })

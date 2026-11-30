@@ -60,13 +60,12 @@ export const closeMyTimes = (eventId: string, body: { dayId: string; start: numb
 export const reopenMyTimes = (eventId: string, breakId: string) =>
   apiClient<MeetingsEnvelope<{ breakId: string }>>(`${ev(eventId)}/my-closed/${encodeURIComponent(breakId)}`, { method: 'DELETE' })
 
-/** Print my day: one PDF, the schedule then each family's Student summary. The office may pass a teacher. */
-export const printMeetingDay = async (eventId: string, dayId: string, teacherId?: string): Promise<Blob> => {
+/** POST for a PDF (Print my day, Download a day): the file, or the server's message. */
+const postForPdf = async (path: string): Promise<Blob> => {
   const token = typeof window === 'undefined' ? null : localStorage.getItem('auth_token')
   const { useSchoolYearStore } = await import('@/store/useSchoolYearStore')
   const yearId = useSchoolYearStore.getState().selectedYearId
-  const query = new URLSearchParams({ dayId, ...(teacherId ? { teacherId } : {}) })
-  const res = await fetch(`${baseURL}${ev(eventId)}/print?${query}`, {
+  const res = await fetch(`${baseURL}${path}`, {
     method: 'POST',
     headers: {
       ...(token && { Authorization: `Bearer ${token}` }),
@@ -79,6 +78,10 @@ export const printMeetingDay = async (eventId: string, dayId: string, teacherId?
   }
   return res.blob()
 }
+
+/** Print my day: one PDF, the schedule (with each family's number) then each family's Student summary. The office may pass a teacher. */
+export const printMeetingDay = (eventId: string, dayId: string, teacherId?: string): Promise<Blob> =>
+  postForPdf(`${ev(eventId)}/print?${new URLSearchParams({ dayId, ...(teacherId ? { teacherId } : {}) })}`)
 
 // ── Office ─────────────────────────────────────────────────
 
@@ -156,6 +159,10 @@ export const officeChangeMeeting = (eventId: string, bookingId: string, change: 
 
 export const officeCancelMeeting = (eventId: string, bookingId: string) =>
   apiClient<MeetingsEnvelope<{ bookingId: string }>>(`${ev(eventId)}/bookings/${encodeURIComponent(bookingId)}`, { method: 'DELETE' })
+
+/** Download a day (the office): every family A to Z, then each teacher's schedule; `phones` prints the numbers. */
+export const printMeetingsDaySheet = (eventId: string, dayId: string, phones: boolean): Promise<Blob> =>
+  postForPdf(`${ev(eventId)}/print-day?${new URLSearchParams({ dayId, ...(phones ? { phones: '1' } : {}) })}`)
 
 /** "Times are still open" to every family with no meetings, now. */
 export const sendMeetingsLastCall = (eventId: string) =>

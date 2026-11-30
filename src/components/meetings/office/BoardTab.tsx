@@ -10,25 +10,29 @@
 //   everyone else's meetings and counts what it found on each day.
 // - By family: every family with its parents, children and all its meetings
 //   on every day, filtered by a search and Booked / Not booked yet.
+// Download a day: one PDF of every meeting on a day (families A to Z for the
+// front desk, then each teacher's schedule), phone numbers when ticked.
 // The view, day, search and filter live in the URL (?view=family&show=&q=&day=).
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowPathIcon, CheckIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, PlusIcon, TableCellsIcon, UserGroupIcon,
+  ArrowDownTrayIcon, ArrowPathIcon, CheckIcon, ClockIcon, EnvelopeIcon, MagnifyingGlassIcon, PhoneIcon, PlusIcon, TableCellsIcon, UserGroupIcon,
 } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import Spinner from '@/components/Spinner'
+import PdfViewerModal from '@/components/reports/PdfViewerModal'
 import { Button, Field, FormSection, ModalBody, ModalFooter, ModalHeader, RecordFacts, inputClass, selectClass } from '@/components/shared/modalKit'
 import type { BoardCell, BoardColumn, MeetingBoard, MeetingFamily } from '@/services/types/meetings'
 import {
   closeTeacherTimes, getMeetingBoard, getMeetingBoards, getMeetingFamilies, officeBookMeeting, officeCancelMeeting, officeChangeMeeting,
-  openTeacherTimes, searchMeetingFamilies, sendMeetingsLastCall,
+  openTeacherTimes, printMeetingsDaySheet, searchMeetingFamilies, sendMeetingsLastCall,
 } from '@/services/meetingsService'
 import {
-  dayShort, familyRows, filterFamilyRows, howBody, howChanged, howReady, joinNames, placeLabel, studentsMatching, timeLabel,
+  dayLong, dayShort, dayToDownload, familyRows, filterFamilyRows, howBody, howChanged, howReady, joinNames, placeLabel, studentsMatching, timeLabel,
   type FamilyRow, type FamilyShow, type HowChoice,
 } from '@/lib/meetings'
 import { useDebouncedParam, type FilterParams } from '@/hooks/useFilterParams'
+import { torontoToday } from '@/lib/bellTimes'
 import HowPicker from '../HowPicker'
 
 interface Props {
@@ -60,6 +64,8 @@ const BoardTab: React.FC<Props> = ({ eventId, filters, notify }) => {
   // "Open or close times": clicks on open and closed times change them.
   const [editTimes, setEditTimes] = useState(false)
   const [pending, setPending] = useState<Set<string>>(new Set())
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [pdf, setPdf] = useState<{ url: string; subtitle: string; filename: string } | null>(null)
 
   const view = filters.get('view') === 'family' ? 'family' : 'teacher'
   const show = (SHOWS.find((s) => s.key === filters.get('show'))?.key ?? 'all') as FamilyShow
@@ -221,6 +227,7 @@ const BoardTab: React.FC<Props> = ({ eventId, filters, notify }) => {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
       {view === 'teacher' ? (
         <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1">
           {first.days.map((d) => {
@@ -243,6 +250,10 @@ const BoardTab: React.FC<Props> = ({ eventId, filters, notify }) => {
           ))}
         </div>
       )}
+        <Button variant="secondary" className="ml-auto" onClick={() => setSheetOpen(true)}>
+          <ArrowDownTrayIcon className="h-4 w-4" /> Download a day
+        </Button>
+      </div>
 
       {view === 'family' ? (
         <FamilyList
@@ -357,6 +368,30 @@ const BoardTab: React.FC<Props> = ({ eventId, filters, notify }) => {
         onDone={async (m) => { setManaging(null); notify(m, 'success'); await load() }}
         onError={(m) => notify(m, 'error')}
       />
+      <DaySheetModal
+        eventId={eventId}
+        isOpen={sheetOpen}
+        days={first.days}
+        onClose={() => setSheetOpen(false)}
+        onReady={(blob, date) => {
+          setSheetOpen(false)
+          if (pdf) URL.revokeObjectURL(pdf.url)
+          setPdf({ url: URL.createObjectURL(blob), subtitle: dayLong(date), filename: `Meetings_${date}_All_teachers.pdf` })
+        }}
+        onError={(m) => notify(m, 'error')}
+      />
+      <PdfViewerModal
+        isOpen={Boolean(pdf)}
+        onClose={() => { if (pdf) URL.revokeObjectURL(pdf.url); setPdf(null) }}
+        src={pdf?.url ?? null}
+        title="Every meeting that day"
+        subtitle={pdf?.subtitle}
+        actions={pdf && (
+          <a href={pdf.url} download={pdf.filename} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 text-sm font-medium text-white">
+            <ArrowDownTrayIcon className="h-4 w-4" /> Download
+          </a>
+        )}
+      />
       <BookModal
         eventId={eventId}
         preset={booking}
@@ -429,6 +464,68 @@ const FamilyList: React.FC<{
         ))}
       </ul>
     </div>
+  )
+}
+
+/** Download a day: which day, and whether the numbers are printed. */
+const DaySheetModal: React.FC<{
+  eventId: string
+  isOpen: boolean
+  days: MeetingBoard['days']
+  onClose: () => void
+  onReady: (blob: Blob, date: string) => void
+  onError: (message: string) => void
+}> = ({ eventId, isOpen, days, onClose, onReady, onError }) => {
+  const [dayId, setDayId] = useState('')
+  const [phones, setPhones] = useState(false)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    if (isOpen) setDayId(dayToDownload(days, torontoToday())?.dayId ?? '')
+  }, [isOpen, days])
+  const day = days.find((d) => d.dayId === dayId)
+  const make = async () => {
+    if (!day) return
+    setSaving(true)
+    try {
+      onReady(await printMeetingsDaySheet(eventId, day.dayId, phones), day.date)
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Could not make the PDF')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} size="md" ariaLabel="Download a day">
+      <ModalHeader title="Download a day" subtitle="Every meeting on one day, in one PDF." icon={ArrowDownTrayIcon} />
+      <ModalBody>
+        <Field label="Day" htmlFor="sheet-day">
+          <select id="sheet-day" className={selectClass} value={dayId} onChange={(e) => setDayId(e.target.value)}>
+            {days.map((d) => <option key={d.dayId} value={d.dayId}>{dayLong(d.date)} · {d.bookings} {d.bookings === 1 ? 'meeting' : 'meetings'}</option>)}
+          </select>
+        </Field>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-cyan-600" checked={phones} onChange={(e) => setPhones(e.target.checked)} />
+          <span>
+            <span className="block text-sm font-medium text-slate-900">Phone numbers</span>
+            <span className="block text-xs text-slate-500">Each family’s number, and the number for every phone call. Leave it off for a sheet that sits at the front desk.</span>
+          </span>
+        </label>
+        <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          <p className="font-medium text-slate-800">What’s in it</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>Every family, A to Z, with each meeting’s time, teacher and room. For the front desk.</li>
+            <li>Then each teacher’s schedule on a page of its own, to print and hand out.</li>
+          </ul>
+          <p className="mt-2 text-xs text-slate-500">Teachers print their own day, with each family’s number and Student summaries, from My Meetings.</p>
+        </div>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button disabled={!day || day.bookings === 0} loading={saving} onClick={() => void make()}>
+          <ArrowDownTrayIcon className="h-4 w-4" /> Make the PDF
+        </Button>
+      </ModalFooter>
+    </Modal>
   )
 }
 

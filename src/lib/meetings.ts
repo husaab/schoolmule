@@ -369,3 +369,9 @@ export function studentsMatching(families: MeetingFamily[], query: string): Set<
   if (!q) return new Set()
   return new Set(families.filter((f) => familyText(f).includes(q)).flatMap((f) => f.children.map((c) => c.studentId)))
 }
+
+/** The day Download a day offers first: today's, else the next one ahead, else the last. */
+export function dayToDownload<T extends { dayId: string; date: string }>(days: T[], today: string): T | null {
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
+  return sorted.find((d) => d.date >= today) ?? sorted[sorted.length - 1] ?? null
+}

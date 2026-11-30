@@ -54,7 +54,7 @@ export default defineTour({
       kind: 'look',
       target: 'meetings.print',
       title: 'Print my day',
-      body: 'One PDF: your schedule, then each family’s Student summary in meeting order.',
+      body: 'One PDF: your schedule with each family’s phone number, then each family’s Student summary in meeting order.',
     },
     {
       id: 'hours',

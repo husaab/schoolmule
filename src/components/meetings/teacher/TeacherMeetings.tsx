@@ -249,7 +249,7 @@ const TeacherMeetings: React.FC<Props> = ({ event, dayId, setDayId, autoPrint, o
         )}
         <section data-tour="meetings.print" className={`${card} p-5`}>
           <h2 className="mb-1 text-base font-semibold text-slate-900">Print my day</h2>
-          <p className="mb-4 text-sm text-slate-500">One PDF: this schedule, then each family’s Student summary in meeting order.</p>
+          <p className="mb-4 text-sm text-slate-500">One PDF: this schedule with each family’s phone number, then each family’s Student summary in meeting order.</p>
           <Button className="w-full" loading={busy === 'print'} disabled={day.booked === 0} onClick={() => void print()}>
             <PrinterIcon className="h-4 w-4" /> Print {dayShort(day.date).split(',')[0]} · {day.booked} {day.booked === 1 ? 'family' : 'families'}
           </Button>
