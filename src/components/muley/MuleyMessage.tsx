@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { ArrowRightIcon, CheckIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import type { ActionEntry, Block, ChoiceOption, MuleyCard, ThreadMessage } from '@/lib/muley/types'
 import { isAppPath, splitText } from '@/lib/muley/inlineText'
+import { formatCell } from '@/lib/muley/format'
 import MuleyChangeCard, { type ChangeStep } from './MuleyChangeCard'
 import type { MuleyTone } from './tone'
 
@@ -26,14 +27,14 @@ type Props = {
   tone: MuleyTone
 }
 
-function Words({ text }: { text: string }) {
+function Words({ text, tone }: { text: string; tone: MuleyTone }) {
   return (
     <div className="space-y-2 text-[15px] leading-relaxed text-slate-800">
       {splitText(text).map((piece, index) =>
         piece.kind === 'paragraph' ? (
           <p key={index}>{piece.text}</p>
         ) : (
-          <ul key={index} className="list-disc space-y-1 pl-5 marker:text-cyan-600">
+          <ul key={index} className={`list-disc space-y-1 pl-5 ${tone.bullet}`}>
             {piece.items.map((item, i) => <li key={i}>{item}</li>)}
           </ul>
         ),
@@ -42,15 +43,15 @@ function Words({ text }: { text: string }) {
   )
 }
 
-function Trace({ block }: { block: Extract<Block, { kind: 'trace' }> }) {
+function Trace({ block, tone }: { block: Extract<Block, { kind: 'trace' }>; tone: MuleyTone }) {
   // A finished step with nothing to report (asking the person to choose) says nothing.
   if (block.state === 'done' && !block.summary) return null
   return (
     <p className="flex items-center gap-2 text-[13px] text-slate-500">
       {block.state === 'running' ? (
-        <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-cyan-200 border-t-cyan-600" aria-hidden="true" />
+        <span className={`h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 ${tone.spinner}`} aria-hidden="true" />
       ) : block.state === 'done' ? (
-        <CheckIcon className="h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
+        <CheckIcon className={`h-4 w-4 shrink-0 ${tone.done}`} aria-hidden="true" />
       ) : (
         <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
       )}
@@ -59,14 +60,14 @@ function Trace({ block }: { block: Extract<Block, { kind: 'trace' }> }) {
   )
 }
 
-function Card({ card, onNavigate }: { card: Exclude<MuleyCard, { type: 'change' | 'asset_change' | 'comment_change' }>; onNavigate: () => void }) {
+function Card({ card, onNavigate, tone }: { card: Exclude<MuleyCard, { type: 'change' | 'asset_change' | 'comment_change' }>; onNavigate: () => void; tone: MuleyTone }) {
   if (card.type === 'link') {
     if (!isAppPath(card.href)) return null
     return (
       <Link
         href={card.href}
         onClick={onNavigate}
-        className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:from-cyan-600 hover:to-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+        className={`inline-flex items-center gap-2 self-start rounded-xl ${tone.link} px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors focus:outline-none focus-visible:ring-2`}
       >
         {card.label}
         <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
@@ -74,6 +75,7 @@ function Card({ card, onNavigate }: { card: Exclude<MuleyCard, { type: 'change' 
     )
   }
   if (card.type === 'table') {
+    // A column with a format (a day, a range of days, a percent) sends values that format.ts writes out; older answers' strings show as sent.
     return (
       <section aria-label={card.title} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
         <header className="flex items-start justify-between gap-3 px-4 pb-2 pt-3">
@@ -99,7 +101,7 @@ function Card({ card, onNavigate }: { card: Exclude<MuleyCard, { type: 'change' 
                 <tr key={index} className="border-b border-slate-50 last:border-0">
                   {card.columns.map((column) => (
                     <td key={column.key} className={`py-2 pr-3 tabular-nums text-slate-800 last:pr-0 ${column.align === 'right' ? 'text-right font-medium' : ''}`}>
-                      {row[column.key] ?? '—'}
+                      {formatCell(row[column.key], column.format)}
                     </td>
                   ))}
                 </tr>
@@ -113,7 +115,7 @@ function Card({ card, onNavigate }: { card: Exclude<MuleyCard, { type: 'change' 
   return null
 }
 
-function Choices({ block, onChoose, streaming }: { block: Extract<Block, { kind: 'choices' }>; onChoose: Props['onChoose']; streaming: boolean }) {
+function Choices({ block, onChoose, streaming, tone }: { block: Extract<Block, { kind: 'choices' }>; onChoose: Props['onChoose']; streaming: boolean; tone: MuleyTone }) {
   const closed = block.picked !== null || streaming
   return (
     <div className="space-y-2">
@@ -129,9 +131,7 @@ function Choices({ block, onChoose, streaming }: { block: Extract<Block, { kind:
               aria-pressed={picked}
               onClick={() => onChoose(block, option)}
               className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-default ${
-                picked
-                  ? 'border-cyan-500 bg-cyan-50 text-cyan-800'
-                  : 'border-cyan-200 bg-white text-cyan-800 hover:bg-cyan-50 disabled:opacity-50'
+                picked ? tone.choicePicked : `${tone.choice} disabled:opacity-50`
               }`}
             >
               {option.label}
@@ -168,21 +168,21 @@ export default function MuleyMessage({ message, onChoose, onNavigate, streaming,
   return (
     <div className="flex max-w-full flex-col gap-3">
       {message.blocks.map((block, index) => {
-        if (block.kind === 'text') return <Words key={index} text={block.text} />
-        if (block.kind === 'trace') return <Trace key={`${block.id}-${index}`} block={block} />
+        if (block.kind === 'text') return <Words key={index} text={block.text} tone={tone} />
+        if (block.kind === 'trace') return <Trace key={`${block.id}-${index}`} block={block} tone={tone} />
         if (block.kind === 'card') {
           if (block.card.type === 'change' || block.card.type === 'asset_change' || block.card.type === 'comment_change') {
             return <MuleyChangeCard key={`${block.id}-${index}`} card={block.card} entry={actions[block.card.actionId]} onAction={onAction} onAsk={onAsk} streaming={streaming} />
           }
-          return <Card key={`${block.id}-${index}`} card={block.card} onNavigate={onNavigate} />
+          return <Card key={`${block.id}-${index}`} card={block.card} onNavigate={onNavigate} tone={tone} />
         }
-        return <Choices key={`${block.id}-${index}`} block={block} onChoose={onChoose} streaming={streaming} />
+        return <Choices key={`${block.id}-${index}`} block={block} onChoose={onChoose} streaming={streaming} tone={tone} />
       })}
       {thinking && (
         <p className="flex items-center gap-1.5 text-sm text-slate-500" aria-hidden="true">
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-500 [animation-delay:-0.2s]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-500 [animation-delay:-0.1s]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-500" />
+          <span className={`h-1.5 w-1.5 animate-bounce rounded-full ${tone.thinking} [animation-delay:-0.2s]`} />
+          <span className={`h-1.5 w-1.5 animate-bounce rounded-full ${tone.thinking} [animation-delay:-0.1s]`} />
+          <span className={`h-1.5 w-1.5 animate-bounce rounded-full ${tone.thinking}`} />
         </p>
       )}
       {message.status === 'stopped' && <p className="text-xs text-slate-400">Stopped</p>}

@@ -72,13 +72,25 @@ function problemOf(err: unknown, step: Step): { problem: ActionProblem; action: 
     }
   }
   const message = step === 'dismiss'
-    ? "School Mule couldn't be reached. Check your connection and try again."
-    : `School Mule couldn't be reached. Press ${step === 'apply' ? 'Save' : 'Undo'} again: it won't be done twice.`
+    ? "SchoolMule couldn't be reached. Check your connection and try again."
+    : `SchoolMule couldn't be reached. Press ${step === 'apply' ? 'Save' : 'Undo'} again: it won't be done twice.`
   return { problem: { code: 'offline', message, conflicts: [] }, action: null, answered: false }
 }
 
 let running: AbortController | null = null
 let nextId = 0
+
+// Bringing a stored conversation back can be slow. Anything that changes what
+// the panel shows (a new conversation, a send, another person, a delete, a
+// newer open) moves the generation on, and a load that finishes after that is
+// dropped instead of putting the old conversation back. `loading` is the
+// conversation being brought back, so opening the panel twice loads it once.
+let generation = 0
+let loading: string | null = null
+const moveOn = () => {
+  generation += 1
+  loading = null
+}
 const localId = () => `local-${Date.now().toString(36)}-${(nextId += 1)}`
 
 /** An image picked in the composer: uploading, ready to send, or refused. */
@@ -166,6 +178,7 @@ export const useMuleyStore = create<MuleyStore>()(
         claim: (owner) => {
           if (get().owner === owner) return
           running?.abort()
+          moveOn()
           set({ owner, config: { status: 'unknown' }, ...FRESH })
         },
 
@@ -181,8 +194,8 @@ export const useMuleyStore = create<MuleyStore>()(
         setOpen: (open) => {
           set({ open })
           const { thread } = get()
-          // Reopened after a reload: bring the conversation back from the server.
-          if (open && thread.conversationId && thread.messages.length === 0) void get().openConversation(thread.conversationId)
+          // Reopened after a reload: bring the conversation back from the server (once, however often the panel is told it is open).
+          if (open && thread.conversationId && thread.messages.length === 0 && loading !== thread.conversationId) void get().openConversation(thread.conversationId)
         },
         setView: (view) => {
           set({ view })
@@ -221,6 +234,7 @@ export const useMuleyStore = create<MuleyStore>()(
             ...(ready.length > 0 && { attachments: ready.map((a) => ({ id: a.id as string, name: a.name })) }),
             ...(extra.again && extra.again.attachments && { attachments: extra.again.attachments }),
           }
+          moveOn() // a conversation still loading would wipe this message
           if (extra.choicesId && extra.optionId) dispatch({ t: 'local:picked', choicesId: extra.choicesId, optionId: extra.optionId })
           dispatch({ t: 'local:sent', id: localId(), text: message, attachments: ready.map((a) => ({ name: a.name, previewUrl: a.previewUrl })) })
           set({ draft: extra.choice ? get().draft : '', lastSent: body, view: 'chat', ...(withFiles && { attachments: [] }) })
@@ -265,18 +279,26 @@ export const useMuleyStore = create<MuleyStore>()(
 
         newConversation: () => {
           running?.abort()
+          moveOn()
           set({ thread: EMPTY_THREAD, view: 'chat', draft: '', attachments: [], lastSent: null })
         },
 
         openConversation: async (id) => {
           running?.abort()
+          moveOn()
+          const mine = generation
+          loading = id
           set({ view: 'chat' })
           try {
             const stored = await client.getConversation(id)
+            if (mine !== generation) return // the person moved on while it loaded
             dispatch({ t: 'local:loaded', conversationId: stored.id, messages: stored.messages, actions: stored.actions })
           } catch {
+            if (mine !== generation) return
             // Deleted elsewhere, or not this person's: start afresh.
             set({ thread: EMPTY_THREAD })
+          } finally {
+            if (mine === generation) loading = null
           }
         },
 
@@ -290,6 +312,8 @@ export const useMuleyStore = create<MuleyStore>()(
 
         deleteConversation: async (id) => {
           await client.deleteConversation(id)
+          // A load of the one deleted (or of the one on screen) never comes back.
+          if (loading === id || get().thread.conversationId === id) moveOn()
           set((state) => ({
             conversations: (state.conversations || []).filter((c) => c.id !== id),
             thread: state.thread.conversationId === id ? EMPTY_THREAD : state.thread,
@@ -316,6 +340,7 @@ export const useMuleyStore = create<MuleyStore>()(
 
         reset: () => {
           running?.abort()
+          moveOn()
           set({ owner: null, config: { status: 'unknown' }, ...FRESH })
         },
       }

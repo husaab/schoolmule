@@ -13,6 +13,7 @@ const { TurnRefused } = await import('@/services/muleyService')
 const { ApiError } = await import('@/services/apiClient')
 const { onDataChange } = await import('@/lib/muley/dataChanges')
 import type { ProposedAction, StreamEvent } from '@/lib/muley/types'
+import type { StoredConversation } from '@/services/muleyService'
 
 const scripted = (events: StreamEvent[]) => vi.fn(async (_body: unknown, onEvent: (e: StreamEvent) => void) => { events.forEach(onEvent) })
 
@@ -95,10 +96,92 @@ describe('the Muley store', () => {
     expect(useMuleyStore.getState().thread.conversationId).toBeNull()
   })
 
+  it('spells the brand as one word when a press can\'t reach the server', async () => {
+    setMuleyClient({ streamTurn: scripted([{ t: 'action', action: { id: 'a1', kind: 'scores', status: 'pending', title: 'T', hash: 'h', expiresAt: '', applyLabel: 'Save', doneLabel: 'Saved', undoLabel: 'Undo', undoneLabel: 'Undone', canUndo: false, topics: [], error: null } }, { t: 'done', reason: 'end' }]) })
+    await useMuleyStore.getState().send('x')
+    setMuleyClient({ applyAction: vi.fn(async () => { throw new TypeError('Failed to fetch') }), dismissAction: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
+    await useMuleyStore.getState().applyAction('a1')
+    expect(useMuleyStore.getState().thread.actions.a1.problem?.message).toBe("SchoolMule couldn't be reached. Press Save again: it won't be done twice.")
+    await useMuleyStore.getState().dismissAction('a1')
+    expect(useMuleyStore.getState().thread.actions.a1.problem?.message).toBe("SchoolMule couldn't be reached. Check your connection and try again.")
+  })
+
   it('treats a failed settings check as off', async () => {
     setMuleyClient({ getMuleySettings: vi.fn(async () => { throw new Error('offline') }) })
     await useMuleyStore.getState().loadConfig()
     expect(useMuleyStore.getState().config).toEqual({ status: 'ready', enabled: false })
+  })
+})
+
+describe('bringing a conversation back after a reload', () => {
+  const old: StoredConversation = { id: 'conv-old', title: 'Old', messages: [{ id: '1', role: 'user', text: 'old question' }, { id: '2', role: 'assistant', text: 'old answer' }] }
+  // A getConversation that answers only when the test says so.
+  const slowLoad = () => {
+    const pending: ((value: StoredConversation) => void)[] = []
+    const getConversation = vi.fn(() => new Promise<StoredConversation>((resolve) => { pending.push(resolve) }))
+    return { getConversation, finish: async (i = 0) => { pending[i](old); await Promise.resolve(); await Promise.resolve() } }
+  }
+  // What a reload leaves: the panel open on a conversation, with no messages yet.
+  const reloaded = () => useMuleyStore.setState({ open: true, thread: { ...useMuleyStore.getState().thread, conversationId: 'conv-old', messages: [] } })
+
+  it('drops a load that finishes after New conversation, so the next message starts a new one', async () => {
+    const load = slowLoad()
+    const streamTurn = scripted([{ t: 'start', v: 1, conversationId: 'conv-new', turnId: 't' }, { t: 'done', reason: 'end' }])
+    setMuleyClient({ getConversation: load.getConversation, streamTurn })
+    reloaded()
+
+    useMuleyStore.getState().setOpen(true)
+    expect(load.getConversation).toHaveBeenCalledWith('conv-old')
+    useMuleyStore.getState().newConversation()
+    await load.finish()
+
+    expect(useMuleyStore.getState().thread.messages).toEqual([])
+    expect(useMuleyStore.getState().thread.conversationId).toBeNull()
+    await useMuleyStore.getState().send('a fresh question')
+    expect(streamTurn.mock.calls[0][0]).toMatchObject({ message: 'a fresh question', conversationId: null })
+    expect(useMuleyStore.getState().thread.conversationId).toBe('conv-new')
+  })
+
+  it('loads once when the panel is told twice that it is open', async () => {
+    const load = slowLoad()
+    setMuleyClient({ getConversation: load.getConversation })
+    reloaded()
+
+    useMuleyStore.getState().setOpen(true)
+    useMuleyStore.getState().setOpen(true) // Muley shows (visible flips) and opens again
+    expect(load.getConversation).toHaveBeenCalledTimes(1)
+    await load.finish()
+    expect(useMuleyStore.getState().thread.messages).toHaveLength(2)
+
+    // Once it is back, opening again doesn't fetch it again.
+    useMuleyStore.getState().setOpen(true)
+    expect(load.getConversation).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps only the newest of two opens, and drops a load once a message is sent or the person changes', async () => {
+    const load = slowLoad()
+    setMuleyClient({ getConversation: load.getConversation, streamTurn: scripted([{ t: 'done', reason: 'end' }]) })
+    reloaded()
+    void useMuleyStore.getState().openConversation('conv-old')
+    void useMuleyStore.getState().openConversation('conv-old')
+    await load.finish(0) // the first one is stale
+    expect(useMuleyStore.getState().thread.messages).toEqual([])
+    await load.finish(1)
+    expect(useMuleyStore.getState().thread.messages).toHaveLength(2)
+
+    // Sent while a load is out: the message stays, the old messages don't land on top of it.
+    useMuleyStore.setState({ thread: { ...useMuleyStore.getState().thread, messages: [] } })
+    void useMuleyStore.getState().openConversation('conv-old')
+    await useMuleyStore.getState().send('quick one')
+    await load.finish(2)
+    expect(useMuleyStore.getState().thread.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    expect(useMuleyStore.getState().thread.messages[0]).toMatchObject({ role: 'user', text: 'quick one' })
+
+    // Another person's panel never shows this one's conversation.
+    void useMuleyStore.getState().openConversation('conv-old')
+    useMuleyStore.getState().claim('u2:ADMIN')
+    await load.finish(3)
+    expect(useMuleyStore.getState().thread).toMatchObject({ conversationId: null, messages: [] })
   })
 })
 

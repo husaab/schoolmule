@@ -85,8 +85,13 @@ const KIND_LABEL: Record<PageKind, string | null> = {
 /** "On this page: …" before the server has named the class, or null for a page with nothing to say. */
 export const pageLabel = (context: PageContext): string | null => KIND_LABEL[context.kind]
 
-/** A few things to ask, chosen for the page. `writes`: the school lets Muley prepare changes to save. */
-export function startersFor(context: PageContext, writes = false): string[] {
+/**
+ * A few things to ask, chosen for the page. `writes`: the school lets Muley
+ * prepare changes to save. `view`: the person's role or current view ('ADMIN',
+ * 'TEACHER', 'PARENT'); an admin on a general page (the dashboard, settings)
+ * gets the office's questions, not a teacher's.
+ */
+export function startersFor(context: PageContext, writes = false, view: string | null = null): string[] {
   switch (context.kind) {
     case 'parent-grades':
       return ['How is my child doing this term?', 'Is any work missing?', 'Where are the report cards?']
@@ -132,6 +137,8 @@ export function startersFor(context: PageContext, writes = false): string[] {
     case 'reports':
       return ['How do I write report card comments?', 'Where are the report templates?']
     default:
-      return ['What classes do I teach?', 'Where are the report templates?', 'How do I take attendance?']
+      return view === 'ADMIN'
+        ? ['Who was absent today?', 'Who needs attention this term?', 'Where is School Assets?']
+        : ['What classes do I teach?', 'Where are the report templates?', 'How do I take attendance?']
   }
 }

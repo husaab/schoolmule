@@ -116,14 +116,14 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
           <MuleyAvatar size={30} />
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-base font-semibold leading-tight text-slate-900">Muley</h2>
-            <p className={`truncate text-xs ${tone.headerText}`}>{label ? `On this page: ${label}` : 'Your School Mule assistant'}</p>
+            <p className={`truncate text-xs ${tone.headerText}`}>{label ? `On this page: ${label}` : 'Your SchoolMule assistant'}</p>
           </div>
           {view === 'chat' ? (
             <>
               <button type="button" onClick={() => setView('history')} aria-label="Earlier conversations" title="Earlier conversations" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800">
                 <ClockIcon className="h-5 w-5" />
               </button>
-              <button type="button" onClick={newConversation} disabled={empty} aria-label="New conversation" title="New conversation" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800 disabled:opacity-40">
+              <button type="button" onClick={newConversation} disabled={empty && !thread.conversationId} aria-label="New conversation" title="New conversation" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800 disabled:opacity-40">
                 <PencilSquareIcon className="h-5 w-5" />
               </button>
             </>
@@ -184,11 +184,11 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
                   {parent
                     ? 'I can tell you how your children are doing, what is due, what is coming up at school, and where anything is in the parent portal.'
                     : writes
-                    ? 'I can look up your classes, marks and attendance, tell you how a class or a student is doing, get attendance and marks ready for you to check and save, and show you where anything is in School Mule.'
-                    : 'I can look up your classes, marks and attendance, tell you how a class or a student is doing, and show you where anything is in School Mule.'}
+                    ? 'I can look up your classes, marks and attendance, tell you how a class or a student is doing, get attendance and marks ready for you to check and save, and show you where anything is in SchoolMule.'
+                    : 'I can look up your classes, marks and attendance, tell you how a class or a student is doing, and show you where anything is in SchoolMule.'}
                 </p>
                 <div className="mt-5 flex w-full flex-col gap-2">
-                  {startersFor(page, writes).map((starter) => (
+                  {startersFor(page, writes, user.role).map((starter) => (
                     <button
                       key={starter}
                       type="button"

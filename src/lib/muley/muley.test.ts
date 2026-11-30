@@ -8,6 +8,7 @@ import { isAppPath, splitText } from './inlineText'
 import { announceDataChange, classAttendanceTopic, onDataChange, scoresTopic } from './dataChanges'
 import type { ProposedAction } from './types'
 import { LOG_STATUS, logTime, logTimeline, type MuleyLogEntry } from './log'
+import { formatCell, formatDay, formatDayRange } from './format'
 
 const CLASS = '11111111-2222-4333-8444-555555555555'
 
@@ -287,6 +288,21 @@ describe('the page context', () => {
     expect(startersFor(pageContextFor('/parent/grades'))).toContain('How is my child doing this term?')
     expect(startersFor(pageContextFor('/parent/meetings'))).toContain('When are my meetings?')
   })
+
+  it('gives an admin the office\'s questions on a general page, and keeps every other page as it was', () => {
+    const office = ['Who was absent today?', 'Who needs attention this term?', 'Where is School Assets?']
+    const teacher = ['What classes do I teach?', 'Where are the report templates?', 'How do I take attendance?']
+    for (const path of ['/dashboard', '/settings', '/']) {
+      expect(startersFor(pageContextFor(path), false, 'ADMIN')).toEqual(office)
+      expect(startersFor(pageContextFor(path), true, 'ADMIN')).toEqual(office)
+      expect(startersFor(pageContextFor(path), false, 'TEACHER')).toEqual(teacher)
+      expect(startersFor(pageContextFor(path))).toEqual(teacher)
+    }
+    // A page with its own starters gives them to an admin too.
+    for (const [path, writes] of [['/admin-panel/school-assets', false], [`/attendance/class/${CLASS}`, true], ['/analytics', false], [`/gradebook/${CLASS}`, true], ['/parent/grades', false]] as const) {
+      expect(startersFor(pageContextFor(path), writes, 'ADMIN')).toEqual(startersFor(pageContextFor(path), writes, 'TEACHER'))
+    }
+  })
 })
 
 describe('text and links', () => {
@@ -325,3 +341,86 @@ describe('the school\'s log', () => {
   })
 })
 
+
+describe('table cells', () => {
+  const TODAY = '2026-11-30'
+
+  it('writes a day with its weekday, and a year only outside this one', () => {
+    expect(formatDay('2026-11-30', TODAY)).toBe('Mon, Nov 30')
+    expect(formatDay('2026-01-01', TODAY)).toBe('Thu, Jan 1')
+    expect(formatDay('2025-11-30', TODAY)).toBe('Sun, Nov 30, 2025')
+    expect(formatDay('2027-01-04', TODAY)).toBe('Mon, Jan 4, 2027')
+    expect(formatCell('2026-11-30', 'date', TODAY)).toBe('Mon, Nov 30')
+  })
+
+  it('never moves a day to the one before or after, whatever the time zone', () => {
+    const zone = process.env.TZ
+    try {
+      for (const tz of ['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/Toronto', 'UTC']) {
+        process.env.TZ = tz
+        expect(formatDay('2026-03-08', TODAY)).toBe('Sun, Mar 8') // Toronto's clocks go forward
+        expect(formatDay('2026-12-31', TODAY)).toBe('Thu, Dec 31')
+        expect(formatDay('2026-01-01', TODAY)).toBe('Thu, Jan 1')
+      }
+    } finally {
+      process.env.TZ = zone
+    }
+  })
+
+  it('writes a range of days, and one day for a range that starts and ends on it', () => {
+    expect(formatDayRange('2026-12-21', '2027-01-01', TODAY)).toBe('Dec 21 \u2013 Jan 1, 2027')
+    expect(formatDayRange('2026-11-23', '2026-11-27', TODAY)).toBe('Nov 23 \u2013 Nov 27')
+    expect(formatDayRange('2025-12-21', '2026-01-01', TODAY)).toBe('Dec 21, 2025 \u2013 Jan 1')
+    expect(formatDayRange('2026-11-30', '2026-11-30', TODAY)).toBe('Mon, Nov 30')
+    expect(formatCell('2026-12-21 \u2013 2027-01-01', 'daterange', '2027-01-15')).toBe('Dec 21, 2026 \u2013 Jan 1')
+    // The backend joins the days with an en dash; " to " and a spaced hyphen read the same.
+    expect(formatCell('2026-11-23 to 2026-11-27', 'daterange', TODAY)).toBe('Nov 23 \u2013 Nov 27')
+    expect(formatCell('2026-11-23 - 2026-11-27', 'daterange', TODAY)).toBe('Nov 23 \u2013 Nov 27')
+    expect(formatCell('2026-11-23\u20132026-11-27', 'daterange', TODAY)).toBe('2026-11-23\u20132026-11-27')
+    expect(formatCell('2026-11-27', 'daterange', TODAY)).toBe('Fri, Nov 27')
+    expect(formatCell('2026-11-27 \u2013 2026-11-27', 'daterange', TODAY)).toBe('Fri, Nov 27')
+  })
+
+  it('writes a percent to one decimal at most', () => {
+    expect(formatCell(80, 'percent')).toBe('80%')
+    expect(formatCell(72.66, 'percent')).toBe('72.7%')
+    expect(formatCell(72.7, 'percent')).toBe('72.7%')
+    expect(formatCell(99.96, 'percent')).toBe('100%')
+    expect(formatCell(0, 'percent')).toBe('0%')
+    expect(formatCell('85.04', 'percent')).toBe('85%')
+    // An older answer wrote it out already.
+    expect(formatCell('72.7%', 'percent')).toBe('72.7%')
+    expect(formatCell('\u2014', 'percent')).toBe('\u2014')
+    expect(formatCell('n/a', 'percent')).toBe('n/a')
+  })
+
+  it('shows a dash for nothing, and anything it can\'t read just as it came', () => {
+    for (const format of [undefined, null, 'date', 'daterange', 'percent', 'stars']) {
+      expect(formatCell(null, format)).toBe('\u2014')
+      expect(formatCell(undefined, format)).toBe('\u2014')
+      expect(formatCell('', format)).toBe('\u2014')
+    }
+    expect(formatCell('Nov 30', 'date', TODAY)).toBe('Nov 30')
+    expect(formatCell('2026-02-31', 'date', TODAY)).toBe('2026-02-31')
+    expect(formatCell('2026-11-30T12:00:00Z', 'date', TODAY)).toBe('2026-11-30T12:00:00Z')
+    expect(formatCell(20261130, 'date', TODAY)).toBe('20261130')
+    expect(formatCell('2026-02-31 \u2013 2026-03-02', 'daterange', TODAY)).toBe('2026-02-31 \u2013 2026-03-02')
+    expect(formatCell('Term 1', 'daterange', TODAY)).toBe('Term 1')
+    expect(formatCell(4.5, 'stars')).toBe('4.5')
+  })
+
+  it('shows a stored conversation\'s cells (no format) exactly as before', () => {
+    expect(formatCell('Mon, Nov 30', undefined)).toBe('Mon, Nov 30')
+    expect(formatCell('2026-11-30', undefined)).toBe('2026-11-30')
+    expect(formatCell('72.7%', undefined)).toBe('72.7%')
+    expect(formatCell(18, undefined)).toBe('18')
+    expect(formatCell(0, undefined)).toBe('0')
+    expect(formatCell('Yusuf Rahman', undefined)).toBe('Yusuf Rahman')
+  })
+
+  it('uses this device\'s year when it isn\'t told today', () => {
+    const thisYear = new Date().getFullYear()
+    expect(formatDay(`${thisYear}-06-15`)).not.toMatch(/, \d{4}$/)
+    expect(formatDay(`${thisYear - 1}-06-15`)).toMatch(new RegExp(`, ${thisYear - 1}$`))
+  })
+})

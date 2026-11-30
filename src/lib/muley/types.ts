@@ -5,6 +5,18 @@
 // any `t` it doesn't know, so the backend can add events without breaking
 // an older app.
 
+/**
+ * How a table column's values are written (lib/muley/format.ts): 'date' is an
+ * ISO day ("2026-11-30"), 'daterange' an ISO day or two joined by " – ",
+ * 'percent' a number (72.7) or a value already written ("72.7%", "—"): the
+ * backend writes its percents itself for now, so an app build from before
+ * formats still shows them right. A stored conversation from before formats
+ * has none, and its values come already written.
+ */
+export type CellFormat = 'date' | 'daterange' | 'percent'
+
+export type TableColumn = { key: string; label: string; align?: 'right'; format?: CellFormat }
+
 /** What a tool shows beside Muley's words. An unknown type is not drawn. */
 export type MuleyCard =
   | {
@@ -12,7 +24,7 @@ export type MuleyCard =
       title: string
       subtitle?: string
       tier?: 'read'
-      columns: { key: string; label: string; align?: 'right' }[]
+      columns: TableColumn[]
       rows: Record<string, string | number | null>[]
     }
   | { type: 'link'; label: string; href: string }

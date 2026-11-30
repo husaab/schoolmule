@@ -55,6 +55,7 @@ export default function MuleyHost() {
   if (!visible) return null
 
   const firstName = (user.fullName || user.username || '').trim().split(/\s+/)[0] || null
+  const tone = muleyTone(user.role)
   const close = () => {
     useMuleyStore.getState().setOpen(false)
     requestAnimationFrame(() => launcher.current?.focus())
@@ -70,7 +71,7 @@ export default function MuleyHost() {
           aria-label="Open Muley"
           aria-expanded={false}
           title="Ask Muley"
-          className={`fixed bottom-4 right-4 z-[54] flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-white shadow-[0_6px_18px_rgba(8,145,178,0.22)] ring-2 ${muleyTone(user.role).launcherRing} transition-transform hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 pb-[env(safe-area-inset-bottom)] lg:bottom-6 lg:right-6 print:hidden`}
+          className={`fixed bottom-4 right-4 z-[54] flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-white ring-2 ${tone.launcherRing} transition-transform hover:scale-105 focus:outline-none focus-visible:ring-4 ${tone.launcherFocus} pb-[env(safe-area-inset-bottom)] lg:bottom-6 lg:right-6 print:hidden`}
         >
           <MuleyAvatar size={50} framed={false} />
         </button>
