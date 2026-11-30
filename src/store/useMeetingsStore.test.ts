@@ -57,6 +57,16 @@ describe('the meetings store', () => {
     expect(service.getParentMeetings).toHaveBeenCalledTimes(3)
   })
 
+  it('a page opening after a failed refresh tries again, even right after a good load', async () => {
+    await useMeetingsStore.getState().load()
+    vi.mocked(service.getParentMeetings).mockRejectedValueOnce(new Error('offline'))
+    await useMeetingsStore.getState().load(true)
+    expect(useMeetingsStore.getState().error).toBe('offline')
+    await useMeetingsStore.getState().loadIfStale()
+    expect(service.getParentMeetings).toHaveBeenCalledTimes(3)
+    expect(useMeetingsStore.getState().error).toBeNull()
+  })
+
   it('another account signing in on the same device never sees the last one\'s meetings', async () => {
     await useMeetingsStore.getState().load()
     useUserStore.setState({ user: { id: 'u2', role: 'PARENT' } } as never)

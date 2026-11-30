@@ -33,7 +33,7 @@ interface MeetingsState {
   loadedYear: string | null
   inFlight: Promise<void> | null
   load: (force?: boolean) => Promise<void>
-  /** A page opening: reuse a load of the same year from the last MEETINGS_FRESH_MS, else load again. */
+  /** A page opening (see MEETINGS_FRESH_MS); same account, view and school year only. */
   loadIfStale: () => Promise<void>
   setParentEvent: (event: ParentMeetingEvent) => void
   setTeacherEvent: (event: TeacherMeetingEvent) => void
@@ -71,7 +71,8 @@ export const useMeetingsStore = create<MeetingsState>((set, get) => ({
       ? getParentMeetings().then((res) => set({ parentEvents: res.data.events, teacherEvents: [] }))
       : getMyMeetings().then((res) => set({ teacherEvents: res.data.events, parentEvents: [] })))
       .then(() => set({ loaded: true, loadedFor: key, loadedAt: Date.now(), loadedYear: year }))
-      .catch((err: unknown) => set({ error: err instanceof Error ? err.message : 'Could not load the meetings', loaded: true, loadedFor: key }))
+      // A failed load is never fresh, so the next page open tries again.
+      .catch((err: unknown) => set({ error: err instanceof Error ? err.message : 'Could not load the meetings', loaded: true, loadedFor: key, loadedAt: 0 }))
       .finally(() => set({ loading: false, inFlight: null }))
     set({ inFlight: request })
     return request
