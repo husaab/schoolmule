@@ -5,7 +5,7 @@ import { PERMISSIONS, TEACHER_DEFAULT, canOpenPath, type AccessUser } from './pe
 
 const OFFICE_STAFF = [
   'students', 'report_cards', 'attendance.daily', 'attendance.classes', 'staff_attendance', 'users',
-  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms',
+  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms', 'shop',
 ]
 
 const fullAdmin: AccessUser = { role: 'ADMIN', isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null, teachesClasses: false }
@@ -55,7 +55,7 @@ describe('adminToolsFor', () => {
       ['People', ['Users', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
       ['School setup', ['School Settings', 'School Calendar', 'School Assets', 'Report Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
-      ['Forms & finance', ['Forms']],
+      ['Forms & finance', ['Forms', 'Shop']],
     ])
   })
 
@@ -67,6 +67,10 @@ describe('adminToolsFor', () => {
     expect(labels(restricted(['finance']))).toEqual([
       ['Planning', ['School Schedule']],
       ['Forms & finance', ['Tuition', 'Payments']],
+    ])
+    expect(labels(restricted(['shop']))).toEqual([
+      ['Planning', ['School Schedule']],
+      ['Forms & finance', ['Shop']],
     ])
   })
 

@@ -1,0 +1,178 @@
+import apiClient, { ApiError, handleSessionFailure } from "./apiClient";
+import { useSchoolYearStore } from "@/store/useSchoolYearStore";
+import { PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/shop";
+import type { ApiEnvelope } from "./types/finance";
+import type {
+  ShopCategory,
+  ShopProduct,
+  ShopProductFilters,
+  ShopProductList,
+  ShopProductPatch,
+  ShopProductStatus,
+  ShopSettings,
+  ShopSettingsInput,
+  ShopSummary,
+  ShopVariantsInput,
+  StockAdjustInput,
+  StockAdjustResult,
+  StockMovement,
+  StockRow,
+} from "./types/shop";
+
+// School Shop API (shop permission): settings, categories, products, their
+// sizes and photos, and stock. Every answer is the usual { status, data }.
+// Everything here is plain fetch through apiClient except
+// uploadShopProductImage at the bottom, the one browser-only call (the app
+// replaces just that function).
+const BASE = "/shop";
+const id = (value: string) => encodeURIComponent(value);
+
+// ─── Settings ───────────────────────────────────────────────────────
+
+/** The shop's settings, or its defaults when the school has never saved them. */
+export const getShopSettings = () =>
+  apiClient<ApiEnvelope<ShopSettings>>(`${BASE}/settings`);
+
+export const updateShopSettings = (body: ShopSettingsInput) =>
+  apiClient<ApiEnvelope<ShopSettings>>(`${BASE}/settings`, { method: "PUT", body });
+
+// ─── Categories (each change answers with the whole list, in order) ──
+
+export const listShopCategories = () =>
+  apiClient<ApiEnvelope<ShopCategory[]>>(`${BASE}/categories`);
+
+export const createShopCategory = (name: string) =>
+  apiClient<ApiEnvelope<ShopCategory[]>>(`${BASE}/categories`, { method: "POST", body: { name } });
+
+export const renameShopCategory = (categoryId: string, name: string) =>
+  apiClient<ApiEnvelope<ShopCategory[]>>(`${BASE}/categories/${id(categoryId)}`, { method: "PATCH", body: { name } });
+
+/** Its products keep going, without a category. */
+export const deleteShopCategory = (categoryId: string) =>
+  apiClient<ApiEnvelope<ShopCategory[]>>(`${BASE}/categories/${id(categoryId)}`, { method: "DELETE" });
+
+export const reorderShopCategories = (categoryIds: string[]) =>
+  apiClient<ApiEnvelope<ShopCategory[]>>(`${BASE}/categories/order`, { method: "PUT", body: { categoryIds } });
+
+// ─── Products ───────────────────────────────────────────────────────
+
+/** Ordered by sortOrder, then name. The counts ignore the filters. */
+export const listShopProducts = (filters: ShopProductFilters = {}) => {
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.q) params.set("q", filters.q);
+  const qs = params.toString();
+  return apiClient<ApiEnvelope<ShopProductList>>(`${BASE}/products${qs ? `?${qs}` : ""}`);
+};
+
+/** A draft with one "One size" variant, placed last. */
+export const createShopProduct = (name: string) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products`, { method: "POST", body: { name } });
+
+export const getShopProduct = (productId: string) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}`);
+
+/** Refused with 400 WOULD_BREAK_SALE when it would leave a product on sale with a problem. */
+export const updateShopProduct = (productId: string, body: ShopProductPatch) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}`, { method: "PATCH", body });
+
+/** Replaces the product's sizes. Rows without a variantId are new; sizes left out are removed. */
+export const saveShopVariants = (productId: string, body: ShopVariantsInput) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/variants`, { method: "PUT", body });
+
+/** Put on sale (400 NOT_READY with data.problems when it can't), take off sale, archive, restore. */
+export const setShopProductStatus = (productId: string, status: ShopProductStatus) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/status`, { method: "POST", body: { status } });
+
+/** A new draft, "Copy of …", with the same details and sizes. Photos and stock are not copied. */
+export const duplicateShopProduct = (productId: string) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/duplicate`, { method: "POST" });
+
+/** Refused with 409 HAS_ORDERS for a product that has been ordered. */
+export const deleteShopProduct = (productId: string) =>
+  apiClient<ApiEnvelope<{ deleted: true }>>(`${BASE}/products/${id(productId)}`, { method: "DELETE" });
+
+export const reorderShopProducts = (productIds: string[]) =>
+  apiClient<ApiEnvelope<ShopProductList>>(`${BASE}/products/order`, { method: "PUT", body: { productIds } });
+
+// ─── Photos (each change answers with the whole product) ────────────
+
+export const updateShopProductImage = (productId: string, imageId: string, alt: string | null) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/images/${id(imageId)}`, { method: "PATCH", body: { alt } });
+
+export const deleteShopProductImage = (productId: string, imageId: string) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/images/${id(imageId)}`, { method: "DELETE" });
+
+export const reorderShopProductImages = (productId: string, imageIds: string[]) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/images/order`, { method: "PUT", body: { imageIds } });
+
+// ─── Stock ──────────────────────────────────────────────────────────
+
+/** Every size of the products that aren't archived, in product order then size order. */
+export const listShopStock = () =>
+  apiClient<ApiEnvelope<StockRow[]>>(`${BASE}/stock`);
+
+/** Refused with 409 when it would take stock below zero. */
+export const adjustShopStock = (body: StockAdjustInput) =>
+  apiClient<ApiEnvelope<StockAdjustResult>>(`${BASE}/stock/adjust`, { method: "POST", body });
+
+/** Newest first, up to 50. */
+export const getShopStockHistory = (variantId: string) =>
+  apiClient<ApiEnvelope<StockMovement[]>>(`${BASE}/stock/${id(variantId)}/history`);
+
+export const getShopSummary = () =>
+  apiClient<ApiEnvelope<ShopSummary>>(`${BASE}/summary`);
+
+// ─── The one browser-only call: uploading a photo ───────────────────
+//
+// One file per request, multipart field `image`, optional text field `alt`.
+// XMLHttpRequest rather than fetch, because only it reports how far the
+// upload has got. Same headers and the same ApiError as apiClient. The app
+// replaces this function (its files are RNFile descriptors, not File).
+
+export interface PhotoUploadOptions {
+  alt?: string;
+  /** 0 to 1 while the file goes up; the server then makes its copies. */
+  onProgress?: (fraction: number) => void;
+}
+
+export function uploadShopProductImage(
+  productId: string,
+  file: File,
+  { alt, onProgress }: PhotoUploadOptions = {},
+): Promise<ApiEnvelope<ShopProduct>> {
+  const form = new FormData();
+  form.append("image", file);
+  if (alt && alt.trim()) form.append("alt", alt.trim());
+
+  const token = typeof window === "undefined" ? null : localStorage.getItem("auth_token");
+  const yearId = typeof window === "undefined" ? null : useSchoolYearStore.getState().selectedYearId;
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_BASE_URL}${BASE}/products/${id(productId)}/images`);
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    if (yearId) xhr.setRequestHeader("X-School-Year", yearId);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress?.(Math.min(1, e.loaded / e.total));
+    };
+    xhr.onload = () => {
+      let body: { status?: string; message?: string; code?: string | null; data?: unknown } | null = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        // A proxy that refuses a large body answers with HTML, or nothing.
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body) {
+        resolve(body as ApiEnvelope<ShopProduct>);
+        return;
+      }
+      const fallback = xhr.status === 413 ? PHOTO_TOO_BIG : PHOTO_UPLOAD_FAILED;
+      void handleSessionFailure(xhr.status, body, token).finally(() =>
+        reject(new ApiError(body?.message || fallback, { status: xhr.status, code: body?.code ?? null, data: body?.data ?? null })),
+      );
+    };
+    xhr.onerror = () => reject(new ApiError(PHOTO_UPLOAD_FAILED, { status: 0 }));
+    xhr.send(form);
+  });
+}

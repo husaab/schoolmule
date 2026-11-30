@@ -1,0 +1,385 @@
+'use client'
+
+// Shop → Products: what the shop sells, in tabs On sale / Drafts / Archived.
+// The arrows set the order families will see; the ⋯ menu edits, copies,
+// puts on sale or takes off, archives, restores and deletes. "New product"
+// asks for a name and opens the new draft's editor.
+//
+// The whole list is loaded once and the tab and search narrow it here, so a
+// move sends the full order with just two products swapped.
+
+import React, { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import {
+  ArchiveBoxIcon,
+  ArrowUturnLeftIcon,
+  CheckCircleIcon,
+  DocumentDuplicateIcon,
+  MagnifyingGlassIcon,
+  PauseCircleIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  ShoppingBagIcon,
+  TagIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline'
+import EmptyState from '@/components/ui/EmptyState'
+import { Button } from '@/components/shared/modalKit'
+import KebabMenu, { type KebabItem } from '@/components/classes/shared/KebabMenu'
+import ConfirmActionModal, { type ConfirmRequest } from '@/components/finance/ConfirmActionModal'
+import { errorMessage } from '@/components/finance/format'
+import { useFilterParams } from '@/hooks/useFilterParams'
+import { can } from '@/lib/permissions'
+import {
+  PRODUCT_TABS,
+  isProductStatus,
+  moveWithinGroup,
+  productFacts,
+  productMatches,
+  productPriceLabel,
+  productStockSummary,
+  statusChangedMessage,
+  statusMoves,
+  tabLabel,
+  type StatusMove,
+} from '@/lib/shop'
+import { isApiError } from '@/services/apiClient'
+import { duplicateShopProduct, deleteShopProduct, listShopProducts, reorderShopProducts, setShopProductStatus } from '@/services/shopService'
+import type { ShopProduct, ShopProductList, ShopProductStatus } from '@/services/types/shop'
+import { useNotificationStore } from '@/store/useNotificationStore'
+import { useUserStore } from '@/store/useUserStore'
+import NewProductModal from './NewProductModal'
+import { MoveButtons, ProductThumb, ShopPage, SmallSpinner, StatusChip, StockSummaryCell, shopCard } from './shopUi'
+
+const editorHref = (productId: string) => `/admin-panel/shop/products/${encodeURIComponent(productId)}`
+
+const STATUS_ICONS: Record<ShopProductStatus, React.ComponentType<React.SVGProps<SVGSVGElement>>> = {
+  active: CheckCircleIcon,
+  draft: PauseCircleIcon,
+  archived: ArchiveBoxIcon,
+}
+
+const EMPTY_TAB: Record<ShopProductStatus, { title: string; description: string }> = {
+  active: { title: 'Nothing on sale yet', description: 'Put a draft on sale once it has a price. It shows here, in the order families will see.' },
+  draft: { title: 'No drafts', description: 'New products start here. Only staff can see a draft.' },
+  archived: { title: 'Nothing archived', description: 'Archive a product you no longer sell. Past orders keep it, and you can restore it to drafts.' },
+}
+
+export default function ShopProducts() {
+  const router = useRouter()
+  const user = useUserStore((s) => s.user)
+  const notify = useNotificationStore((s) => s.showNotification)
+  // AuthGuard sends away anyone without the shop, but not before the first render.
+  const ready = !!user.id && can(user, 'shop')
+
+  const { get, setParams } = useFilterParams()
+  const tabParam = get('tab', 'active')
+  const tab: ShopProductStatus = isProductStatus(tabParam) ? tabParam : 'active'
+  const [query, setQuery] = useState('')
+
+  const [list, setList] = useState<ShopProductList | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  const reload = () => setTick((t) => t + 1)
+
+  const [creating, setCreating] = useState(false)
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  // Only the answer to the latest move counts, however the answers arrive.
+  const moveSeq = useRef(0)
+
+  useEffect(() => {
+    if (!ready) return
+    let live = true
+    listShopProducts()
+      .then((res) => { if (live) { setList(res.data); setError(null) } })
+      .catch((err) => { if (live) setError(errorMessage(err, 'Could not load your products')) })
+    return () => { live = false }
+  }, [ready, tick])
+
+  const searching = query.trim().length > 0
+  const inTab = (list?.products ?? []).filter((p) => p.status === tab)
+  const rows = inTab.filter((p) => productMatches(p, query))
+  const showSold = (list?.products ?? []).some((p) => p.soldCount > 0)
+
+  const move = (p: ShopProduct, delta: -1 | 1) => {
+    if (!list) return
+    const next = moveWithinGroup(list.products, (x) => x.productId, p.productId, delta, (x) => x.status === tab)
+    if (!next) return
+    const before = list
+    const seq = ++moveSeq.current
+    setList({ ...list, products: next })
+    reorderShopProducts(next.map((x) => x.productId))
+      .then((res) => { if (seq === moveSeq.current) setList(res.data) })
+      .catch((err) => {
+        if (seq !== moveSeq.current) return
+        setList(before)
+        notify(errorMessage(err, 'Could not change the order'), 'error')
+      })
+  }
+
+  const showNotReady = (p: ShopProduct, problems: string[]) =>
+    setConfirm({
+      title: 'Not ready to go on sale',
+      subtitle: p.name,
+      tone: 'warning',
+      icon: TagIcon,
+      message: 'Fix these in the product first. Everything else is saved as it is.',
+      consequences: { title: 'Still to do', items: problems },
+      confirmLabel: 'Open the product',
+      onConfirm: async () => router.push(editorHref(p.productId)),
+    })
+
+  const setStatus = async (p: ShopProduct, to: ShopProductStatus) => {
+    const res = await setShopProductStatus(p.productId, to)
+    reload()
+    notify(statusChangedMessage(res.data.name, p.status, to), 'success')
+  }
+
+  const runMove = async (p: ShopProduct, m: StatusMove) => {
+    if (m.to === 'active' && p.saleProblems.length > 0) return showNotReady(p, p.saleProblems)
+    if (m.confirm) {
+      const archiving = m.to === 'archived'
+      return setConfirm({
+        title: archiving ? `Archive ${p.name}?` : `Take ${p.name} off sale?`,
+        tone: 'warning',
+        icon: archiving ? ArchiveBoxIcon : PauseCircleIcon,
+        message: archiving
+          ? `${p.status === 'active' ? 'It comes off sale and ' : 'It '}moves to Archived. Past orders keep it, and you can restore it to drafts later.`
+          : 'It goes back to drafts, so families can’t order it until you put it on sale again.',
+        confirmLabel: archiving ? 'Archive' : 'Take off sale',
+        onConfirm: () => setStatus(p, m.to),
+      })
+    }
+    setBusyId(p.productId)
+    try {
+      await setStatus(p, m.to)
+    } catch (err) {
+      if (isApiError(err) && err.code === 'NOT_READY') {
+        const problems = (err.data as { problems?: string[] } | null)?.problems
+        showNotReady(p, problems?.length ? problems : [err.message])
+        reload()
+      } else {
+        notify(errorMessage(err, 'Could not change it'), 'error')
+      }
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const duplicate = async (p: ShopProduct) => {
+    setBusyId(p.productId)
+    try {
+      const res = await duplicateShopProduct(p.productId)
+      notify('Copy made as a draft. Photos aren’t copied, so add them to the copy.', 'success')
+      router.push(editorHref(res.data.productId))
+    } catch (err) {
+      notify(errorMessage(err, 'Could not copy it'), 'error')
+      setBusyId(null)
+    }
+  }
+
+  const askDelete = (p: ShopProduct) =>
+    setConfirm({
+      title: `Delete ${p.name}?`,
+      icon: TrashIcon,
+      tone: 'danger',
+      message: 'Nobody has ordered it, so it can be deleted. This can’t be undone.',
+      consequences: { title: 'What happens', items: ['It is removed from your shop, with its sizes and stock', 'Its photos are deleted too'] },
+      confirmLabel: 'Delete product',
+      onConfirm: async () => {
+        await deleteShopProduct(p.productId)
+        reload()
+        notify(`${p.name} deleted`, 'success')
+      },
+    })
+
+  const menuFor = (p: ShopProduct): KebabItem[] => [
+    { key: 'edit', label: 'Edit', icon: PencilSquareIcon, onSelect: () => router.push(editorHref(p.productId)) },
+    { key: 'duplicate', label: 'Duplicate', icon: DocumentDuplicateIcon, onSelect: () => void duplicate(p) },
+    ...statusMoves(p.status).map((m, i) => ({
+      key: `status-${m.to}`,
+      label: m.label,
+      icon: m.to === 'draft' && p.status === 'archived' ? ArrowUturnLeftIcon : STATUS_ICONS[m.to],
+      separatorBefore: i === 0,
+      onSelect: () => void runMove(p, m),
+    })),
+    ...(p.canDelete ? [{ key: 'delete', label: 'Delete', icon: TrashIcon, tone: 'danger' as const, separatorBefore: true, onSelect: () => askDelete(p) }] : []),
+  ]
+
+  const actions = (p: ShopProduct, i: number) => (
+    <div className="flex items-center justify-end gap-0.5">
+      <MoveButtons
+        name={p.name}
+        onMove={(d) => move(p, d)}
+        canUp={!searching && i > 0}
+        canDown={!searching && i < rows.length - 1}
+        upLabel="Move up the shop"
+        downLabel="Move down the shop"
+      />
+      <KebabMenu label={`Options for ${p.name}`} items={menuFor(p)} busy={busyId === p.productId} />
+    </div>
+  )
+
+  const nameCell = (p: ShopProduct) => (
+    <div className="flex min-w-0 items-center gap-3">
+      <ProductThumb url={p.images[0]?.thumbUrl} alt="" />
+      <div className="min-w-0">
+        <Link href={editorHref(p.productId)} className="line-clamp-2 break-words font-medium text-slate-900 hover:text-cyan-700" title={p.name}>
+          {p.name}
+        </Link>
+        <p className="truncate text-xs text-slate-500">{productFacts(p)}</p>
+      </div>
+    </div>
+  )
+
+  const renderBody = () => {
+    if (error && !list) {
+      return (
+        <div className={`${shopCard} p-6`}>
+          <p role="alert" className="text-sm text-rose-600">{error}</p>
+          <Button variant="secondary" className="mt-3" onClick={reload}>Try again</Button>
+        </div>
+      )
+    }
+    if (!list) return <div className={shopCard}><SmallSpinner /></div>
+    if (list.products.length === 0) {
+      return (
+        <div className={shopCard}>
+          <EmptyState
+            icon={ShoppingBagIcon}
+            iconClassName="text-cyan-300"
+            className="py-14"
+            title="Your shop has no products yet"
+            description="A product is something your shop sells: a polo shirt, a hoodie, an agenda. Give it a price, its sizes and a photo or two. It stays a draft, seen only by staff, until you put it on sale."
+            action={<Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />New product</Button>}
+          />
+        </div>
+      )
+    }
+    return (
+      <div className={`${shopCard} overflow-hidden`}>
+        {rows.length === 0 ? (
+          searching ? (
+            <EmptyState icon={MagnifyingGlassIcon} title={`No products match “${query.trim()}”`} description="Try another word, or another tab." />
+          ) : (
+            <EmptyState icon={TagIcon} title={EMPTY_TAB[tab].title} description={EMPTY_TAB[tab].description} />
+          )
+        ) : (
+          <>
+            {/* Wide screens: a table */}
+            <table className="hidden w-full text-sm lg:table">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <th className="px-5 py-3">Product</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Price</th>
+                  <th className="px-4 py-3">Stock</th>
+                  {showSold && <th className="px-4 py-3 text-right">Sold</th>}
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3"><span className="sr-only">Order and options</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p, i) => (
+                  <tr key={p.productId} className="border-b border-slate-50 last:border-0 hover:bg-cyan-50/20">
+                    <td className="max-w-[320px] px-5 py-3">{nameCell(p)}</td>
+                    <td className="max-w-[160px] truncate px-4 py-3">{p.categoryName ?? <span className="text-slate-400">None</span>}</td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {p.priceRange || p.priceCents != null ? productPriceLabel(p) : <span className="text-slate-400">No price</span>}
+                    </td>
+                    <td className="max-w-[260px] px-4 py-3"><StockSummaryCell summary={productStockSummary(p)} /></td>
+                    {showSold && <td className="px-4 py-3 text-right tabular-nums">{p.soldCount}</td>}
+                    <td className="px-4 py-3"><StatusChip product={p} /></td>
+                    <td className="px-3 py-2">{actions(p, i)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Phones and tablets: one card per product */}
+            <ul className="divide-y divide-slate-100 lg:hidden">
+              {rows.map((p, i) => (
+                <li key={p.productId} className="flex items-start gap-2 px-4 py-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    {nameCell(p)}
+                    <p className="pl-14 text-xs text-slate-600">
+                      <span className="tabular-nums">{productPriceLabel(p)}</span>
+                      {p.categoryName && <span className="text-slate-500"> · {p.categoryName}</span>}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 pl-14 text-xs">
+                      <StatusChip product={p} />
+                      <StockSummaryCell summary={productStockSummary(p, 2)} />
+                    </div>
+                  </div>
+                  {actions(p, i)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {searching && rows.length > 1 && (
+          <p className="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">Clear the search to change the order.</p>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <ShopPage>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
+            <ShoppingBagIcon className="h-7 w-7 text-cyan-500" />
+            Products
+          </h1>
+          <p className="mt-1 text-slate-500">What your shop sells. Drafts are only visible to staff.</p>
+        </div>
+        <Button onClick={() => setCreating(true)} className="self-start"><PlusIcon className="h-4 w-4" />New product</Button>
+      </div>
+
+      {list && list.products.length > 0 && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex gap-5 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Products by status">
+            {PRODUCT_TABS.map((t) => (
+              <button
+                key={t.status}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.status}
+                onClick={() => setParams({ tab: t.status === 'active' ? null : t.status })}
+                className={`-mb-px shrink-0 border-b-2 px-0.5 pb-2 text-sm font-medium transition-colors ${tab === t.status ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+              >
+                {tabLabel(t.status, list.counts)}
+              </button>
+            ))}
+          </div>
+          <div className="relative sm:w-64">
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search products"
+              aria-label="Search products"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            />
+          </div>
+        </div>
+      )}
+
+      {renderBody()}
+
+      <NewProductModal
+        isOpen={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(p) => {
+          setCreating(false)
+          notify(`${p.name} made as a draft`, 'success')
+          router.push(editorHref(p.productId))
+        }}
+      />
+      <ConfirmActionModal request={confirm} onClose={() => setConfirm(null)} />
+    </ShopPage>
+  )
+}

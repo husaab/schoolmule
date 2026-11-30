@@ -36,7 +36,11 @@ import {
   CreditCardIcon,
   CurrencyDollarIcon,
   GlobeAltIcon,
-  ArrowTopRightOnSquareIcon
+  ArrowTopRightOnSquareIcon,
+  ShoppingBagIcon,
+  TagIcon,
+  ArchiveBoxIcon,
+  AdjustmentsHorizontalIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
@@ -64,10 +68,6 @@ interface NavLink {
   href: string;
   label: string;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-}
-
-interface DropdownLink extends NavLink {
-  subLinks?: NavLink[];
 }
 
 // Staff main links. Each shows only when its page opens for the user
@@ -119,10 +119,12 @@ const Sidebar = () => {
   const isAttendancePath = pathname.startsWith('/attendance');
   const isReportCardPath = pathname.startsWith('/report-cards');
   const isRegistrationPath = pathname.startsWith('/admin-panel/forms');
+  const isShopPath = pathname.startsWith('/admin-panel/shop');
   const isSchoolSchedulePath = pathname === '/school-schedule';
   const isFinancePath = pathname.startsWith('/finance');
 
   const canForms = allowed('/admin-panel/forms');
+  const canShop = allowed('/admin-panel/shop/products');
   const canFinance = allowed('/finance/tuition');
   const canGeneralAttendance = allowed('/attendance/general');
   const canClassAttendance = allowed('/attendance/class');
@@ -158,10 +160,11 @@ const Sidebar = () => {
   const mainLinks = user?.role === 'PARENT' ? parentMain : staffMain.filter((l) => allowed(l.href));
   // School Schedule sits in the Admin Panel dropdown when there is one; otherwise it is a top-level link.
   const isAdminPanelPath =
-    (pathname.startsWith('/admin-panel') && !isRegistrationPath) || (showAdminPanel && isSchoolSchedulePath);
+    (pathname.startsWith('/admin-panel') && !isRegistrationPath && !isShopPath) || (showAdminPanel && isSchoolSchedulePath);
 
   const [attendanceOpen, setAttendanceOpen] = useState(isAttendancePath);
   const [registrationOpen, setRegistrationOpen] = useState(isRegistrationPath);
+  const [shopOpen, setShopOpen] = useState(isShopPath);
   const [adminPanelOpen, setAdminPanelOpen] = useState(isAdminPanelPath);
   const [financeOpen, setFinanceOpen] = useState(isFinancePath);
 
@@ -444,7 +447,7 @@ const Sidebar = () => {
               />
             )}
 
-            {/* Forms and Finance stay on the side; everything else lives in the Admin Panel dropdown */}
+            {/* Forms, Shop and Finance stay on the side; everything else lives in the Admin Panel dropdown */}
             {canForms && (
               <DropdownSection
                 label="Forms"
@@ -460,6 +463,20 @@ const Sidebar = () => {
                     <span className="absolute top-1/2 -translate-y-1/2 right-2 h-2 w-2 rounded-full bg-rose-400 animate-pulse" />
                   )}
                 </div>
+              </DropdownSection>
+            )}
+
+            {canShop && (
+              <DropdownSection
+                label="Shop"
+                icon={ShoppingBagIcon}
+                isOpen={shopOpen}
+                onToggle={() => setShopOpen(!shopOpen)}
+                isActive={isShopPath}
+              >
+                <SubNavItem href="/admin-panel/shop/products" label="Products" icon={TagIcon} />
+                <SubNavItem href="/admin-panel/shop/stock" label="Stock" icon={ArchiveBoxIcon} />
+                <SubNavItem href="/admin-panel/shop/settings" label="Settings" icon={AdjustmentsHorizontalIcon} />
               </DropdownSection>
             )}
 
