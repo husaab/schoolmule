@@ -14,13 +14,19 @@ import { useUserStore } from '@/store/useUserStore'
 /** A page opening reuses a load this recent (usually the sidebar's) instead of asking again. */
 export const MEETINGS_FRESH_MS = 30_000
 
+/** Whose meetings these are: the account and its view, so another sign-in or a view switch reloads. */
+const viewer = (): { key: string; role: string } | null => {
+  const user = useUserStore.getState().user
+  return user?.role ? { key: `${user.id}:${user.role}`, role: user.role } : null
+}
+
 interface MeetingsState {
   parentEvents: ParentMeetingEvent[]
   teacherEvents: TeacherMeetingEvent[]
   loading: boolean
   loaded: boolean
   error: string | null
-  /** The role the data was loaded for (a view switch reloads). */
+  /** The account and view the data was loaded for ("userId:ROLE"; another sign-in or a view switch reloads). */
   loadedFor: string | null
   /** When the last load succeeded (ms since epoch; 0 = never), and for which school year. */
   loadedAt: number
@@ -52,27 +58,29 @@ export const useMeetingsStore = create<MeetingsState>((set, get) => ({
   officeLoaded: false,
 
   load: async (force = false) => {
-    const role = useUserStore.getState().user?.role ?? null
-    if (!role || role === 'STUDENT') return
+    const who = viewer()
+    if (!who || who.role === 'STUDENT') return
+    const { role, key } = who
     const { loaded, inFlight, loadedFor } = get()
     if (inFlight) return inFlight
-    if (loaded && !force && loadedFor === role) return
+    if (loaded && !force && loadedFor === key) return
 
     set({ loading: true, error: null })
     const year = useSchoolYearStore.getState().selectedYearId
     const request = (role === 'PARENT'
       ? getParentMeetings().then((res) => set({ parentEvents: res.data.events, teacherEvents: [] }))
       : getMyMeetings().then((res) => set({ teacherEvents: res.data.events, parentEvents: [] })))
-      .then(() => set({ loaded: true, loadedFor: role, loadedAt: Date.now(), loadedYear: year }))
-      .catch((err: unknown) => set({ error: err instanceof Error ? err.message : 'Could not load the meetings', loaded: true, loadedFor: role }))
+      .then(() => set({ loaded: true, loadedFor: key, loadedAt: Date.now(), loadedYear: year }))
+      .catch((err: unknown) => set({ error: err instanceof Error ? err.message : 'Could not load the meetings', loaded: true, loadedFor: key }))
       .finally(() => set({ loading: false, inFlight: null }))
     set({ inFlight: request })
     return request
   },
 
   loadIfStale: () => {
-    const { loaded, loadedAt, loadedYear } = get()
-    const fresh = loaded && loadedYear === useSchoolYearStore.getState().selectedYearId
+    const { loaded, loadedFor, loadedAt, loadedYear } = get()
+    const fresh = loaded && loadedFor === viewer()?.key
+      && loadedYear === useSchoolYearStore.getState().selectedYearId
       && Date.now() - loadedAt < MEETINGS_FRESH_MS
     return get().load(!fresh)
   },

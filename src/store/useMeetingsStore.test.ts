@@ -16,6 +16,7 @@ const asParent = () => useUserStore.setState({ user: { id: 'u1', role: 'PARENT' 
 
 beforeEach(() => {
   vi.mocked(service.getParentMeetings).mockClear()
+  vi.mocked(service.getMyMeetings).mockClear()
   useMeetingsStore.getState().clear()
   useSchoolYearStore.setState({ selectedYearId: 'year-1' })
   asParent()
@@ -54,6 +55,25 @@ describe('the meetings store', () => {
     expect(useMeetingsStore.getState().error).toBe('offline')
     await useMeetingsStore.getState().loadIfStale()
     expect(service.getParentMeetings).toHaveBeenCalledTimes(3)
+  })
+
+  it('another account signing in on the same device never sees the last one\'s meetings', async () => {
+    await useMeetingsStore.getState().load()
+    useUserStore.setState({ user: { id: 'u2', role: 'PARENT' } } as never)
+    await useMeetingsStore.getState().load()
+    expect(service.getParentMeetings).toHaveBeenCalledTimes(2)
+    await useMeetingsStore.getState().loadIfStale()
+    expect(service.getParentMeetings).toHaveBeenCalledTimes(2)
+    useUserStore.setState({ user: { id: 'u3', role: 'PARENT' } } as never)
+    await useMeetingsStore.getState().loadIfStale()
+    expect(service.getParentMeetings).toHaveBeenCalledTimes(3)
+  })
+
+  it('a view switch (parent ↔ teacher) loads that view\'s meetings', async () => {
+    await useMeetingsStore.getState().load()
+    useUserStore.setState({ user: { id: 'u1', role: 'TEACHER' } } as never)
+    await useMeetingsStore.getState().loadIfStale()
+    expect(service.getMyMeetings).toHaveBeenCalledTimes(1)
   })
 
   it('pull to refresh (load(true)) always asks again', async () => {
