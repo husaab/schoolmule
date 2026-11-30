@@ -21,15 +21,16 @@ import { dayShort, joinNames } from '@/lib/meetings'
 const MeetingsContent: React.FC = () => {
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
-  const { parentEvents, loading, loaded, error, load, setParentEvent } = useMeetingsStore()
+  const { parentEvents, loading, loaded, error, loadIfStale, setParentEvent } = useMeetingsStore()
   const showNotification = useNotificationStore((s) => s.showNotification)
   const { get, setParams } = useFilterParams()
   const [planOpen, setPlanOpen] = useState(false)
   const [eventId, setEventId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (user?.id) void load(true)
-  }, [user?.id, selectedYearId, load])
+    // Reuses the sidebar's load from a moment ago; a year switch loads again.
+    if (user?.id) void loadIfStale()
+  }, [user?.id, selectedYearId, loadIfStale])
 
   // The invitation's "Plan my visit for me" (?plan=1) opens it; closing drops the key.
   const planFromLink = get('plan') === '1' && loaded && parentEvents.some((e) => e.phase === 'open')

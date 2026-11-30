@@ -20,13 +20,14 @@ import { dayShort, joinNames } from '@/lib/meetings'
 const MyMeetingsContent: React.FC = () => {
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
-  const { teacherEvents, loading, loaded, error, load, setTeacherEvent } = useMeetingsStore()
+  const { teacherEvents, loading, loaded, error, loadIfStale, setTeacherEvent } = useMeetingsStore()
   const showNotification = useNotificationStore((s) => s.showNotification)
   const { get, setParams } = useFilterParams()
 
   useEffect(() => {
-    if (user?.id) void load(true)
-  }, [user?.id, selectedYearId, load])
+    // Reuses the sidebar's load from a moment ago; a year switch loads again.
+    if (user?.id) void loadIfStale()
+  }, [user?.id, selectedYearId, loadIfStale])
 
   const events = teacherEvents.filter((e) => e.takingPart)
   const event = events.find((e) => e.eventId === get('event')) ?? events[0]

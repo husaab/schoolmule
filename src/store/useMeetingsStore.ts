@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { getMyMeetings, getParentMeetings, listMeetingEvents } from '@/services/meetingsService'
 import type { MeetingEventSummary, ParentMeetingEvent, TeacherMeetingEvent } from '@/services/types/meetings'
+import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 
 // Parent–teacher meetings, shared by the sidebar (the Meetings / My Meetings
@@ -10,6 +11,9 @@ import { useUserStore } from '@/store/useUserStore'
 // office (whoever can open Admin Panel → Parent–Teacher Meetings) also gets
 // the school's events, for its own Meetings link.
 
+/** A page opening reuses a load this recent (usually the sidebar's) instead of asking again. */
+export const MEETINGS_FRESH_MS = 30_000
+
 interface MeetingsState {
   parentEvents: ParentMeetingEvent[]
   teacherEvents: TeacherMeetingEvent[]
@@ -18,8 +22,13 @@ interface MeetingsState {
   error: string | null
   /** The role the data was loaded for (a view switch reloads). */
   loadedFor: string | null
+  /** When the last load succeeded (ms since epoch; 0 = never), and for which school year. */
+  loadedAt: number
+  loadedYear: string | null
   inFlight: Promise<void> | null
   load: (force?: boolean) => Promise<void>
+  /** A page opening: reuse a load of the same year from the last MEETINGS_FRESH_MS, else load again. */
+  loadIfStale: () => Promise<void>
   setParentEvent: (event: ParentMeetingEvent) => void
   setTeacherEvent: (event: TeacherMeetingEvent) => void
   /** The school's events, for the office (GET /meetings/events). */
@@ -36,6 +45,8 @@ export const useMeetingsStore = create<MeetingsState>((set, get) => ({
   loaded: false,
   error: null,
   loadedFor: null,
+  loadedAt: 0,
+  loadedYear: null,
   inFlight: null,
   officeEvents: [],
   officeLoaded: false,
@@ -48,14 +59,22 @@ export const useMeetingsStore = create<MeetingsState>((set, get) => ({
     if (loaded && !force && loadedFor === role) return
 
     set({ loading: true, error: null })
+    const year = useSchoolYearStore.getState().selectedYearId
     const request = (role === 'PARENT'
       ? getParentMeetings().then((res) => set({ parentEvents: res.data.events, teacherEvents: [] }))
       : getMyMeetings().then((res) => set({ teacherEvents: res.data.events, parentEvents: [] })))
-      .then(() => set({ loaded: true, loadedFor: role }))
+      .then(() => set({ loaded: true, loadedFor: role, loadedAt: Date.now(), loadedYear: year }))
       .catch((err: unknown) => set({ error: err instanceof Error ? err.message : 'Could not load the meetings', loaded: true, loadedFor: role }))
       .finally(() => set({ loading: false, inFlight: null }))
     set({ inFlight: request })
     return request
+  },
+
+  loadIfStale: () => {
+    const { loaded, loadedAt, loadedYear } = get()
+    const fresh = loaded && loadedYear === useSchoolYearStore.getState().selectedYearId
+      && Date.now() - loadedAt < MEETINGS_FRESH_MS
+    return get().load(!fresh)
   },
 
   setParentEvent: (event) =>
@@ -75,7 +94,7 @@ export const useMeetingsStore = create<MeetingsState>((set, get) => ({
   },
 
   clear: () => set({
-    parentEvents: [], teacherEvents: [], loaded: false, loadedFor: null, error: null, inFlight: null, officeEvents: [], officeLoaded: false,
+    parentEvents: [], teacherEvents: [], loaded: false, loadedFor: null, loadedAt: 0, loadedYear: null, error: null, inFlight: null, officeEvents: [], officeLoaded: false,
   }),
 }))
 

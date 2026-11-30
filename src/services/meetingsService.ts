@@ -133,6 +133,10 @@ export const openTeacherTimes = (eventId: string, teacherId: string, body: { day
 export const getMeetingBoard = (eventId: string, dayId?: string) =>
   apiClient<MeetingsEnvelope<MeetingBoard>>(`${ev(eventId)}/board${dayId ? `?dayId=${encodeURIComponent(dayId)}` : ''}`)
 
+/** The first day's board plus every day's (`boards`, in day order), in one request. */
+export const getMeetingBoards = (eventId: string) =>
+  apiClient<MeetingsEnvelope<MeetingBoard & { boards: MeetingBoard[] }>>(`${ev(eventId)}/board?all=1`)
+
 export const searchMeetingFamilies = (eventId: string, q: string) =>
   apiClient<MeetingsEnvelope<MeetingFamily[]>>(`${ev(eventId)}/families?q=${encodeURIComponent(q)}`)
 
