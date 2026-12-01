@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import MuleyAvatar from '@/components/muley/MuleyAvatar'
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { getMuleyLog } from '@/services/muleyService'
@@ -116,6 +117,7 @@ export default function MuleyActivityPage() {
       <Sidebar />
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
         <div className="mx-auto max-w-4xl p-6 lg:p-8">
+          <AdminBackLink />
           <div className="mb-6 flex items-start gap-4">
             <MuleyAvatar size={52} />
             <div>

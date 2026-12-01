@@ -19,6 +19,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { StockAdjustModal, StockHistoryModal } from './StockModals'
 import { Chip, ProductThumb, ShopPage, SmallSpinner, shopCard } from './shopUi'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 function StockCell({ qty }: { qty: number | null }) {
   const tone = stockTone(qty)
@@ -158,6 +159,7 @@ export default function ShopStock() {
 
   return (
     <ShopPage width="max-w-5xl">
+      <AdminBackLink className="-mb-2 self-start" />
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
           <ArchiveBoxIcon className="h-7 w-7 text-cyan-500" />

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams';
 import { useGoogleOAuthOutcome } from '@/components/googleSheets/useGoogleOAuthOutcome';
@@ -78,6 +79,7 @@ function SubmissionsContent() {
       <Sidebar />
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
         <div className="p-6 lg:p-8 max-w-5xl mx-auto">
+          <AdminBackLink />
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div>

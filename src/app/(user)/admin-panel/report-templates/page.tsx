@@ -17,6 +17,7 @@ import {
 } from '@heroicons/react/24/outline';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import Modal from '@/components/shared/modal';
 import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalFooter, selectClass } from '@/components/shared/modalKit';
 import { useNotificationStore } from '@/store/useNotificationStore';
@@ -68,6 +69,7 @@ function ReportTemplatesContent() {
       <Sidebar />
       <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
         <div className="mx-auto max-w-6xl p-6 lg:p-8">
+          <AdminBackLink />
           <div className="mb-6">
             <h1 className="text-2xl font-semibold text-slate-900">Report templates</h1>
             <p className="mt-1 text-sm text-slate-500">Design how report cards and progress reports look, choose which one prints for each grade and term, fill in extra fields, group progress report subjects under headings, and set word limits and the review lock for teachers&apos; comments.</p>

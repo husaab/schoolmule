@@ -51,6 +51,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import NewProductModal from './NewProductModal'
 import { MoveButtons, ProductThumb, ShopPage, SmallSpinner, StatusChip, StockSummaryCell, shopCard } from './shopUi'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 const editorHref = (productId: string) => `/admin-panel/shop/products/${encodeURIComponent(productId)}`
 
@@ -328,6 +329,7 @@ export default function ShopProducts() {
 
   return (
     <ShopPage>
+      <AdminBackLink className="-mb-2 self-start" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">

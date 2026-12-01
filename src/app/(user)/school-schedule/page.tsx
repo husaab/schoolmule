@@ -10,6 +10,7 @@ import React, { Suspense, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import Spinner from '@/components/Spinner'
 import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
@@ -452,6 +453,7 @@ function SchoolScheduleContent() {
       </div>
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50 print:ml-0 print:pt-0 print:bg-white">
         <div className="p-4 lg:p-8">
+          <div className="print:hidden"><AdminBackLink /></div>
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="font-display text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">

@@ -7,9 +7,10 @@
 import React, { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, ChatBubbleLeftRightIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, ChatBubbleLeftRightIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import Spinner from '@/components/Spinner'
 import Modal from '@/components/shared/modal'
 import { Button, Field, FieldRow, FormSection, ModalBody, ModalFooter, ModalHeader, inputClass, selectClass } from '@/components/shared/modalKit'
@@ -51,9 +52,7 @@ const ListContent: React.FC = () => {
       <Sidebar />
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
         <div className="p-6 lg:p-8 max-w-4xl mx-auto">
-          <Link href="/admin-panel" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
-            <ArrowLeftIcon className="h-4 w-4" /> Admin Panel
-          </Link>
+          <AdminBackLink />
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">Parent–Teacher Meetings</h1>

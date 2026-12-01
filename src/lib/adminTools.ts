@@ -32,6 +32,7 @@ export const ADMIN_TOOL_ICONS = [
   'shop',
   'finance',
   'sparkles',
+  'contacts',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -66,6 +67,11 @@ const META: Record<string, ToolMeta> = {
     description: 'Everyone at your school. Add, edit or archive accounts and set roles.',
     keywords: ['manage users', 'accounts', 'staff', 'teachers', 'parents', 'invite', 'archive'],
     icon: 'users',
+  },
+  '/admin-panel/staff-directory': {
+    description: 'The staff list families see in the parent portal: roles, homerooms, contact details and hours.',
+    keywords: ['staff list', 'directory', 'contact list', 'parent portal', 'phone numbers', 'contact hours', 'teachers'],
+    icon: 'contacts',
   },
   '/admin-panel/roles': {
     description: 'Custom staff roles and what each one can see and do.',

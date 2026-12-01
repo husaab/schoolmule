@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -268,6 +269,7 @@ const SchoolSettingsPage = () => {
       <Sidebar />
       <main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen p-4 lg:p-10 text-black">
         <div className="max-w-6xl mx-auto">
+          <AdminBackLink />
           <div className="mb-6">
             <h1 className="text-2xl lg:text-3xl font-bold">School Settings</h1>
           </div>
@@ -603,14 +605,6 @@ const SchoolSettingsPage = () => {
             </div>
           </div>
 
-          <div className="mt-6 flex justify-start">
-            <button
-              onClick={() => router.push('/admin-panel')}
-              className="px-4 py-2 bg-gray-300 text-black rounded-lg hover:bg-gray-400 transition cursor-pointer"
-            >
-              Back to Admin Panel
-            </button>
-          </div>
         </div>
       </main>
 

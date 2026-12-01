@@ -13,6 +13,7 @@ import AnnouncementComposerModal from '@/components/announcements/AnnouncementCo
 import { useMessagingStore } from '@/store/useMessagingStore'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import Spinner from '@/components/Spinner'
 import StatTile from '@/components/ui/StatTile'
 import EmptyState from '@/components/ui/EmptyState'
@@ -284,6 +285,7 @@ const AdminMessagesPage: React.FC = () => (
     <Sidebar />
     <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
       <div className="p-6 lg:p-8 max-w-[1600px] mx-auto space-y-5">
+        <AdminBackLink className="-mb-1" />
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
             <ShieldCheckIcon className="h-7 w-7 text-cyan-600" /> All Messages

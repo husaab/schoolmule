@@ -12,6 +12,7 @@ import {
   CogIcon,
   CurrencyDollarIcon,
   DocumentTextIcon,
+  IdentificationIcon,
   KeyIcon,
   LockClosedIcon,
   PhotoIcon,
@@ -43,6 +44,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   shop: ShoppingBagIcon,
   finance: CurrencyDollarIcon,
   sparkles: SparklesIcon,
+  contacts: IdentificationIcon,
 }
 
 /** The small square behind a tool's icon. */

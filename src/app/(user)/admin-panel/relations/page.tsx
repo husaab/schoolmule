@@ -2,6 +2,7 @@
 
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import Spinner from '@/components/Spinner';
 import SearchableSelect from '@/components/ui/SearchableSelect';
 import { useUserStore } from '@/store/useUserStore';
@@ -139,6 +140,7 @@ const ParentStudentRelationsContent = () => {
       <Sidebar />
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
         <div className="p-6 lg:p-8 max-w-7xl mx-auto">
+          <AdminBackLink />
           {/* Header */}
           <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -188,6 +189,9 @@ export default function NewYearWizard() {
       <Navbar />
       <Sidebar />
       <div className="lg:ml-72 pt-28 px-4 lg:px-8 max-w-4xl pb-16">
+        <Link href="/admin-panel/school-settings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
+          <ArrowLeftIcon className="h-4 w-4" /> School Settings
+        </Link>
         <h1 className="text-2xl font-semibold text-slate-900 mb-1">New School Year</h1>
         <p className="text-sm text-slate-500 mb-6">Rolling over from {preview.sourceYear.label}</p>
 

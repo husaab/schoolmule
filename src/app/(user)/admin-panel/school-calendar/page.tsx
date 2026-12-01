@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import CalendarMonthGrid from '@/components/calendar/CalendarMonthGrid';
 import EventFormModal from '@/components/calendar/EventFormModal';
 import { useUserStore } from '@/store/useUserStore';
@@ -140,6 +141,7 @@ const SchoolCalendarContent = () => {
       <Sidebar />
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
         <div className="p-6 lg:p-8 max-w-5xl mx-auto">
+          <AdminBackLink />
           {/* Header */}
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>

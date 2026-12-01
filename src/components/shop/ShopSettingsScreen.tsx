@@ -37,6 +37,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { LeaveConfirmModal, useLeaveGuard } from './LeaveGuard'
 import ShopCategories from './ShopCategories'
 import { ErrorBanner, FieldError, ShopPage, SmallSpinner, invalidClass, shopCard } from './shopUi'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 const radio = 'mt-0.5 h-4 w-4 border-slate-300 text-cyan-600 focus:ring-cyan-500'
 const checkbox = 'mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500'
@@ -88,6 +89,7 @@ export default function ShopSettingsScreen() {
 
   const header = (
     <div>
+      <AdminBackLink />
       <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
         <AdjustmentsHorizontalIcon className="h-7 w-7 text-cyan-500" />
         Shop settings

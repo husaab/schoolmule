@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import { PhotoIcon, TrashIcon, CheckCircleIcon, ExclamationCircleIcon } from '@heroicons/react/24/outline';
 import { 
   getCurrentUserSchoolAssets, 
@@ -351,6 +352,7 @@ const SchoolAssetsPage = () => {
       <Sidebar />
       <main className="lg:ml-64 pt-32 lg:pt-40 bg-gray-50 min-h-screen p-4 lg:p-10">
         <div className="max-w-4xl mx-auto">
+          <AdminBackLink />
           <div className="mb-8">
             <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">School Assets</h1>
             <p className="text-gray-600">

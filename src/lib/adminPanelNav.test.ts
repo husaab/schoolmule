@@ -28,7 +28,7 @@ describe('adminPanelNavFor', () => {
     expect(nav.show).toBe(true)
     expect(nav.overview).toBe(true)
     expect(labels(officeStaffTestUser)).toEqual([
-      ['People', ['Users', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
+      ['People', ['Users', 'Staff Directory', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
       ['School setup', ['School Settings', 'School Calendar', 'School Assets', 'Report Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
     ])

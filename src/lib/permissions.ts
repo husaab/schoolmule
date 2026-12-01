@@ -203,6 +203,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel', exact: true, rule: NEEDS(...ADMIN_PANEL_KEYS) },
   { path: '/admin-panel', rule: FULL_ADMIN }, // any admin page not listed below: fail closed
   { path: '/admin-panel/users', rule: NEEDS('users') },
+  { path: '/admin-panel/staff-directory', rule: NEEDS('users') },
   { path: '/admin-panel/student-accounts', rule: NEEDS('users') },
   { path: '/admin-panel/approvals', rule: NEEDS('users') },
   { path: '/admin-panel/relations', rule: NEEDS('users') },

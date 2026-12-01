@@ -52,7 +52,7 @@ describe('adminToolsFor', () => {
 
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {
     expect(labels(officeStaff)).toEqual([
-      ['People', ['Users', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
+      ['People', ['Users', 'Staff Directory', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
       ['School setup', ['School Settings', 'School Calendar', 'School Assets', 'Report Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
       ['Forms & finance', ['Forms', 'Shop']],

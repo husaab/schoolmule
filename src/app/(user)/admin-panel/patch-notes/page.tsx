@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import Modal from '@/components/shared/modal';
 import CategoryTag from '@/components/patchNotes/CategoryTag';
 import { useNotificationStore } from '@/store/useNotificationStore';
@@ -195,6 +196,7 @@ export default function AdminPatchNotesPage() {
       <Sidebar />
       <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
         <div className="p-6 lg:p-10">
+          <AdminBackLink />
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <div>

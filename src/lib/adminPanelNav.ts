@@ -14,6 +14,7 @@ import {
   ChatBubbleOvalLeftEllipsisIcon,
   CogIcon,
   DocumentTextIcon,
+  IdentificationIcon,
   KeyIcon,
   LockClosedIcon,
   PhotoIcon,
@@ -43,6 +44,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
     label: 'People',
     items: [
       { href: '/admin-panel/users', label: 'Users', icon: UsersIcon },
+      { href: '/admin-panel/staff-directory', label: 'Staff Directory', icon: IdentificationIcon },
       { href: '/admin-panel/roles', label: 'Roles', icon: LockClosedIcon },
       { href: '/admin-panel/student-accounts', label: 'Student accounts', icon: KeyIcon },
       { href: '/admin-panel/approvals', label: 'User Approvals', icon: ShieldCheckIcon },
