@@ -121,9 +121,16 @@ export const isPublicSchedulePath = (path: string) => {
   return segments.length === 3 && segments[1] === 'schedule' && !KNOWN_APP_ROUTES.includes(segments[0])
 }
 
+// A school's shop is public: /{schoolSlug}/shop and its pages (a product,
+// the cart, checkout). Listed so "Sign in to order" can come back to it.
+export const isPublicShopPath = (path: string) => {
+  const segments = segmentsOf(path)
+  return segments.length >= 2 && segments.length <= 3 && segments[1] === 'shop' && !KNOWN_APP_ROUTES.includes(segments[0])
+}
+
 // Open to everyone regardless of session.
 const isOpenPath = (path: string) =>
-  isPublicFormPath(path) || isPublicSignupPath(path) || isPublicSchedulePath(path)
+  isPublicFormPath(path) || isPublicSignupPath(path) || isPublicSchedulePath(path) || isPublicShopPath(path)
 
 export const isParentPath = (path: string) => PARENT_PREFIXES.some((p) => underPrefix(path, p))
 

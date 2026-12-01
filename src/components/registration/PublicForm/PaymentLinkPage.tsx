@@ -4,19 +4,27 @@
 // pay what is still owed. Coming back from Stripe with ?session_id=… it
 // confirms the payment with Stripe straight away, and waits a little longer
 // if Stripe hasn't finished.
+//
+// A shop order shows as the order (ShopOrderCard): its number, where it
+// stands, the items with photos, how the family gets it, and the totals. A
+// card order not paid yet holds its items until a time; arriving from
+// checkout (?pay=1) the payment form opens at once. A cancelled one says so.
+// Forms and requests look exactly as before.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline';
+import { BuildingStorefrontIcon, CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon, XCircleIcon } from '@heroicons/react/24/outline';
 import { getPublicPayment, startPublicPayment } from '@/services/registrationPublicService';
 import type { PublicPayment } from '@/services/types/payments';
 import { formatCents, paidWith } from '@/lib/paymentField';
 import { formatDay } from '@/lib/paymentRequests';
 import { taxBreakdown } from '@/lib/paymentTax';
+import { ORDER_CANCELLED, heldUntilLabel, payAtOfficeLabel } from '@/lib/shopCart';
 import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded';
 import EmbeddedStripePayment from '@/components/payments/EmbeddedStripePayment';
+import ShopOrderCard from '@/components/shop/storefront/ShopOrderCard';
 
 const SETTLED = new Set(['paid', 'partially_refunded', 'refunded', 'settled']);
 const settledStatus = (status: string) => SETTLED.has(status);
@@ -31,6 +39,8 @@ export default function PaymentLinkPage() {
   const search = useSearchParams();
   const sessionId = search.get('session_id');
   const cancelled = search.get('cancelled') === '1';
+  // Straight from the shop's checkout: open the payment form without another tap.
+  const autoPay = useRef(search.get('pay') === '1' && !sessionId);
 
   const [payment, setPayment] = useState<PublicPayment | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +68,10 @@ export default function PaymentLinkPage() {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const run = async () => {
       const data = await load();
+      if (autoPay.current && data) {
+        autoPay.current = false;
+        if (data.canPayOnline && !SETTLED.has(data.status) && canPayHere(stripePublishableKey(), data.testMode)) setPayingHere(true);
+      }
       // Just back from Stripe and not confirmed yet: ask again for a little while.
       if (sessionId && data && !SETTLED.has(data.status) && tries.current < CONFIRM_TRIES) {
         tries.current += 1;
@@ -133,64 +147,89 @@ export default function PaymentLinkPage() {
   const tax = taxBreakdown(payment.amountCents, payment.taxSummary);
   // The school's tax number goes with a taxed payment only; an untaxed one reads as before.
   const taxNumber = tax.hasTax ? payment.taxNumber : null;
+  const order = payment.order ?? null;
+  const orderCancelled = Boolean(order) && (order?.status === 'cancelled' || payment.status === 'cancelled');
+  const heldUntil = order && order.status === 'awaiting_payment' && order.payBy ? heldUntilLabel(order.payBy) : null;
+
+  const totals = (
+    <>
+      {tax.addedRows.length > 0 && (
+        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
+          <div className="flex justify-between gap-3">
+            <span className="text-slate-600">Subtotal</span>
+            <span className="font-medium text-slate-900 tabular-nums">{formatCents(payment.subtotalCents ?? tax.subtotalCents)}</span>
+          </div>
+          {tax.addedRows.map((row, i) => (
+            <div key={`${row.label}-${i}`} className="flex justify-between gap-3">
+              <span className="text-slate-600">{row.label}</span>
+              <span className="font-medium text-slate-900 tabular-nums">{formatCents(row.cents)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-sm font-semibold text-slate-900">
+        <span>Total</span>
+        <span className="tabular-nums">{formatCents(payment.amountCents)}</span>
+      </div>
+      {tax.includedNote && <p className="mt-1 text-right text-xs text-slate-500">{tax.includedNote}</p>}
+      {payment.amountRefundedCents > 0 && (
+        <div className="mt-1 flex justify-between text-sm text-rose-700">
+          <span>Refunded</span>
+          <span className="tabular-nums">−{formatCents(payment.amountRefundedCents)}</span>
+        </div>
+      )}
+    </>
+  );
 
   return shell(
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 border-t-4 border-t-cyan-500 bg-white p-6 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">{payment.formTitle}</h1>
-            {payment.schoolName && <p className="text-sm text-slate-500">{payment.schoolName}</p>}
-            {(payment.studentName || (payment.dueDate && !settledStatus(payment.status))) && (
-              <p className="mt-1 text-sm text-slate-600">
-                {[
-                  payment.studentName ? `For ${payment.studentName}` : null,
-                  payment.dueDate && !settledStatus(payment.status) ? `Due ${formatDay(payment.dueDate)}` : null,
-                ].filter(Boolean).join(' · ')}
-              </p>
-            )}
-          </div>
-          {payment.testMode && <span className="rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-500">Test</span>}
-        </div>
-
-        {payment.requestDescription && <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{payment.requestDescription}</p>}
-
-        <ul className="mt-5 space-y-2">
-          {payment.lines.map((line) => (
-            <li key={line.lineId} className="flex justify-between gap-3 text-sm">
-              <span className="text-slate-700">{line.label}</span>
-              <span className="font-medium text-slate-900 tabular-nums">{formatCents(line.amountCents)}</span>
-            </li>
-          ))}
-        </ul>
-        {tax.addedRows.length > 0 && (
-          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
-            <div className="flex justify-between gap-3">
-              <span className="text-slate-600">Subtotal</span>
-              <span className="font-medium text-slate-900 tabular-nums">{formatCents(payment.subtotalCents ?? tax.subtotalCents)}</span>
+      {order ? (
+        <ShopOrderCard payment={payment} order={order} paid={settled} totals={totals} />
+      ) : (
+        <div className="rounded-2xl border border-slate-200 border-t-4 border-t-cyan-500 bg-white p-6 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">{payment.formTitle}</h1>
+              {payment.schoolName && <p className="text-sm text-slate-500">{payment.schoolName}</p>}
+              {(payment.studentName || (payment.dueDate && !settledStatus(payment.status))) && (
+                <p className="mt-1 text-sm text-slate-600">
+                  {[
+                    payment.studentName ? `For ${payment.studentName}` : null,
+                    payment.dueDate && !settledStatus(payment.status) ? `Due ${formatDay(payment.dueDate)}` : null,
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
-            {tax.addedRows.map((row, i) => (
-              <div key={`${row.label}-${i}`} className="flex justify-between gap-3">
-                <span className="text-slate-600">{row.label}</span>
-                <span className="font-medium text-slate-900 tabular-nums">{formatCents(row.cents)}</span>
-              </div>
-            ))}
+            {payment.testMode && <span className="rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-500">Test</span>}
           </div>
-        )}
-        <div className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-sm font-semibold text-slate-900">
-          <span>Total</span>
-          <span className="tabular-nums">{formatCents(payment.amountCents)}</span>
-        </div>
-        {tax.includedNote && <p className="mt-1 text-right text-xs text-slate-500">{tax.includedNote}</p>}
-        {payment.amountRefundedCents > 0 && (
-          <div className="mt-1 flex justify-between text-sm text-rose-700">
-            <span>Refunded</span>
-            <span className="tabular-nums">−{formatCents(payment.amountRefundedCents)}</span>
-          </div>
-        )}
-      </div>
 
-      {settled ? (
+          {payment.requestDescription && <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{payment.requestDescription}</p>}
+
+          <ul className="mt-5 space-y-2">
+            {payment.lines.map((line) => (
+              <li key={line.lineId} className="flex justify-between gap-3 text-sm">
+                <span className="text-slate-700">{line.label}</span>
+                <span className="font-medium text-slate-900 tabular-nums">{formatCents(line.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+          {totals}
+        </div>
+      )}
+
+      {orderCancelled ? (
+        <div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+          <XCircleIcon className="mx-auto h-10 w-10 text-slate-300" />
+          <p className="mt-2 text-sm text-slate-700">{ORDER_CANCELLED}</p>
+          <Link
+            href={order?.shopPath || payment.formPath || '/'}
+            className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700"
+          >
+            <BuildingStorefrontIcon className="h-5 w-5" />
+            Back to the shop
+          </Link>
+        </div>
+      ) : settled ? (
         <div role="status" className="rounded-2xl border border-emerald-100 bg-emerald-50 p-6">
           <div className="flex items-start gap-3">
             <CheckCircleIcon className="h-8 w-8 shrink-0 text-emerald-500" />
@@ -219,7 +258,16 @@ export default function PaymentLinkPage() {
             </p>
           ) : cancelled ? (
             <p className="text-sm text-slate-700">
-              You left the payment page before paying.{payment.sourceType === 'request' ? '' : ' Your form was received.'}
+              You left the payment page before paying.{order ? (heldUntil ? ` ${heldUntil}` : '') : payment.sourceType === 'request' ? '' : ' Your form was received.'}
+            </p>
+          ) : order && order.method === 'office' ? (
+            <p className="text-sm text-slate-700">
+              <span className="font-medium text-slate-900">{payAtOfficeLabel(payment.balanceCents, order.holdUntil)}</span> Bring cash or a cheque.
+            </p>
+          ) : order ? (
+            <p className="flex items-start gap-2 text-sm text-slate-700">
+              <ClockIcon className="h-5 w-5 shrink-0 text-amber-500" />
+              {heldUntil ?? `${formatCents(payment.balanceCents)} is still to pay.`}
             </p>
           ) : payment.chosenMethod === 'offline' ? (
             <p className="text-sm text-slate-700">
@@ -251,7 +299,10 @@ export default function PaymentLinkPage() {
                 type="button"
                 onClick={pay}
                 disabled={starting}
-                className="mt-4 w-full rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700 disabled:opacity-50"
+                className={order && order.method === 'office'
+                  // The office is the way this order is paid; paying online is the other way.
+                  ? 'mt-4 w-full rounded-lg border border-slate-200 bg-white px-6 py-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50'
+                  : 'mt-4 w-full rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700 disabled:opacity-50'}
               >
                 {starting ? 'Opening the payment page…' : hereFailed ? `Pay ${formatCents(payment.balanceCents)} on Stripe’s page` : `${payment.chosenMethod === 'offline' ? 'Pay online instead' : 'Pay'} ${formatCents(payment.balanceCents)}`}
               </button>
@@ -270,7 +321,16 @@ export default function PaymentLinkPage() {
         </div>
       )}
 
-      {payment.formPath && (
+      {order ? (
+        !orderCancelled && order.shopPath && (
+          <p className="text-center">
+            <Link href={order.shopPath} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
+              <BuildingStorefrontIcon className="h-4 w-4" />
+              Back to the shop
+            </Link>
+          </p>
+        )
+      ) : payment.formPath && (
         <p className="text-center text-xs text-slate-400">
           <Link href={payment.formPath} className="hover:text-slate-600">Back to the form</Link>
         </p>

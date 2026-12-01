@@ -1,12 +1,12 @@
 'use client';
 
 // Finance → Payments → Overview: money in over the last six months (card and
-// office), every form and request with how far along it is, and the latest
-// payments. A collection opens its request, or the list filtered to its form;
-// an activity row opens that payment.
+// office), every form and request (and the shop) with how far along it is,
+// and the latest payments. A collection opens its request, or the list
+// filtered to its form or to the shop; an activity row opens that payment.
 
 import React, { useState } from 'react';
-import { ArrowUturnLeftIcon, BanknotesIcon, CreditCardIcon, DocumentTextIcon, ClipboardDocumentListIcon, GiftIcon } from '@heroicons/react/24/outline';
+import { ArrowUturnLeftIcon, BanknotesIcon, CreditCardIcon, DocumentTextIcon, ClipboardDocumentListIcon, GiftIcon, ShoppingBagIcon } from '@heroicons/react/24/outline';
 import EmptyState from '@/components/ui/EmptyState';
 import type { PaymentsActivity, PaymentsCollection, PaymentsOverview as Overview } from '@/services/types/payments';
 import { dueStatus, monthIn, monthShort, monthsPeak, settledPercent } from '@/lib/paymentRequests';
@@ -23,6 +23,8 @@ interface Props {
   error: string | null;
   onOpenRequest: (requestId: string) => void;
   onOpenForm: (formId: string, title: string) => void;
+  /** The list, showing only the shop's orders. */
+  onOpenShop?: () => void;
   onOpenCharge: (chargeId: string) => void;
 }
 
@@ -90,7 +92,7 @@ function MonthsChart({ months }: { months: Overview['months'] }) {
 function CollectionRow({ c, onOpen }: { c: PaymentsCollection; onOpen: () => void }) {
   const pct = settledPercent(c.stats);
   const due = c.stats.open > 0 ? dueStatus(c.dueDate) : null;
-  const Icon = c.source === 'request' ? ClipboardDocumentListIcon : DocumentTextIcon;
+  const Icon = c.source === 'request' ? ClipboardDocumentListIcon : c.source === 'shop' ? ShoppingBagIcon : DocumentTextIcon;
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-cyan-50/30">
@@ -126,7 +128,7 @@ function activityLine(a: PaymentsActivity): string {
   return a.paidWith || paymentKindLabel(a.kind);
 }
 
-export default function PaymentsOverview({ overview, error, onOpenRequest, onOpenForm, onOpenCharge }: Props) {
+export default function PaymentsOverview({ overview, error, onOpenRequest, onOpenForm, onOpenShop, onOpenCharge }: Props) {
   if (error) return <p role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-sm text-rose-700">{error}</p>;
   if (!overview) {
     return (
@@ -138,6 +140,7 @@ export default function PaymentsOverview({ overview, error, onOpenRequest, onOpe
     );
   }
   const empty = overview.collections.length === 0 && overview.activity.length === 0;
+  const hasShop = overview.collections.some((c) => c.source === 'shop');
   if (empty) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -154,13 +157,17 @@ export default function PaymentsOverview({ overview, error, onOpenRequest, onOpe
       <div className="lg:col-span-2"><MonthsChart months={overview.months} /></div>
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-900">Forms and requests</h2>
+        <h2 className="border-b border-slate-100 px-5 py-3 text-sm font-semibold text-slate-900">{hasShop ? 'Forms, requests and the shop' : 'Forms and requests'}</h2>
         {overview.collections.length === 0 ? (
           <p className="px-5 py-6 text-sm text-slate-500">No forms or requests with payments yet.</p>
         ) : (
           <ul className="divide-y divide-slate-50">
             {overview.collections.map((c) => (
-              <CollectionRow key={`${c.source}-${c.id}`} c={c} onOpen={() => (c.source === 'request' ? onOpenRequest(c.id) : onOpenForm(c.id, c.title))} />
+              <CollectionRow
+                key={`${c.source}-${c.id}`}
+                c={c}
+                onOpen={() => (c.source === 'request' ? onOpenRequest(c.id) : c.source === 'shop' ? onOpenShop?.() : onOpenForm(c.id, c.title))}
+              />
             ))}
           </ul>
         )}

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   centsToInput, defaultPaymentConfig, formatCents, isOpenDispute, newItemId, paidWith, parseDollars, paymentConfigProblem,
-  paymentFilterOptions, paymentStatus, priceRange, priceSummary, selectionTotal,
+  paymentFilterOptions, paymentStatus, priceRange, priceSummary, selectionTotal, chargeTitle, chargeSourceLabel, chargeLineLabel,
 } from './paymentField'
 import type { PaymentFieldConfig } from '@/services/types/registration'
 
@@ -94,5 +94,23 @@ describe('wording', () => {
     expect(paymentFilterOptions(true).map((o) => o.label)).toContain('Waived')
     expect(paymentFilterOptions(false).map((o) => o.label)).not.toContain('Waived')
     expect(paymentFilterOptions(false).map((o) => o.label)).toContain('Paid or settled')
+  })
+})
+
+describe('the ledger’s sources', () => {
+  it('names what a charge is for', () => {
+    expect(chargeTitle({ sourceType: 'shop_order', orderNumber: 1001, description: 'Maple Grove Shop order #1001' })).toBe('Shop · Order #1001')
+    expect(chargeTitle({ sourceType: 'shop_order', orderNumber: null, description: 'Maple Grove Shop order #1001' })).toBe('Maple Grove Shop order #1001')
+    expect(chargeTitle({ sourceType: 'form_submission', formTitle: 'Registration', description: 'x' })).toBe('Registration')
+    expect(chargeTitle({ sourceType: 'request', formTitle: null, requestTitle: 'Trip', description: 'x' })).toBe('Trip')
+    expect(chargeSourceLabel('shop_order')).toBe('Shop')
+    expect(chargeSourceLabel('request')).toBe('Payment request')
+    expect(chargeSourceLabel('form_submission')).toBe('Form')
+  })
+
+  it('counts a shop line', () => {
+    expect(chargeLineLabel({ label: 'Polo shirt, navy · Youth M', quantity: 2 })).toBe('2 × Polo shirt, navy · Youth M')
+    expect(chargeLineLabel({ label: 'Trip fee', quantity: 1 })).toBe('Trip fee')
+    expect(chargeLineLabel({ label: 'Trip fee' })).toBe('Trip fee')
   })
 })

@@ -51,6 +51,13 @@ import {
   removeSize,
   saleChecklist,
   holdDaysLine,
+  NO_WAY_TO_PAY,
+  NOT_IN_SHOP_YET,
+  OPEN_PROBLEMS,
+  cantOpenProblems,
+  linkLabel,
+  openProblems,
+  productShopPath,
   settingsDirty,
   settingsDraftFrom,
   settingsErrorPlace,
@@ -145,6 +152,8 @@ const settings = (over: Partial<ShopSettings> = {}): ShopSettings => ({
   taxMode: 'added',
   canTakeCards: false,
   taxRates: [],
+  shopPath: '/maple-grove/shop',
+  productsOnSale: 0,
   ...over,
 })
 
@@ -667,6 +676,39 @@ describe('shop settings', () => {
     expect(settingsErrorPlace('Keep the name to 80 characters')).toBe('name')
     expect(settingsErrorPlace('Pickup instructions can be up to 1,000 characters')).toBe('pickupNote')
     expect(settingsErrorPlace('Something went wrong')).toBeNull()
+    expect(settingsErrorPlace(NO_WAY_TO_PAY, 'NO_WAY_TO_PAY')).toBe('allowOffline')
+    expect(settingsErrorPlace('Keep the closed message to 1,000 characters.')).toBe('closedMessage')
     expect(holdDaysLine(1)).toBe('Unpaid orders are held 1 day.')
+  })
+
+  it('edits the closed message with the rest', () => {
+    const s = settings({ closedMessage: 'Back in January.' })
+    const d = settingsDraftFrom(s)
+    expect(d.closedMessage).toBe('Back in January.')
+    expect(settingsPatch({ ...d, closedMessage: '  ' }, s)).toEqual({ closedMessage: null })
+    expect(settingsDirty({ ...d, closedMessage: 'Back in February.' }, s)).toBe(true)
+    expect(settingsProblems({ ...d, closedMessage: 'x'.repeat(1001) }).closedMessage).toBeDefined()
+  })
+})
+
+describe('opening the shop, and its links', () => {
+  it('says why it can’t open, in the server’s words and order', () => {
+    expect(openProblems(settings({ productsOnSale: 2 }))).toEqual([])
+    expect(openProblems(settings({ productsOnSale: 0, allowOffline: false }))).toEqual([OPEN_PROBLEMS.products, OPEN_PROBLEMS.payment])
+    expect(openProblems(settings({ productsOnSale: 3, allowOffline: false, canTakeCards: true }))).toEqual([])
+  })
+
+  it('reads a CANT_OPEN refusal', () => {
+    expect(cantOpenProblems({ message: OPEN_PROBLEMS.products, data: { problems: [OPEN_PROBLEMS.products, OPEN_PROBLEMS.payment] } })).toEqual([OPEN_PROBLEMS.products, OPEN_PROBLEMS.payment])
+    expect(cantOpenProblems({ message: 'It can’t open.', data: null })).toEqual(['It can’t open.'])
+    expect(cantOpenProblems({ message: 'It can’t open.', data: { problems: [3, ''] } })).toEqual(['It can’t open.'])
+  })
+
+  it('writes links the way people read them', () => {
+    expect(linkLabel('https://schoolmule.ca/maple-grove/shop')).toBe('schoolmule.ca/maple-grove/shop')
+    expect(linkLabel('http://localhost:3471/maple-grove/shop/')).toBe('localhost:3471/maple-grove/shop')
+    expect(productShopPath('/maple-grove/shop', 'p-1')).toBe('/maple-grove/shop/p-1')
+    expect(productShopPath('/maple-grove/shop/', 'a b')).toBe('/maple-grove/shop/a%20b')
+    expect(NOT_IN_SHOP_YET).toBe('It appears in your shop once it’s on sale.')
   })
 })

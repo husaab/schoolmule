@@ -913,6 +913,8 @@ export function productMatches(p: Pick<ShopProduct, 'name' | 'categoryName' | 'v
 export interface SettingsDraft {
   name: string
   intro: string
+  /** What families see in place of the products while the shop is closed. */
+  closedMessage: string
   whoCanOrder: ShopWhoCanOrder
   offerPickup: boolean
   offerSendHome: boolean
@@ -930,6 +932,7 @@ export type SettingsField = keyof SettingsDraft
 export const settingsDraftFrom = (s: ShopSettings): SettingsDraft => ({
   name: s.name ?? '',
   intro: s.intro ?? '',
+  closedMessage: s.closedMessage ?? '',
   whoCanOrder: s.whoCanOrder,
   offerPickup: s.offerPickup,
   offerSendHome: s.offerSendHome,
@@ -964,6 +967,7 @@ export function settingsProblems(d: SettingsDraft): Partial<Record<SettingsField
   const problems: Partial<Record<SettingsField, string>> = {}
   if (d.name.trim().length > SHOP_NAME_MAX) problems.name = `Keep the name to ${SHOP_NAME_MAX} characters.`
   if (d.intro.trim().length > SHOP_TEXT_MAX) problems.intro = 'Keep it to 1,000 characters.'
+  if (d.closedMessage.trim().length > SHOP_TEXT_MAX) problems.closedMessage = 'Keep it to 1,000 characters.'
   if (d.pickupNote.trim().length > SHOP_TEXT_MAX) problems.pickupNote = 'Keep it to 1,000 characters.'
   if (!d.offerPickup && !d.offerSendHome) problems.offerPickup = GET_ORDER_PROBLEM
   const days = intKey(d.holdDaysText)
@@ -981,6 +985,7 @@ export function settingsPatch(d: SettingsDraft, s: ShopSettings): ShopSettingsIn
   const patch: ShopSettingsInput = {}
   if (orNull(d.name) !== (s.name ?? null)) patch.name = orNull(d.name)
   if (orNull(d.intro) !== (s.intro ?? null)) patch.intro = orNull(d.intro)
+  if (orNull(d.closedMessage) !== (s.closedMessage ?? null)) patch.closedMessage = orNull(d.closedMessage)
   if (d.whoCanOrder !== s.whoCanOrder) patch.whoCanOrder = d.whoCanOrder
   if (d.offerPickup !== s.offerPickup) patch.offerPickup = d.offerPickup
   if (d.offerSendHome !== s.offerSendHome) patch.offerSendHome = d.offerSendHome
@@ -1001,7 +1006,7 @@ export function settingsDirty(d: SettingsDraft, s: ShopSettings): boolean {
   const key = (x: SettingsDraft) => {
     const { emails, bad } = parseEmailList(x.emailsText)
     return JSON.stringify([
-      x.name.trim(), x.intro.trim(), x.whoCanOrder, x.offerPickup, x.offerSendHome, x.pickupNote.trim(),
+      x.name.trim(), x.intro.trim(), x.closedMessage.trim(), x.whoCanOrder, x.offerPickup, x.offerSendHome, x.pickupNote.trim(),
       x.allowOffline, intKey(x.holdDaysText), x.notifyMode, bad ? `?${x.emailsText}` : emails, x.taxMode,
     ])
   }
@@ -1009,9 +1014,11 @@ export function settingsDirty(d: SettingsDraft, s: ShopSettings): boolean {
 }
 
 /** Where a refused settings save's message belongs, or null to show it above the Save button. */
-export function settingsErrorPlace(message: string): SettingsField | null {
+export function settingsErrorPlace(message: string, code?: string | null): SettingsField | null {
   const m = message.toLowerCase()
+  if (code === 'NO_WAY_TO_PAY' || sameSentence(message, NO_WAY_TO_PAY)) return 'allowOffline'
   if (sameSentence(message, GET_ORDER_PROBLEM) || /get their order/.test(m)) return 'offerPickup'
+  if (/closed message/.test(m)) return 'closedMessage'
   if (/e-?mail|address/.test(m)) return 'emailsText'
   if (/\bdays?\b|\bhold/.test(m)) return 'holdDaysText'
   if (/pickup|instructions/.test(m)) return 'pickupNote'
@@ -1022,3 +1029,45 @@ export function settingsErrorPlace(message: string): SettingsField | null {
 
 /** "Unpaid orders are held 7 days." */
 export const holdDaysLine = (days: number): string => `Unpaid orders are held ${days} ${days === 1 ? 'day' : 'days'}.`
+
+// ─── Opening the shop, and its link (slice 2) ────────────────────────
+
+/** The server's reasons it can't open (409 CANT_OPEN, `data.problems`), in its order. */
+export const OPEN_PROBLEMS = {
+  products: 'Put at least one product on sale first.',
+  payment: 'Your shop needs a way to be paid: connect Stripe, or allow paying at the office.',
+} as const
+
+/** 409 NO_WAY_TO_PAY: turning off paying at the office while open, with no cards. */
+export const NO_WAY_TO_PAY = 'While the shop is open it needs a way to be paid. Connect Stripe first, or close the shop.'
+
+/** Shown to families while closed when the office hasn't written its own message. */
+export const DEFAULT_CLOSED_MESSAGE = 'The shop is closed right now. Please check back soon.'
+
+/**
+ * Why the shop can't open yet, as the server would say it, from what is
+ * saved. Empty when it can. The server checks again when it's switched on.
+ */
+export function openProblems(s: Pick<ShopSettings, 'productsOnSale' | 'canTakeCards' | 'allowOffline'>): string[] {
+  const problems: string[] = []
+  if (!(s.productsOnSale > 0)) problems.push(OPEN_PROBLEMS.products)
+  if (!s.canTakeCards && !s.allowOffline) problems.push(OPEN_PROBLEMS.payment)
+  return problems
+}
+
+/** The problems a CANT_OPEN refusal carries, or its message alone. */
+export function cantOpenProblems(err: { message: string; data?: unknown }): string[] {
+  const list = (err.data as { problems?: unknown } | null | undefined)?.problems
+  const problems = Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string' && p.trim().length > 0) : []
+  return problems.length > 0 ? problems : [err.message]
+}
+
+/** A link as people read it: "schoolmule.ca/maple-grove/shop" (no https://, no trailing slash). */
+export const linkLabel = (url: string): string => url.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+
+/** A product's page in the shop: `<shop path>/<productId>`. */
+export const productShopPath = (shopPath: string, productId: string): string =>
+  `${shopPath.replace(/\/+$/, '')}/${encodeURIComponent(productId)}`
+
+/** Why a product has no link to share: it's only in the shop while on sale. */
+export const NOT_IN_SHOP_YET = 'It appears in your shop once it’s on sale.'
