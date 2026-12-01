@@ -1,23 +1,39 @@
 'use client'
 // Muley's panel: the conversation, or the list of earlier ones. On a wide
-// screen it sits over the right edge with no dimming, so the page stays in
-// view and usable beside it; on a phone it is a sheet that rises to nearly
-// the full height.
+// screen there is no dimming, so the page stays in view and usable beside it:
+// a compact chat window at the bottom right, or the full height of the right
+// edge, as the person picks (lib/muley/panelSize). On a phone it is a sheet
+// that rises to nearly the full height; dragged down by its top, it stops
+// halfway so the screen above shows and can be used.
 
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowLeftIcon, ClockIcon, PencilSquareIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, ClockIcon, PencilSquareIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import MuleyAvatar from './MuleyAvatar'
 import MuleyMessage from './MuleyMessage'
 import MuleyComposer from './MuleyComposer'
 import MuleyNotice from './MuleyNotice'
 import { useMuleyStore } from '@/store/useMuleyStore'
 import { useUserStore } from '@/store/useUserStore'
+import { useMuleyPanelSize } from '@/hooks/useMuleyPanelSize'
 import { can, isFullAdmin } from '@/lib/permissions'
 import { muleyTone } from './tone'
 import { pageContextFor, pageLabel, startersFor } from '@/lib/muley/pageContext'
 import { noticeFor } from '@/lib/muley/notice'
+import { dragSheetTop, settleSheet, sheetStops, type SheetStop } from '@/lib/muley/panelSize'
 import type { Block, ChoiceOption } from '@/lib/muley/types'
+
+const onPhone = () => window.matchMedia('(max-width: 767px)').matches
+/** The tall sheet's gap above it: the page's edge still shows (top-3). */
+const SHEET_GAP = 12
+
+// The window's place and shape, wider than a phone. Every class is written out in full so Tailwind finds it.
+const WIDE = {
+  compact: 'md:inset-x-auto md:right-4 md:top-auto md:bottom-4 md:h-[min(640px,calc(100dvh_-_2rem))] md:w-[380px] md:rounded-2xl md:border lg:right-6 lg:bottom-6 lg:h-[min(640px,calc(100dvh_-_3rem))]',
+  full: 'md:inset-x-auto md:inset-y-0 md:right-0 md:top-0 md:w-[420px] md:rounded-none md:border-l',
+} as const
+
+type Drag = { pointer: number; startY: number; startTop: number; lastY: number; lastAt: number; velocity: number; moved: boolean }
 
 const relative = (iso: string) => {
   const then = new Date(iso)
@@ -58,6 +74,55 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
   const [announce, setAnnounce] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const wasStreaming = useRef(false)
+  const [size, setSize] = useMuleyPanelSize(user.id)
+  // The phone sheet: where it stopped, and where its top is while a finger drags it.
+  const panelRef = useRef<HTMLElement>(null)
+  const [sheet, setSheet] = useState<SheetStop>('tall')
+  const [dragTop, setDragTop] = useState<number | null>(null)
+  const drag = useRef<Drag | null>(null)
+  const dragged = useRef(false)
+
+  const dragStart = (e: React.PointerEvent) => {
+    // A drag whose lift fired no click must not swallow the next real press.
+    dragged.current = false
+    // A second finger while one drags the sheet changes nothing; the first one finishes it.
+    if (drag.current?.moved || !onPhone() || (e.pointerType === 'mouse' && e.button !== 0)) return
+    const top = panelRef.current?.getBoundingClientRect().top ?? SHEET_GAP
+    drag.current = { pointer: e.pointerId, startY: e.clientY, startTop: top, lastY: e.clientY, lastAt: e.timeStamp, velocity: 0, moved: false }
+  }
+  const dragMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
+    const dy = e.clientY - d.startY
+    if (!d.moved) {
+      // A tap on a header button stays a tap.
+      if (Math.abs(dy) < 6) return
+      d.moved = true
+      e.currentTarget.setPointerCapture(e.pointerId)
+      // The keyboard goes down with the sheet.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    }
+    const elapsed = e.timeStamp - d.lastAt
+    if (elapsed > 0) d.velocity = (e.clientY - d.lastY) / elapsed
+    d.lastY = e.clientY
+    d.lastAt = e.timeStamp
+    setDragTop(dragSheetTop(d.startTop + dy, sheetStops(window.innerHeight, SHEET_GAP), window.innerHeight))
+  }
+  const dragEnd = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.pointer !== e.pointerId) return
+    drag.current = null
+    if (!d.moved) return
+    dragged.current = true
+    // Where the finger last was: a cancelled pointer reports no position.
+    const top = dragSheetTop(d.startTop + (d.lastY - d.startY), sheetStops(window.innerHeight, SHEET_GAP), window.innerHeight)
+    // A finger held still before letting go is not a flick.
+    const velocity = e.timeStamp - d.lastAt > 100 ? 0 : d.velocity
+    const where = settleSheet(top, velocity, sheetStops(window.innerHeight, SHEET_GAP))
+    setDragTop(null)
+    if (where === 'close') onClose()
+    else setSheet(where)
+  }
 
   // Stay at the newest message unless the person has scrolled up to read.
   useEffect(() => {
@@ -80,8 +145,9 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
     pinned.current = true
     void send(option.label, { choice: { ref: option.ref }, choicesId: block.id, optionId: option.id, pageContext })
   }
+  // A tall phone sheet covers the page a link opens; a short one leaves it in view.
   const followLink = () => {
-    if (window.matchMedia('(max-width: 767px)').matches) onClose()
+    if (onPhone() && sheet === 'tall') onClose()
   }
   const act = (actionId: string, step: 'apply' | 'undo' | 'dismiss') => {
     if (step === 'apply') void applyAction(actionId)
@@ -93,23 +159,30 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
   const empty = thread.messages.length === 0
   const lastAnswerId = [...thread.messages].reverse().find((m) => m.role === 'assistant')?.id ?? null
 
+  // The compact window rises from the corner; the full panel slides in from the edge.
+  const away = reduceMotion ? { opacity: 0 } : size === 'compact' ? { opacity: 0, y: 24 } : { opacity: 0, x: 32 }
+  const sheetTop = dragTop !== null ? `${dragTop}px` : sheet === 'short' ? '50%' : `${SHEET_GAP}px`
+
   return (
     <>
-      {/* The phone sheet dims the page behind it; the side panel does not. */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-[58] bg-slate-900/30 md:hidden print:hidden"
-        aria-hidden="true"
-      />
+      {/* The tall phone sheet dims the page behind it; the short sheet and the wider window do not. */}
+      {sheet === 'tall' && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-[58] bg-slate-900/30 md:hidden print:hidden"
+          aria-hidden="true"
+        />
+      )}
       <motion.aside
+        ref={panelRef}
         role="complementary"
         aria-label="Muley"
-        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 32 }}
-        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
-        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 32 }}
+        initial={away}
+        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, x: 0, y: 0 }}
+        exit={away}
         transition={{ type: 'spring', damping: 30, stiffness: 300 }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
@@ -117,9 +190,37 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
             onClose()
           }
         }}
-        className="fixed inset-x-0 bottom-0 top-3 z-[59] flex flex-col overflow-hidden rounded-t-2xl border-slate-200 bg-white shadow-2xl md:inset-x-auto md:inset-y-0 md:right-0 md:top-0 md:w-[420px] md:rounded-none md:border-l print:hidden"
+        style={{ '--muley-top': sheetTop } as React.CSSProperties}
+        className={`fixed inset-x-0 bottom-0 top-[var(--muley-top)] z-[59] flex flex-col overflow-hidden rounded-t-2xl border-slate-200 bg-white shadow-2xl ${dragTop === null ? 'transition-[top] duration-200 ease-out' : ''} md:transition-none ${WIDE[size]} print:hidden`}
       >
-        <header className={`flex items-center gap-3 border-b ${tone.header} px-4 py-3`}>
+        {/* On a phone the top is a handle: drag it down to see the page above, and back up. */}
+        <header
+          onPointerDown={dragStart}
+          onPointerMove={dragMove}
+          onPointerUp={dragEnd}
+          onPointerCancel={dragEnd}
+          onLostPointerCapture={(e) => {
+            // Only the header's own capture: a touch hands the pointer to the header from the button under it, and that button's loss bubbles up.
+            if (e.target === e.currentTarget) dragEnd(e)
+          }}
+          onClickCapture={(e) => {
+            // The lift at the end of a drag is not a press on the button under the finger.
+            if (dragged.current) {
+              dragged.current = false
+              e.stopPropagation()
+              e.preventDefault()
+            }
+          }}
+          className={`relative flex touch-none items-center gap-3 border-b ${tone.header} px-4 py-3 md:touch-auto`}
+        >
+          <button
+            type="button"
+            onClick={() => setSheet(sheet === 'tall' ? 'short' : 'tall')}
+            aria-label={sheet === 'tall' ? 'Make Muley shorter' : 'Make Muley taller'}
+            className="absolute left-1/2 top-0 flex h-4 w-14 -translate-x-1/2 cursor-pointer items-center justify-center md:hidden"
+          >
+            <span className="h-1 w-9 rounded-full bg-slate-300" />
+          </button>
           <MuleyAvatar size={30} />
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-base font-semibold leading-tight text-slate-900">Muley</h2>
@@ -139,6 +240,17 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
               <ArrowLeftIcon className="h-5 w-5" />
             </button>
           )}
+          {/* A phone has one size: the sheet. */}
+          <button
+            type="button"
+            data-tour="muley.size"
+            onClick={() => setSize(size === 'compact' ? 'full' : 'compact')}
+            aria-label={size === 'compact' ? 'Make Muley bigger' : 'Make Muley smaller'}
+            title={size === 'compact' ? 'Make Muley bigger' : 'Make Muley smaller'}
+            className="hidden cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800 md:inline-flex"
+          >
+            {size === 'compact' ? <ArrowsPointingOutIcon className="h-5 w-5" /> : <ArrowsPointingInIcon className="h-5 w-5" />}
+          </button>
           <button type="button" onClick={onClose} aria-label="Close Muley" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800">
             <XMarkIcon className="h-5 w-5" />
           </button>
@@ -149,7 +261,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
             <MuleyNotice notice={notice} problem={noticeProblem} tone={tone} onContinue={() => acceptNotice(notice.version)} onNotNow={onClose} />
           </div>
         ) : view === 'history' ? (
-          <div className="flex-1 overflow-y-auto px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          <div className="flex-1 overflow-y-auto px-3 py-3">
             <h3 className="px-1 pb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Earlier conversations</h3>
             {conversations === null ? (
               <p className="px-1 text-sm text-slate-500">Loading…</p>
@@ -242,9 +354,22 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
           </div>
         )}
 
-        {/* The history list is for picking a conversation: the message box comes back with it. */}
-        {view === 'chat' && !noticeWaiting && (
+        {/* The history list is for picking a conversation, or starting one: the message box comes back with it. */}
+        {view === 'history' && !noticeWaiting && (
           <div className="border-t border-slate-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            <button
+              type="button"
+              onClick={newConversation}
+              className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm ${tone.send}`}
+            >
+              <PencilSquareIcon className="h-5 w-5" />
+              Start a new conversation
+            </button>
+          </div>
+        )}
+        {view === 'chat' && !noticeWaiting && (
+          // Typing on a phone brings a short sheet back up: the keyboard would leave no room for the answer.
+          <div onFocusCapture={(e) => { if (e.target instanceof HTMLTextAreaElement) setSheet('tall') }} className="border-t border-slate-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
             <MuleyComposer
               value={draft}
               onChange={setDraft}
