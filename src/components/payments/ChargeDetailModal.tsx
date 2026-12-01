@@ -5,10 +5,12 @@
 // payment, waive what is left, refund card money, email the family a link to
 // pay, take back an entry recorded by mistake, or say which child a form
 // payment is for. Every action asks first and keeps the modal open on an
-// error. Under the items: the tax, as the family's page shows it.
+// error. Under the items: the tax, as the family's page shows it. A shop
+// order reads "Shop · Order #1001", its lines show how many of each, and it
+// links to the family's order page; who each item is for is on the order.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BanknotesIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, UserIcon } from '@heroicons/react/24/outline';
+import { ArrowTopRightOnSquareIcon, BanknotesIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, ShoppingBagIcon, UserIcon } from '@heroicons/react/24/outline';
 import Modal from '@/components/shared/modal';
 import { Button, ModalBody, ModalFooter, ModalHeader, inputClass, selectClass } from '@/components/shared/modalKit';
 import { useNotificationStore } from '@/store/useNotificationStore';
@@ -17,7 +19,7 @@ import {
 } from '@/services/paymentsService';
 import type { Charge, ChargePayment, OfflineKind, StudentMatch } from '@/services/types/payments';
 import { formatDay, gradeLabel } from '@/lib/paymentRequests';
-import { centsToInput, formatCents, isOpenDispute, paidWith, parseDollars, paymentKindLabel } from '@/lib/paymentField';
+import { centsToInput, chargeLineLabel, chargeTitle, formatCents, isOpenDispute, paidWith, parseDollars, paymentKindLabel } from '@/lib/paymentField';
 import { taxBreakdown } from '@/lib/paymentTax';
 import { errorMessage } from '@/components/finance/format';
 import PaymentChip from './PaymentChip';
@@ -136,6 +138,7 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
   const refundable = charge?.refundableCents ?? 0;
 
   const isRequest = charge?.sourceType === 'request';
+  const isShop = charge?.sourceType === 'shop_order';
   const tax = charge ? taxBreakdown(charge.amountCents, charge.taxSummary) : null;
   // Who hears about it: whoever gave an email, otherwise (a request) the student's guardians.
   const emailTo = charge?.payerEmail || (isRequest ? 'the student’s guardians' : null);
@@ -158,8 +161,8 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
   return (
     <Modal isOpen={isOpen} onClose={busy ? () => {} : onClose} closeOnEscape={!busy && !panel} size="lg" ariaLabel="Payment">
       <ModalHeader
-        title={charge?.formTitle || charge?.requestTitle || charge?.description || 'Payment'}
-        subtitle={charge?.payerEmail || (charge?.sourceType === 'request' ? 'Payment request' : undefined)}
+        title={charge ? chargeTitle(charge) : 'Payment'}
+        subtitle={charge?.payerEmail || (charge?.sourceType === 'request' ? 'Payment request' : charge?.sourceType === 'shop_order' ? 'Shop order' : undefined)}
         icon={BanknotesIcon}
         actions={charge ? <PaymentChip status={charge.status} offline={charge.chosenMethod === 'offline'} disputeStatus={charge.disputeStatus} /> : null}
       />
@@ -186,13 +189,26 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
                 {charge.studentName ? (
                   <p className="font-medium text-slate-900">{charge.studentName} <span className="font-normal text-slate-500">{gradeLabel(charge.studentGrade)}</span></p>
                 ) : (
-                  <p className="text-slate-500">Not linked to a student</p>
+                  <p className="text-slate-500">{isShop ? 'Who it’s for is on the order page' : 'Not linked to a student'}</p>
                 )}
                 {isRequest && (
                   <p className="text-xs text-slate-500">Payment request{charge.dueDate ? ` · due ${formatDay(charge.dueDate)}` : ''}</p>
                 )}
+                {isShop && <p className="text-xs text-slate-500">Shop order{charge.orderNumber ? ` #${charge.orderNumber}` : ''}</p>}
               </div>
-              {!isRequest && !panel && (
+              {isShop && charge.publicToken && (
+                <a
+                  href={`/pay/${encodeURIComponent(charge.publicToken)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50"
+                >
+                  <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
+                  View order page
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              )}
+              {!isRequest && !isShop && !panel && (
                 <button type="button" onClick={() => open('student')} className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50">
                   {charge.studentName ? 'Change' : 'Link a student'}
                 </button>
@@ -217,12 +233,22 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Items</h3>
               <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
                 {(charge.lines || []).map((l) => (
-                  <li key={l.lineId} className="flex justify-between px-3 py-2 text-sm">
-                    <span className="text-slate-700">
-                      {l.label}
-                      {tax?.hasTax && l.taxCents > 0 && l.taxName && <span className="ml-1.5 text-xs text-slate-400">{l.taxName}</span>}
+                  <li key={l.lineId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-2.5 text-slate-700">
+                      {isShop && (
+                        l.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- a photo from the shop's storage
+                          <img src={l.imageUrl} alt="" className="h-8 w-8 shrink-0 rounded-md border border-slate-200 object-cover" />
+                        ) : (
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-300"><ShoppingBagIcon className="h-4 w-4" /></span>
+                        )
+                      )}
+                      <span className="min-w-0">
+                        {chargeLineLabel(l)}
+                        {tax?.hasTax && l.taxCents > 0 && l.taxName && <span className="ml-1.5 text-xs text-slate-400">{l.taxName}</span>}
+                      </span>
                     </span>
-                    <span className="tabular-nums text-slate-900">{formatCents(l.amountCents)}</span>
+                    <span className="shrink-0 tabular-nums text-slate-900">{formatCents(l.amountCents)}</span>
                   </li>
                 ))}
                 {tax && tax.addedRows.length > 0 && (

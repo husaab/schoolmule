@@ -7,6 +7,7 @@ import {
   signInDetourFor,
   createLoopDetector,
   isAccessDenied,
+  isPublicShopPath,
   type RouteState,
   type RouteUser,
 } from './authRouting'
@@ -399,6 +400,20 @@ describe('landingFor / safeNextPath', () => {
 
   it('honours a next path the user may open', () => {
     expect(landingFor(teacher, '/gradebook?class=1')).toBe('/gradebook?class=1')
+  })
+
+  // "Sign in to order" on a school's shop comes back to the page it was on.
+  it('comes back to a school’s shop after signing in', () => {
+    expect(landingFor(parent(), '/maple-grove/shop/p-polo')).toBe('/maple-grove/shop/p-polo')
+    expect(landingFor(parent(), '/maple-grove/shop/checkout')).toBe('/maple-grove/shop/checkout')
+    expect(landingFor(parent(), '/maple-grove/shop')).toBe('/maple-grove/shop')
+    expect(landingFor(teacher, '/maple-grove/shop/cart')).toBe('/maple-grove/shop/cart')
+    expect(isPublicShopPath('/maple-grove/shop/cart')).toBe(true)
+    // Only the shop's own pages, and never an app section that looks like a school.
+    expect(isPublicShopPath('/maple-grove/shop/cart/extra')).toBe(false)
+    expect(isPublicShopPath('/maple-grove/shopping')).toBe(false)
+    expect(isPublicShopPath('/admin-panel/shop/products')).toBe(false)
+    expect(landingFor(parent(), '/admin-panel/shop/products')).toBe('/parent/dashboard')
   })
 
   it('falls back to home when next is not allowed for the user', () => {

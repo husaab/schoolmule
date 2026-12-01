@@ -160,6 +160,30 @@ export function paidWith(p: Pick<LastPayment, 'kind' | 'cardBrand' | 'cardLast4'
 const KINDS: Record<string, string> = { card: 'Card', cash: 'Cash', cheque: 'Cheque', other: 'Other', waiver: 'Waived', refund: 'Refund' }
 export const paymentKindLabel = (kind: string) => KINDS[kind] ?? kind
 
+// ─── The ledger's sources: forms, requests and the shop ──────────────
+
+type TitledCharge = {
+  sourceType: string
+  orderNumber?: number | null
+  formTitle?: string | null
+  requestTitle?: string | null
+  description?: string | null
+}
+
+/** What a charge is for, in the ledger: the form's or request's title, or "Shop · Order #1001". */
+export function chargeTitle(c: TitledCharge): string {
+  if (c.sourceType === 'shop_order') return c.orderNumber ? `Shop · Order #${c.orderNumber}` : c.description || 'Shop order'
+  return c.formTitle || c.requestTitle || c.description || 'Payment'
+}
+
+/** "Form", "Payment request", "Shop". */
+export const chargeSourceLabel = (sourceType: string): string =>
+  sourceType === 'shop_order' ? 'Shop' : sourceType === 'request' ? 'Payment request' : 'Form'
+
+/** A line as the ledger lists it: "2 × Polo shirt, navy · Youth M"; one of something is just its name. */
+export const chargeLineLabel = (line: { label: string; quantity?: number | null }): string =>
+  (line.quantity ?? 1) > 1 ? `${line.quantity} × ${line.label}` : line.label
+
 /** The submissions list's payment filter, worded for who is looking. */
 export function paymentFilterOptions(finance: boolean): { value: PaymentState | ''; label: string }[] {
   const base: { value: PaymentState | ''; label: string }[] = [

@@ -1,7 +1,7 @@
 'use client';
 
 // Finance → Payments, below the Stripe card: what families owe and have paid,
-// from forms and payment requests. Summary tiles, then five tabs: Overview
+// from forms, payment requests and the school shop. Summary tiles, then five tabs: Overview
 // (months, each form and request, latest activity), Payments (the list:
 // filter, search, page, export), Requests (ask families to pay), Payouts to
 // the school's bank, and Settings (tax rates and the tax number). A payment
@@ -15,8 +15,8 @@ import StatTile from '@/components/ui/StatTile';
 import EmptyState from '@/components/ui/EmptyState';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { downloadChargesCsv, getPaymentSettings, getPaymentsOverview, getPaymentsSummary, getPayouts, listCharges } from '@/services/paymentsService';
-import type { Charge, ChargeListFilters, ChargeListStatus, PaymentSettings, PaymentsOverview as Overview, PaymentsSummary, PayoutsData } from '@/services/types/payments';
-import { formatCents, paidWith } from '@/lib/paymentField';
+import type { Charge, ChargeListFilters, ChargeListSource, ChargeListStatus, PaymentSettings, PaymentsOverview as Overview, PaymentsSummary, PayoutsData } from '@/services/types/payments';
+import { chargeTitle, formatCents, paidWith } from '@/lib/paymentField';
 import { gradeLabel } from '@/lib/paymentRequests';
 import { ledgerShowsTax } from '@/lib/paymentTax';
 import { errorMessage } from '@/components/finance/format';
@@ -37,10 +37,11 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'settings', label: 'Settings' },
 ];
 
-const SOURCE_FILTERS: { value: '' | 'form' | 'request'; label: string }[] = [
+const SOURCE_FILTERS: { value: '' | ChargeListSource; label: string }[] = [
   { value: '', label: 'All sources' },
   { value: 'form', label: 'Forms' },
   { value: 'request', label: 'Requests' },
+  { value: 'shop', label: 'Shop' },
 ];
 
 // "All" reads as "All sources" beside the source filter, so it says what it covers.
@@ -80,7 +81,7 @@ export default function PaymentsLedger({ stripeConnected, online }: Props) {
   const [rows, setRows] = useState<Charge[] | null>(null);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<ChargeListStatus | ''>('');
-  const [source, setSource] = useState<'' | 'form' | 'request'>('');
+  const [source, setSource] = useState<'' | ChargeListSource>('');
   const [taxFilter, setTaxFilter] = useState<'' | 'taxed' | 'untaxed'>('');
   // The school's tax rates and tax number (the Settings tab, and whether the list shows tax).
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
@@ -212,6 +213,7 @@ export default function PaymentsLedger({ stripeConnected, online }: Props) {
           error={overviewError}
           onOpenRequest={setOpenRequest}
           onOpenForm={(formId, title) => { setScope({ formId, title }); setSource(''); setStatus(''); setPage(1); setTab('payments'); }}
+          onOpenShop={() => { setScope(null); setSource('shop'); setStatus(''); setPage(1); setTab('payments'); }}
           onOpenCharge={setOpen}
         />
       ) : tab === 'requests' ? (
@@ -277,7 +279,7 @@ export default function PaymentsLedger({ stripeConnected, online }: Props) {
             <EmptyState
               icon={BanknotesIcon}
               title={filtered ? 'No payments match' : 'No payments yet'}
-              description={filtered ? 'Try another filter or search.' : 'Send a payment request, or add a Payment field to a form. What families pay shows here.'}
+              description={filtered ? 'Try another filter or search.' : 'Send a payment request, add a Payment field to a form, or open the school shop. What families pay shows here.'}
             />
           ) : (
             <>
@@ -301,7 +303,7 @@ export default function PaymentsLedger({ stripeConnected, online }: Props) {
                     {rows.map((c) => (
                       <tr key={c.chargeId} onClick={() => setOpen(c.chargeId)} className="cursor-pointer border-b border-slate-50 hover:bg-cyan-50/30">
                         <td className="whitespace-nowrap px-5 py-3 text-slate-600">{day(c.createdAt)}</td>
-                        <td className="max-w-[220px] truncate px-5 py-3 font-medium text-slate-900">{c.formTitle || c.requestTitle || c.description}</td>
+                        <td className="max-w-[220px] truncate px-5 py-3 font-medium text-slate-900">{chargeTitle(c)}</td>
                         <td className="max-w-[180px] truncate px-5 py-3 text-slate-700">
                           {c.studentName ? <>{c.studentName}<span className="ml-1 text-xs text-slate-400">{gradeLabel(c.studentGrade)}</span></> : <span className="text-slate-300">—</span>}
                         </td>

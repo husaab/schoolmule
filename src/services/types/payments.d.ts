@@ -1,6 +1,7 @@
 // Finance → Payments: a school's Stripe connection, and the ledger.
 
 import type { ChargeStatus, LastPayment, TaxMode } from './registration';
+import type { PublicOrder } from './shop';
 
 /** Where the school stands. See payments_stripe_connect_migration.sql. */
 export type PaymentAccountStatus = 'onboarding' | 'pending' | 'active' | 'restricted' | 'disconnected';
@@ -80,6 +81,12 @@ export interface ChargeLine {
   taxName: string | null;
   taxRateMilli: number | null;
   taxIncluded: boolean;
+  /** 1 for forms and requests; a shop line can be more ("2 × Polo shirt, navy · Youth M"). */
+  quantity: number;
+  /** A shop line's price for one; null for forms and requests. `amountCents` is the whole line. */
+  unitAmountCents: number | null;
+  /** A shop line's photo (the cover's thumbnail at the time), else null. */
+  imageUrl: string | null;
 }
 
 export type ChargePaymentKind = 'card' | 'cash' | 'cheque' | 'other' | 'waiver' | 'refund';
@@ -100,12 +107,16 @@ export interface ChargePayment {
   voidedAt: string | null;
 }
 
-export type ChargeSource = 'form_submission' | 'request';
+export type ChargeSource = 'form_submission' | 'request' | 'shop_order';
 
 export interface Charge {
   chargeId: string;
-  /** A form response, or a payment request the office sent. */
+  /** A form response, a payment request the office sent, or a shop order. */
   sourceType: ChargeSource;
+  /** A shop order's number (1001…); null for forms and requests. */
+  orderNumber?: number | null;
+  /** A shop order's public token, for the family's order page (/pay/<token>). Null otherwise. */
+  publicToken?: string | null;
   submissionId: string | null;
   formId: string | null;
   formTitle: string | null;
@@ -157,13 +168,16 @@ export interface PaymentsSummary {
 
 export type ChargeListStatus = 'open' | 'unpaid' | 'partially_paid' | 'paid' | 'partially_refunded' | 'refunded' | 'waived';
 
+/** The ledger's source filter, as the list and the CSV take it (`?source=`). */
+export type ChargeListSource = 'form' | 'request' | 'shop';
+
 export interface ChargeListFilters {
   status?: ChargeListStatus | null;
   formId?: string | null;
   requestId?: string | null;
   studentId?: string | null;
-  /** Forms or payment requests only. */
-  source?: 'form' | 'request' | null;
+  /** Forms, payment requests or the shop only. */
+  source?: ChargeListSource | null;
   /** Only payments with tax, or only those without. */
   tax?: 'taxed' | 'untaxed' | null;
   q?: string | null;
@@ -209,9 +223,12 @@ export interface OfficePaymentInput {
 export interface PublicPayment {
   schoolName: string | null;
   sourceType: ChargeSource;
-  /** The form's title, or the request's. */
+  /** The form's title, or the request's; a shop order's charge description. */
   formTitle: string;
+  /** The form's page; for a shop order, the shop's. */
   formPath: string | null;
+  /** A shop order; null for forms and requests. */
+  order?: PublicOrder | null;
   /** A request's own words for the family. */
   requestDescription: string | null;
   dueDate: string | null;
@@ -232,7 +249,8 @@ export interface PublicPayment {
   amountPaidCents: number;
   amountRefundedCents: number;
   balanceCents: number;
-  status: ChargeStatus;
+  /** 'cancelled' only for a shop order that wasn't paid in time (its charge is gone; nothing was charged). */
+  status: ChargeStatus | 'cancelled';
   paidAt: string | null;
   chosenMethod: 'card' | 'offline';
   canPayOnline: boolean;
@@ -349,7 +367,8 @@ export interface PaymentsMonth {
 }
 
 export interface PaymentsCollection {
-  source: 'form' | 'request';
+  /** 'shop': the school shop's orders, one collection. */
+  source: 'form' | 'request' | 'shop';
   id: string;
   title: string;
   slug?: string;

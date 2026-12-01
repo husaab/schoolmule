@@ -5,22 +5,29 @@
 // long an unpaid order is held, who is told about new orders, and whether
 // tax is added or included; beside them, the categories. The settings save
 // with one Save button (leaving with changes asks first); categories save as
-// they change. Opening and closing the shop, and its link, come with the
-// storefront.
+// they change. At the top: the Open / Closed switch, which saves the moment
+// it's flipped (and says why when the shop can't open yet), and the shop's
+// link with Copy link and View shop. What families see while it's closed is
+// with the shop's name and intro.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AdjustmentsHorizontalIcon, CheckIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, BuildingStorefrontIcon, CheckIcon, ExclamationTriangleIcon, XCircleIcon } from '@heroicons/react/24/outline'
 import { Button, Field, inputClass, textareaClass } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { can } from '@/lib/permissions'
 import {
+  DEFAULT_CLOSED_MESSAGE,
   HOLD_DAYS_MAX,
   HOLD_DAYS_MIN,
   MAX_EXTRA_EMAILS,
+  NO_WAY_TO_PAY,
+  OPEN_PROBLEMS,
   SHOP_NAME_MAX,
   SHOP_TEXT_MAX,
   SHOP_WHO_LABELS,
+  cantOpenProblems,
+  openProblems,
   settingsDirty,
   settingsDraftFrom,
   settingsErrorPlace,
@@ -37,7 +44,84 @@ import { useUserStore } from '@/store/useUserStore'
 import { LeaveConfirmModal, useLeaveGuard } from './LeaveGuard'
 import ShopCategories from './ShopCategories'
 import { ErrorBanner, FieldError, ShopPage, SmallSpinner, invalidClass, shopCard } from './shopUi'
+import { LinkField } from './CopyLink'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
+
+/** Open or closed, saved the moment it's flipped; why it can't open; and the shop's link. */
+function OpenCard({
+  settings,
+  canFinance,
+  busy,
+  refused,
+  onToggle,
+}: {
+  settings: ShopSettings
+  canFinance: boolean
+  busy: boolean
+  /** The server's reasons, after it refused to open the shop. */
+  refused: string[] | null
+  onToggle: (open: boolean) => void
+}) {
+  const open = settings.isOpen
+  const problems = refused ?? (open ? [] : openProblems(settings))
+  return (
+    <section className={`${shopCard} overflow-hidden`} aria-labelledby="shop-open-title">
+      <div className="flex items-start gap-4 p-5">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${open ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`} aria-hidden="true">
+          <BuildingStorefrontIcon className="h-6 w-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="shop-open-title" className="text-base font-semibold text-slate-900">{open ? 'Your shop is open' : 'Your shop is closed'}</h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            {open ? 'Families can see your products and order.' : 'Families who open the link see your closed message instead of the products. Staff can still look.'}
+          </p>
+        </div>
+        <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5">
+          <span className={`text-sm font-medium ${open ? 'text-emerald-700' : 'text-slate-600'}`}>{open ? 'Open' : 'Closed'}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={open}
+            aria-label="Shop open"
+            disabled={busy}
+            onClick={() => onToggle(!open)}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none ${open ? 'bg-emerald-500' : 'bg-slate-300'}`}
+          >
+            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none ${open ? 'translate-x-6' : 'translate-x-1'}`} />
+          </button>
+        </label>
+      </div>
+
+      {problems.length > 0 && (
+        <div role={refused ? 'alert' : undefined} className="border-t border-amber-100 bg-amber-50/70 px-5 py-3.5">
+          <p className="text-sm font-medium text-amber-900">Before it can open:</p>
+          <ul className="mt-1.5 space-y-1.5">
+            {problems.map((p) => (
+              <li key={p} className="flex items-start gap-2 text-sm text-amber-900">
+                <XCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <span>
+                  {p}{' '}
+                  {p === OPEN_PROBLEMS.products && <Link href="/admin-panel/shop/products" className="font-medium underline underline-offset-2">Go to Products</Link>}
+                  {p === OPEN_PROBLEMS.payment && canFinance && <Link href="/finance/payments" className="font-medium underline underline-offset-2">Connect Stripe</Link>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {settings.shopPath && (
+        <div className="border-t border-slate-100 px-5 py-4">
+          <h3 className="mb-2 text-sm font-medium text-slate-900">Shop link</h3>
+          <LinkField path={settings.shopPath} />
+          <p className="mt-1.5 text-xs text-slate-500">
+            {open ? 'Share it in an announcement, an email or on a poster.' : 'You can share it now; families see your closed message until you open the shop.'}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
 
 const radio = 'mt-0.5 h-4 w-4 border-slate-300 text-cyan-600 focus:ring-cyan-500'
 const checkbox = 'mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500'
@@ -69,6 +153,8 @@ export default function ShopSettingsScreen() {
   const [serverErrors, setServerErrors] = useState<Partial<Record<SettingsField, string>>>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [openRefused, setOpenRefused] = useState<string[] | null>(null)
 
   useEffect(() => {
     if (!ready) return
@@ -138,17 +224,34 @@ export default function ShopSettingsScreen() {
       setSettings(res.data)
       setDraft((d) => (d === sent ? settingsDraftFrom(res.data) : d))
       setTried(false)
+      setOpenRefused(null)
       notify('Shop settings saved', 'success')
     } catch (err) {
       if (!isApiError(err)) {
         setGeneralError('Couldn’t reach SchoolMule, so nothing was saved. Your changes are still here; try again.')
       } else {
-        const place = settingsErrorPlace(err.message)
+        const place = settingsErrorPlace(err.message, err.code)
         if (place) setServerErrors({ [place]: err.message })
         else setGeneralError(err.message)
       }
     } finally {
       setSaving(false)
+    }
+  }
+
+  // The switch saves on its own, leaving any other edits as they are.
+  const toggleOpen = async (open: boolean) => {
+    setSwitching(true)
+    setOpenRefused(null)
+    try {
+      const res = await updateShopSettings({ isOpen: open })
+      setSettings(res.data)
+      notify(open ? 'Your shop is open' : 'Your shop is closed. Families see your closed message.', 'success')
+    } catch (err) {
+      if (isApiError(err) && err.code === 'CANT_OPEN') setOpenRefused(cantOpenProblems(err))
+      else notify(isApiError(err) ? err.message : 'Couldn’t reach SchoolMule. Try again.', 'error')
+    } finally {
+      setSwitching(false)
     }
   }
 
@@ -176,6 +279,8 @@ export default function ShopSettingsScreen() {
           </div>
         </div>
       )}
+
+      <OpenCard settings={settings} canFinance={canFinance} busy={switching} refused={openRefused} onToggle={(open) => void toggleOpen(open)} />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <form
@@ -208,6 +313,19 @@ export default function ShopSettingsScreen() {
                 className={`${textareaClass} ${invalidClass(Boolean(errorFor('intro')))}`}
               />
               <FieldError message={errorFor('intro')} />
+            </Field>
+            <Field label="While the shop is closed · optional" htmlFor="shop-closed" hint={`Families see this instead of the products. Left empty, they see “${DEFAULT_CLOSED_MESSAGE}”`}>
+              <textarea
+                id="shop-closed"
+                rows={2}
+                value={draft.closedMessage}
+                onChange={(e) => set('closedMessage', e.target.value)}
+                maxLength={SHOP_TEXT_MAX}
+                placeholder="Uniform orders open again in August. For anything urgent, call the office."
+                aria-invalid={Boolean(errorFor('closedMessage'))}
+                className={`${textareaClass} ${invalidClass(Boolean(errorFor('closedMessage')))}`}
+              />
+              <FieldError message={errorFor('closedMessage')} />
             </Field>
           </Setting>
 
@@ -253,9 +371,14 @@ export default function ShopSettingsScreen() {
 
           <Setting title="Paying at the office" help="Cash or cheque, for families who’d rather not pay by card.">
             <label className="flex items-start gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={draft.allowOffline} onChange={(e) => set('allowOffline', e.target.checked)} className={checkbox} />
+              <input type="checkbox" checked={draft.allowOffline} onChange={(e) => set('allowOffline', e.target.checked)} aria-invalid={Boolean(errorFor('allowOffline'))} className={checkbox} />
               <span>Families can choose to pay at the office</span>
             </label>
+            {errorFor('allowOffline') ? (
+              <FieldError message={errorFor('allowOffline')} />
+            ) : settings.isOpen && !settings.canTakeCards && !draft.allowOffline ? (
+              <p className="text-xs font-medium text-amber-700">{NO_WAY_TO_PAY}</p>
+            ) : null}
             {draft.allowOffline && (
               <div>
                 <label htmlFor="shop-hold" className="flex flex-wrap items-center gap-2 text-sm text-slate-700">

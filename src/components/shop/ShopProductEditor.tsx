@@ -8,7 +8,9 @@
 // then sizes, each only when changed). A refused save keeps every edit and
 // shows the server's words beside what they concern. Photos save as they
 // go (ProductPhotos) and never hold up the rest of the page. Leaving with
-// unsaved edits, or with photos still going up, asks first.
+// unsaved edits, or with photos still going up, asks first. A product on
+// sale has View in shop and Copy link in the header; a draft says when it
+// will be in the shop instead.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -34,6 +36,7 @@ import {
   AVAILABILITY_NOTE_MAX,
   CATEGORY_NAME_MAX,
   DESCRIPTION_MAX,
+  NOT_IN_SHOP_YET,
   PRODUCT_NAME_MAX,
   categoryNameProblem,
   detailsDirty,
@@ -42,6 +45,7 @@ import {
   detailsProblems,
   errorPlace,
   findCategoryByName,
+  productShopPath,
   productTaxChoices,
   productWhoChoices,
   saleChecklist,
@@ -77,6 +81,7 @@ import { LeaveConfirmModal, useLeaveGuard } from './LeaveGuard'
 import ProductPhotos from './ProductPhotos'
 import ProductSizes from './ProductSizes'
 import { ErrorBanner, FieldError, ShopPage, SmallSpinner, StatusChip, invalidClass, shopCard } from './shopUi'
+import { CopyButton, ViewLink, absoluteUrl } from './CopyLink'
 
 const LIST_HREF = '/admin-panel/shop/products'
 const SETTINGS_HREF = '/admin-panel/shop/settings'
@@ -352,6 +357,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     ? [{ key: 'delete', label: 'Delete', icon: TrashIcon, tone: 'danger', onSelect: askDelete }]
     : []
 
+  const shopPath = settings?.shopPath ?? null
   const checklist = saleChecklist(product.saleProblems)
   const ready4sale = product.saleProblems.length === 0
   const nudges = worthAdding(images.length, details.description)
@@ -378,12 +384,21 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
           Back to products
         </Link>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="min-w-0 break-words text-2xl font-bold text-slate-900">{product.name}</h1>
-            <StatusChip product={product} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 max-w-full">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="min-w-0 break-words text-2xl font-bold text-slate-900">{product.name}</h1>
+              <StatusChip product={product} />
+            </div>
+            {product.status === 'draft' && <p className="mt-1 text-sm text-slate-500">{NOT_IN_SHOP_YET}</p>}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {product.status === 'active' && shopPath && (
+              <>
+                <ViewLink path={productShopPath(shopPath, product.productId)} label="View in shop" />
+                <CopyButton text={absoluteUrl(productShopPath(shopPath, product.productId))} />
+              </>
+            )}
             <Button variant="secondary" onClick={() => void duplicate()} disabled={dirty || statusBusy} title={dirty ? 'Save your changes first: the copy is made from what’s saved.' : undefined}>
               <DocumentDuplicateIcon className="h-4 w-4" />Duplicate
             </Button>

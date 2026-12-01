@@ -2,8 +2,10 @@
 
 // Shop → Products: what the shop sells, in tabs On sale / Drafts / Archived.
 // The arrows set the order families will see; the ⋯ menu edits, copies,
-// puts on sale or takes off, archives, restores and deletes. "New product"
-// asks for a name and opens the new draft's editor.
+// puts on sale or takes off, archives, restores and deletes, and for a
+// product on sale opens it in the shop or copies its link. The header has
+// View shop and Copy shop link (the shop's path comes with the list). "New
+// product" asks for a name and opens the new draft's editor.
 //
 // The whole list is loaded once and the tab and search narrow it here, so a
 // move sends the full order with just two products swapped.
@@ -13,9 +15,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArchiveBoxIcon,
+  ArrowTopRightOnSquareIcon,
   ArrowUturnLeftIcon,
   CheckCircleIcon,
   DocumentDuplicateIcon,
+  LinkIcon,
   MagnifyingGlassIcon,
   PauseCircleIcon,
   PencilSquareIcon,
@@ -35,6 +39,7 @@ import {
   PRODUCT_TABS,
   isProductStatus,
   moveWithinGroup,
+  productShopPath,
   productFacts,
   productMatches,
   productPriceLabel,
@@ -50,6 +55,7 @@ import type { ShopProduct, ShopProductList, ShopProductStatus } from '@/services
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import NewProductModal from './NewProductModal'
+import { CopyButton, CopyFallbackModal, ViewLink, absoluteUrl, copyText } from './CopyLink'
 import { MoveButtons, ProductThumb, ShopPage, SmallSpinner, StatusChip, StockSummaryCell, shopCard } from './shopUi'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
@@ -87,6 +93,7 @@ export default function ShopProducts() {
   const [creating, setCreating] = useState(false)
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [copyFallback, setCopyFallback] = useState<string | null>(null)
   // Only the answer to the latest move counts, however the answers arrive.
   const moveSeq = useRef(0)
 
@@ -196,9 +203,28 @@ export default function ShopProducts() {
       },
     })
 
+  const shopPath = list?.shop?.path ?? null
+
+  const copyProductLink = async (p: ShopProduct) => {
+    if (!shopPath) return
+    const url = absoluteUrl(productShopPath(shopPath, p.productId))
+    if (await copyText(url)) notify(`Link to ${p.name} copied`, 'success')
+    else setCopyFallback(url)
+  }
+
+  // A product is in the shop only while on sale.
+  const shopItems = (p: ShopProduct): KebabItem[] =>
+    shopPath && p.status === 'active'
+      ? [
+          { key: 'view', label: 'View in shop', icon: ArrowTopRightOnSquareIcon, separatorBefore: true, onSelect: () => window.open(productShopPath(shopPath, p.productId), '_blank', 'noopener') },
+          { key: 'copy', label: 'Copy link', icon: LinkIcon, onSelect: () => void copyProductLink(p) },
+        ]
+      : []
+
   const menuFor = (p: ShopProduct): KebabItem[] => [
     { key: 'edit', label: 'Edit', icon: PencilSquareIcon, onSelect: () => router.push(editorHref(p.productId)) },
     { key: 'duplicate', label: 'Duplicate', icon: DocumentDuplicateIcon, onSelect: () => void duplicate(p) },
+    ...shopItems(p),
     ...statusMoves(p.status).map((m, i) => ({
       key: `status-${m.to}`,
       label: m.label,
@@ -338,7 +364,15 @@ export default function ShopProducts() {
           </h1>
           <p className="mt-1 text-slate-500">What your shop sells. Drafts are only visible to staff.</p>
         </div>
-        <Button onClick={() => setCreating(true)} className="self-start"><PlusIcon className="h-4 w-4" />New product</Button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {shopPath && (
+            <>
+              <ViewLink path={shopPath} />
+              <CopyButton text={absoluteUrl(shopPath)} label="Copy shop link" />
+            </>
+          )}
+          <Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />New product</Button>
+        </div>
       </div>
 
       {list && list.products.length > 0 && (
@@ -382,6 +416,7 @@ export default function ShopProducts() {
         }}
       />
       <ConfirmActionModal request={confirm} onClose={() => setConfirm(null)} />
+      <CopyFallbackModal text={copyFallback} onClose={() => setCopyFallback(null)} />
     </ShopPage>
   )
 }
