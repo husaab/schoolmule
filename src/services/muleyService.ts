@@ -251,6 +251,44 @@ export const listMuleySchools = async (): Promise<{ schools: MuleySchool[]; kill
 export const saveMuleySchool = async (school: string, patch: Partial<MuleySchoolSwitches>): Promise<MuleySchoolSwitches> =>
   (await apiClient<{ status: string; data: MuleySchoolSwitches }>(`/assistant/platform/settings/${encodeURIComponent(school)}`, { method: 'PUT', body: patch })).data
 
+// ── Every school's conversations (Observe → Muley, platform owner) ──
+
+export type MuleyChatPerson = { userId: string; name: string; email: string | null }
+
+export type MuleyChatSummary = {
+  id: string
+  school: string
+  schoolName: string
+  view: 'ADMIN' | 'TEACHER' | 'PARENT'
+  title: string | null
+  createdAt: string
+  lastMessageAt: string
+  person: MuleyChatPerson
+  /** How many messages the person sent. */
+  questions: number
+  tokens: number
+  changesSaved: number
+}
+
+export type MuleyChat = Omit<MuleyChatSummary, 'questions' | 'tokens' | 'changesSaved'> & { messages: ShownMessage[]; actions: ProposedAction[] }
+
+export type MuleyChatFilters = { school?: string | null; view?: string | null; q?: string | null; before?: string | null }
+
+/** One page of every school's conversations, newest first; `next` asks for the page after. */
+export const listAllMuleyChats = async ({ school, view, q, before }: MuleyChatFilters = {}): Promise<{ conversations: MuleyChatSummary[]; next: string | null }> => {
+  const query = new URLSearchParams()
+  if (school) query.set('school', school)
+  if (view) query.set('view', view)
+  if (q) query.set('q', q)
+  if (before) query.set('before', before)
+  const qs = query.toString()
+  return (await apiClient<{ status: string; data: { conversations: MuleyChatSummary[]; next: string | null } }>(`/assistant/platform/conversations${qs ? `?${qs}` : ''}`)).data
+}
+
+/** Any conversation as the person saw it. The server notes on the school's audit log that it was read. */
+export const getAnyMuleyChat = async (id: string): Promise<MuleyChat> =>
+  (await apiClient<{ status: string; data: MuleyChat }>(`/assistant/platform/conversations/${encodeURIComponent(id)}`)).data
+
 // ── The school's log (Admin Panel → Muley activity) ───────────────
 
 /** One page of the school's log, newest first; `next` asks for the page after. */

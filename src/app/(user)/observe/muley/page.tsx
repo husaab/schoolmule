@@ -1,11 +1,12 @@
 // src/app/(user)/observe/muley/page.tsx
 // Observe → Muley: the platform owner switches the assistant on per school,
-// and per view inside it, and sees how much each school used it in the last
-// 30 days. A school that is off never sees the button. Each switch saves on
+// and per view inside it, sees how much each school used it in the last
+// 30 days, and reads every school's conversations (MuleyChats). A school that is off never sees the button. Each switch saves on
 // its own (PUT /api/assistant/platform/settings/:school).
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Panel from '@/components/observe/Panel'
+import MuleyChats from '@/components/observe/MuleyChats'
 import StateBlock from '@/components/observe/StateBlock'
 import { SchoolPill } from '@/components/observe/pills'
 import { timeAgo } from '@/components/observe/format'
@@ -155,6 +156,7 @@ export default function ObserveMuleyPage() {
           </table>
         </div>
       </Panel>
+      <MuleyChats schools={schools.map((s) => ({ school: s.school, name: s.name }))} />
       <p className="px-1 text-xs text-slate-500">
         For parents Muley only reads: their own children&apos;s published grades, attendance, classwork, the calendar and meetings. Changes are for staff only. Students never get Muley.
       </p>

@@ -19,6 +19,8 @@ type Props = {
   onAsk: (text: string) => void
   /** Muley is still answering: wait for it before saving. */
   streaming: boolean
+  /** Shown to someone else (Observe): what became of it, with nothing to press. */
+  readOnly?: boolean
 }
 
 export const PREPARE_AGAIN = 'Prepare that change again with the current values.'
@@ -47,7 +49,28 @@ const primary =
 const secondary =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-60'
 
-function Footer({ entry, onAction, onAsk, streaming }: Omit<Props, 'card'>) {
+/** What became of the change, in words: for a conversation read by someone else. */
+function Outcome({ entry }: { entry: ActionEntry | undefined }) {
+  if (!entry) return <p className="text-sm text-slate-500">This change is no longer stored.</p>
+  const { action } = entry
+  if (action.status === 'applied') {
+    return (
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-teal-800">
+        <CheckCircleIcon className="h-5 w-5 text-teal-600" aria-hidden="true" />
+        {action.doneLabel}
+      </p>
+    )
+  }
+  if (action.status === 'undone') return <p className="text-sm text-slate-600">{action.undoneLabel}</p>
+  if (action.status === 'pending') return <p className="text-sm text-slate-600">Shown, not saved.</p>
+  if (action.status === 'applying') return <p className="text-sm text-slate-600">Saving when this was read.</p>
+  if (action.status === 'undoing') return <p className="text-sm text-slate-600">Undoing when this was read.</p>
+  if (action.status === 'rejected') return <p className="text-sm text-slate-500">Dismissed. Nothing was saved.</p>
+  return <p className="text-sm text-slate-500">The preview expired, so nothing was saved.</p>
+}
+
+function Footer({ entry, onAction, onAsk, streaming, readOnly }: Omit<Props, 'card'>) {
+  if (readOnly) return <Outcome entry={entry} />
   if (!entry) return <p className="text-sm text-slate-500">This change is no longer available. Ask Muley again to see the current values.</p>
   const { action, busy, problem } = entry
   const stale = problem?.code === 'STALE'
@@ -182,7 +205,7 @@ function CommentItem({ item, limits }: { item: Extract<MuleyCard, { type: 'comme
   )
 }
 
-export default function MuleyChangeCard({ card, entry, onAction, onAsk, streaming }: Props) {
+export default function MuleyChangeCard({ card, entry, onAction, onAsk, streaming, readOnly = false }: Props) {
   const badge = entry ? BADGE[entry.action.status] : null
   if (card.type === 'comment_change') {
     const range = card.limits.min && card.limits.max ? `${card.limits.min}–${card.limits.max} words` : card.limits.max ? `up to ${card.limits.max} words` : card.limits.min ? `at least ${card.limits.min} words` : null
@@ -201,7 +224,7 @@ export default function MuleyChangeCard({ card, entry, onAction, onAsk, streamin
         {card.hiddenCount > 0 && <p className="px-4 pt-1 text-xs text-slate-500">and {card.hiddenCount} more</p>}
         {card.note && <p className="px-4 pb-3 pt-1 text-xs leading-relaxed text-slate-500">{card.note}</p>}
         <footer className="border-t border-slate-100 bg-slate-50/70 px-4 py-3" aria-live="polite">
-          <Footer entry={entry} onAction={onAction} onAsk={onAsk} streaming={streaming} />
+          <Footer entry={entry} onAction={onAction} onAsk={onAsk} streaming={streaming} readOnly={readOnly} />
         </footer>
       </section>
     )
@@ -222,7 +245,7 @@ export default function MuleyChangeCard({ card, entry, onAction, onAsk, streamin
         </div>
         {card.note && <p className="px-4 pb-3 text-xs leading-relaxed text-slate-500">{card.note}</p>}
         <footer className="border-t border-slate-100 bg-slate-50/70 px-4 py-3" aria-live="polite">
-          <Footer entry={entry} onAction={onAction} onAsk={onAsk} streaming={streaming} />
+          <Footer entry={entry} onAction={onAction} onAsk={onAsk} streaming={streaming} readOnly={readOnly} />
         </footer>
       </section>
     )
@@ -278,7 +301,7 @@ export default function MuleyChangeCard({ card, entry, onAction, onAsk, streamin
       )}
 
       <footer className="border-t border-slate-100 bg-slate-50/70 px-4 py-3" aria-live="polite">
-        <Footer entry={entry} onAction={onAction} onAsk={onAsk} streaming={streaming} />
+        <Footer entry={entry} onAction={onAction} onAsk={onAsk} streaming={streaming} readOnly={readOnly} />
       </footer>
     </section>
   )

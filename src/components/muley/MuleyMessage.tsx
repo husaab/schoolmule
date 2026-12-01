@@ -25,6 +25,8 @@ type Props = {
   /** Send Muley a message (a change card's "Prepare it again"). */
   onAsk: (text: string) => void
   tone: MuleyTone
+  /** Shown to someone else (Observe): nothing in it can be pressed or followed. */
+  readOnly?: boolean
 }
 
 function Words({ text, tone }: { text: string; tone: MuleyTone }) {
@@ -60,9 +62,17 @@ function Trace({ block, tone }: { block: Extract<Block, { kind: 'trace' }>; tone
   )
 }
 
-function Card({ card, onNavigate, tone }: { card: Exclude<MuleyCard, { type: 'change' | 'asset_change' | 'comment_change' }>; onNavigate: () => void; tone: MuleyTone }) {
+function Card({ card, onNavigate, tone, readOnly }: { card: Exclude<MuleyCard, { type: 'change' | 'asset_change' | 'comment_change' }>; onNavigate: () => void; tone: MuleyTone; readOnly: boolean }) {
   if (card.type === 'link') {
     if (!isAppPath(card.href)) return null
+    if (readOnly) {
+      return (
+        <span title={card.href} className={`inline-flex cursor-default items-center gap-2 self-start rounded-xl ${tone.link} px-4 py-2 text-sm font-medium text-white opacity-80`}>
+          {card.label}
+          <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      )
+    }
     return (
       <Link
         href={card.href}
@@ -115,8 +125,8 @@ function Card({ card, onNavigate, tone }: { card: Exclude<MuleyCard, { type: 'ch
   return null
 }
 
-function Choices({ block, onChoose, streaming, tone }: { block: Extract<Block, { kind: 'choices' }>; onChoose: Props['onChoose']; streaming: boolean; tone: MuleyTone }) {
-  const closed = block.picked !== null || streaming
+function Choices({ block, onChoose, streaming, tone, readOnly }: { block: Extract<Block, { kind: 'choices' }>; onChoose: Props['onChoose']; streaming: boolean; tone: MuleyTone; readOnly: boolean }) {
+  const closed = readOnly || block.picked !== null || streaming
   return (
     <div className="space-y-2">
       <p className="text-[15px] text-slate-800">{block.question}</p>
@@ -143,7 +153,7 @@ function Choices({ block, onChoose, streaming, tone }: { block: Extract<Block, {
   )
 }
 
-export default function MuleyMessage({ message, onChoose, onNavigate, streaming, actions, onAction, onAsk, tone }: Props) {
+export default function MuleyMessage({ message, onChoose, onNavigate, streaming, actions, onAction, onAsk, tone, readOnly = false }: Props) {
   if (message.role === 'user') {
     return (
       <div className={`ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md border ${tone.bubble} px-3.5 py-2.5 text-[15px] leading-relaxed text-slate-900`}>
@@ -172,11 +182,11 @@ export default function MuleyMessage({ message, onChoose, onNavigate, streaming,
         if (block.kind === 'trace') return <Trace key={`${block.id}-${index}`} block={block} tone={tone} />
         if (block.kind === 'card') {
           if (block.card.type === 'change' || block.card.type === 'asset_change' || block.card.type === 'comment_change') {
-            return <MuleyChangeCard key={`${block.id}-${index}`} card={block.card} entry={actions[block.card.actionId]} onAction={onAction} onAsk={onAsk} streaming={streaming} />
+            return <MuleyChangeCard key={`${block.id}-${index}`} card={block.card} entry={actions[block.card.actionId]} onAction={onAction} onAsk={onAsk} streaming={streaming} readOnly={readOnly} />
           }
-          return <Card key={`${block.id}-${index}`} card={block.card} onNavigate={onNavigate} tone={tone} />
+          return <Card key={`${block.id}-${index}`} card={block.card} onNavigate={onNavigate} tone={tone} readOnly={readOnly} />
         }
-        return <Choices key={`${block.id}-${index}`} block={block} onChoose={onChoose} streaming={streaming} tone={tone} />
+        return <Choices key={`${block.id}-${index}`} block={block} onChoose={onChoose} streaming={streaming} tone={tone} readOnly={readOnly} />
       })}
       {thinking && (
         <p className="flex items-center gap-1.5 text-sm text-slate-500" aria-hidden="true">
