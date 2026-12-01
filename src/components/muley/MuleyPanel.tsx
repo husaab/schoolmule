@@ -10,11 +10,13 @@ import { ArrowLeftIcon, ClockIcon, PencilSquareIcon, TrashIcon, XMarkIcon } from
 import MuleyAvatar from './MuleyAvatar'
 import MuleyMessage from './MuleyMessage'
 import MuleyComposer from './MuleyComposer'
+import MuleyNotice from './MuleyNotice'
 import { useMuleyStore } from '@/store/useMuleyStore'
 import { useUserStore } from '@/store/useUserStore'
 import { can, isFullAdmin } from '@/lib/permissions'
 import { muleyTone } from './tone'
 import { pageContextFor, pageLabel, startersFor } from '@/lib/muley/pageContext'
+import { noticeFor } from '@/lib/muley/notice'
 import type { Block, ChoiceOption } from '@/lib/muley/types'
 
 const relative = (iso: string) => {
@@ -37,11 +39,15 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
   const conversations = useMuleyStore((s) => s.conversations)
   const config = useMuleyStore((s) => s.config)
   const attachments = useMuleyStore((s) => s.attachments)
+  const noticeProblem = useMuleyStore((s) => s.noticeProblem)
   const user = useUserStore((s) => s.user)
-  const { attach, removeAttachment, setDraft, send, stop, retry, newConversation, setView, openConversation, deleteConversation, applyAction, undoAction, dismissAction } = useMuleyStore.getState()
+  const { attach, removeAttachment, setDraft, send, stop, retry, newConversation, setView, openConversation, deleteConversation, applyAction, undoAction, dismissAction, acceptNotice } = useMuleyStore.getState()
   const writes = config.status === 'ready' && config.writes === true
   const parent = user.role === 'PARENT'
   const tone = muleyTone(user.role)
+  // Until the AI notice is accepted, the panel shows it and nothing else.
+  const notice = noticeFor(user.role)
+  const noticeWaiting = config.status === 'ready' && Boolean(config.notice) && !config.notice?.accepted
   // An image is for the school's own stamp, logo or signature: School Assets' permission.
   const canAttach = writes && (isFullAdmin(user) || can(user, 'school_setup'))
 
@@ -85,6 +91,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
 
   const label = thread.contextLabel || pageLabel(page)
   const empty = thread.messages.length === 0
+  const lastAnswerId = [...thread.messages].reverse().find((m) => m.role === 'assistant')?.id ?? null
 
   return (
     <>
@@ -118,9 +125,9 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
             <h2 className="font-display text-base font-semibold leading-tight text-slate-900">Muley</h2>
             <p className={`truncate text-xs ${tone.headerText}`}>{label ? `On this page: ${label}` : 'Your SchoolMule assistant'}</p>
           </div>
-          {view === 'chat' ? (
+          {noticeWaiting ? null : view === 'chat' ? (
             <>
-              <button type="button" onClick={() => setView('history')} aria-label="Earlier conversations" title="Earlier conversations" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800">
+              <button type="button" data-tour="muley.history" onClick={() => setView('history')} aria-label="Earlier conversations" title="Earlier conversations" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800">
                 <ClockIcon className="h-5 w-5" />
               </button>
               <button type="button" onClick={newConversation} disabled={empty && !thread.conversationId} aria-label="New conversation" title="New conversation" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-slate-800 disabled:opacity-40">
@@ -137,7 +144,11 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
           </button>
         </header>
 
-        {view === 'history' ? (
+        {noticeWaiting ? (
+          <div className="flex-1 overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] py-4">
+            <MuleyNotice notice={notice} problem={noticeProblem} tone={tone} onContinue={() => acceptNotice(notice.version)} onNotNow={onClose} />
+          </div>
+        ) : view === 'history' ? (
           <div className="flex-1 overflow-y-auto px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
             <h3 className="px-1 pb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Earlier conversations</h3>
             {conversations === null ? (
@@ -187,7 +198,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
                     ? 'I can look up your classes, marks and attendance, tell you how a class or a student is doing, get attendance and marks ready for you to check and save, and show you where anything is in SchoolMule.'
                     : 'I can look up your classes, marks and attendance, tell you how a class or a student is doing, and show you where anything is in SchoolMule.'}
                 </p>
-                <div className="mt-5 flex w-full flex-col gap-2">
+                <div data-tour="muley.starters" className="mt-5 flex w-full flex-col gap-2">
                   {startersFor(page, writes, user.role).map((starter) => (
                     <button
                       key={starter}
@@ -203,17 +214,18 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
             ) : (
               <div className="flex flex-col gap-5">
                 {thread.messages.map((message) => (
-                  <MuleyMessage
-                    key={message.id}
-                    message={message}
-                    onChoose={choose}
-                    onNavigate={followLink}
-                    streaming={streaming}
-                    actions={thread.actions || {}}
-                    onAction={act}
-                    onAsk={submit}
-                    tone={tone}
-                  />
+                  <div key={message.id} data-tour={message.id === lastAnswerId ? 'muley.answer' : undefined}>
+                    <MuleyMessage
+                      message={message}
+                      onChoose={choose}
+                      onNavigate={followLink}
+                      streaming={streaming}
+                      actions={thread.actions || {}}
+                      onAction={act}
+                      onAsk={submit}
+                      tone={tone}
+                    />
+                  </div>
                 ))}
                 {thread.error && (
                   <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
@@ -231,7 +243,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
         )}
 
         {/* The history list is for picking a conversation: the message box comes back with it. */}
-        {view === 'chat' && (
+        {view === 'chat' && !noticeWaiting && (
           <div className="border-t border-slate-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
             <MuleyComposer
               value={draft}
@@ -248,7 +260,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
               tone={tone}
               voice
             />
-            <p className="mt-2 text-center text-[11px] text-slate-400">
+            <p data-tour="muley.footer" className="mt-2 text-center text-[11px] text-slate-400">
               {parent
                 ? 'Muley sees only what the school shares with you, and can\u2019t change anything.'
                 : writes ? 'Muley works with your access, and saves nothing until you press Save.' : 'Muley reads with your access. It can\u2019t change anything yet.'}

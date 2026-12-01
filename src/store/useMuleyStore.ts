@@ -15,6 +15,7 @@ import { EMPTY_THREAD, type ActionConflict, type ActionProblem, type ProposedAct
 import { announceDataChange } from '@/lib/muley/dataChanges'
 import { isApiError } from '@/services/apiClient'
 import {
+  acceptNotice,
   applyAction,
   dismissAction,
   undoAction,
@@ -34,6 +35,7 @@ import type { MuleyConfig } from '@/lib/muley/visibility'
 type Client = {
   streamTurn: typeof streamTurn
   getMuleySettings: typeof getMuleySettings
+  acceptNotice: typeof acceptNotice
   getConversation: typeof getConversation
   listConversations: typeof listConversations
   deleteConversation: typeof removeConversation
@@ -43,7 +45,7 @@ type Client = {
   uploadAttachment: typeof uploadAttachment
 }
 
-const REAL: Client = { streamTurn, getMuleySettings, getConversation, listConversations, deleteConversation: removeConversation, applyAction, undoAction, dismissAction, uploadAttachment }
+const REAL: Client = { streamTurn, getMuleySettings, acceptNotice, getConversation, listConversations, deleteConversation: removeConversation, applyAction, undoAction, dismissAction, uploadAttachment }
 let client: Client = REAL
 /** Tests swap the backend for a fake. */
 export const setMuleyClient = (replacement: Partial<Client> | null) => {
@@ -120,9 +122,13 @@ type MuleyStore = {
   conversations: ConversationStub[] | null
   /** The last message sent, for Retry. */
   lastSent: TurnBody | null
+  /** Why pressing Continue on the AI notice didn't go through. */
+  noticeProblem: string | null
 
   claim: (owner: string | null) => void
   loadConfig: () => Promise<void>
+  /** The person pressed Continue on the AI notice they were shown (its version). */
+  acceptNotice: (version: number) => Promise<void>
   setOpen: (open: boolean) => void
   setView: (view: 'chat' | 'history') => void
   setDraft: (draft: string) => void
@@ -145,7 +151,7 @@ type MuleyStore = {
   reset: () => void
 }
 
-const FRESH = { open: false, view: 'chat' as const, draft: '', attachments: [] as DraftAttachment[], thread: EMPTY_THREAD, conversations: null, lastSent: null }
+const FRESH = { open: false, view: 'chat' as const, draft: '', attachments: [] as DraftAttachment[], thread: EMPTY_THREAD, conversations: null, lastSent: null, noticeProblem: null }
 
 export const useMuleyStore = create<MuleyStore>()(
   persist(
@@ -169,6 +175,13 @@ export const useMuleyStore = create<MuleyStore>()(
         }
       }
       const entryOf = (id: string) => get().thread.actions?.[id]
+      /** The notice is waiting: Muley takes no question, image or recording until Continue. */
+      const noticeWaiting = () => {
+        const { config } = get()
+        return config.status === 'ready' && Boolean(config.notice) && !config.notice?.accepted
+      }
+      const setNotice = (notice: { version: number; accepted: boolean }) =>
+        set((state) => (state.config.status === 'ready' ? { config: { ...state.config, notice } } : {}))
 
       return {
         owner: null,
@@ -185,9 +198,28 @@ export const useMuleyStore = create<MuleyStore>()(
         loadConfig: async () => {
           try {
             const settings = await client.getMuleySettings()
-            set({ config: { status: 'ready', enabled: Boolean(settings.enabled), maxMessageLength: settings.maxMessageLength, writes: Boolean(settings.capabilities?.writes) } })
+            set({
+              config: {
+                status: 'ready',
+                enabled: Boolean(settings.enabled),
+                maxMessageLength: settings.maxMessageLength,
+                writes: Boolean(settings.capabilities?.writes),
+                ...(settings.notice && { notice: { version: settings.notice.version, accepted: Boolean(settings.notice.accepted) } }),
+              },
+            })
           } catch {
             set({ config: { status: 'ready', enabled: false } })
+          }
+        },
+
+        acceptNotice: async (version) => {
+          set({ noticeProblem: null })
+          try {
+            setNotice(await client.acceptNotice(version))
+          } catch (err) {
+            set({ noticeProblem: err instanceof Error && err.message ? err.message : "Muley couldn't be reached. Check your connection and try again." })
+            // A newer notice than the one shown: read which one is current now.
+            if (isApiError(err) && err.status === 409) await get().loadConfig()
           }
         },
 
@@ -225,7 +257,7 @@ export const useMuleyStore = create<MuleyStore>()(
           if (files.some((a) => a.status === 'uploading')) return // Send waits until they are up
           const ready = files.filter((a) => a.status === 'ready' && a.id)
           const message = text.trim() || (ready.length > 0 ? (ready.length === 1 ? 'I attached an image.' : 'I attached some images.') : '')
-          if (!message || get().thread.status === 'streaming') return
+          if (!message || get().thread.status === 'streaming' || noticeWaiting()) return
           const body: TurnBody = {
             message,
             conversationId: get().thread.conversationId,
@@ -254,6 +286,11 @@ export const useMuleyStore = create<MuleyStore>()(
               dispatch({ t: 'done', reason: 'aborted' })
             } else if (err instanceof TurnRefused) {
               dispatch({ t: 'local:failed', error: { code: err.code, message: err.message, retryable: err.status >= 500 || err.status === 409 } })
+              // The server wants the notice read first (a new version, or read on no device yet): show it again.
+              if (err.code === 'NOTICE_REQUIRED') {
+                const { config } = get()
+                if (config.status === 'ready') setNotice({ version: config.notice?.version ?? 0, accepted: false })
+              }
             } else {
               dispatch({ t: 'local:failed', error: { code: 'offline', message: "Muley couldn't be reached. Check your connection and try again.", retryable: true } })
             }

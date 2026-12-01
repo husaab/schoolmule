@@ -67,6 +67,7 @@ export default function MuleyHost() {
         <button
           ref={launcher}
           type="button"
+          data-tour="muley.launcher"
           onClick={() => useMuleyStore.getState().setOpen(true)}
           aria-label="Open Muley"
           aria-expanded={false}

@@ -9,6 +9,7 @@ import { announceDataChange, classAttendanceTopic, onDataChange, scoresTopic } f
 import type { ProposedAction } from './types'
 import { LOG_STATUS, logTime, logTimeline, type MuleyLogEntry } from './log'
 import { formatCell, formatDay, formatDayRange } from './format'
+import { NOTICE_VERSIONS, noticeFor } from './notice'
 
 const CLASS = '11111111-2222-4333-8444-555555555555'
 
@@ -422,5 +423,29 @@ describe('table cells', () => {
     const thisYear = new Date().getFullYear()
     expect(formatDay(`${thisYear}-06-15`)).not.toMatch(/, \d{4}$/)
     expect(formatDay(`${thisYear - 1}-06-15`)).toMatch(new RegExp(`, ${thisYear - 1}$`))
+  })
+})
+
+describe('the AI notice', () => {
+  it('tells staff what goes to OpenAI, what never does, and that nothing changes until Save', () => {
+    const staff = noticeFor('TEACHER')
+    expect(staff.version).toBe(NOTICE_VERSIONS.STAFF)
+    expect(noticeFor('ADMIN')).toEqual(staff)
+    expect(staff.title).toBe('Before you start')
+    expect(staff.intro).toBe('Muley uses OpenAI to answer. Your question, and the school records Muley reads to answer it (like class lists, marks and attendance, by student name), are sent to OpenAI.')
+    expect(staff.points).toEqual([
+      'Never sent: education numbers, contact details, health information or passwords.',
+      "OpenAI doesn't use them to train its models, and may keep them for up to 30 days to check for abuse.",
+      'Muley can be wrong: check what matters. Nothing changes until you press Save.',
+    ])
+    expect(staff.privacyHref).toBe('/privacy')
+  })
+
+  it("tells a parent about their own children's records, with no Save", () => {
+    const parent = noticeFor('PARENT')
+    expect(parent.version).toBe(NOTICE_VERSIONS.PARENT)
+    expect(parent.intro).toContain("your children's grades, attendance and classwork that the school shares with you")
+    expect(parent.points.join(' ')).not.toContain('Save')
+    expect(parent.points.at(-1)).toBe('Muley can be wrong: check what matters.')
   })
 })

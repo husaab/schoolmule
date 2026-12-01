@@ -329,3 +329,57 @@ describe('attached images', () => {
   })
 })
 
+
+describe('the AI notice', () => {
+  const unread = { enabled: true, maxMessageLength: 4000, capabilities: { writes: false }, notice: { version: 1, accepted: false } }
+
+  it('keeps whether the person has read the notice', async () => {
+    setMuleyClient({ getMuleySettings: vi.fn(async () => unread) })
+    await useMuleyStore.getState().loadConfig()
+    expect(useMuleyStore.getState().config).toEqual({ status: 'ready', enabled: true, maxMessageLength: 4000, writes: false, notice: { version: 1, accepted: false } })
+  })
+
+  it('sends nothing until the notice is accepted, even from a panel brought back after a reload', async () => {
+    const streamTurn = scripted([{ t: 'done', reason: 'end' }])
+    setMuleyClient({ streamTurn, getMuleySettings: vi.fn(async () => unread) })
+    await useMuleyStore.getState().loadConfig()
+    useMuleyStore.getState().setOpen(true)
+    await useMuleyStore.getState().send('hello')
+    expect(streamTurn).not.toHaveBeenCalled()
+    expect(useMuleyStore.getState().thread.messages).toEqual([])
+  })
+
+  it('records Continue with the version shown, then sends', async () => {
+    const acceptNotice = vi.fn(async () => ({ version: 1, accepted: true }))
+    const streamTurn = scripted([{ t: 'done', reason: 'end' }])
+    setMuleyClient({ streamTurn, acceptNotice, getMuleySettings: vi.fn(async () => unread) })
+    await useMuleyStore.getState().loadConfig()
+
+    await useMuleyStore.getState().acceptNotice(1)
+    expect(acceptNotice).toHaveBeenCalledWith(1)
+    expect(useMuleyStore.getState().config).toMatchObject({ notice: { version: 1, accepted: true } })
+    expect(useMuleyStore.getState().noticeProblem).toBeNull()
+
+    await useMuleyStore.getState().send('hello')
+    expect(streamTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so when the notice shown is out of date, and checks again', async () => {
+    const getMuleySettings = vi.fn(async () => ({ ...unread, notice: { version: 2, accepted: false } }))
+    setMuleyClient({ getMuleySettings, acceptNotice: vi.fn(async () => { throw new ApiError("Muley's note has changed.", { status: 409, code: 'NOTICE_OUTDATED' }) }) })
+    await useMuleyStore.getState().acceptNotice(1)
+    expect(useMuleyStore.getState().noticeProblem).toBe("Muley's note has changed.")
+    expect(getMuleySettings).toHaveBeenCalled()
+    expect(useMuleyStore.getState().config).toMatchObject({ notice: { version: 2, accepted: false } })
+  })
+
+  it('shows the notice again when the server asks for it', async () => {
+    setMuleyClient({
+      getMuleySettings: vi.fn(async () => ({ ...unread, notice: { version: 1, accepted: true } })),
+      streamTurn: vi.fn(async () => { throw new TurnRefused(403, 'NOTICE_REQUIRED', 'Read the note first.') }),
+    })
+    await useMuleyStore.getState().loadConfig()
+    await useMuleyStore.getState().send('hello')
+    expect(useMuleyStore.getState().config).toMatchObject({ notice: { accepted: false } })
+  })
+})

@@ -13,6 +13,9 @@ import type { MuleyLogEntry } from '@/lib/muley/log'
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL
 
+/** Tells the server this client shows the AI notice (lib/muley/notice); without it the server hides Muley. */
+export const MULEY_CLIENT_HEADER = { 'X-Muley-Client': '2' } as const
+
 export type MuleySettings = {
   enabled: boolean
   reason?: string
@@ -20,6 +23,8 @@ export type MuleySettings = {
   view?: string
   capabilities?: { writes: boolean }
   maxMessageLength?: number
+  /** The AI notice for this person's view, and whether they have pressed Continue on it. */
+  notice?: { version: number; accepted: boolean }
 }
 
 export type ConversationStub = { id: string; title: string | null; createdAt: string; lastMessageAt: string }
@@ -70,6 +75,7 @@ export async function streamTurn(body: TurnBody, onEvent: (event: StreamEvent) =
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/x-ndjson',
+        ...MULEY_CLIENT_HEADER,
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(year && { 'X-School-Year': year }),
       },
@@ -126,7 +132,7 @@ export async function uploadAttachment(file: AttachmentSource): Promise<Attachme
   form.append('file', file, file.name || 'image')
   const res = await fetch(`${baseURL}/assistant/attachments`, {
     method: 'POST',
-    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(year && { 'X-School-Year': year }) },
+    headers: { ...MULEY_CLIENT_HEADER, ...(token && { Authorization: `Bearer ${token}` }), ...(year && { 'X-School-Year': year }) },
     body: form,
   })
   const data = (await res.json().catch(() => ({}))) as { code?: string; message?: string; data?: AttachmentUpload }
@@ -153,7 +159,7 @@ export async function transcribeAudio(audio: Blob, filename = 'recording'): Prom
   form.append('audio', audio, filename)
   const res = await fetch(`${baseURL}/assistant/transcribe`, {
     method: 'POST',
-    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(year && { 'X-School-Year': year }) },
+    headers: { ...MULEY_CLIENT_HEADER, ...(token && { Authorization: `Bearer ${token}` }), ...(year && { 'X-School-Year': year }) },
     body: form,
   })
   const data = (await res.json().catch(() => ({}))) as { code?: string; message?: string; data?: { text: string } }
@@ -165,7 +171,15 @@ export async function transcribeAudio(audio: Blob, filename = 'recording'): Prom
 }
 
 export const getMuleySettings = async (): Promise<MuleySettings> =>
-  (await apiClient<{ status: string; data: MuleySettings }>('/assistant/settings')).data
+  (await apiClient<{ status: string; data: MuleySettings }>('/assistant/settings', { headers: { ...MULEY_CLIENT_HEADER } })).data
+
+/** The person pressed Continue on the AI notice: `version` is the one they were shown. */
+export const acceptNotice = async (version: number): Promise<{ version: number; accepted: boolean }> =>
+  (await apiClient<{ status: string; data: { notice: { version: number; accepted: boolean } } }>('/assistant/notice', {
+    method: 'POST',
+    body: { version },
+    headers: { ...MULEY_CLIENT_HEADER },
+  })).data.notice
 
 export const listConversations = async (): Promise<ConversationStub[]> =>
   (await apiClient<{ status: string; data: ConversationStub[] }>('/assistant/conversations')).data
