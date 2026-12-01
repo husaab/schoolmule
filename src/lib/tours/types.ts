@@ -35,8 +35,10 @@ export type RouteName =
  * - 'meetings-booking': a parent can book parent–teacher meetings right now.
  * - 'meetings-teaching': a staff member takes part in parent–teacher
  *   meetings that are still to come.
+ * - 'muley': the server says Muley is switched on for this person's school
+ *   and view (GET /assistant/settings).
  */
-export type TourCondition = 'meetings-booking' | 'meetings-teaching'
+export type TourCondition = 'meetings-booking' | 'meetings-teaching' | 'muley'
 
 export interface Audience {
   /** Active views that see the tour (uppercase, as the session spells them). */

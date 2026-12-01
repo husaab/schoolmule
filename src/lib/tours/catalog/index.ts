@@ -12,6 +12,8 @@
 // account by then, one New card per visit; newer accounts get only the
 // welcome tour. Everyone can start or replay it from ? (the app's Tours).
 import meetingsSetup from './meetings-setup'
+import muleyParent from './muley-parent'
+import muleyStaff from './muley-staff'
 import myMeetings from './my-meetings'
 import parentTeacherMeetings from './parent-teacher-meetings'
 import progressReportLayout from './progress-report-layout'
@@ -19,4 +21,4 @@ import welcomeParent from './welcome-parent'
 import welcomeStaff from './welcome-staff'
 import welcomeStudent from './welcome-student'
 
-export const CATALOG = [welcomeStaff, welcomeParent, welcomeStudent, parentTeacherMeetings, myMeetings, meetingsSetup, progressReportLayout] as const
+export const CATALOG = [welcomeStaff, welcomeParent, welcomeStudent, parentTeacherMeetings, myMeetings, meetingsSetup, progressReportLayout, muleyStaff, muleyParent] as const

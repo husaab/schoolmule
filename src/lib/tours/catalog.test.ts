@@ -80,3 +80,43 @@ describe('progress-report-layout', () => {
     expect(pickOffer(at(office, '2026-11-23T12:00:00Z'), { 'meetings-setup': seen }, allTours(), false)?.id).toBe('welcome-staff')
   })
 })
+
+describe('the Muley tours', () => {
+  const ctx = (over: Partial<TourCtx> = {}): TourCtx => ({
+    now: new Date('2026-12-02T15:00:00Z'),
+    platform: 'web',
+    user: { role: 'TEACHER', permissions: [], isFullAdmin: false, school: 'ALHAADIACADEMY' },
+    userCreatedAt: '2025-09-01T12:00:00Z',
+    impersonating: false,
+    blocked: false,
+    here: 'home',
+    ...over,
+  })
+
+  it('greets teachers and admins only while Muley is on for them', () => {
+    const staff = getTour('muley-staff')!
+    expect(isAudience(staff, ctx())).toBe(false)
+    expect(isAudience(staff, ctx({ conditions: ['muley'] }))).toBe(true)
+    expect(isAudience(staff, ctx({ conditions: ['muley'], user: { role: 'ADMIN', isFullAdmin: true } }))).toBe(true)
+    expect(isAudience(staff, ctx({ conditions: ['muley'], user: { role: 'PARENT' } }))).toBe(false)
+    expect(pickOffer(ctx({ conditions: ['muley'] }), {}, allTours(), false)?.id).toBe('muley-staff')
+    expect(pickOffer(ctx(), {}, allTours(), false)?.id).not.toBe('muley-staff')
+  })
+
+  it('leaves the notice and the first question to the person, and skips what is already done', () => {
+    const steps = stepsFor(getTour('muley-staff')!, 'web')
+    expect(steps.map((s) => s.target)).toEqual(['muley.launcher', 'muley.notice', 'muley.starters', 'muley.answer', 'muley.footer', 'muley.history'])
+    const byTarget = Object.fromEntries(steps.map((s) => [s.target, s]))
+    expect(byTarget['muley.notice']).toMatchObject({ kind: 'click', realAction: true, optional: true })
+    expect(byTarget['muley.starters']).toMatchObject({ kind: 'click', realAction: true, optional: true })
+    expect(byTarget['muley.launcher']).toMatchObject({ kind: 'click', optional: true })
+    expect(byTarget['muley.footer'].body).toContain('nothing changes until you press Save')
+  })
+
+  it("keeps the parents' tour back until parents are switched on", () => {
+    const parent = getTour('muley-parent')!
+    const parentCtx = ctx({ conditions: ['muley'], user: { role: 'PARENT' } })
+    expect(isAudience(parent, parentCtx)).toBe(true)
+    expect(pickOffer(parentCtx, {}, allTours(), false)?.id).not.toBe('muley-parent')
+  })
+})
