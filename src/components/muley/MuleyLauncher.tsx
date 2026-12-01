@@ -217,9 +217,9 @@ export default function MuleyLauncher({ spot, area, tucked, tone, focusRef, onOp
           onClick={() => tuck(true)}
           aria-label="Hide Muley"
           title="Hide Muley"
-          className={`absolute -right-1 -top-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-slate-700 text-white shadow-md ring-2 ring-white transition-opacity duration-150 before:absolute before:-inset-2 before:content-[''] hover:bg-slate-900 focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-300 ${armed ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100'}`}
+          className={`absolute right-0 top-0 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full bg-slate-700 text-white shadow ring-[1.5px] ring-white transition-opacity duration-150 before:absolute before:-inset-2.5 before:content-[''] hover:bg-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${armed ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100'}`}
         >
-          <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+          <XMarkIcon className="h-2.5 w-2.5" aria-hidden="true" />
         </button>
       )}
     </div>
