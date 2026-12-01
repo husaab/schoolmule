@@ -1,7 +1,7 @@
 // Finance → Payments: a school's Stripe connection, and the ledger.
 
 import type { ChargeStatus, LastPayment, TaxMode } from './registration';
-import type { PublicOrder } from './shop';
+import type { OrderStatus, PublicOrder } from './shop';
 
 /** Where the school stands. See payments_stripe_connect_migration.sql. */
 export type PaymentAccountStatus = 'onboarding' | 'pending' | 'active' | 'restricted' | 'disconnected';
@@ -117,6 +117,10 @@ export interface Charge {
   orderNumber?: number | null;
   /** A shop order's public token, for the family's order page (/pay/<token>). Null otherwise. */
   publicToken?: string | null;
+  /** A shop order's id, for "Open order" (/admin-panel/shop/orders/<id>). Null otherwise. */
+  shopOrderId?: string | null;
+  /** Where a shop order stands (slice 3); null otherwise. */
+  orderStatus?: OrderStatus | null;
   submissionId: string | null;
   formId: string | null;
   formTitle: string | null;

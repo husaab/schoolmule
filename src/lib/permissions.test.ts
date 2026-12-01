@@ -222,7 +222,10 @@ describe('canOpenPath', () => {
   })
 
   it('the shop pages need the shop key, like the forms need forms', () => {
-    for (const p of ['/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/settings']) {
+    for (const p of [
+      '/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/settings',
+      '/admin-panel/shop/orders', '/admin-panel/shop/orders/x-orderId', '/admin-panel/shop/orders/slips', '/admin-panel/shop/orders/totals', '/admin-panel/shop/settings/poster',
+    ]) {
       expect(canOpenPath(p, restrictedAdmin(['shop'])), p).toBe(true)
       expect(canOpenPath(p, restrictedAdmin(['forms', 'finance'])), p).toBe(false)
       expect(canOpenPath(p, builtInTeacher), p).toBe(false)

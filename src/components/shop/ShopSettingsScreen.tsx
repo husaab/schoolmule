@@ -7,8 +7,9 @@
 // with one Save button (leaving with changes asks first); categories save as
 // they change. At the top: the Open / Closed switch, which saves the moment
 // it's flipped (and says why when the shop can't open yet), and the shop's
-// link with Copy link and View shop. What families see while it's closed is
-// with the shop's name and intro.
+// link with Copy link and View shop, and its QR code with Download and Print
+// poster. What families see while it's closed is with the shop's name and
+// intro.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -45,6 +46,7 @@ import { LeaveConfirmModal, useLeaveGuard } from './LeaveGuard'
 import ShopCategories from './ShopCategories'
 import { ErrorBanner, FieldError, ShopPage, SmallSpinner, invalidClass, shopCard } from './shopUi'
 import { LinkField } from './CopyLink'
+import { ShopQrCard } from './ShopQr'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 /** Open or closed, saved the moment it's flipped; why it can't open; and the shop's link. */
@@ -117,6 +119,7 @@ function OpenCard({
           <p className="mt-1.5 text-xs text-slate-500">
             {open ? 'Share it in an announcement, an email or on a poster.' : 'You can share it now; families see your closed message until you open the shop.'}
           </p>
+          <ShopQrCard shopName={settings.displayName} />
         </div>
       )}
     </section>
@@ -399,7 +402,12 @@ export default function ShopSettingsScreen() {
             )}
           </Setting>
 
-          <Setting title="Who hears about new orders" help="Everyone with the Shop permission gets an email.">
+          <Setting
+            title="Who hears about new orders"
+            help={draft.notifyMode === 'daily'
+              ? 'Everyone with the Shop permission gets one email at 4 p.m. on days with new orders, each order linked.'
+              : 'Everyone with the Shop permission gets an email for each order, with a button to open it.'}
+          >
             <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
               <label className="flex items-start gap-2 text-sm text-slate-700">
                 <input type="radio" name="shop-notify" checked={draft.notifyMode === 'each'} onChange={() => set('notifyMode', 'each')} className={radio} />
@@ -407,7 +415,7 @@ export default function ShopSettingsScreen() {
               </label>
               <label className="flex items-start gap-2 text-sm text-slate-700">
                 <input type="radio" name="shop-notify" checked={draft.notifyMode === 'daily'} onChange={() => set('notifyMode', 'daily')} className={radio} />
-                <span>One summary a day</span>
+                <span>One summary a day, at 4 p.m.</span>
               </label>
             </div>
             <Field label="Also tell · optional" htmlFor="shop-emails" hint={`Other addresses, separated by commas. Up to ${MAX_EXTRA_EMAILS}.`}>

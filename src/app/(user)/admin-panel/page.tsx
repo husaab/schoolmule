@@ -21,13 +21,15 @@ import ToolSearch from '@/components/adminPanel/ToolSearch'
 import { useAccess } from '@/hooks/useAccess'
 import { useAdminOverview } from '@/hooks/useAdminOverview'
 import { useAdminPins } from '@/hooks/useAdminPins'
-import { adminToolsFor, groupOf, searchTools, type AdminTool } from '@/lib/adminTools'
+import { SHOP_TOOL_HREF, adminToolsFor, groupOf, searchTools, type AdminTool } from '@/lib/adminTools'
 import { attentionCountFor, attentionItems, attentionState, overviewHealth, plural, toolStatus, type AttentionItem } from '@/lib/adminOverview'
 import { pinnedTools } from '@/lib/adminPins'
+import { newOrdersLine } from '@/lib/shopOrders'
 import { getSchoolName } from '@/lib/schoolUtils'
 import { syncNow } from '@/services/financeService'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
+import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 
 const cardClass = 'rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
 
@@ -45,6 +47,12 @@ const AdminPanelPage = () => {
   const items = useMemo(() => attentionItems(data, canOpen, now), [data, canOpen, now])
   const firstLoad = overview.loading && !data
   const cardState = attentionState({ overview: data, items, loading: firstLoad, requestFailed: !data && Boolean(overview.error) })
+
+  // The shop's New orders (the sidebar loads the count): on the Shop tool's row and pin.
+  const newShopOrders = useShopOrdersStore((s) => s.newOrders)
+  const countFor = (href: string) => attentionCountFor(items, href) + (href === SHOP_TOOL_HREF && newShopOrders ? newShopOrders : 0)
+  const statusFor = (href: string) =>
+    href === SHOP_TOOL_HREF && newShopOrders ? { line: newOrdersLine(newShopOrders), tone: 'warn' as const } : toolStatus(href, data, now)
 
   const pins = useAdminPins(user.id, user.school)
   const pinned = pinnedTools(pins.pins, groups)
@@ -99,9 +107,9 @@ const AdminPanelPage = () => {
         key={tool.href}
         tool={tool}
         tone={group?.tone ?? 'slate'}
-        status={toolStatus(tool.href, data, now)}
+        status={statusFor(tool.href)}
         loading={firstLoad}
-        count={attentionCountFor(items, tool.href)}
+        count={countFor(tool.href)}
         pinned={pins.isPinned(tool.href)}
         onTogglePin={(t) => pins.toggle(t.href)}
         groupLabel={groupLabel}
@@ -137,7 +145,7 @@ const AdminPanelPage = () => {
           {pinned.length > 0 && !searching && (
             <nav aria-label="Pinned tools" className="mb-6 flex flex-wrap gap-2">
               {pinned.map((tool) => {
-                const count = attentionCountFor(items, tool.href)
+                const count = countFor(tool.href)
                 return (
                   <Link
                     key={tool.href}

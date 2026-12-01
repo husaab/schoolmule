@@ -10,6 +10,7 @@ import { linesWithTax } from './paymentTax'
 import type {
   PlaceOrder,
   PublicOrder,
+  PublicOrderItem,
   PublicProduct,
   PublicShop,
   PublicVariant,
@@ -566,6 +567,55 @@ export function getItLabel(order: Pick<PublicOrder, 'fulfilment' | 'studentName'
   return order.studentName ? `It will be sent home with ${order.studentName}.` : 'It will be sent home with your child.'
 }
 
+/** The same line once it's all been handed over: "Picked up on Nov 27." (slice 3). */
+export function gotItLabel(order: Pick<PublicOrder, 'fulfilment' | 'studentName' | 'status' | 'handedOverAt'>): string {
+  if (order.status !== 'handed_over') return getItLabel(order)
+  const day = order.handedOverAt
+    ? ` on ${new Date(order.handedOverAt).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', month: 'short', day: 'numeric' })}`
+    : ''
+  return order.fulfilment === 'send_home' ? `Sent home${day}.` : `Picked up${day}.`
+}
+
 /** Under an order line's name: "Youth M · for Noor". */
 export const orderItemDetail = (item: { sizeLabel: string | null; studentName: string | null }): string =>
   [item.sizeLabel, item.studentName ? `for ${item.studentName}` : null].filter(Boolean).join(' · ')
+
+// ─── The family's order page, once the office has it (slice 3) ───────
+
+/** The cancelled order's sentences, by why it was cancelled. */
+export const ORDER_CANCELLED_SENTENCES = {
+  unpaid: ORDER_CANCELLED,
+  office: 'The school cancelled this order.',
+  hold_expired: 'This order was cancelled because it wasn’t paid for at the office in time.',
+  refunded: 'This order was refunded and cancelled.',
+} as const
+
+/** What a cancelled order's page says, and whether to add that nothing was charged. */
+export function cancelledSentence(order: Pick<PublicOrder, 'cancelReason'>): { text: string; nothingCharged: boolean } {
+  const reason = order.cancelReason ?? 'unpaid'
+  const text = ORDER_CANCELLED_SENTENCES[reason] ?? ORDER_CANCELLED
+  // The unpaid sentence says it already; a refund was a charge, given back.
+  return { text, nothingCharged: reason === 'office' || reason === 'hold_expired' }
+}
+
+const shortDay = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', month: 'short', day: 'numeric' })
+
+/** The day each step was reached ("Nov 27"), or null: received, ready, then handed over. */
+export function orderStepDays(order: Pick<PublicOrder, 'status' | 'placedAt' | 'readyAt' | 'handedOverAt'>): (string | null)[] {
+  const steps = orderSteps({ status: order.status, fulfilment: 'pickup' })
+  const at = [order.placedAt, order.readyAt ?? null, order.handedOverAt ?? null]
+  return at.map((iso, i) => (iso && steps[i].done ? shortDay(iso) : null))
+}
+
+/**
+ * How much of a line has been handed over: "2 of 3 handed over", "Handed
+ * over Nov 28" (the day the whole order was, when it was), "Handed over", or
+ * null while none of it is.
+ */
+export function itemHandedOverLabel(item: Pick<PublicOrderItem, 'quantity' | 'handedOver'>, order: Pick<PublicOrder, 'handedOverAt'>): string | null {
+  const done = item.handedOver ?? 0
+  if (done <= 0) return null
+  if (done < item.quantity) return `${done} of ${item.quantity} handed over`
+  return order.handedOverAt ? `Handed over ${shortDay(order.handedOverAt)}` : 'Handed over'
+}

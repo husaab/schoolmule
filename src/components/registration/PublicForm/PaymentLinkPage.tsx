@@ -8,7 +8,9 @@
 // A shop order shows as the order (ShopOrderCard): its number, where it
 // stands, the items with photos, how the family gets it, and the totals. A
 // card order not paid yet holds its items until a time; arriving from
-// checkout (?pay=1) the payment form opens at once. A cancelled one says so.
+// checkout (?pay=1) the payment form opens at once. A cancelled one says why
+// (not paid in time, cancelled by the school with its note, a hold at the
+// office that ran out, or refunded).
 // Forms and requests look exactly as before.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,7 +23,7 @@ import type { PublicPayment } from '@/services/types/payments';
 import { formatCents, paidWith } from '@/lib/paymentField';
 import { formatDay } from '@/lib/paymentRequests';
 import { taxBreakdown } from '@/lib/paymentTax';
-import { ORDER_CANCELLED, heldUntilLabel, payAtOfficeLabel } from '@/lib/shopCart';
+import { cancelledSentence, heldUntilLabel, payAtOfficeLabel } from '@/lib/shopCart';
 import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded';
 import EmbeddedStripePayment from '@/components/payments/EmbeddedStripePayment';
 import ShopOrderCard from '@/components/shop/storefront/ShopOrderCard';
@@ -150,6 +152,8 @@ export default function PaymentLinkPage() {
   const order = payment.order ?? null;
   const orderCancelled = Boolean(order) && (order?.status === 'cancelled' || payment.status === 'cancelled');
   const heldUntil = order && order.status === 'awaiting_payment' && order.payBy ? heldUntilLabel(order.payBy) : null;
+  // Why it was cancelled: not paid in time, by the school (with its note), a hold that ran out, or a refund.
+  const cancelledWords = order ? cancelledSentence(order) : null;
 
   const totals = (
     <>
@@ -220,7 +224,11 @@ export default function PaymentLinkPage() {
       {orderCancelled ? (
         <div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
           <XCircleIcon className="mx-auto h-10 w-10 text-slate-300" />
-          <p className="mt-2 text-sm text-slate-700">{ORDER_CANCELLED}</p>
+          <p className="mt-2 text-sm font-medium text-slate-800">{cancelledWords?.text}</p>
+          {order?.cancelReason === 'office' && order.cancelNote && (
+            <p className="mx-auto mt-2 max-w-sm whitespace-pre-line rounded-xl bg-slate-50 px-4 py-2.5 text-sm text-slate-700">“{order.cancelNote}”</p>
+          )}
+          {cancelledWords?.nothingCharged && <p className="mt-2 text-sm text-slate-500">Nothing was charged.</p>}
           <Link
             href={order?.shopPath || payment.formPath || '/'}
             className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700"
