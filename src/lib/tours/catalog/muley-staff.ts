@@ -3,7 +3,7 @@
 // (audience.when 'muley'). The notice and the first question are theirs to do:
 // Continue records that they read what goes to OpenAI, and a starter sends a
 // real question, so neither has "Do it for me". Steps that are already done
-// (Muley open, the notice read, a conversation under way) skip themselves.
+// (Muley open, the notice read) skip themselves.
 import { defineTour } from '../defineTour'
 
 export default defineTour({
@@ -29,7 +29,8 @@ export default defineTour({
     {
       id: 'notice',
       kind: 'click',
-      target: 'muley.notice',
+      // Continue alone: a click on the words, Privacy policy or Not now leaves the step waiting.
+      target: 'muley.notice.continue',
       realAction: true,
       optional: true,
       platforms: ['web'],
@@ -39,9 +40,9 @@ export default defineTour({
     {
       id: 'try',
       kind: 'click',
+      // Not optional: the starters show only once the server has recorded Continue, which can take a moment.
       target: 'muley.starters',
       realAction: true,
-      optional: true,
       platforms: ['web'],
       title: 'Try a first question',
       body: 'Pick one of these. You can also type your own question in the box below.',

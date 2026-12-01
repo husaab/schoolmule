@@ -105,10 +105,13 @@ describe('the Muley tours', () => {
 
   it('leaves the notice and the first question to the person, and skips what is already done', () => {
     const steps = stepsFor(getTour('muley-staff')!, 'web')
-    expect(steps.map((s) => s.target)).toEqual(['muley.launcher', 'muley.notice', 'muley.starters', 'muley.answer', 'muley.footer', 'muley.history'])
+    // Only Continue moves the tour on: a click on the notice's words, Privacy policy or Not now must not.
+    expect(steps.map((s) => s.target)).toEqual(['muley.launcher', 'muley.notice.continue', 'muley.starters', 'muley.answer', 'muley.footer', 'muley.history'])
     const byTarget = Object.fromEntries(steps.map((s) => [s.target, s]))
-    expect(byTarget['muley.notice']).toMatchObject({ kind: 'click', realAction: true, optional: true })
-    expect(byTarget['muley.starters']).toMatchObject({ kind: 'click', realAction: true, optional: true })
+    expect(byTarget['muley.notice.continue']).toMatchObject({ kind: 'click', realAction: true, optional: true })
+    // The starters show only once the server has recorded Continue: wait the full time for them, never skip quietly.
+    expect(byTarget['muley.starters']).toMatchObject({ kind: 'click', realAction: true })
+    expect(byTarget['muley.starters'].optional).toBeFalsy()
     expect(byTarget['muley.launcher']).toMatchObject({ kind: 'click', optional: true })
     expect(byTarget['muley.footer'].body).toContain('nothing changes until you press Save')
   })
@@ -117,6 +120,8 @@ describe('the Muley tours', () => {
     const parent = getTour('muley-parent')!
     const parentCtx = ctx({ conditions: ['muley'], user: { role: 'PARENT' } })
     expect(isAudience(parent, parentCtx)).toBe(true)
+    expect(stepsFor(parent, 'web').find((s) => s.id === 'notice')?.target).toBe('muley.notice.continue')
+    expect(stepsFor(parent, 'web').find((s) => s.id === 'try')?.optional).toBeFalsy()
     expect(pickOffer(parentCtx, {}, allTours(), false)?.id).not.toBe('muley-parent')
   })
 })
