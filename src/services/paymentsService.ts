@@ -92,8 +92,12 @@ export const waiveCharge = (chargeId: string, note: string | null) =>
     body: { note },
   });
 
-/** Refunds card money; `amountCents` defaults to all that can be refunded. */
-export const refundCharge = (chargeId: string, body: { amountCents?: number | null; note?: string | null }) =>
+/**
+ * Refunds card money; `amountCents` defaults to all that can be refunded.
+ * `restock` is read only for a shop order's charge on a full refund (which
+ * also cancels the order): it puts the items back in stock.
+ */
+export const refundCharge = (chargeId: string, body: { amountCents?: number | null; note?: string | null; restock?: boolean }) =>
   apiClient<ApiEnvelope<Charge>, typeof body>(`${BASE}/charges/${encodeURIComponent(chargeId)}/refund`, { method: "POST", body });
 
 export const sendPaymentLink = (chargeId: string) =>

@@ -7,10 +7,13 @@
 // payment is for. Every action asks first and keeps the modal open on an
 // error. Under the items: the tax, as the family's page shows it. A shop
 // order reads "Shop · Order #1001", its lines show how many of each, and it
-// links to the family's order page; who each item is for is on the order.
+// links to the family's order page and (for whoever can open the shop) to the
+// order itself; who each item is for is on the order. Refunding a shop order
+// in full cancels it, and offers to put its items back in stock.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowTopRightOnSquareIcon, BanknotesIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, ShoppingBagIcon, UserIcon } from '@heroicons/react/24/outline';
+import Link from 'next/link';
+import { ArrowTopRightOnSquareIcon, BanknotesIcon, ExclamationTriangleIcon, InboxStackIcon, MagnifyingGlassIcon, ShoppingBagIcon, UserIcon } from '@heroicons/react/24/outline';
 import Modal from '@/components/shared/modal';
 import { Button, ModalBody, ModalFooter, ModalHeader, inputClass, selectClass } from '@/components/shared/modalKit';
 import { useNotificationStore } from '@/store/useNotificationStore';
@@ -22,6 +25,8 @@ import { formatDay, gradeLabel } from '@/lib/paymentRequests';
 import { centsToInput, chargeLineLabel, chargeTitle, formatCents, isOpenDispute, paidWith, parseDollars, paymentKindLabel } from '@/lib/paymentField';
 import { taxBreakdown } from '@/lib/paymentTax';
 import { errorMessage } from '@/components/finance/format';
+import { useAccess } from '@/hooks/useAccess';
+import { orderHref } from '@/lib/shopOrders';
 import PaymentChip from './PaymentChip';
 
 interface Props {
@@ -31,6 +36,8 @@ interface Props {
   onChanged?: (charge: Charge) => void;
   /** The school (or the form) uses tax, so a charge without any says "Untaxed". */
   taxContext?: boolean;
+  /** Opened from the order itself: no "Open order" link back to it. */
+  fromOrder?: boolean;
 }
 
 type Panel = null | 'offline' | 'waive' | 'refund' | 'link' | 'student' | { void: ChargePayment };
@@ -43,8 +50,9 @@ function historyLine(p: ChargePayment): string {
   return paymentKindLabel(p.kind);
 }
 
-export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxContext = false }: Props) {
+export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxContext = false, fromOrder = false }: Props) {
   const showNotification = useNotificationStore((s) => s.showNotification);
+  const { canOpen } = useAccess();
   const [charge, setCharge] = useState<Charge | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
@@ -55,6 +63,8 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
   const [amountText, setAmountText] = useState('');
   const [note, setNote] = useState('');
   const [sendReceipt, setSendReceipt] = useState(true);
+  // A shop order's full refund: put its items back in stock.
+  const [restock, setRestock] = useState(true);
   const [studentQuery, setStudentQuery] = useState('');
   const [studentMatches, setStudentMatches] = useState<StudentMatch[]>([]);
 
@@ -96,6 +106,8 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
     setKind('cash');
     if (next === 'offline') setAmountText(centsToInput(charge?.balanceCents ?? 0));
     if (next === 'refund') setAmountText(centsToInput(charge?.refundableCents ?? 0));
+    // Items already with the family usually aren't coming back to the shelf.
+    if (next === 'refund') setRestock(charge?.orderStatus !== 'handed_over');
     setPanel(next);
   };
 
@@ -126,7 +138,11 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
     if (panel === 'waive') return run(() => waiveCharge(charge.chargeId, note.trim() || null), 'Fee waived');
     if (panel === 'refund') {
       if (!amountCents) return setError('Enter the amount to refund');
-      return run(() => refundCharge(charge.chargeId, { amountCents, note: note.trim() || null }), 'Refund sent');
+      const full = isShop && amountCents >= refundable;
+      return run(
+        () => refundCharge(charge.chargeId, { amountCents, note: note.trim() || null, ...(full ? { restock } : {}) }),
+        full ? (charge.orderNumber ? `Refund sent. Order #${charge.orderNumber} is cancelled.` : 'Refund sent. The order is cancelled.') : 'Refund sent',
+      );
     }
     if (panel === 'link') return run(() => sendPaymentLink(charge.chargeId), 'Payment link emailed');
     if (panel === 'student') return;
@@ -139,6 +155,9 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
 
   const isRequest = charge?.sourceType === 'request';
   const isShop = charge?.sourceType === 'shop_order';
+  // Refunding everything still refundable on a shop order cancels it.
+  const fullShopRefund = isShop && amountCents !== null && amountCents >= refundable && refundable > 0;
+  const orderLink = isShop && !fromOrder && charge?.shopOrderId && canOpen('/admin-panel/shop/orders') ? orderHref(charge.shopOrderId) : null;
   const tax = charge ? taxBreakdown(charge.amountCents, charge.taxSummary) : null;
   // Who hears about it: whoever gave an email, otherwise (a request) the student's guardians.
   const emailTo = charge?.payerEmail || (isRequest ? 'the student’s guardians' : null);
@@ -196,17 +215,27 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
                 )}
                 {isShop && <p className="text-xs text-slate-500">Shop order{charge.orderNumber ? ` #${charge.orderNumber}` : ''}</p>}
               </div>
-              {isShop && charge.publicToken && (
-                <a
-                  href={`/pay/${encodeURIComponent(charge.publicToken)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50"
-                >
-                  <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
-                  View order page
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
+              {isShop && (orderLink || charge.publicToken) && (
+                <span className="flex shrink-0 flex-col items-end gap-0.5 sm:flex-row sm:items-center">
+                  {orderLink && (
+                    <Link href={orderLink} onClick={onClose} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50">
+                      <InboxStackIcon className="h-3.5 w-3.5" />
+                      Open order
+                    </Link>
+                  )}
+                  {charge.publicToken && (
+                    <a
+                      href={`/pay/${encodeURIComponent(charge.publicToken)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50"
+                    >
+                      <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
+                      View order page
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  )}
+                </span>
               )}
               {!isRequest && !isShop && !panel && (
                 <button type="button" onClick={() => open('student')} className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50">
@@ -391,6 +420,22 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
                       Note <span className="text-slate-400">(optional, private)</span>
                       <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={`${inputClass} mt-1`} placeholder="e.g. Trip cancelled" />
                     </label>
+                    {isShop && (
+                      fullShopRefund ? (
+                        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                          <p>A full refund cancels {charge.orderNumber ? `order #${charge.orderNumber}` : 'the order'}, and the family is told.</p>
+                          <label className="flex items-start gap-2 text-slate-800">
+                            <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600" />
+                            <span>
+                              Put the items back in stock
+                              {charge.orderStatus === 'handed_over' && <span className="block text-xs text-slate-500">They were handed over: tick it only if they came back.</span>}
+                            </span>
+                          </label>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500">A part refund leaves the order as it is. A full refund would cancel it.</p>
+                      )
+                    )}
                   </>
                 )}
                 {panel === 'link' && (

@@ -5,9 +5,11 @@ import {
   CART_MAX_QUANTITY,
   FULFILMENT_PROBLEM,
   STUDENT_NAME_PROBLEM,
+  ORDER_CANCELLED,
   addItem,
   applyQuoteFix,
   applyQuoteFixes,
+  cancelledSentence,
   cardSubtitle,
   cartCount,
   cartIsFull,
@@ -20,8 +22,10 @@ import {
   fromPriceLabel,
   fulfilmentChoices,
   getItLabel,
+  gotItLabel,
   heldUntilLabel,
   holdNote,
+  itemHandedOverLabel,
   itemsLabel,
   lineTitle,
   longDay,
@@ -32,6 +36,7 @@ import {
   orderByLabel,
   orderChip,
   orderItemDetail,
+  orderStepDays,
   orderSteps,
   parseCart,
   payAtOfficeLabel,
@@ -540,5 +545,39 @@ describe('the order page', () => {
     expect(getItLabel({ fulfilment: 'send_home', studentName: null })).toBe('It will be sent home with your child.')
     expect(orderItemDetail({ sizeLabel: 'Youth M', studentName: 'Noor' })).toBe('Youth M · for Noor')
     expect(orderItemDetail({ sizeLabel: null, studentName: null })).toBe('')
+  })
+})
+
+describe('the order page once the office has it', () => {
+  it('says why an order was cancelled', () => {
+    expect(cancelledSentence({ cancelReason: 'office' })).toEqual({ text: 'The school cancelled this order.', nothingCharged: true })
+    expect(cancelledSentence({ cancelReason: 'hold_expired' })).toEqual({ text: 'This order was cancelled because it wasn’t paid for at the office in time.', nothingCharged: true })
+    expect(cancelledSentence({ cancelReason: 'refunded' })).toEqual({ text: 'This order was refunded and cancelled.', nothingCharged: false })
+    expect(cancelledSentence({ cancelReason: 'unpaid' }).text).toBe(ORDER_CANCELLED)
+    expect(cancelledSentence({ cancelReason: null }).text).toBe(ORDER_CANCELLED)
+  })
+
+  it('puts the day each step was reached under it', () => {
+    const base = { placedAt: '2026-11-27T15:32:00Z', readyAt: '2026-11-28T14:05:00Z', handedOverAt: '2026-11-28T19:40:00Z' }
+    expect(orderStepDays({ ...base, status: 'handed_over' })).toEqual(['Nov 27', 'Nov 28', 'Nov 28'])
+    expect(orderStepDays({ ...base, status: 'ready', handedOverAt: null })).toEqual(['Nov 27', 'Nov 28', null])
+    // A step not reached shows no day, even if one came back (moved back to New).
+    expect(orderStepDays({ ...base, status: 'new', handedOverAt: null })).toEqual(['Nov 27', null, null])
+    expect(orderStepDays({ placedAt: base.placedAt, status: 'new' })).toEqual(['Nov 27', null, null])
+  })
+
+  it('says it was picked up or sent home once it all was', () => {
+    expect(gotItLabel({ fulfilment: 'pickup', studentName: null, status: 'handed_over', handedOverAt: '2026-11-27T19:00:00Z' })).toBe('Picked up on Nov 27.')
+    expect(gotItLabel({ fulfilment: 'send_home', studentName: 'Noor', status: 'handed_over', handedOverAt: null })).toBe('Sent home.')
+    expect(gotItLabel({ fulfilment: 'send_home', studentName: 'Noor', status: 'ready', handedOverAt: null })).toBe('It will be sent home with Noor.')
+  })
+
+  it('says how much of each line has been handed over', () => {
+    expect(itemHandedOverLabel({ quantity: 3, handedOver: 2 }, { handedOverAt: null })).toBe('2 of 3 handed over')
+    expect(itemHandedOverLabel({ quantity: 2, handedOver: 2 }, { handedOverAt: null })).toBe('Handed over')
+    expect(itemHandedOverLabel({ quantity: 1, handedOver: 1 }, { handedOverAt: '2026-11-28T19:40:00Z' })).toBe('Handed over Nov 28')
+    expect(itemHandedOverLabel({ quantity: 1, handedOver: 0 }, { handedOverAt: null })).toBeNull()
+    // An answer from before slice 3 has no count.
+    expect(itemHandedOverLabel({ quantity: 1 }, { handedOverAt: null })).toBeNull()
   })
 })

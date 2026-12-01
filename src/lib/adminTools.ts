@@ -38,6 +38,10 @@ export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
 export type AdminToolGroupKey = 'people' | 'setup' | 'planning' | 'formsFinance' | 'product'
 
+/** The Shop tool opens Orders; before slice 3 it opened Products. */
+export const SHOP_TOOL_HREF = '/admin-panel/shop/orders'
+export const SHOP_TOOL_OLD_HREF = '/admin-panel/shop/products'
+
 /** The group's hue: it marks which group a tool is in, never whether something is wrong. */
 export type AdminToolTone = 'cyan' | 'violet' | 'indigo' | 'teal' | 'slate'
 
@@ -181,11 +185,13 @@ const pageOnlyGroups: AdminToolGroup[] = [
         icon: 'forms',
       },
       {
-        href: '/admin-panel/shop/products',
+        // Orders first: it's where the office spends its day (slice 3). Pins
+        // saved under the old Products href follow it (lib/adminPins).
+        href: SHOP_TOOL_HREF,
         label: 'Shop',
         group: 'formsFinance',
-        description: 'What your school shop sells: products, sizes, prices, photos and stock.',
-        keywords: ['store', 'products', 'uniforms', 'spirit wear', 'stock', 'inventory', 'sizes'],
+        description: 'Your school shop: orders to hand out, and the products, sizes, prices and stock.',
+        keywords: ['store', 'orders', 'products', 'uniforms', 'spirit wear', 'stock', 'inventory', 'sizes', 'packing slips'],
         icon: 'shop',
       },
       {

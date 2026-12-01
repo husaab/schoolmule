@@ -273,6 +273,8 @@ export interface ShopSummary {
   lowStock: number;
   soldOut: number;
   shop?: ShopLinkInfo;
+  /** Orders the office hasn't started on (slice 3); optional so an older answer still reads. */
+  newOrders?: number;
 }
 
 // ─── The storefront (slice 2): /api/shop/public, no sign-in needed ──
@@ -445,7 +447,12 @@ export interface PublicOrderItem {
   amountCents: number;
   thumbUrl: string | null;
   studentName: string | null;
+  /** How many of `quantity` the office has handed over (slice 3; absent from an older answer). */
+  handedOver?: number;
 }
+
+/** Why an order was cancelled: never paid by card, its office hold ran out, by the office, or a full refund. */
+export type OrderCancelReason = 'unpaid' | 'hold_expired' | 'office' | 'refunded';
 
 /** The order on the family's own page (/pay/<token>); null for forms and requests. */
 export interface PublicOrder {
@@ -466,6 +473,224 @@ export interface PublicOrder {
   payBy: string | null;
   /** office, unpaid */
   holdUntil: string | null;
-  cancelReason: 'unpaid' | null;
+  cancelReason: OrderCancelReason | null;
+  /** Slice 3 (optional so an older answer still reads): when it was marked ready and fully handed over. */
+  readyAt?: string | null;
+  handedOverAt?: string | null;
+  /** The office's note to the family when it cancelled the order. */
+  cancelNote?: string | null;
   items: PublicOrderItem[];
+}
+
+// ─── The office's orders (slice 3): /api/shop/orders ────────────────
+// Shapes from planning/storefront/shop-slice-3-spec.md section 4.
+
+/** Where an order the office can see stands. Whether it is paid is separate (OrderPayment). */
+export type OrderStatus = 'new' | 'ready' | 'handed_over' | 'cancelled';
+
+/** Read from the order's charge. */
+export type OrderPayment = 'paid' | 'part_paid' | 'to_pay' | 'refunded' | 'part_refunded';
+
+export interface ShopOrderRow {
+  orderId: string;
+  orderNumber: number;
+  placedAt: string;
+  status: OrderStatus;
+  payment: OrderPayment;
+  method: ShopPayMethod;
+  fulfilment: ShopFulfilment;
+  buyerName: string;
+  /** No signed-in parent. */
+  guest: boolean;
+  /** "Noor Gr 5 · Zayd Gr 2", or the guest's "Omar Ali, Grade 5". */
+  forWhom: string;
+  /** "Polo navy · Youth M × 2 · Spirit hoodie · Youth L" */
+  itemsSummary: string;
+  /** Total quantity. */
+  itemCount: number;
+  handedOverCount: number;
+  totalCents: number;
+  balanceCents: number;
+  /** Office, unpaid. */
+  holdUntil: string | null;
+}
+
+export interface OrderCounts {
+  new: number;
+  ready: number;
+  handed_over: number;
+  cancelled: number;
+  all: number;
+}
+
+export interface OrderTiles {
+  newOrders: number;
+  readyWaiting: number;
+  /** Unpaid pay-at-the-office orders that aren't cancelled. */
+  toCollectCents: number;
+  toCollectOrders: number;
+  /** Orders placed this month (school time) that aren't cancelled. */
+  soldThisMonthCents: number;
+  soldThisMonthOrders: number;
+}
+
+/** GET /shop/orders. `counts` and `tiles` ignore the filters. */
+export interface ShopOrderList {
+  orders: ShopOrderRow[];
+  /** The cursor for the next page (`before`), or null on the last. */
+  next: string | null;
+  counts: OrderCounts;
+  tiles: OrderTiles;
+}
+
+export interface ShopOrderFilters {
+  status?: OrderStatus | null;
+  q?: string | null;
+  before?: string | null;
+}
+
+export interface ShopOrderLine {
+  lineId: string;
+  productId: string | null;
+  variantId: string | null;
+  name: string;
+  sizeLabel: string | null;
+  thumbUrl: string | null;
+  quantity: number;
+  unitPriceCents: number;
+  amountCents: number;
+  studentId: string | null;
+  studentName: string | null;
+  studentGrade: string | null;
+  handedOver: number;
+  handedOverAt: string | null;
+  /** A staff name. */
+  handedOverBy: string | null;
+  /** Not fully handed over, order not cancelled, and the product has other sizes. */
+  canSwap: boolean;
+}
+
+export interface OrderHistoryEntry {
+  kind: string;
+  /** A ready sentence: "Marked ready by Sara Ahmed · family emailed". */
+  text: string;
+  at: string;
+  by: string | null;
+}
+
+export interface OrderAbilities {
+  ready: boolean;
+  backToNew: boolean;
+  handOver: boolean;
+  cancel: boolean;
+  recordPayment: boolean;
+  resendReceived: boolean;
+  resendReady: boolean;
+}
+
+/** GET /shop/orders/:id, and the answer to every change. */
+export interface ShopOrderDetail extends ShopOrderRow {
+  buyerEmail: string;
+  buyerPhone: string | null;
+  /** The guest's student. */
+  studentName: string | null;
+  studentGrade: string | null;
+  /** The family's. */
+  note: string | null;
+  officeNote: string | null;
+  pickupNote: string | null;
+  subtotalCents: number;
+  taxCents: number;
+  taxSummary: { name: string; rateMilli: number; cents: number; included: boolean }[];
+  amountPaidCents: number;
+  amountRefundedCents: number;
+  card: { brand: string | null; last4: string | null } | null;
+  /** For "Open payment"; null once the charge is gone. */
+  chargeId: string | null;
+  /** The family's page, '/pay/<token>'. */
+  orderPath: string;
+  readyAt: string | null;
+  handedOverAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: 'hold_expired' | 'office' | 'refunded' | null;
+  cancelNote: string | null;
+  lines: ShopOrderLine[];
+  /** Newest last. */
+  history: OrderHistoryEntry[];
+  can: OrderAbilities;
+}
+
+/** PUT /shop/orders/:id/handed-over: some lines' handed-over counts, or all that remain. */
+export type HandOverInput = { lines: { lineId: string; handedOver: number }[] } | { all: true };
+
+export interface SwapOption {
+  variantId: string;
+  label: string;
+  stock: StockState;
+  left: number | null;
+  samePrice: boolean;
+}
+
+export type OfficePaymentKind = 'cash' | 'cheque' | 'other';
+
+/** POST /shop/orders/:id/payment. `amountCents` defaults to what is still owed. */
+export interface OrderPaymentInput {
+  kind: OfficePaymentKind;
+  amountCents?: number;
+  note?: string;
+}
+
+/** POST /shop/orders/:id/cancel. Both ticks default to true on the server. */
+export interface CancelOrderInput {
+  note?: string;
+  restock?: boolean;
+  notify?: boolean;
+}
+
+export type ResendKind = 'received' | 'ready';
+
+export interface PackingSlip {
+  orderId: string;
+  orderNumber: number;
+  placedAt: string;
+  buyerName: string;
+  forWhom: string;
+  grade: string | null;
+  fulfilment: ShopFulfilment;
+  payment: OrderPayment;
+  balanceCents: number;
+  note: string | null;
+  lines: { name: string; sizeLabel: string | null; quantity: number; handedOver: number; studentName: string | null }[];
+}
+
+/** GET /shop/orders/slips: sorted by grade, then student, then order number. */
+export interface PackingSlips {
+  shopName: string;
+  schoolName: string;
+  slips: PackingSlip[];
+}
+
+export interface ItemTotal {
+  productId: string | null;
+  variantId: string | null;
+  name: string;
+  sizeLabel: string | null;
+  ordered: number;
+  handedOver: number;
+  toHandOver: number;
+  amountCents: number;
+}
+
+/** GET /shop/reports/items: 'YYYY-MM-DD', school time. */
+export interface ItemTotals {
+  from: string;
+  to: string;
+  items: ItemTotal[];
+  totals: { ordered: number; handedOver: number; toHandOver: number; amountCents: number };
+}
+
+/** GET /shop/settings/qr (404 for a school without a link name). */
+export interface ShopQr {
+  svg: string;
+  url: string;
 }

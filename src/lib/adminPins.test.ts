@@ -27,6 +27,15 @@ describe('admin pins', () => {
     expect(togglePin(once, '/admin-panel/users')).toEqual(['/admin-panel/forms'])
   })
 
+  it('keeps a pin of the Shop tool from before it opened Orders', () => {
+    const pins = parsePins(JSON.stringify(['/admin-panel/shop/products', '/admin-panel/users']))
+    expect(pins).toEqual(['/admin-panel/shop/orders', '/admin-panel/users'])
+    expect(pinnedTools(pins, adminToolsFor(fullAdmin)).map((t) => t.label)).toEqual(['Shop', 'Users'])
+    // Unpinning it then removes it for good.
+    expect(togglePin(pins, '/admin-panel/shop/orders')).toEqual(['/admin-panel/users'])
+    expect(parsePins(JSON.stringify(['/admin-panel/shop/products', '/admin-panel/shop/orders']))).toEqual(['/admin-panel/shop/orders'])
+  })
+
   it('shows pinned tools in pin order and hides the ones the user can’t open', () => {
     const pins = ['/admin-panel/forms', '/admin-panel/users', '/gone']
     expect(pinnedTools(pins, adminToolsFor(fullAdmin)).map((t) => t.label)).toEqual(['Forms', 'Users'])

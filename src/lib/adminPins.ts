@@ -5,17 +5,20 @@
 // is hidden, not deleted, so it comes back if their role does. Pure; the
 // storage is the caller's (web localStorage, the app's localStore).
 
-import type { AdminTool, AdminToolGroup } from '@/lib/adminTools'
+import { SHOP_TOOL_HREF, SHOP_TOOL_OLD_HREF, type AdminTool, type AdminToolGroup } from '@/lib/adminTools'
 
 export const pinsKey = (userId: string | null | undefined, school: string | null | undefined): string =>
   `sm.adminPins:${userId ?? ''}:${school ?? ''}`
+
+/** A tool whose href moved: a pin saved under the old one is a pin of the new one. */
+const MOVED: Record<string, string> = { [SHOP_TOOL_OLD_HREF]: SHOP_TOOL_HREF }
 
 /** Saved pins, oldest first. Anything unreadable is no pins. */
 export const parsePins = (raw: string | null | undefined): string[] => {
   if (!raw) return []
   try {
     const value: unknown = JSON.parse(raw)
-    return Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string'))] : []
+    return Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string').map((v) => MOVED[v] ?? v))] : []
   } catch {
     return []
   }

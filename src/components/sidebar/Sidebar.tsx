@@ -40,7 +40,8 @@ import {
   ShoppingBagIcon,
   TagIcon,
   ArchiveBoxIcon,
-  AdjustmentsHorizontalIcon
+  AdjustmentsHorizontalIcon,
+  InboxStackIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
@@ -50,6 +51,7 @@ import { useSidebarStore } from '@/store/useSidebarStore'
 import { usePatchNotesStore } from '@/store/usePatchNotesStore'
 import { useRegistrationStore } from '@/store/useRegistrationStore'
 import { useMessagingStore } from '@/store/useMessagingStore'
+import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { currentOfficeEvents, officeMeetingsHref, useMeetingsStore, upcomingMeetingCount } from '@/store/useMeetingsStore'
 import { inboxBadgeCount, inboxBadgeLabel } from '@/components/messaging/formatters'
 import { getNewSubmissionCount } from '@/services/registrationService'
@@ -126,6 +128,9 @@ const Sidebar = () => {
 
   const canForms = allowed('/admin-panel/forms');
   const canShop = allowed('/admin-panel/shop/products');
+  // New shop orders: the count beside Shop (lib/shopOrders, GET /shop/summary).
+  const newShopOrders = useShopOrdersStore((s) => s.newOrders);
+  const loadShopOrders = useShopOrdersStore((s) => s.load);
   const canFinance = allowed('/finance/tuition');
   const canGeneralAttendance = allowed('/attendance/general');
   const canClassAttendance = allowed('/attendance/class');
@@ -200,6 +205,11 @@ const Sidebar = () => {
     }
   }, [canForms, setNewSubmissionCount]);
 
+  // The shop's new-order count, for whoever can open the shop (at most once a minute).
+  useEffect(() => {
+    if (canShop) void loadShopOrders();
+  }, [canShop, loadShopOrders]);
+
   // Close sidebar when clicking outside (mobile)
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -253,7 +263,9 @@ const Sidebar = () => {
     isOpen,
     onToggle,
     children,
-    isActive
+    isActive,
+    badge,
+    badgeTitle
   }: {
     label: string;
     icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
@@ -261,6 +273,8 @@ const Sidebar = () => {
     onToggle: () => void;
     children: React.ReactNode;
     isActive: boolean;
+    badge?: number | null;
+    badgeTitle?: string;
   }) => (
     <div>
       <button
@@ -275,11 +289,19 @@ const Sidebar = () => {
           <Icon className={`w-5 h-5 ${isActive ? 'text-cyan-600' : 'text-slate-400'}`} />
           <span className="text-sm">{label}</span>
         </div>
-        {isOpen ? (
-          <ChevronDownIcon className="w-4 h-4 text-slate-400" />
-        ) : (
-          <ChevronRightIcon className="w-4 h-4 text-slate-400" />
-        )}
+        <span className="flex items-center gap-2">
+          {badge != null && badge > 0 && (
+            <span title={badgeTitle} className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-cyan-600 px-1.5 text-[10px] font-semibold text-white">
+              {badge > 99 ? '99+' : badge}
+              {badgeTitle && <span className="sr-only"> {badgeTitle}</span>}
+            </span>
+          )}
+          {isOpen ? (
+            <ChevronDownIcon className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronRightIcon className="w-4 h-4 text-slate-400" />
+          )}
+        </span>
       </button>
       <div className={`overflow-hidden transition-all duration-200 ${isOpen ? 'max-h-[64rem] opacity-100' : 'max-h-0 opacity-0'}`}>
         <div className="ml-4 mt-1 pl-4 border-l-2 border-slate-100 space-y-1">
@@ -483,7 +505,10 @@ const Sidebar = () => {
                 isOpen={shopOpen}
                 onToggle={() => setShopOpen(!shopOpen)}
                 isActive={isShopPath}
+                badge={newShopOrders}
+                badgeTitle={newShopOrders === 1 ? 'new order' : 'new orders'}
               >
+                <SubNavItem href="/admin-panel/shop/orders" label="Orders" icon={InboxStackIcon} />
                 <SubNavItem href="/admin-panel/shop/products" label="Products" icon={TagIcon} />
                 <SubNavItem href="/admin-panel/shop/stock" label="Stock" icon={ArchiveBoxIcon} />
                 <SubNavItem href="/admin-panel/shop/settings" label="Settings" icon={AdjustmentsHorizontalIcon} />
