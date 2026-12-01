@@ -294,7 +294,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
                   )}
                 </div>
               ) : (
-                <Quiet>No staff directory entry uses this email.</Quiet>
+                <Quiet>Not in the staff directory.</Quiet>
               )}
             </section>
 

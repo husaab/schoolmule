@@ -46,7 +46,7 @@ export interface SchoolUserDetails extends SchoolUser {
   /** Classes taught in the selected school year. */
   classes: { classId: string; grade: string; subject: string; termName: string | null; isLead: boolean }[];
   homeroom: { grade: string; studentCount: number }[];
-  /** Staff directory entry matched on email, if any. */
+  /** The staff directory entry linked to this account, else one with its email. */
   staffProfile: {
     staffId: string;
     fullName: string;
@@ -57,6 +57,8 @@ export interface SchoolUserDetails extends SchoolUser {
     preferredContact: string | null;
     phoneContactHours: string | null;
     emailContactHours: string | null;
+    /** Linked to this account (else matched by email only). */
+    linked?: boolean;
   } | null;
   children: { studentId: string; name: string; grade: string; relation: string | null }[];
   /** What must be reassigned before this account can be archived. */

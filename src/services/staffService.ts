@@ -5,7 +5,10 @@ import {
   StaffListResponse,
   StaffResponse,
   StaffRequest,
-  DeleteStaffResponse
+  DeleteStaffResponse,
+  StaffAccountsResponse,
+  StaffSyncRequest,
+  StaffSyncResponse
 } from './types/staff';
 
 /**
@@ -53,6 +56,20 @@ export const updateStaff = async (
   });
 };
 
+/**
+ * The school's teacher and admin accounts, each with what a linked entry
+ * would show and whether one exists (needs `users`).
+ * GET /api/staff/accounts
+ */
+export const getStaffAccounts = async (): Promise<StaffAccountsResponse> =>
+  apiClient<StaffAccountsResponse>('/staff/accounts');
+
+/**
+ * Add an entry for each account and link typed-in entries to theirs, at once.
+ * POST /api/staff/sync
+ */
+export const syncStaff = async (payload: StaffSyncRequest): Promise<StaffSyncResponse> =>
+  apiClient<StaffSyncResponse>('/staff/sync', { method: 'POST', body: payload });
 
 export interface DeleteStaffPayload {
   school: string;

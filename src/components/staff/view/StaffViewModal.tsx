@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import Modal from '@/components/shared/modal'
 import Avatar from '@/components/avatar/Avatar'
 import { StaffPayload } from '@/services/types/staff'
+import { homeroomLabel } from '@/lib/staffDirectory'
 import {
   AcademicCapIcon,
   CheckIcon,
@@ -123,7 +124,7 @@ const StaffViewModal: React.FC<StaffViewModalProps> = ({
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-lg bg-purple-50 px-2 py-1 text-sm font-medium text-purple-700">
               <AcademicCapIcon className="h-4 w-4" />
-              Homeroom Grade {staff.homeroomGrade}
+              Homeroom {homeroomLabel(staff.homeroomGrade)}
             </span>
           </div>
         )}

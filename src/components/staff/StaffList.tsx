@@ -1,9 +1,11 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { getStaffBySchool } from '@/services/staffService'
+import { getStaffAccounts, getStaffBySchool } from '@/services/staffService'
 import { StaffPayload } from '@/services/types/staff'
-import { PhoneIcon, EnvelopeIcon, ClockIcon, EyeIcon, PencilIcon, TrashIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { PhoneIcon, EnvelopeIcon, ClockIcon, EyeIcon, PencilIcon, TrashIcon, PlusIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
+import { homeroomLabel, unsyncedTeacherCount } from '@/lib/staffDirectory'
+import StaffSyncModal from './sync/StaffSyncModal'
 import { useUserStore } from '@/store/useUserStore'
 import { can } from '@/lib/permissions'
 import Spinner from '@/components/Spinner'
@@ -35,6 +37,9 @@ const StaffList: React.FC<StaffListProps> = ({
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState<StaffPayload | null>(null)
   const [deleteModalOpen, setDeleteModalOpen] = useState<StaffPayload | null>(null)
+  const [syncOpen, setSyncOpen] = useState(false)
+  // Teachers with an account but no entry yet: the nudge above the list.
+  const [unsynced, setUnsynced] = useState(0)
 
   // Staff-directory writes belong to whoever manages accounts (`users`);
   // everyone else reads it. The API enforces the same.
@@ -61,7 +66,13 @@ const StaffList: React.FC<StaffListProps> = ({
       } finally {
         setLoading(false)
       }
-    }, [school])
+      // Only the people who manage the directory are nudged; a failure just hides the nudge.
+      if (showActions && canManage) {
+        getStaffAccounts()
+          .then((res) => setUnsynced(res.status === 'success' ? unsyncedTeacherCount(res.data) : 0))
+          .catch(() => setUnsynced(0))
+      }
+    }, [school, showActions, canManage])
 
   useEffect(() => {
     loadStaff()
@@ -70,6 +81,44 @@ const StaffList: React.FC<StaffListProps> = ({
   const reloadStaff = () => {
     loadStaff()
   }
+
+  // Sync adds teachers from their accounts; Add is for one person, with or without an account.
+  const toolbar = showActions && canEdit && (
+    <div className="mb-6 space-y-3">
+      {unsynced > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-100 bg-cyan-50/60 px-4 py-3">
+          <p className="text-sm text-cyan-900">
+            {unsynced === 1 ? '1 teacher with an account isn’t' : `${unsynced} teachers with accounts aren’t`} in the directory yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSyncOpen(true)}
+            className="cursor-pointer text-sm font-semibold text-cyan-700 hover:text-cyan-800"
+          >
+            Review and add
+          </button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setSyncOpen(true)}
+          className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+        >
+          <ArrowPathIcon className="h-5 w-5 mr-2" />
+          Sync with staff accounts
+        </button>
+        <button
+          type="button"
+          onClick={() => setAddModalOpen(true)}
+          className="inline-flex items-center px-4 py-2 border border-slate-200 bg-white text-slate-700 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+        >
+          <PlusIcon className="h-5 w-5 mr-2" />
+          Add Staff Member
+        </button>
+      </div>
+    </div>
+  )
 
   if (loading) {
     return (
@@ -90,19 +139,7 @@ const StaffList: React.FC<StaffListProps> = ({
   if (staff.length === 0) {
     return (
       <div className={`${className}`}>
-        {/* Add Staff Button for empty state */}
-        {showActions && canEdit && (
-          <div className="mb-6">
-            <button
-              onClick={() => setAddModalOpen(true)}
-              className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
-              style={{ cursor: 'pointer' }}
-            >
-              <PlusIcon className="h-5 w-5 mr-2" />
-              Add Staff Member
-            </button>
-          </div>
-        )}
+        {toolbar}
 
         <div className="text-center text-gray-500 p-8">
           <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
@@ -110,7 +147,9 @@ const StaffList: React.FC<StaffListProps> = ({
           </div>
           <h3 className="text-lg font-medium text-gray-900 mb-2">No Staff Listed</h3>
           <p className="text-sm text-gray-500 mb-4">
-            No staff members have been added yet.
+            {showActions && canEdit
+              ? 'Sync with staff accounts to add your teachers in one go.'
+              : 'No staff members have been added yet.'}
           </p>
         </div>
 
@@ -122,24 +161,14 @@ const StaffList: React.FC<StaffListProps> = ({
             onAdded={reloadStaff}
           />
         )}
+        {syncOpen && <StaffSyncModal isOpen={syncOpen} onClose={() => setSyncOpen(false)} onSynced={reloadStaff} />}
       </div>
     )
   }
 
   return (
     <div className={`${className}`}>
-      {/* Add Staff Button */}
-      {showActions && canEdit && (
-        <div className="mb-6">
-          <button
-            onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
-          >
-            <PlusIcon className="h-5 w-5 mr-2" />
-            Add Staff Member
-          </button>
-        </div>
-      )}
+      {toolbar}
 
       <div className="space-y-4 max-h-[800px] overflow-y-auto">
         {staff.map((member) => (
@@ -149,8 +178,24 @@ const StaffList: React.FC<StaffListProps> = ({
           >
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between">
               <div className="flex-1">
-              <h3 className="text-lg font-semibold text-gray-900 mb-1">
+              <h3 className="text-lg font-semibold text-gray-900 mb-1 flex flex-wrap items-center gap-2">
                 {member.fullName}
+                {/* Only the office sees how an entry is kept up to date. */}
+                {showActions && canEdit && member.userId && (
+                  member.accountInactive ? (
+                    <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
+                      Account archived · hidden from families
+                    </span>
+                  ) : (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-md bg-cyan-50 px-1.5 py-0.5 text-[11px] font-medium text-cyan-700 ring-1 ring-inset ring-cyan-200"
+                      title="Name, email, classes and homeroom come from their account"
+                    >
+                      <ArrowPathIcon className="h-3 w-3" aria-hidden="true" />
+                      Synced
+                    </span>
+                  )
+                )}
               </h3>
               <p className="text-sm text-gray-600 mb-2">
                 {member.staffRole}
@@ -158,7 +203,7 @@ const StaffList: React.FC<StaffListProps> = ({
               
               {member.homeroomGrade && (
                 <p className="text-sm text-blue-600 mb-2">
-                  Homeroom: Grade {member.homeroomGrade}
+                  Homeroom: {homeroomLabel(member.homeroomGrade)}
                 </p>
               )}
               
@@ -291,6 +336,8 @@ const StaffList: React.FC<StaffListProps> = ({
           onUpdated={reloadStaff}
         />
       )}
+
+      {syncOpen && <StaffSyncModal isOpen={syncOpen} onClose={() => setSyncOpen(false)} onSynced={reloadStaff} />}
 
       {deleteModalOpen && (
         <StaffDeleteModal

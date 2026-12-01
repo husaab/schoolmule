@@ -15,6 +15,7 @@ import {
   RecordFacts
 } from '@/components/shared/modalKit'
 import { TrashIcon } from '@heroicons/react/24/outline'
+import { homeroomLabel } from '@/lib/staffDirectory'
 
 interface StaffDeleteModalProps {
   isOpen: boolean
@@ -83,7 +84,7 @@ const StaffDeleteModal: React.FC<StaffDeleteModalProps> = ({
             { label: 'Role', value: staff.staffRole },
             {
               label: 'Homeroom',
-              value: staff.homeroomGrade ? `Grade ${staff.homeroomGrade}` : 'Not assigned'
+              value: homeroomLabel(staff.homeroomGrade) ?? 'Not assigned'
             },
             { label: 'Email', value: staff.email || 'Not provided' }
           ]}
