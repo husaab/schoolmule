@@ -70,3 +70,28 @@ describe('staff directory linking', () => {
     expect(accountOptionLabel(account({ accountRole: 'ADMIN', invitePending: true }))).toBe('Ms. Test Teacher · Admin (invited)')
   })
 })
+
+describe('staff directory list', () => {
+  const entry = (over: Record<string, unknown>) => ({ staffId: 's', school: 'X', fullName: 'A', staffRole: 'Teacher', createdAt: '', ...over })
+
+  it('searches name, role, what they teach and homeroom', async () => {
+    const { searchStaff } = await import('./staffDirectory')
+    const list = [
+      entry({ staffId: '1', fullName: 'Ms. Rana Saleh', teachingAssignments: ['Grade 4 Math'], homeroomGrade: '4' }),
+      entry({ staffId: '2', fullName: 'Omar Haddad', staffRole: 'Principal' }),
+      entry({ staffId: '3', fullName: 'Test SK', homeroomGrade: 'SK' }),
+    ]
+    expect(searchStaff(list, 'math').map((m) => m.staffId)).toEqual(['1'])
+    expect(searchStaff(list, 'principal').map((m) => m.staffId)).toEqual(['2'])
+    expect(searchStaff(list, 'grade 4').map((m) => m.staffId)).toEqual(['1'])
+    expect(searchStaff(list, 'sk').map((m) => m.staffId)).toEqual(['3'])
+    expect(searchStaff(list, '  ')).toHaveLength(3)
+  })
+
+  it('counts people and how many follow an account', async () => {
+    const { directoryCountLine } = await import('./staffDirectory')
+    expect(directoryCountLine([entry({}), entry({ userId: 'u' })])).toBe('2 people, 1 following a staff account')
+    expect(directoryCountLine([entry({ userId: 'u' }), entry({ userId: 'v' }), entry({})])).toBe('3 people, 2 following their staff accounts')
+    expect(directoryCountLine([entry({})])).toBe('1 person')
+  })
+})

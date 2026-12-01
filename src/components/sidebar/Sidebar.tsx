@@ -44,6 +44,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
+import { useStaffDirectoryStore } from '@/store/useStaffDirectoryStore';
 import { navTourTarget } from '@/components/tours/navTargets';
 import { useSidebarStore } from '@/store/useSidebarStore'
 import { usePatchNotesStore } from '@/store/usePatchNotesStore'
@@ -151,9 +152,13 @@ const Sidebar = () => {
     ...(meetingTeacherEvents.some((e) => e.takingPart) ? [{ href: '/my-meetings', label: 'My Meetings', icon: ClockIcon }] : []),
     ...(canMeetingsOffice && officeMeetings.length ? [{ href: officeHref, label: 'Meetings', icon: ClockIcon }] : []),
   ];
+  // A school that keeps its staff directory for staff: no Staff Directory for families.
+  const staffDirectoryHidden = useStaffDirectoryStore((st) => st.school === user?.school && st.visibleToFamilies === false);
+  const loadStaffDirectory = useStaffDirectoryStore((st) => st.load);
+  const familyLinks = staffDirectoryHidden ? parentLinks.filter((l) => l.href !== '/parent/staff') : parentLinks;
   const parentMain: NavLink[] = meetingParentEvents.length
-    ? [parentLinks[0], { href: '/parent/meetings', label: 'Meetings', icon: ClockIcon }, ...parentLinks.slice(1)]
-    : parentLinks;
+    ? [familyLinks[0], { href: '/parent/meetings', label: 'Meetings', icon: ClockIcon }, ...familyLinks.slice(1)]
+    : familyLinks;
   const staffMain: NavLink[] = meetingLinks.length
     ? [...teacherLinks.slice(0, 4), ...meetingLinks, ...teacherLinks.slice(4)]
     : teacherLinks;
@@ -175,6 +180,11 @@ const Sidebar = () => {
   useEffect(() => {
     if (user?.id && canMeetingsOffice) void loadOfficeMeetings();
   }, [user?.id, canMeetingsOffice, loadOfficeMeetings]);
+
+  // Families only: whether the school shares its staff directory with them (read once per school).
+  useEffect(() => {
+    if (user?.role === 'PARENT' && user.school) void loadStaffDirectory(user.school);
+  }, [user?.role, user?.school, loadStaffDirectory]);
 
   // Close sidebar on route change (mobile)
   useEffect(() => {

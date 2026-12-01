@@ -9,7 +9,7 @@
 // links an entry the office typed in with the same email instead of adding a
 // second one.
 
-import type { StaffAccount, StaffSyncRequest } from '@/services/types/staff'
+import type { StaffAccount, StaffPayload, StaffSyncRequest } from '@/services/types/staff'
 
 const gradeLabel = (g: string) => (g === 'JK' || g === 'SK' ? g : `Grade ${g}`)
 
@@ -85,3 +85,23 @@ export const accountOptionLabel = (a: StaffAccount): string =>
 
 /** Accounts the Add form can link: none already followed by an entry. */
 export const linkableAccounts = (accounts: StaffAccount[]): StaffAccount[] => accounts.filter((a) => !a.linkedStaffId)
+
+/** Entries matching a search: name, role, what they teach or homeroom. */
+export const searchStaff = (staff: StaffPayload[], query: string): StaffPayload[] => {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return staff
+  return staff.filter((m) =>
+    [m.fullName, m.staffRole, homeroomLabel(m.homeroomGrade), ...(Array.isArray(m.teachingAssignments) ? m.teachingAssignments : [])]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(needle),
+  )
+}
+
+/** The office's footer line: "24 people, 20 following their staff accounts". */
+export const directoryCountLine = (staff: StaffPayload[]): string => {
+  const linked = staff.filter((m) => m.userId).length
+  const people = count(staff.length, 'person', 'people')
+  return linked ? `${people}, ${linked} following ${linked === 1 ? 'a staff account' : 'their staff accounts'}` : people
+}

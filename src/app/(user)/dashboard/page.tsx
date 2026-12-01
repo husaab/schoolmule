@@ -364,7 +364,7 @@ const DashboardPage: React.FC = () => {
                 </button>
                 {staffOpen && (
                   <div className="border-t border-slate-200/70 p-5 lg:p-6 max-h-[32rem] overflow-y-auto">
-                    <StaffList school={user.school!} showContactInfo showActions />
+                    <StaffList school={user.school!} showContactInfo showActions compact />
                   </div>
                 )}
               </Card>

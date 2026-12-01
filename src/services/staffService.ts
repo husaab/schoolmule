@@ -8,7 +8,8 @@ import {
   DeleteStaffResponse,
   StaffAccountsResponse,
   StaffSyncRequest,
-  StaffSyncResponse
+  StaffSyncResponse,
+  StaffDirectorySettingsResponse
 } from './types/staff';
 
 /**
@@ -55,6 +56,20 @@ export const updateStaff = async (
     body: payload
   });
 };
+
+/**
+ * Who can see the directory: families and staff, or staff only (every role).
+ * GET /api/staff/settings
+ */
+export const getStaffDirectorySettings = async (): Promise<StaffDirectorySettingsResponse> =>
+  apiClient<StaffDirectorySettingsResponse>('/staff/settings');
+
+/**
+ * Let families see the directory, or keep it for staff (needs `users`).
+ * PUT /api/staff/settings
+ */
+export const updateStaffDirectorySettings = async (visibleToFamilies: boolean): Promise<StaffDirectorySettingsResponse> =>
+  apiClient<StaffDirectorySettingsResponse>('/staff/settings', { method: 'PUT', body: { visibleToFamilies } });
 
 /**
  * The school's teacher and admin accounts, each with what a linked entry

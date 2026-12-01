@@ -33,6 +33,18 @@ export interface StaffPayload {
   accountInactive?: boolean;
 }
 
+/** Who can see the directory (GET/PUT /staff/settings). */
+export interface StaffDirectorySettings {
+  /** false: staff only. Parents (and staff in their parent view) get 403 DIRECTORY_HIDDEN. */
+  visibleToFamilies: boolean;
+}
+
+export interface StaffDirectorySettingsResponse {
+  status: 'success' | 'failed';
+  data: StaffDirectorySettings;
+  message?: string;
+}
+
 /** A teacher or admin account, for linking (GET /staff/accounts, needs `users`). */
 export interface StaffAccount {
   userId: string;
