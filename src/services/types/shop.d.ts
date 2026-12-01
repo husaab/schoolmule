@@ -301,6 +301,11 @@ export interface PublicShopViewer {
   name: string | null;
   email: string | null;
   children: PublicShopChild[];
+  /**
+   * Slice 4: '/parent/shop' (My orders) for a signed-in parent, otherwise
+   * null. Optional so an answer from before slice 4 still reads.
+   */
+  ordersPath?: string | null;
 }
 
 export interface PublicVariant {
@@ -479,6 +484,11 @@ export interface PublicOrder {
   handedOverAt?: string | null;
   /** The office's note to the family when it cancelled the order. */
   cancelNote?: string | null;
+  /**
+   * Slice 4: the request carried the token of the parent who placed it, so
+   * the page offers My orders. Optional so an older answer still reads.
+   */
+  mine?: boolean;
   items: PublicOrderItem[];
 }
 
@@ -693,4 +703,55 @@ export interface ItemTotals {
 export interface ShopQr {
   svg: string;
   url: string;
+}
+
+// ─── The families' side (slice 4): /api/parent-portal/shop ──────────
+// Shapes from planning/storefront/shop-slice-4-spec.md section 3.1.
+
+/** One order the parent placed while signed in, at their school, in the server's Stripe mode. */
+export interface ParentOrder {
+  orderNumber: number;
+  placedAt: string;
+  /** A card order not paid yet is listed too (awaiting_payment). */
+  status: ShopOrderStatus;
+  payment: OrderPayment;
+  method: ShopPayMethod;
+  fulfilment: ShopFulfilment;
+  /** "Polo shirt, navy · Youth M × 2 · Spirit hoodie · Youth L" */
+  itemsSummary: string;
+  /** Total quantity. */
+  itemCount: number;
+  /** The children's first names, "Noor · Zayd"; null when no line names a child. */
+  forWhom: string | null;
+  /** The first item's photo. */
+  thumbUrl: string | null;
+  totalCents: number;
+  balanceCents: number;
+  /** awaiting_payment: when the items stop being held. */
+  payBy: string | null;
+  /** Office, unpaid, not cancelled. */
+  holdUntil: string | null;
+  /** A never-paid card order is not listed, so 'unpaid' never comes. */
+  cancelReason: 'hold_expired' | 'office' | 'refunded' | null;
+  /** The family's order page, '/pay/<token>'. */
+  orderPath: string;
+  /** For the app's own order screen. */
+  token: string;
+}
+
+/** GET /parent-portal/shop: the parent's Shop entry, the shop's card and My orders. */
+export interface ParentShop {
+  /** The shop is open, or this parent has an order listed: the menu shows Shop. */
+  show: boolean;
+  open: boolean;
+  canTakeOrders: boolean;
+  /** The shop's display name. */
+  name: string;
+  intro: string | null;
+  closedMessage: string | null;
+  schoolSlug: string | null;
+  /** '/<slug>/shop'; null when the school has no link name. */
+  shopPath: string | null;
+  /** Newest first, up to 50. */
+  orders: ParentOrder[];
 }

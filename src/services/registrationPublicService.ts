@@ -100,11 +100,16 @@ const paymentRequest = async <T>(path: string, init?: RequestInit): Promise<T> =
 /**
  * A family's payment link (no sign-in; the token is the secret). Coming back
  * from Stripe, pass Stripe's session id so the payment is confirmed at once.
+ * A stored sign-in goes along, so a shop order placed by this parent says
+ * `order.mine` (and the page offers My orders); without one it reads the same.
  */
-export const getPublicPayment = (token: string, sessionId?: string | null) =>
-  paymentRequest<PublicPayment>(
-    `${encodeURIComponent(token)}${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ''}`
+export const getPublicPayment = (token: string, sessionId?: string | null) => {
+  const auth = authToken();
+  return paymentRequest<PublicPayment>(
+    `${encodeURIComponent(token)}${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ''}`,
+    auth ? { headers: { Authorization: `Bearer ${auth}` } } : undefined
   );
+};
 
 /** What opening a payment gives back: Stripe's page (`url`), or what Stripe.js needs to show the form inside ours. */
 export interface StartedPayment {
