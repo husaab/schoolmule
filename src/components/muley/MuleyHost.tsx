@@ -1,16 +1,19 @@
 'use client'
-// Muley on every signed-in page: a round button at the bottom right that
-// opens the panel. Mounted once, in UserShell. It appears only when the
+// Muley on every signed-in page: a round button that opens the panel, at the
+// bottom right until the person drags it elsewhere or tucks it into the edge
+// (MuleyLauncher). Mounted once, in UserShell. It appears only when the
 // server says Muley is switched on for this school and this person's view,
 // and never on sign-in pages, for students, or in an admin's preview.
 
 import { useEffect, useRef } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import MuleyAvatar from './MuleyAvatar'
+import MuleyLauncher, { useLauncherArea } from './MuleyLauncher'
 import MuleyPanel, { MuleyPresence } from './MuleyPanel'
 import { useMuleyStore } from '@/store/useMuleyStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useImpersonationStore } from '@/store/useImpersonationStore'
+import { useTourStore } from '@/store/useTourStore'
+import { useMuleyLauncher } from '@/hooks/useMuleyLauncher'
 import { muleyVisible } from '@/lib/muley/visibility'
 import { muleyTone } from './tone'
 
@@ -24,6 +27,10 @@ export default function MuleyHost() {
   const open = useMuleyStore((s) => s.open)
   const config = useMuleyStore((s) => s.config)
   const launcher = useRef<HTMLButtonElement>(null)
+  const [spot, setSpot] = useMuleyLauncher(user.id)
+  const area = useLauncherArea(`${pathname} ${open}`)
+  // A Muley tour starts at the button: tucked away, it comes out for the tour.
+  const touring = useTourStore((s) => s.state.phase === 'running' && s.state.tourId.startsWith('muley'))
 
   const owner = hydrated && user.id && user.role ? `${user.id}:${user.role}` : null
 
@@ -64,21 +71,18 @@ export default function MuleyHost() {
   return (
     <>
       {!open && (
-        <button
-          ref={launcher}
-          type="button"
-          data-tour="muley.launcher"
-          onClick={() => useMuleyStore.getState().setOpen(true)}
-          aria-label="Open Muley"
-          aria-expanded={false}
-          title="Ask Muley"
-          className={`fixed bottom-4 right-4 z-[54] flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-white ring-2 ${tone.launcherRing} transition-transform hover:scale-105 focus:outline-none focus-visible:ring-4 ${tone.launcherFocus} pb-[env(safe-area-inset-bottom)] lg:bottom-6 lg:right-6 print:hidden`}
-        >
-          <MuleyAvatar size={50} framed={false} />
-        </button>
+        <MuleyLauncher
+          spot={spot}
+          area={area}
+          tucked={spot.tucked && !touring}
+          tone={tone}
+          focusRef={launcher}
+          onOpen={() => useMuleyStore.getState().setOpen(true)}
+          onChange={setSpot}
+        />
       )}
       <MuleyPresence open={open}>
-        <MuleyPanel key="muley-panel" pathname={pathname} search={search} firstName={firstName} onClose={close} />
+        <MuleyPanel key="muley-panel" pathname={pathname} search={search} firstName={firstName} side={spot.side} pageLeft={area.left} onClose={close} />
       </MuleyPresence>
     </>
   )

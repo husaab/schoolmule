@@ -1,8 +1,8 @@
 'use client'
 // Muley's panel: the conversation, or the list of earlier ones. On a wide
 // screen there is no dimming, so the page stays in view and usable beside it:
-// a compact chat window at the bottom right, or the full height of the right
-// edge, as the person picks (lib/muley/panelSize). On a phone it is a sheet
+// a compact chat window in the bottom corner on the side Muley's button is on,
+// or the full height of the right edge, as the person picks (lib/muley/panelSize). On a phone it is a sheet
 // that rises to nearly the full height; dragged down by its top, it stops
 // halfway so the screen above shows and can be used.
 
@@ -21,6 +21,7 @@ import { muleyTone } from './tone'
 import { pageContextFor, pageLabel, startersFor } from '@/lib/muley/pageContext'
 import { noticeFor } from '@/lib/muley/notice'
 import { dragSheetTop, settleSheet, sheetStops, type SheetStop } from '@/lib/muley/panelSize'
+import type { LauncherSide } from '@/lib/muley/launcher'
 import type { Block, ChoiceOption } from '@/lib/muley/types'
 
 const onPhone = () => window.matchMedia('(max-width: 767px)').matches
@@ -29,9 +30,14 @@ const SHEET_GAP = 12
 
 // The window's place and shape, wider than a phone. Every class is written out in full so Tailwind finds it.
 const WIDE = {
-  compact: 'md:inset-x-auto md:right-4 md:top-auto md:bottom-4 md:h-[min(640px,calc(100dvh_-_2rem))] md:w-[380px] md:rounded-2xl md:border lg:right-6 lg:bottom-6 lg:h-[min(640px,calc(100dvh_-_3rem))]',
+  compact: 'md:inset-x-auto md:top-auto md:bottom-4 md:h-[min(640px,calc(100dvh_-_2rem))] md:w-[380px] md:rounded-2xl md:border lg:bottom-6 lg:h-[min(640px,calc(100dvh_-_3rem))]',
   full: 'md:inset-x-auto md:inset-y-0 md:right-0 md:top-0 md:w-[420px] md:rounded-none md:border-l',
 } as const
+/** The compact window's corner: the side the button is on (on the left, beside a docked sidebar: --muley-left). */
+const COMPACT_SIDE: Record<LauncherSide, string> = {
+  right: 'md:right-4 lg:right-6',
+  left: 'md:left-[calc(var(--muley-left)_+_1rem)] lg:left-[calc(var(--muley-left)_+_1.5rem)]',
+}
 
 type Drag = { pointer: number; startY: number; startTop: number; lastY: number; lastAt: number; velocity: number; moved: boolean }
 
@@ -45,9 +51,17 @@ const relative = (iso: string) => {
   return then.toLocaleDateString([], { day: 'numeric', month: 'short' })
 }
 
-type Props = { pathname: string; search?: string; firstName: string | null; onClose: () => void }
+type Props = {
+  pathname: string
+  search?: string
+  firstName: string | null
+  /** The side Muley's button is on, and where the page starts beside a docked sidebar. */
+  side?: LauncherSide
+  pageLeft?: number
+  onClose: () => void
+}
 
-export default function MuleyPanel({ pathname, search = '', firstName, onClose }: Props) {
+export default function MuleyPanel({ pathname, search = '', firstName, side = 'right', pageLeft = 0, onClose }: Props) {
   const reduceMotion = useReducedMotion()
   const view = useMuleyStore((s) => s.view)
   const thread = useMuleyStore((s) => s.thread)
@@ -190,8 +204,8 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
             onClose()
           }
         }}
-        style={{ '--muley-top': sheetTop } as React.CSSProperties}
-        className={`fixed inset-x-0 bottom-0 top-[var(--muley-top)] z-[59] flex flex-col overflow-hidden rounded-t-2xl border-slate-200 bg-white shadow-2xl ${dragTop === null ? 'transition-[top] duration-200 ease-out' : ''} md:transition-none ${WIDE[size]} print:hidden`}
+        style={{ '--muley-top': sheetTop, '--muley-left': `${pageLeft}px` } as React.CSSProperties}
+        className={`fixed inset-x-0 bottom-0 top-[var(--muley-top)] z-[59] flex flex-col overflow-hidden rounded-t-2xl border-slate-200 bg-white shadow-2xl ${dragTop === null ? 'transition-[top] duration-200 ease-out' : ''} md:transition-none ${WIDE[size]} ${size === 'compact' ? COMPACT_SIDE[side] : ''} print:hidden`}
       >
         {/* On a phone the top is a handle: drag it down to see the page above, and back up. */}
         <header
