@@ -86,9 +86,11 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
   // use: the pill shows their state, and a sub-tab switch saves whatever is
   // still typed first.
   const autosave = useScoreAutosave({ classId })
-  // The school's comment rules for this class (word limits, review lock). The
-  // autosavers get the maximum here, so a Retry from another sub-tab still
-  // holds back a comment that is over it.
+  // The school's comment rules for this class (word limits, review lock,
+  // every field on progress reports). The autosavers get them here, so a
+  // Retry from another sub-tab still holds back a comment that is over the
+  // maximum. Every field is only passed once the class's own rules have
+  // loaded: the open stand-in would let held feedback go out half done.
   const commentRules = useCommentRules(classId)
   const reportComments = useCommentAutosave({
     classId,
@@ -100,6 +102,8 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
     classId,
     kind: 'progress',
     maxWords: commentRules.rules.progressReport.maxWords,
+    requireComplete: commentRules.loaded ? commentRules.rules.progressReport.requireComplete : undefined,
+    commentsOnly: data.class.options?.progressCommentsOnly ?? false,
     onLocked: commentRules.refresh,
   })
   const pillStatus = combinedStatus([autosave.status, reportComments.status, progressComments.status])
@@ -224,7 +228,14 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <SavedPill status={pillStatus} failedCount={failedCount} onRetry={retryAll} onDiscard={discardAll} />
+          <SavedPill
+            status={pillStatus}
+            failedCount={failedCount}
+            onRetry={retryAll}
+            onDiscard={discardAll}
+            heldCount={progressComments.heldKeys.size}
+            onDiscardHeld={progressComments.discardHeld}
+          />
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}

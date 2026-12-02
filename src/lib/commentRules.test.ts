@@ -6,8 +6,15 @@ import {
   countWords,
   exceedsMax,
   hasLimits,
+  heldForIncomplete,
   heldForLength,
+  incompleteLine,
   isReadOnly,
+  missingFieldsText,
+  missingProgressFields,
+  progressIncomplete,
+  requiredNotice,
+  requiredProgressFields,
   limitConsequences,
   limitRange,
   limitsDraft,
@@ -235,5 +242,54 @@ describe('a class in the review list', () => {
     expect(standingDone(standing({ tooLong: 1 }))).toBe(false)
     expect(standingDone(standing({ students: 0, written: 0 }))).toBe(false)
     expect(standingDone(standing({ written: null }))).toBe(false)
+  })
+})
+
+describe('every field (progress reports)', () => {
+  const full = { coreStandards: 'Meeting Common Core Standards', workHabit: 'G', behavior: 'E', comment: 'A steady term.' }
+  const required = { requireComplete: true }
+
+  it('asks for the four fields, or a rating and the comment in a goals-and-comment class', () => {
+    expect(requiredProgressFields(false)).toEqual(['coreStandards', 'workHabit', 'behavior', 'comment'])
+    expect(requiredProgressFields(true)).toEqual(['workHabit', 'comment'])
+  })
+
+  it('names what is blank, reading spaces and a missing field as blank', () => {
+    expect(missingProgressFields(full, false)).toEqual([])
+    expect(missingProgressFields({ ...full, behavior: '', comment: '  \n' }, false)).toEqual(['behavior', 'comment'])
+    expect(missingProgressFields({ workHabit: 'G' }, false)).toEqual(['coreStandards', 'behavior', 'comment'])
+    expect(missingProgressFields(null, true)).toEqual(['workHabit', 'comment'])
+  })
+
+  it('is incomplete with some fields filled in, not when all are filled in or all cleared', () => {
+    expect(progressIncomplete({ ...full, comment: '' }, false)).toBe(true)
+    expect(progressIncomplete(full, false)).toBe(false)
+    expect(progressIncomplete({ coreStandards: '', workHabit: '', behavior: '', comment: '' }, false)).toBe(false)
+    expect(progressIncomplete(undefined, false)).toBe(false)
+  })
+
+  it('ignores the fields a goals-and-comment class does not ask for', () => {
+    expect(progressIncomplete({ workHabit: 'E', comment: 'Prays on time.' }, true)).toBe(false)
+    expect(progressIncomplete({ workHabit: 'E' }, true)).toBe(true)
+    expect(progressIncomplete({ coreStandards: full.coreStandards }, true)).toBe(false)
+  })
+
+  it('holds an entry only when the school requires every field', () => {
+    expect(heldForIncomplete({ workHabit: 'G' }, required, false)).toBe(true)
+    expect(heldForIncomplete({ workHabit: 'G' }, OPEN_RULE, false)).toBe(false)
+    expect(heldForIncomplete(full, required, false)).toBe(false)
+  })
+
+  it('says what is still needed', () => {
+    expect(missingFieldsText(['behavior'], false)).toBe('Behavior')
+    expect(missingFieldsText(['behavior', 'comment'], false)).toBe('Behavior and a comment')
+    expect(missingFieldsText(['coreStandards', 'workHabit', 'comment'], false)).toBe('Core Standards, Work Habits and a comment')
+    expect(missingFieldsText(['workHabit'], true)).toBe('a rating')
+    expect(incompleteLine(['comment'], false)).toBe('Not saved: still needs a comment.')
+  })
+
+  it('words the notice for the class', () => {
+    expect(requiredNotice(false).body).toMatch(/Core Standards, Work Habits, Behavior and the comment/)
+    expect(requiredNotice(true).body).toMatch(/the rating and the comment/)
   })
 })

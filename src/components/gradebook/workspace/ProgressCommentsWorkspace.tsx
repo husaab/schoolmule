@@ -11,6 +11,9 @@
 // typed or edited is never replaced. A goals-and-comment class (Salaat) asks
 // for one rating (Excellent … Needs Improvement, saved as work habits) that
 // fills in the comment; the report prints the class's goals and the comment.
+// When the school requires every field (Report templates → Comments), a row
+// with only some of its fields filled in is held, not saved, and says what it
+// still needs (useCommentAutosave heldKeys).
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
@@ -38,7 +41,16 @@ import { firstNameOf } from '@/lib/classroomText'
 import { getClassCommentBank } from '@/services/commentBankService'
 import type { CommentBank } from '@/services/types/commentBank'
 import { RatingButtons, type RatingOption } from './RatingButtons'
-import { aiLimitsPayload, commentFinished, heldForLength, isReadOnly, wordState, type CommentRule } from '@/lib/commentRules'
+import {
+  aiLimitsPayload,
+  commentFinished,
+  heldForLength,
+  incompleteLine,
+  isReadOnly,
+  missingProgressFields,
+  wordState,
+  type CommentRule,
+} from '@/lib/commentRules'
 import { CommentRulesNotice, CommentWordCount, overLimitBox } from './CommentRulesNotice'
 import StandardCommentsModal from './StandardCommentsModal'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -139,6 +151,7 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
     classId,
     kind: 'progress',
     maxWords: rule.maxWords,
+    commentsOnly,
     onLocked,
     onSaved: (entries) =>
       setExistingFeedback((prev) => {
@@ -529,7 +542,13 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
             </div>
           </div>
 
-          <CommentRulesNotice kind="progress_report" rule={rule} canEditLocked={canEditLocked} unsavedCount={readOnly ? comments.failedKeys.size : 0} />
+          <CommentRulesNotice
+            kind="progress_report"
+            rule={rule}
+            canEditLocked={canEditLocked}
+            unsavedCount={readOnly ? comments.failedKeys.size : 0}
+            commentsOnly={commentsOnly}
+          />
 
           {commentsOnly && (
             <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
@@ -675,6 +694,10 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
                         .map((stu) => {
                           const hasEdits = comments.entryFor(stu.studentId) !== null
                           const saveFailed = comments.failedKeys.has(stu.studentId)
+                          // Only some fields filled in: held, not saved, until the rest are.
+                          const heldLine = comments.heldKeys.has(stu.studentId)
+                            ? incompleteLine(missingProgressFields(comments.entryFor(stu.studentId), commentsOnly), commentsOnly)
+                            : null
                           const isGenerating = generatingAI.has(stu.studentId)
                           const coreStandardsValue = getFieldValue(stu.studentId, 'coreStandards')
                           const workHabitValue = getFieldValue(stu.studentId, 'workHabit')
@@ -720,15 +743,22 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
                                       <span
                                         className={`w-2 h-2 rounded-full ${saveFailed ? 'bg-rose-500' : 'bg-amber-400'}`}
                                         title={
-                                          !saveFailed
-                                            ? 'Saving…'
-                                            : heldForLength(commentValue, savedComment, rule)
-                                              ? 'Not saved: the comment is over the word limit. Shorten it to save.'
-                                              : "Didn't save. Use Retry above."
+                                          heldLine
+                                            ? heldLine
+                                            : !saveFailed
+                                              ? 'Saving…'
+                                              : heldForLength(commentValue, savedComment, rule)
+                                                ? 'Not saved: the comment is over the word limit. Shorten it to save.'
+                                                : "Didn't save. Use Retry above."
                                         }
                                       />
                                     )}
                                   </div>
+                                  {heldLine && (
+                                    <p className="mt-0.5 max-w-[11rem] text-xs font-medium text-amber-700" aria-live="polite">
+                                      {heldLine}
+                                    </p>
+                                  )}
                                   <div className="mt-0.5">
                                     {studentGrades[stu.studentId]?.pct != null ? (
                                       <>
@@ -933,6 +963,8 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
           rule={rule}
           canEditLocked={canEditLocked}
           onLocked={onLocked}
+          unsaved={comments.heldKeys.has(modalStudent.id) ? comments.entryFor(modalStudent.id) : null}
+          onSaved={() => comments.releaseHeld(modalStudent.id)}
         />
       )}
 

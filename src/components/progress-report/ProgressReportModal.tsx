@@ -39,7 +39,20 @@ import {
 } from '@/lib/commentBank';
 import { firstNameOf } from '@/lib/classroomText';
 import type { CommentBank } from '@/services/types/commentBank';
-import { COMMENTS_LOCKED, OPEN_RULE, aiLimitsPayload, heldForLength, isReadOnly, wordState, type CommentRule } from '@/lib/commentRules';
+import {
+  COMMENTS_LOCKED,
+  FEEDBACK_INCOMPLETE,
+  OPEN_RULE,
+  aiLimitsPayload,
+  heldForIncomplete,
+  heldForLength,
+  isReadOnly,
+  missingFieldsText,
+  missingProgressFields,
+  wordState,
+  type CommentRule,
+  type ProgressEntry,
+} from '@/lib/commentRules';
 import { isApiError } from '@/services/apiClient';
 import { CommentRulesNotice, CommentWordCount, overLimitBox } from '@/components/gradebook/workspace/CommentRulesNotice';
 
@@ -74,8 +87,12 @@ interface ProgressReportModalProps {
   rule?: CommentRule;
   /** The signed-in person reviews comments: a lock doesn't stop them. */
   canEditLocked?: boolean;
-  /** A save was refused as locked: read the rules again. */
+  /** A save was refused as locked (or incomplete): read the rules again. */
   onLocked?: () => void;
+  /** What the teacher filled in on the class's page that isn't saved yet: the form starts from it (in the class's term). */
+  unsaved?: ProgressEntry | null;
+  /** The feedback saved. */
+  onSaved?: () => void;
 }
 
 const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
@@ -94,6 +111,8 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
   rule = OPEN_RULE,
   canEditLocked = false,
   onLocked,
+  unsaved = null,
+  onSaved,
 }) => {
   const showNotification = useNotificationStore(state => state.showNotification);
   // Locked for review: the feedback can be read, not changed.
@@ -118,6 +137,8 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [generatingAI, setGeneratingAI] = useState(false);
   const [showTermSelector, setShowTermSelector] = useState(false);
+  // Taken once, when the window opens: it starts from what the page holds unsaved.
+  const [startFrom] = useState(unsaved);
 
   // Load terms when modal opens
   useEffect(() => {
@@ -161,19 +182,14 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
       setLoading(true);
       try {
         const res = await getProgressReportFeedback(studentId, classId, term);
-        if (res.status === 'success' && res.data) {
-          setCoreStandards(res.data.coreStandards || '');
-          setWorkHabit(res.data.workHabit || '');
-          setBehavior(res.data.behavior || '');
-          setComment(res.data.comment || '');
-          setLoadedComment(res.data.comment || '');
-        } else {
-          setCoreStandards('');
-          setWorkHabit('');
-          setBehavior('');
-          setComment('');
-          setLoadedComment('');
-        }
+        const saved = res.status === 'success' && res.data ? res.data : null;
+        // The page's unsaved entry is for the class's own term.
+        const shown = startFrom && (!initialTerm || term === initialTerm) ? startFrom : saved;
+        setCoreStandards(shown?.coreStandards || '');
+        setWorkHabit(shown?.workHabit || '');
+        setBehavior(shown?.behavior || '');
+        setComment(shown?.comment || '');
+        setLoadedComment(saved?.comment || '');
       } catch (err) {
         console.warn('Progress report feedback not found — initializing blank form', err);
         setCoreStandards('');
@@ -187,7 +203,7 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
     };
 
     fetchFeedback();
-  }, [isOpen, studentId, classId, term]);
+  }, [isOpen, studentId, classId, term, startFrom, initialTerm]);
 
   // Reset form when modal closes
   useEffect(() => {
@@ -253,6 +269,10 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
       showNotification(`The comment is over the limit of ${rule.maxWords} words. Shorten it to save.`, 'error');
       return;
     }
+    if (incomplete) {
+      showNotification(`Fill in ${missingFieldsText(missing, commentsOnly)} to save.`, 'error');
+      return;
+    }
 
     try {
       setLoading(true);
@@ -268,6 +288,7 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
       });
       if (res.status === 'success') {
         showNotification('Progress report feedback saved successfully', 'success');
+        onSaved?.();
         onClose();
       } else {
         showNotification(res.message || 'Failed to save progress report feedback', 'error');
@@ -275,7 +296,7 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
     } catch (err) {
       console.error('Error saving progress report feedback:', err);
       // The server says why (locked for review, over the word limit): pass it on.
-      if (isApiError(err) && err.code === COMMENTS_LOCKED) onLocked?.();
+      if (isApiError(err) && (err.code === COMMENTS_LOCKED || err.code === FEEDBACK_INCOMPLETE)) onLocked?.();
       showNotification(isApiError(err) && err.code ? err.message : 'Error saving progress report feedback', 'error');
     } finally {
       setLoading(false);
@@ -284,6 +305,10 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
   };
 
   const ratingsIncomplete = !coreStandards || !workHabit || !behavior;
+  // The school requires every field: Save waits until they are all filled in (or all cleared).
+  const entry = { coreStandards, workHabit, behavior, comment };
+  const incomplete = heldForIncomplete(entry, rule, commentsOnly);
+  const missing = missingProgressFields(entry, commentsOnly);
 
   // Standard comments: Core Standards and Work Habits rebuild a comment that is
   // empty or still SchoolMule's text; one the teacher wrote is kept.
@@ -333,7 +358,7 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
       ) : (
         <form onSubmit={handleSubmit}>
           <ModalBody>
-            <CommentRulesNotice kind="progress_report" rule={rule} canEditLocked={canEditLocked} className="" />
+            <CommentRulesNotice kind="progress_report" rule={rule} canEditLocked={canEditLocked} className="" showRequired={false} />
 
             {/* Term selector — collapsed by default, since it is almost always
                 already correct and only occasionally needs changing. */}
@@ -510,11 +535,16 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
           </ModalBody>
 
           <ModalFooter>
+            {!readOnly && incomplete && (
+              <p className="mr-auto self-center text-xs font-medium text-amber-700" role="status">
+                Fill in {missingFieldsText(missing, commentsOnly)} to save.
+              </p>
+            )}
             <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
               {readOnly ? 'Close' : 'Cancel'}
             </Button>
             {!readOnly && (
-              <Button type="submit" variant="primary" loading={saving} disabled={loading || loadingTerms || commentHeld}>
+              <Button type="submit" variant="primary" loading={saving} disabled={loading || loadingTerms || commentHeld || incomplete}>
                 {saving ? 'Saving' : 'Save feedback'}
               </Button>
             )}

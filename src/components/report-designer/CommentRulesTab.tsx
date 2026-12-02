@@ -8,6 +8,10 @@
 // comment over the maximum isn't saved until it is shortened, one under the
 // minimum saves and counts as not finished.
 //
+// Every field: on unless the school turns it off, a student's progress report
+// feedback saves only once Core Standards, Work Habits, Behavior and the
+// comment are all filled in (grades 1-8).
+//
 // Review lock: lock a term's comments for a document, then read them class by
 // class. While locked, teachers can read but not change them; whoever holds
 // School setup still can. One class can be reopened (or locked) on its own;
@@ -34,6 +38,7 @@ import {
 import {
   getCommentsOverview,
   saveCommentLimits,
+  saveRequiredFields,
   setClassCommentLock,
   setTermCommentLock,
 } from '@/services/reportCommentsService';
@@ -143,6 +148,22 @@ export default function CommentRulesTab() {
     }
   };
 
+  // ── Every field ───────────────────────────────────────────────────────────
+  // On when the server doesn't say (an older backend, which doesn't enforce it either).
+  const requireComplete = overview.required?.progressReport ?? true;
+  const setRequired = async (next: boolean) => {
+    setBusy('required');
+    try {
+      const res = await saveRequiredFields({ progressReport: next });
+      setOverview({ ...overview, required: res.data });
+      notify(res.data.progressReport ? 'Every field is now required on progress reports' : 'Progress report feedback can now save with fields left blank', 'success');
+    } catch (e) {
+      notify(messageOf(e, "The setting couldn't be saved"), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   // ── Locks ─────────────────────────────────────────────────────────────────
   const term = overview.term;
 
@@ -228,6 +249,38 @@ export default function CommentRulesTab() {
               Save word limits
             </Button>
           </div>
+        </div>
+      </section>
+
+      {/* Every field */}
+      <section className={card} aria-labelledby="comment-required-title">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 max-w-2xl">
+            <h2 id="comment-required-title" className="text-base font-semibold text-slate-900">
+              Every field on progress reports
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              A student&apos;s progress report feedback saves only once Core Standards, Work Habits, Behavior and the comment
+              are all filled in. Until then the teacher&apos;s page holds it and says what is missing. Classes that print goals
+              and a comment need their rating and the comment.
+            </p>
+            <p className="mt-1 text-sm text-slate-500">Applies to grades 1 to 8. Feedback saved before you turn this on stays as it is.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={requireComplete}
+            aria-labelledby="comment-required-title"
+            disabled={busy === 'required'}
+            onClick={() => void setRequired(!requireComplete)}
+            className={`relative mt-1 h-6 w-11 flex-shrink-0 cursor-pointer rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+              requireComplete ? 'bg-indigo-600' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${requireComplete ? 'left-[1.375rem]' : 'left-0.5'}`}
+            />
+          </button>
         </div>
       </section>
 
