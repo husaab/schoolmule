@@ -10,20 +10,23 @@
 // card order not paid yet holds its items until a time; arriving from
 // checkout (?pay=1) the payment form opens at once. A cancelled one says why
 // (not paid in time, cancelled by the school with its note, a hold at the
-// office that ran out, or refunded).
+// office that ran out, or refunded). An order the signed-in parent placed
+// (`order.mine`, slice 4) offers My orders, at the top and beside Back to the
+// shop.
 // Forms and requests look exactly as before.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { BuildingStorefrontIcon, CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon, XCircleIcon } from '@heroicons/react/24/outline';
+import { BuildingStorefrontIcon, CheckCircleIcon, ClipboardDocumentListIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon, XCircleIcon } from '@heroicons/react/24/outline';
 import { getPublicPayment, startPublicPayment } from '@/services/registrationPublicService';
 import type { PublicPayment } from '@/services/types/payments';
 import { formatCents, paidWith } from '@/lib/paymentField';
 import { formatDay } from '@/lib/paymentRequests';
 import { taxBreakdown } from '@/lib/paymentTax';
 import { cancelledSentence, heldUntilLabel, payAtOfficeLabel } from '@/lib/shopCart';
+import { PARENT_SHOP_PATH } from '@/lib/parentShop';
 import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded';
 import EmbeddedStripePayment from '@/components/payments/EmbeddedStripePayment';
 import ShopOrderCard from '@/components/shop/storefront/ShopOrderCard';
@@ -114,10 +117,19 @@ export default function PaymentLinkPage() {
     }
   };
 
+  // The signed-in parent who placed this order: their orders are one tap away.
+  const mine = Boolean(payment?.order?.mine);
+
   const shell = (children: React.ReactNode) => (
     <div className="max-w-xl mx-auto px-4 py-8">
-      <nav className="mb-6">
+      <nav className="mb-6 flex items-center justify-between gap-3">
         <Link href="/"><Image src="/logo/trimmedlogo.png" alt="SchoolMule" width={200} height={60} className="h-14 w-auto" /></Link>
+        {mine && (
+          <Link href={PARENT_SHOP_PATH} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 transition-colors hover:text-cyan-700">
+            <ClipboardDocumentListIcon className="h-5 w-5 text-cyan-600" />
+            My orders
+          </Link>
+        )}
       </nav>
       {children}
       <p className="mt-8 text-center text-xs text-slate-400">
@@ -229,13 +241,21 @@ export default function PaymentLinkPage() {
             <p className="mx-auto mt-2 max-w-sm whitespace-pre-line rounded-xl bg-slate-50 px-4 py-2.5 text-sm text-slate-700">“{order.cancelNote}”</p>
           )}
           {cancelledWords?.nothingCharged && <p className="mt-2 text-sm text-slate-500">Nothing was charged.</p>}
-          <Link
-            href={order?.shopPath || payment.formPath || '/'}
-            className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700"
-          >
-            <BuildingStorefrontIcon className="h-5 w-5" />
-            Back to the shop
-          </Link>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href={order?.shopPath || payment.formPath || '/'}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700"
+            >
+              <BuildingStorefrontIcon className="h-5 w-5" />
+              Back to the shop
+            </Link>
+            {mine && (
+              <Link href={PARENT_SHOP_PATH} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+                <ClipboardDocumentListIcon className="h-5 w-5 text-cyan-600" />
+                My orders
+              </Link>
+            )}
+          </div>
         </div>
       ) : settled ? (
         <div role="status" className="rounded-2xl border border-emerald-100 bg-emerald-50 p-6">
@@ -330,12 +350,20 @@ export default function PaymentLinkPage() {
       )}
 
       {order ? (
-        !orderCancelled && order.shopPath && (
-          <p className="text-center">
-            <Link href={order.shopPath} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
-              <BuildingStorefrontIcon className="h-4 w-4" />
-              Back to the shop
-            </Link>
+        !orderCancelled && (order.shopPath || mine) && (
+          <p className="flex flex-wrap items-center justify-center gap-x-6 text-center">
+            {order.shopPath && (
+              <Link href={order.shopPath} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
+                <BuildingStorefrontIcon className="h-4 w-4" />
+                Back to the shop
+              </Link>
+            )}
+            {mine && (
+              <Link href={PARENT_SHOP_PATH} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
+                <ClipboardDocumentListIcon className="h-4 w-4" />
+                My orders
+              </Link>
+            )}
           </p>
         )
       ) : payment.formPath && (

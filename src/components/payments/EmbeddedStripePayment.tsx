@@ -3,12 +3,14 @@
 // Stripe's payment form inside our own page (embedded Checkout), on the
 // school's own Stripe account. Card details go straight to Stripe in its
 // iframe; once paid, Stripe sends the family to their /pay/<token> link,
-// which confirms the payment as it always has.
+// which confirms the payment as it always has. The app's page
+// (/pay/<token>/app) also hears when the form is on screen, and the server's
+// own refusals apart from Stripe failing to load.
 
 import { useEffect, useRef, useState } from 'react';
 import { loadStripe, type StripeEmbeddedCheckout } from '@stripe/stripe-js';
 import { LockClosedIcon } from '@heroicons/react/24/outline';
-import { startPublicPayment } from '@/services/registrationPublicService';
+import { PublicPaymentError, startPublicPayment } from '@/services/registrationPublicService';
 import { stripePublishableKey } from '@/lib/stripeEmbedded';
 
 interface Props {
@@ -18,14 +20,18 @@ interface Props {
   onPaid: () => void;
   /** Stripe's form couldn't load here: offer Stripe's own page instead. */
   onUnavailable: (message: string) => void;
+  /** Stripe's form is on screen. */
+  onReady?: () => void;
+  /** The server refused to open the payment (its code and sentence). Without this, a refusal is `onUnavailable` too. */
+  onRefused?: (error: PublicPaymentError) => void;
 }
 
-export default function EmbeddedStripePayment({ token, onPaid, onUnavailable }: Props) {
+export default function EmbeddedStripePayment({ token, onPaid, onUnavailable, onReady, onRefused }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   // The latest callbacks, so the effect runs once per token.
-  const callbacks = useRef({ onPaid, onUnavailable });
-  useEffect(() => { callbacks.current = { onPaid, onUnavailable }; });
+  const callbacks = useRef({ onPaid, onUnavailable, onReady, onRefused });
+  useEffect(() => { callbacks.current = { onPaid, onUnavailable, onReady, onRefused }; });
 
   useEffect(() => {
     let checkout: StripeEmbeddedCheckout | null = null;
@@ -51,7 +57,10 @@ export default function EmbeddedStripePayment({ token, onPaid, onUnavailable }: 
         created.mount(box.current);
         setReady(true);
       } catch (err) {
-        if (!cancelled) callbacks.current.onUnavailable(err instanceof Error ? err.message : 'Stripe could not load');
+        if (cancelled) return;
+        const { onRefused: refused, onUnavailable: unavailable } = callbacks.current;
+        if (refused && err instanceof PublicPaymentError) refused(err);
+        else unavailable(err instanceof Error ? err.message : 'Stripe could not load');
       }
     })();
     return () => {
@@ -60,6 +69,11 @@ export default function EmbeddedStripePayment({ token, onPaid, onUnavailable }: 
       checkout?.destroy();
     };
   }, [token]);
+
+  // Once the form shows (after the render that unhides it).
+  useEffect(() => {
+    if (ready) callbacks.current.onReady?.();
+  }, [ready]);
 
   return (
     <div className="space-y-2">

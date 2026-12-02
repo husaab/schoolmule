@@ -3,6 +3,8 @@
 // The frame around every page of a school's shop (/<school>/shop/...): the
 // SchoolMule logo as on the public forms, a bar that stays at the top with
 // the shop's name (always back to the shop) and the cart, and the footer.
+// A signed-in parent also gets My orders beside the cart and Back to
+// SchoolMule beside the logo (slice 4, from `viewer.ordersPath`).
 // It loads the shop once for all its pages and keeps the family's cart (in
 // this browser, one per school). A closed shop shows its message here, in
 // place of whichever page was asked for; staff with the Shop permission get
@@ -12,7 +14,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BuildingStorefrontIcon, ExclamationTriangleIcon, ShoppingBagIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, BuildingStorefrontIcon, ClipboardDocumentListIcon, ExclamationTriangleIcon, ShoppingBagIcon } from '@heroicons/react/24/outline'
 import { isApiError } from '@/services/apiClient'
 import { getPublicShop } from '@/services/shopPublicService'
 import type { PublicShop } from '@/services/types/shop'
@@ -28,7 +30,8 @@ import {
   type CartStore,
 } from '@/lib/shopCart'
 import { DEFAULT_CLOSED_MESSAGE } from '@/lib/shop'
-import { Placeholder, card, primaryButton } from './storefrontUi'
+import { PARENT_HOME_PATH } from '@/lib/parentShop'
+import { Placeholder, card, primaryButton, secondaryButton } from './storefrontUi'
 
 type Status = 'loading' | 'ready' | 'missing' | 'error'
 
@@ -99,6 +102,8 @@ export default function ShopShell({ slug, children }: { slug: string; children: 
 
   const closed = Boolean(shop && !shop.open && !shop.preview)
   const onCart = pathname?.endsWith('/shop/cart')
+  // A signed-in parent's way to their orders and back to the parent portal.
+  const ordersPath = shop?.viewer.ordersPath || null
 
   let body: React.ReactNode = children
   if (status === 'missing') body = <Missing />
@@ -108,10 +113,19 @@ export default function ShopShell({ slug, children }: { slug: string; children: 
   return (
     <ShopContext.Provider value={value}>
       <div className="flex min-h-screen flex-col">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:pt-6">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-4 sm:pt-6">
           <Link href="/" className="inline-block">
             <Image src="/logo/trimmedlogo.png" alt="SchoolMule" width={200} height={60} className="h-10 w-auto sm:h-14" priority />
           </Link>
+          {ordersPath && (
+            <Link
+              href={PARENT_HOME_PATH}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 transition-colors duration-150 hover:text-cyan-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none"
+            >
+              <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+              Back to SchoolMule
+            </Link>
+          )}
         </div>
 
         <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-slate-50/90 backdrop-blur supports-[backdrop-filter]:bg-slate-50/75">
@@ -131,9 +145,19 @@ export default function ShopShell({ slug, children }: { slug: string; children: 
                 <span className="hidden shrink-0 rounded-full border border-dashed border-slate-400 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline" title="No real money changes hands.">Test mode</span>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               {shop?.viewer.signedIn && shop.viewer.name && (
                 <span className="hidden text-sm text-slate-500 md:inline">Signed in as {shop.viewer.name}</span>
+              )}
+              {ordersPath && (
+                <Link
+                  href={ordersPath}
+                  aria-label="My orders"
+                  className={`${secondaryButton} !px-3 sm:!px-4`}
+                >
+                  <ClipboardDocumentListIcon className="h-5 w-5 text-cyan-600" aria-hidden="true" />
+                  <span className="hidden min-[360px]:inline">My orders</span>
+                </Link>
               )}
               {canShop && !closed && (
                 <Link

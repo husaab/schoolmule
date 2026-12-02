@@ -66,6 +66,8 @@ import { accessInfo, canOpenPath } from '@/lib/permissions'
 import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
 import { VIEW_WEBSITE_HREF } from '@/lib/websiteVisit'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
+import { PARENT_SHOP_PATH, shopEntryShows } from '@/lib/parentShop'
+import { parentShopOwner, useParentShopStore } from '@/store/useParentShopStore'
 
 interface NavLink {
   href: string;
@@ -92,6 +94,8 @@ const parentLinks: NavLink[] = [
   { href: '/parent/calendar', label: 'Calendar', icon: CalendarDaysIcon },
   { href: '/parent/feedback', label: 'Feedback', icon: ChatBubbleLeftRightIcon },
   { href: '/parent/report-cards', label: 'Report Cards', icon: DocumentChartBarIcon },
+  // The school's shop and My orders: shown while the shop is open or the parent has an order (useParentShopStore).
+  { href: PARENT_SHOP_PATH, label: 'Shop', icon: ShoppingBagIcon },
   { href: '/parent/staff', label: 'Staff Directory', icon: UserGroupIcon },
   // What the family owes: built, switched off until schools are ready (src/lib/parentPayments.ts).
   ...(PARENT_PAYMENTS_ENABLED ? [{ href: PARENT_PAYMENTS_PATH, label: 'Payments', icon: BanknotesIcon }] : []),
@@ -160,7 +164,11 @@ const Sidebar = () => {
   // A school that keeps its staff directory for staff: no Staff Directory for families.
   const staffDirectoryHidden = useStaffDirectoryStore((st) => st.school === user?.school && st.visibleToFamilies === false);
   const loadStaffDirectory = useStaffDirectoryStore((st) => st.load);
-  const familyLinks = staffDirectoryHidden ? parentLinks.filter((l) => l.href !== '/parent/staff') : parentLinks;
+  // The shop's entry: the server's answer for this very account (never the last one's).
+  const parentShopShows = useParentShopStore((st) => st.owner === parentShopOwner(user) && shopEntryShows(st.shop));
+  const loadParentShop = useParentShopStore((st) => st.load);
+  const familyLinks = parentLinks.filter((l) =>
+    (l.href !== '/parent/staff' || !staffDirectoryHidden) && (l.href !== PARENT_SHOP_PATH || parentShopShows));
   const parentMain: NavLink[] = meetingParentEvents.length
     ? [familyLinks[0], { href: '/parent/meetings', label: 'Meetings', icon: ClockIcon }, ...familyLinks.slice(1)]
     : familyLinks;
@@ -190,6 +198,11 @@ const Sidebar = () => {
   useEffect(() => {
     if (user?.role === 'PARENT' && user.school) void loadStaffDirectory(user.school);
   }, [user?.role, user?.school, loadStaffDirectory]);
+
+  // Families only: whether the school's shop has anything for them (at most once a minute).
+  useEffect(() => {
+    if (user?.role === 'PARENT' && user.id) void loadParentShop();
+  }, [user?.role, user?.id, user?.school, loadParentShop]);
 
   // Close sidebar on route change (mobile)
   useEffect(() => {
