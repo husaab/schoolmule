@@ -2,27 +2,29 @@
 
 import { FC, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getSchoolName, getSchoolSlug, SIGNUP_SCHOOLS, type SignupSchool } from '@/lib/schoolUtils'
+import { getSchoolName, getSchoolSlug, type SignupSchool } from '@/lib/schoolUtils'
+import { useSignupSchools } from '@/hooks/useSignupSchools'
 import SchoolPickerGrid from '@/components/signup/SchoolPickerGrid'
 import { SignupFrame } from '@/components/signup/SignupShell'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 
 /**
- * Step 1 of signup: a searchable directory of schools. Sourced from the static
- * SIGNUP_SCHOOLS list (the schools API is auth-gated and this page is pre-auth).
+ * Step 1 of signup: a searchable directory of schools, from the public
+ * GET /public/schools (the built-in SIGNUP_SCHOOLS until it arrives).
  * Picking a school deep-links to /signup/[schoolSlug] to create the account.
  */
 const SignupDirectoryPage: FC = () => {
   const router = useRouter()
   const [query, setQuery] = useState('')
+  const { schools } = useSignupSchools()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return SIGNUP_SCHOOLS
-    return SIGNUP_SCHOOLS.filter(s =>
+    if (!q) return schools
+    return schools.filter(s =>
       (s.name || getSchoolName(s.schoolCode)).toLowerCase().includes(q)
     )
-  }, [query])
+  }, [query, schools])
 
   const handleSelect = (school: SignupSchool) => {
     router.push(`/signup/${getSchoolSlug(school.schoolCode)}`)

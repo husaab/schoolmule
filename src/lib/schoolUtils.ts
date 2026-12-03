@@ -7,7 +7,9 @@ export const schoolDisplayNames: Record<string, string> = {
   ALZAHRAINSTITUTE:       'Al-Zahra Institute',
   PETERBOROUGHMONTESSORI: 'Peterborough Montessori',
   BLISSCARMANPS:          'Bliss Carman Public School',
-  // add more enum→name mappings here as needed
+  GREENHILLISLAMICSCHOOL: 'Greenhill Islamic School',
+  // A school created in Observe → Schools needs no entry: its name comes with
+  // the session (user.schoolName) and the signup directory.
 };
 
 /**
@@ -22,7 +24,8 @@ export const schoolLogos: Record<string, string> = {
   PETERBOROUGHMONTESSORI: '/schools/peterboroughmontessori/PeterboroughMontessoriLogo.webp',
   // Wordmark is landscape; the square mark (bird + sun) reads better at avatar size.
   BLISSCARMANPS:          '/schools/blisscarmanps/BlissCarmanMark.webp',
-  // add more enum→logo-path mappings here as needed
+  GREENHILLISLAMICSCHOOL: '/schools/greenhillislamicschool/GreenhillIslamicSchoolLogo.webp',
+  // A logo uploaded in Observe → Schools needs no entry (resolveSchoolLogo).
 };
 
 /**
@@ -31,6 +34,15 @@ export const schoolLogos: Record<string, string> = {
 export function getSchoolLogo(raw: string | null | undefined): string | null {
   if (!raw) return null;
   return schoolLogos[raw] ?? null;
+}
+
+/**
+ * The logo to show for a school: the one uploaded in Observe → Schools (an
+ * absolute URL from the session or the signup directory) wins, then the
+ * built-in file above, else null (the caller shows the school's initial).
+ */
+export function resolveSchoolLogo(code: string | null | undefined, uploadedUrl?: string | null): string | null {
+  return uploadedUrl || getSchoolLogo(code);
 }
 
 /**
@@ -50,23 +62,33 @@ export function getSchoolName(raw: string): string {
 }
 
 /**
- * A school as presented in the public signup directory. Kept deliberately
- * minimal (no API payload) because the directory is pre-auth: `GET /schools`
- * requires a token, so the signup surface is sourced from this static list.
+ * The signed-in person's school by name: the schools table's name from the
+ * session (a school made in Observe → Schools has no entry above), else the
+ * built-in name.
+ */
+export function userSchoolName(user: { school?: string | null; schoolName?: string | null }): string | null {
+  return user.schoolName?.trim() || (user.school ? getSchoolName(user.school) : null);
+}
+
+/**
+ * A school as presented in the public signup directory. The list comes from
+ * the public `GET /public/schools` (Observe → Schools decides who is on it and
+ * in what order); `logoUrl` is an uploaded logo, absent for built-in ones.
  */
 export interface SignupSchool {
   schoolCode: string;
   name: string;
+  logoUrl?: string | null;
 }
 
 /**
- * Schools offered on the public signup directory, in display order.
- * Onboard a new school: add a line here, and (optionally) its logo in
- * `schoolLogos` above — schools with no logo fall back to a branded initial.
+ * The signup directory as it stood when this build was made: shown until the
+ * live list arrives, and instead of it when the server can't be reached.
  * Test/demo tenants (e.g. PLAYGROUND) are intentionally excluded.
  */
 export const SIGNUP_SCHOOLS: SignupSchool[] = [
   { schoolCode: 'ALHAADIACADEMY',         name: 'Al Haadi Academy' },
+  { schoolCode: 'GREENHILLISLAMICSCHOOL', name: 'Greenhill Islamic School' },
   { schoolCode: 'JCC',                    name: 'Jaffari Community Centre (JCC)' },
   { schoolCode: 'ALZAHRAINSTITUTE',       name: 'Al-Zahra Institute' },
   { schoolCode: 'PETERBOROUGHMONTESSORI', name: 'Peterborough Montessori' },
@@ -87,9 +109,18 @@ export function getSchoolSlug(code: string): string {
  * school's computed slug. Robust against codes containing separators, unlike a
  * naive toUpperCase(). Returns null when no school matches.
  */
-export function findSignupSchoolBySlug(slug: string): SignupSchool | null {
+export function findSignupSchoolBySlug(slug: string, schools: SignupSchool[] = SIGNUP_SCHOOLS): SignupSchool | null {
   const target = slug.toLowerCase();
-  return SIGNUP_SCHOOLS.find(s => getSchoolSlug(s.schoolCode) === target) ?? null;
+  return schools.find(s => getSchoolSlug(s.schoolCode) === target) ?? null;
+}
+
+/**
+ * The live directory (GET /public/schools) as SignupSchools. JCC keeps the
+ * short form families know it by; every other name is the school's own.
+ */
+const DIRECTORY_LABELS: Record<string, string> = { JCC: 'Jaffari Community Centre (JCC)' };
+export function signupSchoolsFrom(rows: { code: string; name: string; logoUrl: string | null }[]): SignupSchool[] {
+  return rows.map(r => ({ schoolCode: r.code, name: DIRECTORY_LABELS[r.code] ?? r.name, logoUrl: r.logoUrl }));
 }
 
 // Grade types and utilities

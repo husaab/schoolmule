@@ -1,9 +1,25 @@
 import apiClient from './apiClient';
+import type { LoginResponse } from './types/auth';
 
 type PasswordResetResponse = { success: boolean; message: string };
+
+/** An invitation to join a school (an account made for them, no password yet). */
+export interface InviteDetails {
+  schoolName: string;
+  schoolCode: string;
+  /** A logo uploaded in Observe → Schools; null means the built-in file or the initial. */
+  schoolLogoUrl: string | null;
+  email: string;
+  firstName: string | null;
+  role: 'ADMIN' | 'TEACHER' | 'PARENT';
+}
+
 type ValidateResetTokenResponse = PasswordResetResponse & {
-  data?: { passwordRule?: 'student' | 'standard' };
+  data?: { passwordRule?: 'student' | 'standard'; invite?: InviteDetails };
 };
+
+/** An invitation signs them straight in: `data` is the session, as a login's. */
+type ResetPasswordResponse = PasswordResetResponse & { data?: LoginResponse['data'] };
 
 /**
  * Request password reset by email
@@ -37,8 +53,8 @@ export const validateResetToken = async (
 export const resetPassword = async (
   token: string,
   newPassword: string
-): Promise<PasswordResetResponse> => {
-  return apiClient<PasswordResetResponse>(`/auth/reset-password`, {
+): Promise<ResetPasswordResponse> => {
+  return apiClient<ResetPasswordResponse>(`/auth/reset-password`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

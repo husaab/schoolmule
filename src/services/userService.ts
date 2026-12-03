@@ -8,9 +8,10 @@ import apiClient from './apiClient';
  */
 export const updatePassword = async (
   id: string,
-  passwordData: { oldPassword: string; newPassword: string }
-): Promise<UserResponse> => {
-  return apiClient<UserResponse>(`/users/${id}/password`, {
+  // No oldPassword when they have none yet (joined with Google or Apple).
+  passwordData: { oldPassword?: string; newPassword: string }
+): Promise<{ status: string; message: string; data?: { hasPassword: boolean } }> => {
+  return apiClient(`/users/${id}/password`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',

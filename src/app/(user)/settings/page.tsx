@@ -12,12 +12,13 @@ import { deletePhoto, getProfile, saveAvatar, uploadPhoto } from '@/services/pro
 import type { AvatarSpec } from '@/services/types/profile';
 import Navbar from '../../../components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
-import { updatePassword, updateUser } from '@/services/userService';
-import { EyeIcon, EyeSlashIcon, UserCircleIcon, KeyIcon, TrashIcon, CheckIcon, FaceSmileIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { updateUser } from '@/services/userService';
+import { UserCircleIcon, TrashIcon, CheckIcon, FaceSmileIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import DeleteUserModal from '@/components/user/delete/DeleteUserModal';
 import { roleLabel } from '@/components/adminUsers/userDisplay';
 import SignatureCard from '@/components/settings/SignatureCard';
 import PhoneCard from '@/components/settings/PhoneCard';
+import PasswordCard from '@/components/settings/PasswordCard';
 
 // Writes the avatar or photo into the signed-in user, so the sidebar, navbar
 // and every other avatar of theirs update at once.
@@ -98,45 +99,6 @@ const Settings = () => {
   };
 
   const [username, setUsername] = useState(user.username || '');
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showOld, setShowOld] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-
-  const handlePasswordSave = async () => {
-      if (
-        oldPassword.trim() === '' ||
-        newPassword.trim() === '' ||
-        confirmPassword.trim() === ''
-      ) {
-        showNotification('Password fields cannot be empty', 'error');
-        return;
-      }
-      if (newPassword !== confirmPassword) {
-        showNotification('New passwords do not match', 'error');
-        return;
-      }
-      if (user.id) {
-        try {
-          await updatePassword(String(user.id), {
-            oldPassword,
-            newPassword,
-          });
-          showNotification('Password update successful!', 'success');
-          setOldPassword('');
-          setNewPassword('');
-          setConfirmPassword('');
-        } catch {
-          showNotification('Failed to update password: Incorrect current password', 'error');
-        }
-      } else {
-        console.error('User id not found!');
-      }
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    };
 
     const handleSaveChanges = async () => {
     try {
@@ -269,77 +231,8 @@ const Settings = () => {
           {/* My signature (staff): prints on the JK/SK progress reports and report cards */}
           {(user.role === 'TEACHER' || user.role === 'ADMIN') && <SignatureCard />}
 
-          {/* Password Card */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
-            <div className="flex items-center gap-3 mb-6">
-              <KeyIcon className="w-5 h-5 text-slate-400" />
-              <h3 className="text-lg font-semibold text-slate-900">Change Password</h3>
-            </div>
-
-            <div className="space-y-4 max-w-md">
-              {/* Current Password */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Current Password</label>
-                <div className="relative">
-                  <input
-                    type={showOld ? 'text' : 'password'}
-                    value={oldPassword}
-                    onChange={e => setOldPassword(e.target.value)}
-                    placeholder="Enter current password"
-                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-12 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent text-slate-900 bg-slate-50"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowOld(o => !o)}
-                    className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showOld ? <EyeIcon className="w-5 h-5" /> : <EyeSlashIcon className="w-5 h-5" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* New Password */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">New Password</label>
-                <div className="relative">
-                  <input
-                    type={showNew ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={e => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
-                    className="w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-12 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent text-slate-900 bg-slate-50"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNew(n => !n)}
-                    className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showNew ? <EyeIcon className="w-5 h-5" /> : <EyeSlashIcon className="w-5 h-5" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Confirm Password */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Confirm New Password</label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={e => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                  className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent text-slate-900 bg-slate-50"
-                />
-              </div>
-
-              <button
-                onClick={handlePasswordSave}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium cursor-pointer mt-2"
-              >
-                <CheckIcon className="w-4 h-4" />
-                Update Password
-              </button>
-            </div>
-          </div>
+          {/* Password: change it, or set one after joining with Google or Apple */}
+          <PasswordCard />
 
           {/* Danger Zone: every account, the demo school's too (App Review signs in there). */}
           <div className="bg-white rounded-2xl shadow-sm border border-red-100 p-6">

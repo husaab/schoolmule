@@ -105,7 +105,7 @@ const SignupShell: FC<SignupShellProps> = ({ school, variant, back, children }) 
       </Link>
 
       <div className="flex items-center gap-3 mb-6">
-        <SchoolLogo schoolCode={school.schoolCode} size={56} />
+        <SchoolLogo schoolCode={school.schoolCode} logoUrl={school.logoUrl} name={schoolName} size={56} />
         <div>
           {copy.eyebrow && (
             <p className="text-xs uppercase tracking-wide text-slate-400 font-semibold">{copy.eyebrow}</p>

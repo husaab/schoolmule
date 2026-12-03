@@ -33,3 +33,8 @@ export const resetFailure = (err: unknown): ResetFailure => {
   if (err.status < 500 && err.message) return { kind: 'message', message: err.message }
   return { kind: 'unknown' }
 }
+
+const INVITE_ROLE_WORDS: Record<string, string> = { ADMIN: 'an administrator', TEACHER: 'a teacher', PARENT: 'a parent' }
+
+/** How an invitation names the role: "a teacher", "an administrator". */
+export const inviteRoleWords = (role: string | null | undefined): string => INVITE_ROLE_WORDS[role ?? ''] ?? 'a member of staff'

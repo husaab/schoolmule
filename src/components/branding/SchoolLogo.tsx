@@ -1,11 +1,15 @@
 'use client'
 import { FC } from 'react';
 import Image from 'next/image';
-import { getSchoolLogo, getSchoolName } from '@/lib/schoolUtils';
+import { getSchoolName, resolveSchoolLogo } from '@/lib/schoolUtils';
 
 interface SchoolLogoProps {
   /** School enum code (e.g. "ALHAADIACADEMY"). Null renders a neutral fallback. */
   schoolCode: string | null;
+  /** A logo uploaded in Observe → Schools (absolute URL); wins over the built-in file. */
+  logoUrl?: string | null;
+  /** The school's name when the caller knows it (alt text and the initial). */
+  name?: string | null;
   /** Rendered square size in px. Defaults to 40. */
   size?: number;
   /** Extra classes for the outer container. */
@@ -17,8 +21,9 @@ interface SchoolLogoProps {
  * otherwise an initial-letter avatar using the SchoolMule brand gradient so
  * every tenant still looks intentional. Reusable across header, login, etc.
  */
-const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, size = 40, className = '' }) => {
-  const logoSrc = getSchoolLogo(schoolCode);
+const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40, className = '' }) => {
+  const logoSrc = resolveSchoolLogo(schoolCode, logoUrl);
+  const schoolName = name?.trim() || (schoolCode ? getSchoolName(schoolCode) : null);
   const dimensions = { width: size, height: size };
 
   if (logoSrc) {
@@ -29,7 +34,7 @@ const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, size = 40, className = ''
       >
         <Image
           src={logoSrc}
-          alt={schoolCode ? getSchoolName(schoolCode) : 'School logo'}
+          alt={schoolName ?? 'School logo'}
           width={size}
           height={size}
           unoptimized
@@ -39,7 +44,7 @@ const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, size = 40, className = ''
     );
   }
 
-  const initial = (schoolCode ? getSchoolName(schoolCode) : 'S').charAt(0).toUpperCase();
+  const initial = (schoolName ?? 'S').charAt(0).toUpperCase();
 
   return (
     <div

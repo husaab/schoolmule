@@ -5,7 +5,7 @@ import NavLinks from './navlinks/Navlinks';
 import { Bars3Icon } from '@heroicons/react/24/outline';
 import { useSidebarStore } from '@/store/useSidebarStore';
 import { useUserStore } from '@/store/useUserStore';
-import { getSchoolName } from '@/lib/schoolUtils';
+import { userSchoolName } from '@/lib/schoolUtils';
 import SchoolLogo from '@/components/branding/SchoolLogo';
 import SchoolYearSelector from './SchoolYearSelector';
 import PastYearBanner from './PastYearBanner';
@@ -52,10 +52,10 @@ const NavBar: FC = () => {
 
             {/* School Identity — logo mark + name / page context */}
             <div className="hidden sm:flex items-center gap-3">
-              <SchoolLogo schoolCode={user?.school ?? null} size={52} />
+              <SchoolLogo schoolCode={user?.school ?? null} logoUrl={user?.schoolLogoUrl} name={user?.schoolName} size={52} />
               <div>
                 <h1 className="text-lg font-semibold text-slate-900">
-                  {user?.school ? getSchoolName(user.school) : 'SchoolMule'}
+                  {(user && userSchoolName(user)) || 'SchoolMule'}
                 </h1>
                 {/* Portal label; becomes the view switcher for staff who are also parents */}
                 <ViewSwitcher variant="label" />

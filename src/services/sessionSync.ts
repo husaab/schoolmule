@@ -23,6 +23,15 @@ const sessionChangedSince = (sentToken: string | null) => !sentToken || getToken
 
 type SignInData = SessionData | LoginResponse['data'] | RegisterResponse['data']
 
+// The school's name and logo and whether the account has a password. A
+// payload from an older backend has none of them: keep what the stored user
+// had (or nothing; `hasPassword` stays unknown rather than guessed).
+const sessionExtrasOf = (data: SignInData, current?: User): Pick<User, 'schoolName' | 'schoolLogoUrl' | 'hasPassword'> => ({
+  schoolName: data.schoolName !== undefined ? data.schoolName : (current?.schoolName ?? null),
+  schoolLogoUrl: data.schoolLogoUrl !== undefined ? data.schoolLogoUrl : (current?.schoolLogoUrl ?? null),
+  hasPassword: data.hasPassword ?? current?.hasPassword,
+})
+
 // The stored user and school years for a session payload. Every response that
 // opens a session (/auth/me, sign-in, signup) carries the same fields.
 const storeSession = (data: SignInData): User => {
@@ -41,6 +50,7 @@ const storeSession = (data: SignInData): User => {
     fullName: data.fullName ?? null,
     avatar: data.avatar ?? null,
     photoUrl: data.photoUrl ?? null,
+    ...sessionExtrasOf(data),
     ...accessClaimsOf(data),
   }
   useUserStore.getState().setUser(user)
@@ -88,6 +98,7 @@ export const refreshAccessFlags = (data: SessionData, sentToken: string | null):
     fullName: data.fullName ?? current.fullName ?? null,
     avatar: data.avatar ?? null,
     photoUrl: data.photoUrl ?? null,
+    ...sessionExtrasOf(data, current),
     ...accessClaimsOf(data),
   }
   const changed =
@@ -100,6 +111,9 @@ export const refreshAccessFlags = (data: SessionData, sentToken: string | null):
     next.fullName !== current.fullName ||
     sameAvatar(next.avatar, current.avatar) === false ||
     next.photoUrl !== (current.photoUrl ?? null) ||
+    next.schoolName !== (current.schoolName ?? null) ||
+    next.schoolLogoUrl !== (current.schoolLogoUrl ?? null) ||
+    next.hasPassword !== current.hasPassword ||
     !sameAccess(next, current)
   if (changed) useUserStore.getState().setUser(next)
   return changed

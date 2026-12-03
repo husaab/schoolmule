@@ -4,8 +4,12 @@ import { FC, useCallback, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { validateResetToken, resetPassword } from '@/services/passwordService'
+import { validateResetToken, resetPassword, type InviteDetails } from '@/services/passwordService'
+import { startSession } from '@/services/sessionSync'
+import type { LoginResponse } from '@/services/types/auth'
 import NavBar from '@/components/prenavbar/navbar/Navbar'
+import SchoolLogo from '@/components/branding/SchoolLogo'
+import GoogleSignIn from '@/components/auth/GoogleSignIn'
 import {
   EyeIcon,
   EyeSlashIcon,
@@ -15,14 +19,14 @@ import {
   ExclamationTriangleIcon
 } from '@heroicons/react/24/outline'
 import { CheckIcon } from '@heroicons/react/24/solid'
-import { safeNextPath } from '@/lib/authRouting'
-import { minPasswordLength, passwordRuleFrom, resetFailure, type PasswordRule } from '@/lib/passwordReset'
+import { landingFor, safeNextPath } from '@/lib/authRouting'
+import { inviteRoleWords, minPasswordLength, passwordRuleFrom, resetFailure, type PasswordRule } from '@/lib/passwordReset'
 
 // checking → ready (the form), or one of three cards: a dead link, a school
 // that signs in with Google only, or a check that never got an answer.
 type LinkState =
   | { state: 'checking' }
-  | { state: 'ready'; rule: PasswordRule }
+  | { state: 'ready'; rule: PasswordRule; invite: InviteDetails | null }
   | { state: 'dead' }
   | { state: 'blocked'; message: string }
   | { state: 'unreachable'; message: string }
@@ -46,6 +50,9 @@ const ResetPasswordPage: FC = () => {
   const [link, setLink] = useState<LinkState>({ state: 'checking' })
   const rule: PasswordRule = link.state === 'ready' ? link.rule : 'standard'
   const minLength = minPasswordLength(rule)
+  // An invitation to join a school: its logo and name, and they're signed
+  // straight in once the password is set (or with Google).
+  const invite = link.state === 'ready' ? link.invite : null
 
   const checkLink = useCallback(async () => {
     if (!token) {
@@ -55,7 +62,7 @@ const ResetPasswordPage: FC = () => {
     setLink({ state: 'checking' })
     try {
       const response = await validateResetToken(token)
-      setLink({ state: 'ready', rule: passwordRuleFrom(response.data?.passwordRule) })
+      setLink({ state: 'ready', rule: passwordRuleFrom(response.data?.passwordRule), invite: response.data?.invite ?? null })
     } catch (err) {
       const failure = resetFailure(err)
       if (failure.kind === 'dead_link') setLink({ state: 'dead' })
@@ -67,6 +74,14 @@ const ResetPasswordPage: FC = () => {
   useEffect(() => {
     checkLink()
   }, [checkLink])
+
+  // Setting the password (or Continue with Google) on an invitation opens the
+  // session here, the way /login does.
+  const finishJoining = (data: LoginResponse['data']) => {
+    const user = startSession(data)
+    notify(invite ? `Welcome to ${invite.schoolName}!` : 'Welcome to SchoolMule!', 'success')
+    router.replace(landingFor(user, next || null))
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -82,7 +97,11 @@ const ResetPasswordPage: FC = () => {
 
     setLoading(true)
     try {
-      await resetPassword(token, newPassword)
+      const response = await resetPassword(token, newPassword)
+      if (response.data?.token) {
+        finishJoining(response.data)
+        return
+      }
       notify(isInvite ? 'Password set. You can now log in.' : 'Password reset successfully. You can now log in.', 'success')
       router.push(next ? `/login?next=${encodeURIComponent(next)}` : '/login')
     } catch (err) {
@@ -182,16 +201,42 @@ const ResetPasswordPage: FC = () => {
             ) : (
               // Valid token - show form
               <>
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center mx-auto mb-6 shadow-lg">
-                  <KeyIcon className="w-8 h-8 text-white" />
-                </div>
+                {invite ? (
+                  <div className="text-center mb-8">
+                    <SchoolLogo
+                      schoolCode={invite.schoolCode}
+                      logoUrl={invite.schoolLogoUrl}
+                      name={invite.schoolName}
+                      size={72}
+                      className="mx-auto mb-5"
+                    />
+                    <h1 className="text-2xl font-bold text-slate-900 mb-2">Join {invite.schoolName}</h1>
+                    <p className="text-slate-600">
+                      {invite.firstName ? `Hi ${invite.firstName}, you're` : "You're"} invited as {inviteRoleWords(invite.role)}.
+                      Set up your account to get started.
+                    </p>
+                    <p className="mt-2 text-sm text-slate-500 break-all">{invite.email}</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center mx-auto mb-6 shadow-lg">
+                      <KeyIcon className="w-8 h-8 text-white" />
+                    </div>
 
-                <h1 className="text-2xl font-bold text-slate-900 text-center mb-2">
-                  {isInvite ? 'Welcome to SchoolMule' : 'Reset your password'}
-                </h1>
-                <p className="text-slate-600 text-center mb-8">
-                  {isInvite ? 'Choose a password to finish setting up your account.' : 'Enter a new secure password for your account.'}
-                </p>
+                    <h1 className="text-2xl font-bold text-slate-900 text-center mb-2">
+                      {isInvite ? 'Welcome to SchoolMule' : 'Reset your password'}
+                    </h1>
+                    <p className="text-slate-600 text-center mb-8">
+                      {isInvite ? 'Choose a password to finish setting up your account.' : 'Enter a new secure password for your account.'}
+                    </p>
+                  </>
+                )}
+
+                {invite && (
+                  <div className="mb-5">
+                    <GoogleSignIn intent="login" dividerLabel="or choose a password" onSignedIn={finishJoining} />
+                  </div>
+                )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                   {/* New Password */}
@@ -281,10 +326,10 @@ const ResetPasswordPage: FC = () => {
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                         </svg>
-                        Resetting...
+                        {invite ? 'Setting up...' : 'Resetting...'}
                       </span>
                     ) : (
-                      isInvite ? 'Set Password' : 'Reset Password'
+                      invite ? 'Set up my account' : isInvite ? 'Set Password' : 'Reset Password'
                     )}
                   </button>
                 </form>

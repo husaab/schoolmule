@@ -25,7 +25,7 @@ import { SHOP_TOOL_HREF, adminToolsFor, groupOf, searchTools, type AdminTool } f
 import { attentionCountFor, attentionItems, attentionState, overviewHealth, plural, toolStatus, type AttentionItem } from '@/lib/adminOverview'
 import { pinnedTools } from '@/lib/adminPins'
 import { newOrdersLine } from '@/lib/shopOrders'
-import { getSchoolName } from '@/lib/schoolUtils'
+import { userSchoolName } from '@/lib/schoolUtils'
 import { syncNow } from '@/services/financeService'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
@@ -117,7 +117,7 @@ const AdminPanelPage = () => {
     )
   }
 
-  const school = user.school ? getSchoolName(user.school) : null
+  const school = userSchoolName(user)
   const yearLabel = data?.schoolYear?.label
 
   return (

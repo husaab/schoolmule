@@ -1,0 +1,57 @@
+// services/types/observeSchools.d.ts
+// Observe → Schools (owner only): /api/observe/schools.
+
+export interface ObserveSchool {
+  code: string
+  name: string
+  slug: string
+  showOnSignup: boolean
+  /** 1-based place on /signup; null when hidden. */
+  position: number | null
+  /** Uploaded logo; null means the built-in file or the initial. */
+  logoUrl: string | null
+  users: number
+  students: number
+  activeAdmins: number
+  pendingAdmins: number
+  activeYear: string | null
+  createdAt: string
+  canDelete: boolean
+  /** Why it can't be deleted ("It has 12 accounts."), or null. */
+  deleteBlockedReason: string | null
+}
+
+export type Honorific = 'Mr.' | 'Ms.' | 'Mrs.' | 'Dr.'
+
+export interface AdminInviteInput {
+  honorific?: Honorific | null
+  firstName: string
+  lastName: string
+  email: string
+}
+
+export interface SchoolAdmin {
+  userId: string
+  honorific: Honorific | null
+  firstName: string
+  lastName: string
+  email: string
+  status: 'ACTIVE' | 'PENDING'
+  /** One of the platform owner's own accounts. */
+  isPlatformOwner: boolean
+  invitedAt: string
+  inviteExpiresAt: string | null
+  lastLoginAt: string | null
+}
+
+export interface CreateSchoolResult {
+  school: ObserveSchool
+  invites: { userId?: string; email: string; inviteSent: boolean; error?: string }[]
+}
+
+export interface SchoolLogoResult {
+  logoUrl: string | null
+  emailLogoUrl: string | null
+  /** The upload also became the report-card logo (the school had none). */
+  reportCardLogo: boolean
+}

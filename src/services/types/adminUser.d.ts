@@ -1,6 +1,6 @@
 // src/services/types/adminUser.d.ts
 
-import type { AccessClaims } from './auth';
+import type { AccessClaims, SessionExtras } from './auth';
 
 export type SchoolRole = 'ADMIN' | 'TEACHER' | 'PARENT';
 
@@ -99,7 +99,7 @@ export interface UpdateSchoolUserRequest {
 }
 
 /** POST /admin/users/:id/impersonate — a login-shaped payload for the previewed user. */
-export interface ImpersonationStart extends AccessClaims {
+export interface ImpersonationStart extends AccessClaims, SessionExtras {
   userId: string;
   username: string;
   fullName: string;

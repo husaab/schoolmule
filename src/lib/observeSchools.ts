@@ -1,0 +1,69 @@
+// src/lib/observeSchools.ts
+// Rules for Observe → Schools that the page and the app share. codeFromName
+// mirrors the backend's services/schools/schoolCode.js: the preview under the
+// name field must match the code the server makes.
+
+import type { AdminInviteInput } from '@/services/types/observeSchools'
+
+export const SCHOOL_NAME_MIN = 2
+export const SCHOOL_NAME_MAX = 120
+export const LOGO_MAX_BYTES = 5 * 1024 * 1024
+export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+
+const CODE_RE = /^[A-Z][A-Z0-9]{2,39}$/
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** "Greenhill Islamic School" → "GREENHILLISLAMICSCHOOL". */
+export function codeFromName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 40)
+}
+
+export const cleanSchoolName = (raw: string): string => raw.replace(/\s+/g, ' ').trim()
+
+/** What is wrong with a school name, or null. */
+export function schoolNameError(raw: string): string | null {
+  const name = cleanSchoolName(raw)
+  if (name.length < SCHOOL_NAME_MIN || name.length > SCHOOL_NAME_MAX) return "Enter the school's name (2 to 120 characters)."
+  if (!CODE_RE.test(codeFromName(name))) return 'The name needs at least three letters or numbers, starting with a letter.'
+  return null
+}
+
+export const blankAdmin = (): AdminInviteInput => ({ honorific: null, firstName: '', lastName: '', email: '' })
+
+/** A row the person hasn't started (left blank) is skipped, not an error. */
+export const isBlankAdmin = (a: AdminInviteInput) => !a.firstName.trim() && !a.lastName.trim() && !a.email.trim()
+
+/** What is wrong with an admin invite row, or null. */
+export function adminInviteError(a: AdminInviteInput): string | null {
+  if (!a.firstName.trim() || !a.lastName.trim()) return 'Enter the first and last name.'
+  if (!EMAIL_RE.test(a.email.trim())) return 'Enter a valid email address.'
+  return null
+}
+
+/** The rows to send: blanks dropped, text trimmed, emails lower-cased. */
+export function adminsToSend(rows: AdminInviteInput[]): AdminInviteInput[] {
+  return rows.filter((a) => !isBlankAdmin(a)).map((a) => ({
+    honorific: a.honorific ?? null,
+    firstName: a.firstName.trim(),
+    lastName: a.lastName.trim(),
+    email: a.email.trim().toLowerCase(),
+  }))
+}
+
+/** What is wrong with a picked logo file, or null. */
+export function logoFileError(file: { type: string; size: number }): string | null {
+  if (!LOGO_TYPES.includes(file.type)) return 'Choose a PNG, JPEG or WebP image.'
+  if (file.size > LOGO_MAX_BYTES) return 'That image is over 5 MB.'
+  return null
+}
+
+/** "2 joined · 1 invited", "No administrator yet". */
+export function adminSummary(active: number, pending: number): string {
+  if (!active && !pending) return 'No administrator yet'
+  return [active ? `${active} joined` : null, pending ? `${pending} invited` : null].filter(Boolean).join(' · ')
+}

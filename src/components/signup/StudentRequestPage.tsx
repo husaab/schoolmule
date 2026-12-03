@@ -6,15 +6,16 @@
 import { FC } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { findSignupSchoolBySlug } from '@/lib/schoolUtils'
+import { useSignupSchool } from '@/hooks/useSignupSchools'
 import SignupShell, { UnknownSchool } from './SignupShell'
 import StudentRequestForm from './StudentRequestForm'
 
 const StudentRequestPage: FC = () => {
   const params = useParams<{ schoolSlug: string }>()
   const slug = params?.schoolSlug ?? ''
-  const school = findSignupSchoolBySlug(slug)
+  const { school, pending } = useSignupSchool(slug)
 
+  if (pending) return null
   if (!school) return <UnknownSchool />
 
   return (

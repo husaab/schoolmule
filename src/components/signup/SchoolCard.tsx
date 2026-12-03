@@ -26,6 +26,8 @@ const SchoolCard: FC<SchoolCardProps> = ({ school, onSelect }) => {
     >
       <SchoolLogo
         schoolCode={school.schoolCode}
+        logoUrl={school.logoUrl}
+        name={name}
         size={72}
         className="group-hover:scale-105 transition-transform duration-200"
       />

@@ -30,6 +30,19 @@ export interface AccessClaims {
   teachesClasses?: boolean;
 }
 
+/**
+ * Read fresh on every payload that opens or refreshes a session (backend
+ * services/account/sessionExtras.js). Absent on an older backend.
+ */
+export interface SessionExtras {
+  /** The school's name as the schools table has it (Observe → Schools can rename it). */
+  schoolName?: string | null;
+  /** A logo uploaded in Observe → Schools; null means the built-in file or the initial. */
+  schoolLogoUrl?: string | null;
+  /** False when the account has never had a password (joined with Google or Apple). */
+  hasPassword?: boolean;
+}
+
 export interface RegisterRequest {
   username: string;
   email: string;
@@ -61,7 +74,7 @@ export interface RegisterResponse {
     token: string;
     activeSchoolYear?: { schoolYearId: string; label: string } | null;
     schoolYears?: import('./schoolYear').SchoolYear[];
-  } & AccessClaims;
+  } & AccessClaims & SessionExtras;
 }
 
 export interface LoginRequest {
@@ -103,7 +116,7 @@ export interface LoginResponse {
     token: string;
     activeSchoolYear?: { schoolYearId: string; label: string } | null;
     schoolYears?: import('./schoolYear').SchoolYear[];
-  } & AccessClaims;
+  } & AccessClaims & SessionExtras;
 }
 
 // The login payload, plus whether this request created the account (false

@@ -2,7 +2,7 @@
 
 import { FC, Suspense, useEffect } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { findSignupSchoolBySlug } from '@/lib/schoolUtils'
+import { useSignupSchool } from '@/hooks/useSignupSchools'
 import SignupShell, { UnknownSchool } from '@/components/signup/SignupShell'
 import RoleChooser from '@/components/signup/RoleChooser'
 
@@ -17,7 +17,7 @@ const SchoolSignupChooser: FC = () => {
   const router = useRouter()
   const searchParams = useSearchParams()
   const slug = params?.schoolSlug ?? ''
-  const school = findSignupSchoolBySlug(slug)
+  const { school, pending } = useSignupSchool(slug)
   const legacyRole = searchParams?.get('role')?.toLowerCase()
   const forwardTo = legacyRole === 'parent' || legacyRole === 'teacher' ? legacyRole : null
 
@@ -25,6 +25,7 @@ const SchoolSignupChooser: FC = () => {
     if (school && forwardTo) router.replace(`/signup/${slug}/${forwardTo}`)
   }, [school, forwardTo, router, slug])
 
+  if (pending) return null
   if (!school) return <UnknownSchool />
   if (forwardTo) return null
 

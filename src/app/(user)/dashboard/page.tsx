@@ -22,7 +22,7 @@ import Sidebar from '@/components/sidebar/Sidebar'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useMyScheduleStore } from '@/store/useMyScheduleStore'
-import { getSchoolName } from '@/lib/schoolUtils'
+import { getSchoolName, userSchoolName } from '@/lib/schoolUtils'
 import { getDashboardSummary, getAttendanceTrend } from '@/services/dashboardService'
 import { DashboardSummaryData, AttendanceTrendPoint } from '@/services/types/dashboard'
 import { getTodayStatus, checkIn, getPaySchedule } from '@/services/teacherAttendanceService'
@@ -249,7 +249,7 @@ const DashboardPage: React.FC = () => {
               </h1>
               <p className="text-sm text-slate-500 mt-1">
                 {format(new Date(), 'EEEE, MMMM d')}
-                {user.school ? ` · ${getSchoolName(user.school)}` : ''}
+                {userSchoolName(user) ? ` · ${userSchoolName(user)}` : ''}
               </p>
             </div>
             {quickActions.length > 0 && (
@@ -337,7 +337,7 @@ const DashboardPage: React.FC = () => {
                   includeGrades={hasAnalytics}
                   summary={summary}
                   trend={trend}
-                  schoolName={getSchoolName(user.school)}
+                  schoolName={userSchoolName(user) ?? getSchoolName(user.school)}
                   schoolCode={user.school}
                   today={today}
                   hasPublishedSchedule={Boolean(mySchedule?.schedule)}

@@ -26,6 +26,9 @@ const { startSession, refreshAccessFlags } = await import('./sessionSync')
 
 const year: SchoolYear = { schoolYearId: 'year-1', school: 'TEST', label: '2026-2027', startDate: '2026-09-01', endDate: '2027-06-30', isActive: true }
 
+// The school's name and logo and whether they have a password ride on every session payload.
+const extras = { schoolName: 'Test School', schoolLogoUrl: 'https://cdn.test/school-assets/TEST/brand/logo.webp?v=1', hasPassword: false }
+
 const signIn = {
   userId: 'user-1',
   username: 'Demo Parent',
@@ -41,6 +44,7 @@ const signIn = {
   createdAt: '2026-10-15T00:00:00.000Z',
   lastModifiedAt: '2026-10-15T00:00:00.000Z',
   activeTerm: 'Term 1',
+  ...extras,
   token: 'session-token',
   activeSchoolYear: { schoolYearId: 'year-1', label: '2026-2027' },
   schoolYears: [year],
@@ -73,6 +77,7 @@ describe('startSession', () => {
       fullName: 'Demo Parent',
       avatar: null,
       photoUrl: null,
+      ...extras,
     })
     expect(setUser).toHaveBeenCalledWith(user)
     expect(setYears).toHaveBeenCalledWith([year])
@@ -129,7 +134,7 @@ describe('avatar and photo in the session', () => {
     storedUser = {
       id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
       isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
-      fullName: 'Demo Parent', avatar: { ...avatar }, photoUrl: null,
+      fullName: 'Demo Parent', avatar: { ...avatar }, photoUrl: null, ...extras,
     }
     expect(refreshAccessFlags({ ...signIn, avatar: { style: 'kufi', skin: 1, bg: 1 }, photoUrl: null }, 'session-token')).toBe(false)
     expect(setUser).not.toHaveBeenCalled()
@@ -146,7 +151,7 @@ describe('access claims in the session (RBAC)', () => {
   const current = {
     id: 'user-1', username: 'Demo Parent', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
     isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
-    fullName: 'Demo Parent', avatar: null, photoUrl: null, activeTerm: 'Term 1',
+    fullName: 'Demo Parent', avatar: null, photoUrl: null, activeTerm: 'Term 1', ...extras,
   }
 
   beforeEach(() => {
@@ -193,5 +198,38 @@ describe('access claims in the session (RBAC)', () => {
     storedUser = { ...current }
     expect(refreshAccessFlags({ ...signIn, ...access }, 'session-token')).toBe(true)
     expect(setUser).toHaveBeenCalledWith(expect.objectContaining(access))
+  })
+})
+
+describe("the school's name, logo and password in the session", () => {
+  beforeEach(() => {
+    setToken.mockReset()
+    setUser.mockReset()
+  })
+
+  it('a refresh picks up a new logo and a password set elsewhere', () => {
+    storedToken = 'session-token'
+    storedUser = {
+      id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
+      isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
+      fullName: 'Demo Parent', avatar: null, photoUrl: null, ...extras,
+    }
+    expect(refreshAccessFlags({ ...signIn, schoolLogoUrl: 'https://cdn.test/school-assets/TEST/brand/logo.webp?v=2', hasPassword: true }, 'session-token')).toBe(true)
+    expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ schoolName: 'Test School', schoolLogoUrl: 'https://cdn.test/school-assets/TEST/brand/logo.webp?v=2', hasPassword: true }))
+  })
+
+  it('an older API that sends none of them keeps what the session had', () => {
+    storedToken = 'session-token'
+    storedUser = {
+      id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
+      isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
+      fullName: 'Demo Parent', avatar: null, photoUrl: null, ...extras,
+    }
+    const older: Partial<typeof signIn> = { ...signIn }
+    delete older.schoolName
+    delete older.schoolLogoUrl
+    delete older.hasPassword
+    expect(refreshAccessFlags(older as typeof signIn, 'session-token')).toBe(false)
+    expect(setUser).not.toHaveBeenCalled()
   })
 })

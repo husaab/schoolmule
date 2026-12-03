@@ -12,7 +12,7 @@ import Spinner from '@/components/Spinner'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore, useYearStoreHydrated } from '@/store/useSchoolYearStore'
 import { useAnalyticsStore } from '@/store/useAnalyticsStore'
-import { getSchoolName } from '@/lib/schoolUtils'
+import { userSchoolName } from '@/lib/schoolUtils'
 import { getTermsBySchool } from '@/services/termService'
 import { TermPayload } from '@/services/types/term'
 import { ChartBarIcon, XMarkIcon } from '@heroicons/react/24/outline'
@@ -392,7 +392,7 @@ const AnalyticsContent: React.FC = () => {
       <AiReportComposer
         isOpen={reportOpen}
         onClose={() => setReportOpen(false)}
-        schoolName={user.school ? getSchoolName(user.school) : 'School'}
+        schoolName={userSchoolName(user) ?? 'School'}
         termName={termName}
         scopeLabel={scopeLabel}
         params={params}

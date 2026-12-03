@@ -1,0 +1,48 @@
+// services/observeSchoolsService.ts
+// Observe → Schools (platform owner only): create a school, place it on the
+// public /signup directory, upload its logo and invite its administrators.
+
+import apiClient from './apiClient'
+import { apiUpload } from './apiUpload'
+import type {
+  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult,
+} from './types/observeSchools'
+
+type Envelope<T> = { status: string; message?: string; data: T }
+const base = '/observe/schools'
+const at = (code: string) => `${base}/${encodeURIComponent(code)}`
+
+export const listSchools = async () => (await apiClient<Envelope<ObserveSchool[]>>(base)).data
+
+export const createSchool = async (body: { name: string; showOnSignup: boolean; position: number | null; admins: AdminInviteInput[] }) =>
+  (await apiClient<Envelope<CreateSchoolResult>>(base, { method: 'POST', body })).data
+
+export const updateSchool = async (code: string, patch: { name?: string; showOnSignup?: boolean }) =>
+  (await apiClient<Envelope<ObserveSchool>>(at(code), { method: 'PATCH', body: patch })).data
+
+export const moveSchool = async (code: string, direction: 'up' | 'down') =>
+  (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/move`, { method: 'POST', body: { direction } })).data
+
+export const deleteSchool = async (code: string) =>
+  (await apiClient<Envelope<{ code: string }>>(at(code), { method: 'DELETE' })).data
+
+export const uploadSchoolLogo = async (code: string, file: Blob, fileName = 'logo.png') => {
+  const form = new FormData()
+  form.append('logo', file, fileName)
+  return (await apiUpload<Envelope<SchoolLogoResult>>(`${at(code)}/logo`, form, { method: 'PUT' })).data
+}
+
+export const removeSchoolLogo = async (code: string) =>
+  (await apiClient<Envelope<{ logoUrl: null }>>(`${at(code)}/logo`, { method: 'DELETE' })).data
+
+export const listSchoolAdmins = async (code: string) =>
+  (await apiClient<Envelope<SchoolAdmin[]>>(`${at(code)}/admins`)).data
+
+export const inviteSchoolAdmin = async (code: string, body: AdminInviteInput) =>
+  (await apiClient<Envelope<{ admin: SchoolAdmin; inviteSent: boolean }>>(`${at(code)}/admins`, { method: 'POST', body })).data
+
+export const resendSchoolAdminInvite = async (code: string, userId: string) =>
+  (await apiClient<Envelope<SchoolAdmin>>(`${at(code)}/admins/${encodeURIComponent(userId)}/resend`, { method: 'POST' })).data
+
+export const revokeSchoolAdminInvite = async (code: string, userId: string) =>
+  (await apiClient<Envelope<{ userId: string }>>(`${at(code)}/admins/${encodeURIComponent(userId)}`, { method: 'DELETE' })).data
