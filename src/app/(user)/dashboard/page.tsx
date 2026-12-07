@@ -22,6 +22,7 @@ import Sidebar from '@/components/sidebar/Sidebar'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useMyScheduleStore } from '@/store/useMyScheduleStore'
+import { useSchoolScheduleStore } from '@/store/useSchoolScheduleStore'
 import { getSchoolName, userSchoolName } from '@/lib/schoolUtils'
 import { getDashboardSummary, getAttendanceTrend } from '@/services/dashboardService'
 import { DashboardSummaryData, AttendanceTrendPoint } from '@/services/types/dashboard'
@@ -47,6 +48,7 @@ import ThisWeekCard from '@/components/dashboard/ThisWeekCard'
 import AnnouncementsRailCard from '@/components/dashboard/AnnouncementsRailCard'
 import { useDashboardTerms } from '@/components/dashboard/useDashboardTerms'
 import { useAccess } from '@/hooks/useAccess'
+import { isTeachingStaff } from '@/lib/permissions'
 import {
   AcademicCapIcon,
   BookOpenIcon,
@@ -77,7 +79,11 @@ const QUICK_ACTIONS = [
 const DashboardPage: React.FC = () => {
   const user = useUserStore((state) => state.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
+  // An admin gets the whole school; teaching staff (teachers, and an admin
+  // who also teaches) get their own day and classes. An admin who teaches
+  // gets both, their own first.
   const isAdmin = user.role === 'ADMIN'
+  const teaches = isTeachingStaff(user)
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -91,6 +97,8 @@ const DashboardPage: React.FC = () => {
   // Already loaded by the day ribbon; read it so the briefing can flag a
   // school that has never published a timetable.
   const mySchedule = useMyScheduleStore((s) => s.data)
+  // An admin's dashboard loads the whole school's (SchoolDayPanel).
+  const schoolSchedule = useSchoolScheduleStore((s) => s.data)
 
   // Check-in flow: localStorage for instant suppression, backend as source of truth
   useEffect(() => {
@@ -198,8 +206,8 @@ const DashboardPage: React.FC = () => {
   const termId = summary && activeTerm ? activeTerm.termId : null
   const analyticsTermId = hasAnalytics ? termId : null
   const overview = useAnalyticsOverview(analyticsTermId, isAdmin ? (previousTerm?.termId ?? null) : null)
-  const classesHealth = useAnalyticsClassesHealth(isAdmin ? null : termId)
-  const snapshot = useAnalyticsSnapshot(isAdmin ? null : analyticsTermId)
+  const classesHealth = useAnalyticsClassesHealth(teaches ? termId : null, { mine: isAdmin })
+  const snapshot = useAnalyticsSnapshot(teaches ? analyticsTermId : null)
   const analyticsPending = termsLoading || (Boolean(activeTerm) && !termId)
 
   if (loading) {
@@ -270,8 +278,9 @@ const DashboardPage: React.FC = () => {
             )}
           </div>
 
-          {/* Today: the teacher's own day, or who is where across the school */}
-          {isAdmin ? <SchoolDayPanel /> : <DayRibbon />}
+          {/* Today: the teacher's own day, and who is where across the school */}
+          {teaches && <DayRibbon />}
+          {isAdmin && <SchoolDayPanel />}
 
           <HeadlineTiles
             isAdmin={isAdmin}
@@ -294,18 +303,7 @@ const DashboardPage: React.FC = () => {
               the briefing, and the staff directory folded away. */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6 items-start">
             <div className="xl:col-span-2 space-y-4">
-              {isAdmin ? (
-                hasAnalytics && (
-                  <AcademicsPanel
-                    overview={overview}
-                    termId={termId}
-                    termName={activeTerm?.name ?? null}
-                    previousTermName={previousTerm?.name ?? null}
-                    pending={analyticsPending}
-                    hasTerm={Boolean(activeTerm)}
-                  />
-                )
-              ) : (
+              {teaches && (
                 <MyClassesPanel
                   classesHealth={classesHealth}
                   snapshot={snapshot}
@@ -313,6 +311,16 @@ const DashboardPage: React.FC = () => {
                   hasAnalytics={hasAnalytics}
                   termId={termId}
                   termName={activeTerm?.name ?? null}
+                  pending={analyticsPending}
+                  hasTerm={Boolean(activeTerm)}
+                />
+              )}
+              {isAdmin && hasAnalytics && (
+                <AcademicsPanel
+                  overview={overview}
+                  termId={termId}
+                  termName={activeTerm?.name ?? null}
+                  previousTermName={previousTerm?.name ?? null}
                   pending={analyticsPending}
                   hasTerm={Boolean(activeTerm)}
                 />
@@ -340,7 +348,7 @@ const DashboardPage: React.FC = () => {
                   schoolName={userSchoolName(user) ?? getSchoolName(user.school)}
                   schoolCode={user.school}
                   today={today}
-                  hasPublishedSchedule={Boolean(mySchedule?.schedule)}
+                  hasPublishedSchedule={Boolean(mySchedule?.schedule ?? schoolSchedule?.schedule)}
                 />
               )}
               {/* Staff directory: still here for everyone who needs a colleague's

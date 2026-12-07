@@ -14,7 +14,9 @@ import {
   selectClass,
 } from '@/components/shared/modalKit'
 import { inviteSchoolUser, updateSchoolUser } from '@/services/adminUserService'
-import { Honorific, SchoolRole, SchoolUser, UpdateSchoolUserRequest } from '@/services/types/adminUser'
+import { isApiError } from '@/services/apiClient'
+import { ArchiveBlockers, Honorific, SchoolRole, SchoolUser, UpdateSchoolUserRequest } from '@/services/types/adminUser'
+import { getGradeDisplayName } from '@/lib/schoolUtils'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useAccess } from '@/hooks/useAccess'
@@ -54,6 +56,10 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
   const [phone, setPhone] = useState('')
   /** '' = the built-in Admin or Teacher. */
   const [accessRoleId, setAccessRoleId] = useState('')
+  /** Admins only: they also teach (picked as a teacher, get the teacher's pages). */
+  const [alsoTeaches, setAlsoTeaches] = useState(false)
+  /** What stopped "Also teaches" being turned off (the API's 409). */
+  const [teachingBlockers, setTeachingBlockers] = useState<ArchiveBlockers | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -67,7 +73,15 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
     setHonorific(user?.honorific ?? '')
     setPhone(user?.phone ?? '')
     setAccessRoleId(user?.accessRoleId ?? '')
+    setAlsoTeaches(user?.alsoTeaches ?? false)
+    setTeachingBlockers(null)
   }, [isOpen, user])
+
+  // Making a teacher an admin keeps them teaching unless this is switched off.
+  const chooseRole = (next: SchoolRole) => {
+    setRole(next)
+    if (next === 'ADMIN' && user?.role === 'TEACHER') setAlsoTeaches(true)
+  }
 
   const phoneBad = phone.trim() !== '' && !cleanPhone(phone)
   const canSubmit =
@@ -90,6 +104,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
           staffTitle: role === 'ADMIN' ? staffTitle.trim() : '',
           honorific: role === 'PARENT' ? null : honorific || null,
           phone: cleanPhone(phone),
+          alsoTeaches: role === 'ADMIN' && alsoTeaches,
         }
         if (fullAdmin && !isSelf && nextAccessRoleId !== (user.accessRoleId ?? null)) payload.accessRoleId = nextAccessRoleId
         const res = await updateSchoolUser(user.userId, payload)
@@ -104,6 +119,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
           honorific: role === 'PARENT' ? null : honorific || null,
           phone: cleanPhone(phone),
           ...(fullAdmin && nextAccessRoleId ? { accessRoleId: nextAccessRoleId } : {}),
+          ...(role === 'ADMIN' && alsoTeaches ? { alsoTeaches: true } : {}),
         })
         notify(
           res.data.inviteSent
@@ -115,6 +131,8 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
       }
       onClose()
     } catch (err) {
+      const blockers = isApiError(err) && err.status === 409 ? (err.data as { blockers?: ArchiveBlockers } | null)?.blockers : undefined
+      if (blockers) setTeachingBlockers(blockers)
       notify(err instanceof Error ? err.message : 'Something went wrong', 'error')
     } finally {
       setSaving(false)
@@ -228,7 +246,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
                       value={option.value}
                       checked={selected}
                       disabled={locked}
-                      onChange={() => setRole(option.value)}
+                      onChange={() => chooseRole(option.value)}
                       className="mt-0.5 accent-cyan-600"
                     />
                     <span>
@@ -307,6 +325,48 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
                   <option value="Office" />
                 </datalist>
               </Field>
+            )}
+            {role === 'ADMIN' && (
+              <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-3.5 py-3">
+                <span>
+                  <span className="block text-sm font-medium text-slate-900">Also teaches</span>
+                  <span className="block text-xs text-slate-500">
+                    {alsoTeaches
+                      ? 'Listed as a teacher for classes and homerooms, with their own schedule, classes and messages beside the school-wide views.'
+                      : "Office only: not offered as a class or homeroom teacher."}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={alsoTeaches}
+                  onChange={(e) => {
+                    setAlsoTeaches(e.target.checked)
+                    setTeachingBlockers(null)
+                  }}
+                  className="h-5 w-5 flex-shrink-0 accent-cyan-600"
+                />
+              </label>
+            )}
+            {role === 'ADMIN' && !alsoTeaches && teachingBlockers && (
+              <div className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3 text-rose-900">
+                <p className="text-sm font-medium">Reassign these first</p>
+                <p className="mt-1 text-sm opacity-90">They still teach these this school year.</p>
+                <ul className="mt-2 space-y-1 text-sm">
+                  {teachingBlockers.classes.map((c) => (
+                    <li key={c.classId}>
+                      {getGradeDisplayName(c.grade)} · {c.subject}
+                      {c.termName && <span className="opacity-70"> · {c.termName}</span>}
+                      {c.isLead === false && <span className="opacity-70"> · co-teacher</span>}
+                    </li>
+                  ))}
+                  {teachingBlockers.homeroomStudents > 0 && (
+                    <li>
+                      Homeroom teacher for {teachingBlockers.homeroomStudents}{' '}
+                      {teachingBlockers.homeroomStudents === 1 ? 'student' : 'students'}
+                    </li>
+                  )}
+                </ul>
+              </div>
             )}
           </FormSection>
 

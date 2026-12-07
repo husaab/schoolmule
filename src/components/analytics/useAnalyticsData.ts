@@ -127,10 +127,12 @@ export function useAnalyticsTermComparison(
   )
 }
 
-export function useAnalyticsClassesHealth(termId: string | null): HookState<ClassesHealthData> {
+/** `mine`: only your own classes, even when you see every class (see getAnalyticsClassesHealth). */
+export function useAnalyticsClassesHealth(termId: string | null, opts: { mine?: boolean } = {}): HookState<ClassesHealthData> {
+  const mine = opts.mine === true
   return useFetch<ClassesHealthData>(
     Boolean(termId),
-    termId ? () => getAnalyticsClassesHealth(termId).then((r) => r.data) : null,
-    [termId]
+    termId ? () => getAnalyticsClassesHealth(termId, { mine }).then((r) => r.data) : null,
+    [termId, mine]
   )
 }

@@ -28,6 +28,8 @@ export interface AccessClaims {
   accessRole?: { id: string; name: string } | null;
   /** Leads or co-teaches a class this school year (false outside staff views). */
   teachesClasses?: boolean;
+  /** A teacher, or an admin with "Also teaches" on (false outside staff views). */
+  isTeachingStaff?: boolean;
 }
 
 /**

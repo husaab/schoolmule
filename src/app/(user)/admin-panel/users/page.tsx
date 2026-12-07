@@ -17,6 +17,7 @@ import UserUnarchiveModal from '@/components/adminUsers/UserUnarchiveModal'
 import UserImpersonateModal from '@/components/adminUsers/UserImpersonateModal'
 import {
   RoleBadge,
+  TeachesChip,
   STATUS_META,
   StatusBadge,
   UserAvatar,
@@ -395,6 +396,7 @@ const UsersContent = () => {
                           <td className="px-4 py-3 whitespace-nowrap">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <RoleBadge role={u.role} title={u.staffTitle} />
+                              <TeachesChip user={u} />
                               <AccessRoleChip name={u.role === 'PARENT' ? null : u.accessRoleName} />
                             </div>
                           </td>

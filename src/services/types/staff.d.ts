@@ -52,6 +52,8 @@ export interface StaffAccount {
   fullName: string | null;
   email: string | null;
   accountRole: 'TEACHER' | 'ADMIN';
+  /** A teacher, or an admin who also teaches. Absent from an older backend: read as accountRole === 'TEACHER'. */
+  isTeachingStaff?: boolean;
   invitePending: boolean;
   /** What a linked entry would show now. */
   teachingAssignments: string[];

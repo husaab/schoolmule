@@ -54,6 +54,15 @@ describe('staff directory linking', () => {
     expect(syncPayload(rows, new Set(['d']))).toEqual({ add: ['d'], link: [] })
   })
 
+  it('ticks an admin who also teaches like a teacher, and nudges about them', () => {
+    const rows = syncRows([
+      account({ userId: 'e', accountRole: 'ADMIN', isTeachingStaff: true }),
+      account({ userId: 'f', accountRole: 'ADMIN', isTeachingStaff: false }),
+    ])
+    expect([...defaultSyncSelection(rows)]).toEqual(['e'])
+    expect(unsyncedTeacherCount(rows.map((r) => r.account))).toBe(1)
+  })
+
   it('says what a sync will do and did', () => {
     expect(syncActionLabel({ add: ['a', 'b'], link: [{ staffId: 's', userId: 'c' }] })).toBe('Add 2 and link 1')
     expect(syncActionLabel({ add: [], link: [] })).toBe('Nothing selected')

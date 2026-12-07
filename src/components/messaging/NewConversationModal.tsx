@@ -395,8 +395,11 @@ const NewConversationModal: React.FC<NewConversationModalProps> = ({
                 )}
                 {(() => {
                   const all = parentTargets?.teachers ?? []
-                  const teachers = all.filter((x) => x.role !== 'ADMIN')
-                  const office = all.filter((x) => x.role === 'ADMIN')
+                  // An admin who teaches the child is one of their teachers; only
+                  // someone listed for their title (Principal) is the office.
+                  const isOffice = (x: (typeof all)[number]) => x.office ?? x.role === 'ADMIN'
+                  const teachers = all.filter((x) => !isOffice(x))
+                  const office = all.filter(isOffice)
                   const opt = (x: (typeof all)[number]) => (
                     <option key={x.userId} value={x.userId}>
                       {x.name} · {x.via}

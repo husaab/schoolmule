@@ -36,6 +36,17 @@ export const RoleBadge = ({ role, title }: { role: string; title?: string | null
   </span>
 )
 
+/** "Teaches" beside an admin who also teaches (a teacher's role already says it). */
+export const TeachesChip = ({ user }: { user: Pick<SchoolUser, 'role' | 'alsoTeaches'> }) =>
+  user.role === 'ADMIN' && user.alsoTeaches ? (
+    <span
+      className="inline-flex items-center rounded-lg bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-200/60"
+      title="Also teaches: offered as a class and homeroom teacher"
+    >
+      Teaches
+    </span>
+  ) : null
+
 export type UserStatus = 'active' | 'invited' | 'awaiting' | 'unverified' | 'archived'
 
 export const statusOf = (user: SchoolUser): UserStatus => {

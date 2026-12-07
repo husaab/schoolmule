@@ -12,6 +12,7 @@ import {
   hasTeachingBaseline,
   isAdminPanelFallback,
   isFullAdmin,
+  isTeachingStaff,
   matchRoute,
   openableLinks,
   sameAccess,
@@ -95,6 +96,21 @@ describe('accessInfo', () => {
     expect(hasTeachingBaseline(restrictedAdmin([], true))).toBe(true)
     // Missing teachesClasses on an ADMIN reads as "teaches nothing".
     expect(hasTeachingBaseline({ role: 'ADMIN', isFullAdmin: false, permissions: [] })).toBe(false)
+  })
+
+  it('teaching staff: every teacher, and an admin only with "Also teaches" on', () => {
+    expect(isTeachingStaff(legacyTeacher)).toBe(true)
+    expect(isTeachingStaff(builtInTeacher)).toBe(true)
+    expect(isTeachingStaff(legacyAdmin)).toBe(false)
+    expect(isTeachingStaff(fullAdmin)).toBe(false)
+    expect(isTeachingStaff({ ...fullAdmin, isTeachingStaff: false })).toBe(false)
+    const teachingAdmin: AccessUser = { ...fullAdmin, isTeachingStaff: true }
+    expect(isTeachingStaff(teachingAdmin)).toBe(true)
+    // It grants nothing: the full admin keeps every key and gains the own-classes baseline.
+    expect(isFullAdmin(teachingAdmin)).toBe(true)
+    expect(hasTeachingBaseline(teachingAdmin)).toBe(true)
+    // Never outside a staff view.
+    expect(isTeachingStaff({ role: 'PARENT', isTeachingStaff: true })).toBe(false)
   })
 
   it('system student views need an admin account holding students', () => {
@@ -323,6 +339,7 @@ describe('sameAccess', () => {
     expect(sameAccess(base, { ...base, accessRole: { id: 'a', name: 'Front office' } })).toBe(false)
     expect(sameAccess(base, { ...base, accessRole: { id: 'b', name: 'Office' } })).toBe(false)
     expect(sameAccess(base, { ...base, teachesClasses: true })).toBe(false)
+    expect(sameAccess(base, { ...base, isTeachingStaff: true })).toBe(false)
   })
 
   it('treats a null and a missing access role the same', () => {

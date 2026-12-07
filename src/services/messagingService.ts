@@ -55,6 +55,8 @@ export const listConversations = async (filters: ListFilters = {}): Promise<Conv
   if (filters.studentId) params.set('studentId', filters.studentId);
   if (filters.q) params.set('q', filters.q);
   if (filters.limit) params.set('limit', String(filters.limit));
+  // The whole school is the server's default; only "mine" is sent.
+  if (filters.scope === 'mine') params.set('scope', 'mine');
   const query = params.toString() ? `?${params.toString()}` : '';
   return apiClient<ConversationListResponse>(`${base}${query}`);
 };

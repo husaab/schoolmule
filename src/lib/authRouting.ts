@@ -45,6 +45,7 @@ export type RouteUser = {
   isFullAdmin?: boolean
   accessRole?: AccessRoleRef | null
   teachesClasses?: boolean
+  isTeachingStaff?: boolean
 }
 
 export type RouteState = {

@@ -85,6 +85,7 @@ export const startImpersonation = (
     permissions: preview.permissions ?? (preview.role === 'TEACHER' ? [...TEACHER_DEFAULT] : []),
     accessRole: preview.accessRole ?? null,
     teachesClasses: preview.teachesClasses,
+    isTeachingStaff: preview.isTeachingStaff,
   });
   const years = preview.schoolYears ?? [];
   useSchoolYearStore.getState().setYears(years);

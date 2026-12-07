@@ -36,13 +36,16 @@ export const syncRows = (accounts: StaffAccount[]): SyncRow[] =>
     .map((a): SyncRow => (a.emailStaffId ? { kind: 'link', account: a, staffId: a.emailStaffId } : { kind: 'add', account: a }))
     .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'link' ? -1 : 1))
 
+/** A teacher, or an admin who also teaches (they belong in the directory like any teacher). */
+const teaches = (a: StaffAccount): boolean => a.isTeachingStaff ?? a.accountRole === 'TEACHER'
+
 /**
  * Ticked to start with: every link (they're already in the directory), and
- * every teacher to add. Admins (the office, the owner) are left for the
- * office to tick, since not every admin belongs in a list for families.
+ * everyone who teaches. Office-only admins are left for the office to tick,
+ * since not every admin belongs in a list for families.
  */
 export const defaultSyncSelection = (rows: SyncRow[]): Set<string> =>
-  new Set(rows.filter((r) => r.kind === 'link' || r.account.accountRole === 'TEACHER').map((r) => r.account.userId))
+  new Set(rows.filter((r) => r.kind === 'link' || teaches(r.account)).map((r) => r.account.userId))
 
 export const syncPayload = (rows: SyncRow[], selected: Set<string>): StaffSyncRequest => ({
   add: rows.filter((r) => r.kind === 'add' && selected.has(r.account.userId)).map((r) => r.account.userId),
@@ -74,10 +77,10 @@ export const syncResultMessage = ({ added, linked }: { added: number; linked: nu
 
 /**
  * The teachers the office hasn't put in the directory yet (to add, or to
- * link), for the nudge above the list. Admins don't count: they are optional.
+ * link), for the nudge above the list. Office-only admins don't count: they are optional.
  */
 export const unsyncedTeacherCount = (accounts: StaffAccount[]): number =>
-  syncRows(accounts).filter((r) => r.kind === 'link' || r.account.accountRole === 'TEACHER').length
+  syncRows(accounts).filter((r) => r.kind === 'link' || teaches(r.account)).length
 
 /** An account as a picker option: "Ms. Rana Saleh · Teacher". */
 export const accountOptionLabel = (a: StaffAccount): string =>

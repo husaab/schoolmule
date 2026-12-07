@@ -3,12 +3,13 @@
 // The admin's dashboard hero: the whole school today — how many teachers are
 // in class right now, who they are and where, and who is up next — with the
 // month's calendar alongside, so "is Friday a PA day?" is answered on the same
-// card. The teacher equivalent is DayRibbon; both read the same schedule store.
+// card. The teacher equivalent is DayRibbon (their own day); an admin who also
+// teaches gets both. This one reads the whole-school store.
 
 import React, { useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { ArrowRightIcon, CalendarDaysIcon } from '@heroicons/react/24/outline'
-import { useMyScheduleStore } from '@/store/useMyScheduleStore'
+import { useSchoolScheduleStore } from '@/store/useSchoolScheduleStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useAccess } from '@/hooks/useAccess'
@@ -30,7 +31,7 @@ const SchoolDayPanel: React.FC = () => {
   // Links only to pages this account opens (a restricted admin may lack them).
   const { canOpen } = useAccess()
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
-  const { data, load, loaded } = useMyScheduleStore()
+  const { data, load, loaded } = useSchoolScheduleStore()
   const nowMin = useMinuteOfDay()
 
   useEffect(() => {

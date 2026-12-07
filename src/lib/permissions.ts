@@ -57,6 +57,11 @@ export type AccessUser = {
   accessRole?: AccessRoleRef | null
   /** Leads or co-teaches a class this school year. Absent: read as role === 'TEACHER'. */
   teachesClasses?: boolean
+  /**
+   * Teaching staff: a teacher, or an admin with "Also teaches" on. They get
+   * their own day, schedule, classes and inbox. Absent: read as role === 'TEACHER'.
+   */
+  isTeachingStaff?: boolean
 }
 
 export type AccessInfo = {
@@ -70,6 +75,12 @@ export type AccessInfo = {
    * other staff account that leads or co-teaches a class.
    */
   teaching: boolean
+  /**
+   * Teaching staff: every teacher, and an admin with "Also teaches" on. Their
+   * own day, schedule, My classes and "My threads" inbox. Grants no access:
+   * an admin who teaches keeps the whole-school views as well.
+   */
+  teachingStaff: boolean
   accessRole: AccessRoleRef | null
   /** No access fields in the session: read by role until /auth/me refreshes it. */
   legacy: boolean
@@ -80,6 +91,7 @@ const NO_ACCESS: AccessInfo = {
   fullAdmin: false,
   permissions: new Set(),
   teaching: false,
+  teachingStaff: false,
   accessRole: null,
   legacy: false,
 }
@@ -99,11 +111,13 @@ export const accessInfo = (user: AccessUser | null | undefined): AccessInfo => {
         : []
       : (user.permissions ?? []).filter(isPermission)
   const teachesClasses = user.teachesClasses ?? user.role === 'TEACHER'
+  const teachingStaff = user.isTeachingStaff ?? user.role === 'TEACHER'
   return {
     staff: true,
     fullAdmin,
     permissions: new Set(keys),
-    teaching: user.role === 'TEACHER' || teachesClasses,
+    teaching: user.role === 'TEACHER' || teachingStaff || teachesClasses,
+    teachingStaff,
     accessRole: user.accessRole ?? null,
     legacy,
   }
@@ -122,6 +136,12 @@ export const isFullAdmin = (user: AccessUser | null | undefined): boolean => acc
 
 /** The own-classes baseline (see AccessInfo.teaching). */
 export const hasTeachingBaseline = (user: AccessUser | null | undefined): boolean => accessInfo(user).teaching
+
+/**
+ * A teacher, or an admin with "Also teaches" on (see AccessInfo.teachingStaff).
+ * Ask this, not role === 'TEACHER', for "show their own day / classes / threads".
+ */
+export const isTeachingStaff = (user: AccessUser | null | undefined): boolean => accessInfo(user).teachingStaff
 
 /**
  * The role a component that branches on 'ADMIN' should be given for one
@@ -282,7 +302,7 @@ export const openableLinks = <T extends { href: string }>(items: readonly T[], u
 
 // ── Session plumbing (sessionSync, viewSwitch) ─────────────────────────────
 
-export type AccessFields = Pick<AccessUser, 'permissions' | 'isFullAdmin' | 'accessRole' | 'teachesClasses'>
+export type AccessFields = Pick<AccessUser, 'permissions' | 'isFullAdmin' | 'accessRole' | 'teachesClasses' | 'isTeachingStaff'>
 
 /**
  * The access claims of a session payload, as the user store keeps them. A
@@ -295,6 +315,7 @@ export const accessClaimsOf = (data: AccessFields): AccessFields => ({
   isFullAdmin: data.isFullAdmin,
   accessRole: data.accessRole,
   teachesClasses: data.teachesClasses,
+  isTeachingStaff: data.isTeachingStaff,
 })
 
 /** True when two sessions grant the same access. Order-insensitive; a missing list differs from an empty one. */
@@ -304,6 +325,7 @@ export const sameAccess = (a: AccessFields, b: AccessFields): boolean => {
     keys(a.permissions) === keys(b.permissions) &&
     a.isFullAdmin === b.isFullAdmin &&
     a.teachesClasses === b.teachesClasses &&
+    a.isTeachingStaff === b.isTeachingStaff &&
     (a.accessRole?.id ?? null) === (b.accessRole?.id ?? null) &&
     (a.accessRole?.name ?? null) === (b.accessRole?.name ?? null)
   )

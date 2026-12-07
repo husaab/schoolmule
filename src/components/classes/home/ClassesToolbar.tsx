@@ -1,8 +1,9 @@
 // src/components/classes/home/ClassesToolbar.tsx
 // The Classes home's filter bar: the Grade row (All · JK · SK · Gr 1–8, each
 // with its count) once the classes span two or more grades, then, for
-// admins, Subject and Teacher, then Show archived and Collapse all. Every
-// value lives in the URL, so it survives Back and a refresh.
+// admins, Subject and Teacher (with My classes for an admin who also
+// teaches), then Show archived and Collapse all. Every value lives in the
+// URL, so it survives Back and a refresh.
 'use client'
 
 import SearchableSelect, { type SearchableOption } from '@/components/ui/SearchableSelect'
@@ -22,6 +23,8 @@ interface ClassesToolbarProps {
     teachers: SearchableOption[]
     teacher: string
     onTeacher: (teacher: string) => void
+    /** An admin who also teaches: their own id, for the My classes button (shown when they have classes here). */
+    selfId?: string
   }
   showArchived: boolean
   onShowArchived: (on: boolean) => void
@@ -86,6 +89,20 @@ export default function ClassesToolbar({
         <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2.5 sm:ml-auto sm:w-auto">
           {admin && (
             <>
+              {admin.selfId && admin.teachers.some((t) => t.value === admin.selfId) && (
+                <button
+                  type="button"
+                  aria-pressed={admin.teacher === admin.selfId}
+                  onClick={() => admin.onTeacher(admin.teacher === admin.selfId ? '' : admin.selfId!)}
+                  className={`${pill} ${
+                    admin.teacher === admin.selfId
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  My classes
+                </button>
+              )}
               <SearchableSelect
                 options={admin.subjects}
                 value={admin.subject}

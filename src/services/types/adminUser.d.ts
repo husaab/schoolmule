@@ -25,6 +25,10 @@ export interface SchoolUser {
   accessRoleName?: string | null;
   /** An ADMIN with no access role: only full admins may edit, archive, delete or preview them. */
   isFullAdmin?: boolean;
+  /** Admins only: they also teach, so they're picked as a teacher and get the teacher's pages too. */
+  alsoTeaches?: boolean;
+  /** Every teacher, and an admin who also teaches (lib/permissions isTeachingStaff). */
+  isTeachingStaff?: boolean;
   isVerified: boolean;
   isVerifiedSchool: boolean;
   /** Archived: kept with all their records, hidden from staff lists, can't sign in. */
@@ -66,7 +70,7 @@ export interface SchoolUserDetails extends SchoolUser {
 }
 
 export interface ArchiveBlockers {
-  classes: { classId: string; grade: string; subject: string; termName: string | null }[];
+  classes: { classId: string; grade: string; subject: string; termName: string | null; isLead?: boolean }[];
   homeroomStudents: number;
 }
 
@@ -81,6 +85,8 @@ export interface InviteUserRequest {
   role: SchoolRole;
   /** Full admins only, staff roles only. Omitted = the built-in Admin or Teacher. */
   accessRoleId?: string | null;
+  /** Admins only: they also teach. Omitted = no. */
+  alsoTeaches?: boolean;
 }
 
 export interface UpdateSchoolUserRequest {
@@ -96,6 +102,12 @@ export interface UpdateSchoolUserRequest {
   phone?: string | null;
   /** Full admins only. null clears it (back to the built-in); omitted leaves it unchanged. */
   accessRoleId?: string | null;
+  /**
+   * Admins only: they also teach. Omitted keeps it (on for a teacher made an
+   * admin). Turning it off while they still teach this year is refused (409,
+   * `data.blockers`: their classes and homeroom count).
+   */
+  alsoTeaches?: boolean;
 }
 
 /** POST /admin/users/:id/impersonate — a login-shaped payload for the previewed user. */

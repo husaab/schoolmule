@@ -2,12 +2,13 @@ import { create } from 'zustand';
 import { getSchoolSchedule } from '@/services/schedulePlannerService';
 import type { MySchedule } from '@/services/types/schedulePlanner';
 
-// The whole-school published timetable for the /school-schedule page.
+// The whole-school published timetable: the /school-schedule page, and an
+// admin's "who is where" surfaces (dashboard school day, navbar menu).
 //
-// Deliberately separate from useMyScheduleStore: that one hands teachers only
-// their own sessions, which is what the navbar menu and dashboard want. On
-// this page a teacher wants everyone's — to find where a class is, or which
-// colleague is free — so it always asks for the school-wide snapshot.
+// Deliberately separate from useMyScheduleStore, which is only ever the
+// signed-in person's own sessions. On this page a teacher wants everyone's —
+// to find where a class is, or which colleague is free — so it always asks
+// for the school-wide snapshot.
 
 interface SchoolScheduleState {
   data: MySchedule | null;

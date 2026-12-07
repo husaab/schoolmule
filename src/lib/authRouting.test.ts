@@ -11,7 +11,7 @@ import {
   type RouteState,
   type RouteUser,
 } from './authRouting'
-import { PERMISSIONS, can } from './permissions'
+import { PERMISSIONS, can, isTeachingStaff } from './permissions'
 import { appRoutes, guardedRoutes } from '@/test/routeDiscovery'
 
 // Every page in the app, discovered from the filesystem so a route added
@@ -259,7 +259,8 @@ describe('dual-role users route by their active view', () => {
 // settle without leading back to the page that sent the user there. `when`
 // narrows a row to the users the page actually redirects.
 const PAGE_REDIRECTS: { from: string; to: string; signedIn: boolean; roles: (string | null)[]; when?: (u: RouteUser) => boolean }[] = [
-  { from: '/my-schedule', to: '/school-schedule', signedIn: true, roles: ['ADMIN'] },
+  // An admin who also teaches keeps their own schedule.
+  { from: '/my-schedule', to: '/school-schedule', signedIn: true, roles: ['ADMIN'], when: (u) => !isTeachingStaff(u) },
   // The planner pages send anyone without `scheduling` home (restricted admins included).
   { from: '/admin-panel/schedule-planner', to: '/dashboard', signedIn: true, roles: ROLES, when: (u) => !can(u, 'scheduling') },
   { from: '/admin-panel/schedule-planner/x-scheduleId', to: '/dashboard', signedIn: true, roles: ROLES, when: (u) => !can(u, 'scheduling') },

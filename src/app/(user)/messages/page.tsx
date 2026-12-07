@@ -3,7 +3,9 @@
 // Staff inbox: every parent conversation across the classes the caller
 // teaches, and the announcements those classes receive. Admins see every
 // thread and post in the school here and get the oversight table under
-// Admin Panel as well.
+// Admin Panel as well. Whoever sees every thread switches between "My
+// threads" and "Whole school" (lib/inboxScope.ts): an admin who also teaches
+// opens on their own.
 
 import React, { Suspense, useEffect, useState } from 'react'
 import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
@@ -11,6 +13,8 @@ import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import StatTile from '@/components/ui/StatTile'
 import MessagingInbox from '@/components/messaging/MessagingInbox'
+import InboxScopeSwitch from '@/components/messaging/InboxScopeSwitch'
+import { hasInboxScopeChoice, inboxScopeOf, inboxScopeParam, type InboxScope } from '@/lib/inboxScope'
 import MessagesTabs, { useMessagesTab } from '@/components/messaging/MessagesTabs'
 import AnnouncementsPanel from '@/components/announcements/AnnouncementsPanel'
 import { getAllClasses } from '@/services/classService'
@@ -26,6 +30,7 @@ import type { SenderRole } from '@/services/types/messaging'
 import { useFilterParams } from '@/hooks/useFilterParams'
 
 const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: string; role: SenderRole }> = ({ classes, activeTermName, role }) => {
+  const user = useUserStore((s) => s.user)
   const summary = useMessagingStore((s) => s.summary)
   const [tab, setTab] = useMessagesTab('conversations')
   // The class scope lives in the URL (?classId=), shared with the gradebook's
@@ -36,6 +41,21 @@ const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: st
   // Only the active term's classes (each class exists once per term); a
   // deep-linked class from another term stays selectable, labelled by term.
   const classOptions = classPickerOptions(currentTermClasses(classes, activeTermName, classId), activeTermName)
+  // "My threads / Whole school", in the URL only when it isn't their default.
+  const scope = inboxScopeOf(user, get('scope'))
+  const setScope = (next: InboxScope) => setParams({ scope: inboxScopeParam(user, next) })
+  const scopeSwitch = hasInboxScopeChoice(user) && scope ? <InboxScopeSwitch value={scope} onChange={setScope} /> : null
+  const classPicker =
+    classes.length > 0 ? (
+      <SearchableSelect
+        size="sm"
+        options={classOptions}
+        value={classId}
+        onChange={setClassId}
+        allLabel="All classes"
+        searchPlaceholder="Find a class"
+      />
+    ) : null
 
   return (
     <>
@@ -56,7 +76,7 @@ const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: st
         <MessagingInbox
           tone="staff"
           role={role}
-          fixedFilters={classId ? { classId } : undefined}
+          fixedFilters={classId || scope ? { classId: classId || undefined, scope } : undefined}
           newMessageClassId={classId || undefined}
           fillHeight
           emptyHint={
@@ -65,15 +85,11 @@ const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: st
               : 'Parents start conversations from their grades page; you can start one from a class gradebook or the New message button.'
           }
           listHeaderSlot={
-            classes.length > 0 ? (
-              <SearchableSelect
-                size="sm"
-                options={classOptions}
-                value={classId}
-                onChange={setClassId}
-                allLabel="All classes"
-                searchPlaceholder="Find a class"
-              />
+            scopeSwitch || classPicker ? (
+              <div className="space-y-2">
+                {scopeSwitch}
+                {classPicker}
+              </div>
             ) : null
           }
         />

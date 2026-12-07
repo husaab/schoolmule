@@ -28,7 +28,7 @@ import {
   TrashIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
-import { RoleBadge, StatusBadge, UserAvatar, accessRoleLabel, canImpersonate, canManageUser, formatDate, statusOf } from './userDisplay'
+import { RoleBadge, StatusBadge, TeachesChip, UserAvatar, accessRoleLabel, canImpersonate, canManageUser, formatDate, statusOf } from './userDisplay'
 import { AccessRoleChip } from '@/components/adminRoles/roleDisplay'
 import { useAccess } from '@/hooks/useAccess'
 import { telHref } from '@/lib/phone'
@@ -136,6 +136,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <RoleBadge role={user.role} title={user.staffTitle} />
+          <TeachesChip user={user} />
           <AccessRoleChip name={user.role === 'PARENT' ? null : user.accessRoleName} />
           <StatusBadge user={user} />
         </div>

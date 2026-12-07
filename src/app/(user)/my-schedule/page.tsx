@@ -2,6 +2,8 @@
 
 // A teacher's own published timetable: today as a proportional day column, or
 // the whole week. Read-only — the admin owns the schedule in the planner.
+// Teaching staff only: an admin who also teaches has one too; any other admin
+// is sent to the whole-school timetable.
 
 import React, { Suspense, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
@@ -13,6 +15,7 @@ import ScheduleDownloadMenu from '@/components/schedulePlanner/ScheduleDownloadM
 import { useMyScheduleStore } from '@/store/useMyScheduleStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
+import { isTeachingStaff } from '@/lib/permissions'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { dayLabel, formatMin } from '@/components/schedulePlanner/timeUtils'
 import {
@@ -41,15 +44,17 @@ const MyScheduleContent: React.FC = () => {
   const tab: 'today' | 'week' = get('tab') === 'week' ? 'week' : 'today'
   const setTab = (next: 'today' | 'week') => setParams({ tab: next === 'today' ? null : next })
 
+  const teachingStaff = isTeachingStaff(user)
   useEffect(() => {
     if (!user?.id) return
-    // Admins see the whole school, which has its own page.
-    if (user.role === 'ADMIN') {
+    // An admin who doesn't teach has no day of their own: the whole school
+    // has its own page.
+    if (!teachingStaff) {
       router.replace(SCHOOL_SCHEDULE_PATH)
       return
     }
     load(true)
-  }, [user?.id, user?.role, selectedYearId, load, router])
+  }, [user?.id, teachingStaff, selectedYearId, load, router])
 
   const today = useMemo(() => new Date(), [])
   const todayIso = isoDayOf(today)

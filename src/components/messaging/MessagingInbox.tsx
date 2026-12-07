@@ -17,8 +17,8 @@ import { useAskLink } from './useAskLink'
 interface MessagingInboxProps {
   tone: Tone
   role: SenderRole
-  /** Filters the page imposes (a parent's selected child, a class). */
-  fixedFilters?: Pick<ListFilters, 'classId' | 'studentId'>
+  /** Filters the page imposes (a parent's selected child, a class, "My threads"). */
+  fixedFilters?: Pick<ListFilters, 'classId' | 'studentId' | 'scope'>
   /** Extra controls under the search box; a function receives the loaded rows (to build filter options). */
   listHeaderSlot?: React.ReactNode | ((items: ConversationItem[]) => React.ReactNode)
   /** Client-side narrowing on top of the server filters (student, parent, assessment). */
@@ -84,9 +84,10 @@ const MessagingInbox: React.FC<MessagingInboxProps> = ({
       q: debouncedQuery || undefined,
       classId: fixedFilters?.classId ?? urlClassId,
       studentId: fixedFilters?.studentId,
+      scope: fixedFilters?.scope,
       limit: 100,
     }),
-    [view, debouncedQuery, fixedFilters?.classId, fixedFilters?.studentId, urlClassId],
+    [view, debouncedQuery, fixedFilters?.classId, fixedFilters?.studentId, fixedFilters?.scope, urlClassId],
   )
 
   const load = useCallback(

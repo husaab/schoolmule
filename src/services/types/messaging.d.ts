@@ -244,8 +244,13 @@ export interface ParentTargetTeacher {
   name: string;
   /** "Homeroom", the class subject, or an admin's staff title ("Principal"). */
   via: string;
-  /** TEACHER for the child's teachers; ADMIN for school leadership with a title. */
+  /** The account's role. An ADMIN can be one of the child's teachers (an admin who also teaches). */
   role: 'TEACHER' | 'ADMIN';
+  /**
+   * Listed for their title only (Principal), not because they teach the child:
+   * the "School office" group. Absent from an older backend: read as role === 'ADMIN'.
+   */
+  office?: boolean;
 }
 
 /** The term new threads may be started about (the school's active term in the selected year). */
@@ -305,6 +310,8 @@ export interface StaffTargets {
 
 export interface ListFilters {
   status?: 'open' | 'resolved' | 'all';
+  /** messages.all holders: 'mine' = only the threads they teach, are addressed to or wrote in. */
+  scope?: 'mine' | 'school';
   unread?: boolean;
   classId?: string;
   studentId?: string;

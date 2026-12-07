@@ -2,21 +2,23 @@
 
 // Navbar calendar button, reachable from anywhere in the app.
 //
-// Teachers: today's periods at a glance, linking to /my-schedule. Renders
-// nothing when they have no sessions, so schools not using the planner see no
-// change.
+// Teaching staff (teachers, and admins who also teach): today's own periods
+// at a glance, linking to /my-schedule. Renders nothing when they have no
+// sessions, so schools not using the planner see no change. An admin who
+// teaches also gets a link to the whole school.
 //
-// Admins: the whole school — who is in class now and who is up next — linking
-// to the whole-school timetable. Always shown, so an unpublished timetable is
-// visible as a prompt rather than a missing icon.
+// Other admins: the whole school — who is in class now and who is up next —
+// linking to the whole-school timetable. Always shown, so an unpublished
+// timetable is visible as a prompt rather than a missing icon.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CalendarDaysIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import { useMyScheduleStore } from '@/store/useMyScheduleStore'
+import { useSchoolScheduleStore } from '@/store/useSchoolScheduleStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
-import { can } from '@/lib/permissions'
+import { can, isTeachingStaff } from '@/lib/permissions'
 import { dayLabel, formatMin } from './timeUtils'
 import { SCHOOL_SCHEDULE_PATH, closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
@@ -27,11 +29,15 @@ const ScheduleMenu: React.FC = () => {
   const rootRef = useRef<HTMLDivElement>(null)
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
-  const { data, loaded, load } = useMyScheduleStore()
+  const teachingStaff = isTeachingStaff(user)
+  // The school view: an admin with no day of their own.
+  const isAdmin = user?.role === 'ADMIN' && !teachingStaff
+  const mine = useMyScheduleStore()
+  const school = useSchoolScheduleStore()
+  const { data, loaded } = isAdmin ? school : mine
+  const load = isAdmin ? school.load : mine.load
   const nowMin = useMinuteOfDay()
-  const isAdmin = user?.role === 'ADMIN'
-  // The planner link is for whoever can open it (scheduling); the rest of
-  // the menu follows the role-shaped schedule endpoints, as before.
+  // The planner link is for whoever can open it (scheduling).
   const canPlan = can(user, 'scheduling')
 
   useEffect(() => {
@@ -134,6 +140,16 @@ const ScheduleMenu: React.FC = () => {
             {isAdmin ? (published || !canPlan ? 'View whole-school schedule' : 'Open the schedule planner') : 'View full schedule'}
             <ArrowRightIcon className="h-4 w-4" />
           </Link>
+          {user?.role === 'ADMIN' && !isAdmin && (
+            <Link
+              href={SCHOOL_SCHEDULE_PATH}
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              Whole-school schedule
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+          )}
         </div>
       )}
     </div>

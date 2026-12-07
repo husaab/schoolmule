@@ -81,12 +81,14 @@ export const getAnalyticsTermComparison = async (
 /**
  * Per-class grading health for the dashboard (average, missing work,
  * ungraded / unpublished assessments). Teachers get only their own classes;
- * the scoping happens server-side.
- * GET /analytics/classes-health?termId=...
+ * the scoping happens server-side. `mine` asks for only your own classes even
+ * when you see every class (an admin who also teaches: My classes).
+ * GET /analytics/classes-health?termId=...[&scope=mine]
  */
 export const getAnalyticsClassesHealth = async (
-  termId: string
+  termId: string,
+  opts: { mine?: boolean } = {}
 ): Promise<ClassesHealthResponse> => {
-  const query = `?termId=${encodeURIComponent(termId)}`
+  const query = `?termId=${encodeURIComponent(termId)}${opts.mine ? '&scope=mine' : ''}`
   return apiClient<ClassesHealthResponse>(`/analytics/classes-health${query}`)
 }

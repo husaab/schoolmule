@@ -45,7 +45,7 @@ import type { TermPayload } from '@/services/types/term'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useSchoolYearStore, useSelectedYear } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
-import { can } from '@/lib/permissions'
+import { can, isTeachingStaff } from '@/lib/permissions'
 
 interface LoadResult {
   /** Which year and archived setting the answer is for. */
@@ -300,6 +300,7 @@ function ClassesHomeContent() {
                     teachers,
                     teacher: filterValues.teacher,
                     onTeacher: (v) => setParams({ teacher: v || null }),
+                    selfId: isTeachingStaff(user) && user.id ? user.id : undefined,
                   }
                 : undefined
             }
