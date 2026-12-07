@@ -206,7 +206,8 @@ const DashboardPage: React.FC = () => {
   const termId = summary && activeTerm ? activeTerm.termId : null
   const analyticsTermId = hasAnalytics ? termId : null
   const overview = useAnalyticsOverview(analyticsTermId, isAdmin ? (previousTerm?.termId ?? null) : null)
-  const classesHealth = useAnalyticsClassesHealth(teaches ? termId : null, { mine: isAdmin })
+  // Always their own classes, even for someone who sees every class.
+  const classesHealth = useAnalyticsClassesHealth(teaches ? termId : null, { mine: true })
   const snapshot = useAnalyticsSnapshot(teaches ? analyticsTermId : null)
   const analyticsPending = termsLoading || (Boolean(activeTerm) && !termId)
 

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Modal from '@/components/shared/modal'
 import {
   Button,
@@ -60,7 +60,13 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
   const [alsoTeaches, setAlsoTeaches] = useState(false)
   /** What stopped "Also teaches" being turned off (the API's 409). */
   const [teachingBlockers, setTeachingBlockers] = useState<ArchiveBlockers | null>(null)
+  const blockersRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
+
+  // The list of what to reassign sits at the bottom of a long form: bring it into view.
+  useEffect(() => {
+    if (teachingBlockers) blockersRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [teachingBlockers])
 
   useEffect(() => {
     if (!isOpen) return
@@ -348,7 +354,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, user, on
               </label>
             )}
             {role === 'ADMIN' && !alsoTeaches && teachingBlockers && (
-              <div className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3 text-rose-900">
+              <div ref={blockersRef} className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3 text-rose-900">
                 <p className="text-sm font-medium">Reassign these first</p>
                 <p className="mt-1 text-sm opacity-90">They still teach these this school year.</p>
                 <ul className="mt-2 space-y-1 text-sm">
