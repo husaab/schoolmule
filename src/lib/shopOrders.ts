@@ -474,12 +474,15 @@ export const PAYMENTS_UNAVAILABLE = 'Your school isn’t taking card payments ri
 
 /**
  * Whether the order screen asks for the pay link ("Pay by card on their
- * phone"): something is still owed and it isn't cancelled. The server
- * decides whether the family can pay by card now (409 NOTHING_OWED or
- * PAYMENTS_UNAVAILABLE: then the block stays hidden).
+ * phone"): something is still owed, it isn't cancelled, and the server
+ * hasn't said the family can't pay by card now (`can.payByCard: false`, for
+ * a school that isn't taking cards). An older server says nothing; then the
+ * link is asked for and a refusal (409 NOTHING_OWED or PAYMENTS_UNAVAILABLE)
+ * keeps the block hidden.
  */
-export const payLinkWanted = (o: Pick<ShopOrderRow, 'status' | 'balanceCents'>): boolean =>
-  o.status !== 'cancelled' && o.balanceCents > 0
+export const payLinkWanted = (
+  o: Pick<ShopOrderRow, 'status' | 'balanceCents'> & { can?: { payByCard?: boolean } },
+): boolean => o.status !== 'cancelled' && o.balanceCents > 0 && o.can?.payByCard !== false
 
 /** While the office waits at the counter for a family to pay on their phone: how often, and for how long, the order is read again. */
 export const PAY_WATCH_EVERY_MS = 4000

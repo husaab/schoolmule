@@ -490,6 +490,10 @@ describe('counter orders', () => {
     expect(payLinkWanted({ status: 'handed_over', balanceCents: 1100 })).toBe(true)
     expect(payLinkWanted({ status: 'new', balanceCents: 0 })).toBe(false)
     expect(payLinkWanted({ status: 'cancelled', balanceCents: 3000 })).toBe(false)
+    // The server says when cards can't be taken: no link is asked for. Saying nothing means ask.
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000, can: { payByCard: false } })).toBe(false)
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000, can: { payByCard: true } })).toBe(true)
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000, can: {} })).toBe(true)
     expect(PAYMENTS_UNAVAILABLE).toBe('Your school isn’t taking card payments right now.')
   })
 })

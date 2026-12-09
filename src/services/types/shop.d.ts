@@ -621,6 +621,8 @@ export interface OrderAbilities {
   recordPayment: boolean;
   resendReceived: boolean;
   resendReady: boolean;
+  /** Whether the family can pay what is owed by card now (the school takes cards). Missing from an older server. */
+  payByCard?: boolean;
 }
 
 /** GET /shop/orders/:id, and the answer to every change. */
