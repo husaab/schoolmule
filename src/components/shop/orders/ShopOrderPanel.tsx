@@ -18,6 +18,10 @@
 // owed, "Pay by card on their phone" offers the order page's QR code and
 // link; an order just made at the counter for it (?pay=1) puts that first
 // and reads the order again every few seconds until it's paid.
+//
+// Slice 7: a bundle is its own row (its price, "2 of 3 handed over") with
+// its items indented under it; the ticks and Swap are on the items, and the
+// counts that decide where the order stands leave the bundle's row out.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -75,6 +79,7 @@ import {
   type OrderAction,
   type PendingHandOver,
 } from '@/lib/shopOrders'
+import { countedLines, groupLines, isBundleLine, isPartLine, partsDone, partsProgress, withBundleCounts } from '@/lib/shopBundles'
 import { isApiError } from '@/services/apiClient'
 import {
   getShopOrder,
@@ -89,7 +94,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { CopyButton, ViewLink, absoluteUrl } from '../CopyLink'
-import { Chip, ProductThumb, ShopPage, shopCard } from '../shopUi'
+import { BundleChip, Chip, ProductThumb, ShopPage, shopCard } from '../shopUi'
 import { CancelOrderModal, RecordPaymentModal, SwapSizeModal } from './OrderModals'
 import { HandOverControl, HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder } from './ordersUi'
 import PayByPhone from './PayByPhone'
@@ -317,12 +322,15 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
   }
 
   // ── What's on screen ──
-  const lines = withPending(order.lines, pending)
+  // A tick on a bundle's item shows on the bundle's row at once; only items and a bundle's items count.
+  const lines = withBundleCounts(withPending(order.lines, pending))
+  const counted = countedLines(lines)
+  const groups = groupLines(lines)
   const handing = Object.keys(pending).length > 0
-  const status = handing ? statusAfterHandOver(order.status, lines) : order.status
-  const totals = handedOverTotals(lines)
+  const status = handing ? statusAfterHandOver(order.status, counted) : order.status
+  const totals = handedOverTotals(counted)
   const progress = status !== 'cancelled' && status !== 'handed_over' ? handedOverProgress(totals.handed, totals.total) : null
-  const actions = panelActions({ status: order.status, can: order.can, lines })
+  const actions = panelActions({ status: order.status, can: order.can, lines: counted })
   const cancelled = order.status === 'cancelled'
   const canHandOver = order.can.handOver && !cancelled
   const tax = taxBreakdown(order.totalCents, order.taxSummary)
@@ -330,7 +338,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
 
   const moreItems: KebabItem[] = actions.more.map((a, i) => ({
     key: a,
-    label: actionLabel(a, lines),
+    label: actionLabel(a, counted),
     icon: a === 'cancel' ? XCircleIcon : EnvelopeIcon,
     tone: a === 'cancel' ? ('danger' as const) : ('default' as const),
     separatorBefore: a === 'cancel' && i > 0,
@@ -358,19 +366,30 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
     )
   }
 
-  const itemCell = (l: ShopOrderLine) => (
+  // A bundle without a photo of its own shows its first item's.
+  const itemCell = (l: ShopOrderLine, parts: ShopOrderLine[] = []) => (
     <div className="flex min-w-0 items-center gap-3">
-      <ProductThumb url={l.thumbUrl} />
+      <ProductThumb url={l.thumbUrl ?? parts.find((p) => p.thumbUrl)?.thumbUrl} size={isPartLine(l) ? 'sm' : 'md'} />
       <div className="min-w-0">
-        {l.productId ? (
-          <Link href={productEditorHref(l.productId)} className="line-clamp-2 break-words font-medium text-slate-900 hover:text-cyan-700">{l.name}</Link>
-        ) : (
-          <span className="line-clamp-2 break-words font-medium text-slate-900">{l.name}</span>
-        )}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          {l.productId ? (
+            <Link href={productEditorHref(l.productId)} className="line-clamp-2 break-words font-medium text-slate-900 hover:text-cyan-700">{l.name}</Link>
+          ) : (
+            <span className="line-clamp-2 break-words font-medium text-slate-900">{l.name}</span>
+          )}
+          {isBundleLine(l) && <BundleChip />}
+        </span>
         {l.sizeLabel && <p className="text-xs text-slate-500">{l.sizeLabel}</p>}
       </div>
     </div>
   )
+
+  // A bundle's row: how much of it is handed over (its items are ticked under it).
+  const bundleHandCell = (parts: ShopOrderLine[]) => {
+    const text = partsProgress(parts)
+    if (partsDone(parts)) return <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircleIcon className="h-4 w-4" aria-hidden="true" />{text}</span>
+    return <span className={`text-xs ${text ? 'font-medium text-teal-700' : 'text-slate-500'}`}>{text ?? (cancelled ? '—' : 'Tick its items below')}</span>
+  }
 
   const handCell = (l: ShopOrderLine) => {
     const meta = lineHandedOverMeta(l)
@@ -416,7 +435,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
         className="min-h-11 w-full md:w-auto"
       >
         {Icon && busy !== a && <Icon className="h-4 w-4" aria-hidden="true" />}
-        {actionLabel(a, lines)}
+        {actionLabel(a, counted)}
       </Button>
     )
   }
@@ -510,34 +529,66 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
               </tr>
             </thead>
             <tbody>
-              {lines.map((l) => (
-                <tr key={l.lineId} className={`border-t border-slate-100 ${l.handedOver >= l.quantity ? 'bg-emerald-50/30' : ''}`}>
-                  <td className="px-3 py-3 align-middle">{handCell(l)}</td>
-                  <td className="max-w-[300px] px-3 py-3">{itemCell(l)}</td>
-                  <td className="max-w-[200px] px-3 py-3">{forCell(l)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{l.quantity}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatCents(l.amountCents)}</td>
-                  <td className="px-3 py-3 text-right">{swapButton(l)}</td>
-                </tr>
+              {groups.map(({ line: l, parts }) => (
+                <React.Fragment key={l.lineId}>
+                  <tr className={`border-t border-slate-100 ${isBundleLine(l) ? 'bg-amber-50/30' : l.handedOver >= l.quantity ? 'bg-emerald-50/30' : ''}`}>
+                    <td className="px-3 py-3 align-middle">{isBundleLine(l) ? bundleHandCell(parts) : handCell(l)}</td>
+                    <td className="max-w-[300px] px-3 py-3">{itemCell(l, parts)}</td>
+                    <td className="max-w-[200px] px-3 py-3">{forCell(l)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{l.quantity}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatCents(l.amountCents)}</td>
+                    <td className="px-3 py-3 text-right">{isBundleLine(l) ? null : swapButton(l)}</td>
+                  </tr>
+                  {parts.map((part) => (
+                    <tr key={part.lineId} className={part.handedOver >= part.quantity ? 'bg-emerald-50/30' : ''}>
+                      <td className="py-2 pl-7 pr-3 align-middle">{handCell(part)}</td>
+                      <td className="max-w-[300px] px-3 py-2"><div className="border-l-2 border-amber-200 pl-3">{itemCell(part)}</div></td>
+                      <td className="px-3 py-2" />
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">{part.quantity}</td>
+                      <td className="px-3 py-2" />
+                      <td className="px-3 py-2 text-right">{swapButton(part)}</td>
+                    </tr>
+                  ))}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
 
           <ul className="divide-y divide-slate-100 md:hidden">
-            {lines.map((l) => (
-              <li key={l.lineId} className={`space-y-2 px-2 py-3 ${l.handedOver >= l.quantity ? 'bg-emerald-50/30' : ''}`}>
+            {groups.map(({ line: l, parts }) => (
+              <li key={l.lineId} className={`space-y-2 px-2 py-3 ${isBundleLine(l) ? 'bg-amber-50/30' : l.handedOver >= l.quantity ? 'bg-emerald-50/30' : ''}`}>
                 <div className="flex items-start justify-between gap-3">
-                  {itemCell(l)}
+                  {itemCell(l, parts)}
                   <span className="shrink-0 pt-0.5 text-right text-sm tabular-nums text-slate-900">
                     {formatCents(l.amountCents)}
                     {l.quantity > 1 && <span className="block text-xs text-slate-500">{l.quantity} × {formatCents(l.unitPriceCents)}</span>}
                   </span>
                 </div>
                 <p className="pl-14 text-sm">{forCell(l)}</p>
-                <div className="flex items-center justify-between gap-2 pl-12">
-                  {handCell(l)}
-                  {swapButton(l)}
-                </div>
+                {isBundleLine(l) ? (
+                  <>
+                    <p className="pl-14">{bundleHandCell(parts)}</p>
+                    <ul className="ml-5 space-y-2 border-l-2 border-amber-200 pl-3" aria-label={`In ${l.name}`}>
+                      {parts.map((part) => (
+                        <li key={part.lineId} className={`space-y-1.5 rounded-xl py-1.5 pr-1 ${part.handedOver >= part.quantity ? 'bg-emerald-50/40' : ''}`}>
+                          <div className="flex items-start justify-between gap-3">
+                            {itemCell(part)}
+                            {part.quantity > 1 && <span className="shrink-0 pt-0.5 text-sm tabular-nums text-slate-600">× {part.quantity}</span>}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pl-10">
+                            {handCell(part)}
+                            {swapButton(part)}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 pl-12">
+                    {handCell(l)}
+                    {swapButton(l)}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

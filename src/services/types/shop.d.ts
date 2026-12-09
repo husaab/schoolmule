@@ -191,6 +191,66 @@ export interface ShopProduct {
   limitPer?: ShopLimitPer | null;
   /** "For Grades 1 to 3 · 1 per student", ready to show; null when unlimited. */
   limitLine?: string | null;
+  // Slice 7 (bundles). Optional so an older answer still reads: no `kind` is an ordinary product.
+  kind?: ShopProductKind;
+  /** A bundle's items, in order; [] for an ordinary product. */
+  items?: BundleItem[];
+  /** A bundle that costs less than its items bought on their own; null otherwise. */
+  savingCents?: number | null;
+  /** For an ordinary product: the bundles it is in. */
+  inBundles?: BundleRef[];
+}
+
+// ─── Bundles (slice 7) ──────────────────────────────────────────────
+// Shapes from planning/storefront/shop-slice-7-spec.md section 4.
+
+/** A product of its own kind: an ordinary product, or a bundle of the school's products at one price. */
+export type ShopProductKind = 'product' | 'bundle';
+
+/** One bundle an ordinary product is in. */
+export interface BundleRef {
+  productId: string;
+  name: string;
+  status: ShopProductStatus;
+}
+
+/** One item of a bundle, as the office's catalogue sends it. */
+export interface BundleItem {
+  itemId: string;
+  productId: string;
+  name: string;
+  thumbUrl: string | null;
+  /** How many of it, 1 to 10. */
+  quantity: number;
+  /** The item's product's status. */
+  status: ShopProductStatus;
+  /** What the family will choose from; [] when there is nothing to choose. */
+  options: ProductOption[];
+  /** How many combinations can be chosen (not hidden). */
+  combinations: number;
+  /** "Not counted", "Youth M sold out · 3 others low", "All in stock". */
+  stockLine: string;
+}
+
+/** One row of PUT /shop/products/:id/items. Without itemId it is a new one. */
+export interface BundleItemInput {
+  itemId?: string;
+  productId: string;
+  quantity: number;
+}
+
+/** PUT /shop/products/:id/items: 1 to 12 items, a product at most once. */
+export interface BundleItemsInput {
+  items: BundleItemInput[];
+}
+
+/** POST /shop/products/:id/status: the product, and the bundles that went back to drafts because it was archived. */
+export type ShopProductStatusResult = ShopProduct & { bundlesOffSale?: string[] };
+
+/** A family's (or the office's) choice for one item of a bundle. */
+export interface BundleChoice {
+  itemId: string;
+  variantId: string;
 }
 
 export interface ShopProductCounts {
@@ -218,6 +278,8 @@ export interface ShopProductList {
 export interface ShopProductFilters {
   status?: ShopProductStatus;
   q?: string;
+  /** Slice 7: only bundles, or only ordinary products. */
+  kind?: ShopProductKind;
 }
 
 /** PATCH /shop/products/:id: any of these. */
@@ -412,6 +474,32 @@ export interface PublicProduct {
   grades?: string[];
   /** "For Grades 1 to 3 · 1 per student"; null when unlimited. */
   limitLine?: string | null;
+  // Slice 7. Optional so an older answer still reads.
+  kind?: ShopProductKind;
+  /** A bundle's items, in order; [] for an ordinary product. */
+  items?: PublicBundleItem[];
+  savingCents?: number | null;
+}
+
+/** One combination of a bundle's item. Stock is judged for one bundle (the item's quantity). */
+export interface PublicBundleVariant {
+  variantId: string;
+  optionValues: string[];
+  label: string;
+  stock: StockState;
+  left: number | null;
+}
+
+/** One item of a bundle on the storefront. */
+export interface PublicBundleItem {
+  itemId: string;
+  productId: string;
+  name: string;
+  thumbUrl: string | null;
+  quantity: number;
+  /** Only choices that have a visible combination. */
+  options: ProductOption[];
+  variants: PublicBundleVariant[];
 }
 
 /** GET /shop/public/:schoolSlug (404 "School not found" for an unknown slug). */
@@ -450,7 +538,21 @@ export interface PublicShop {
  * 5."), LIMIT_REACHED ("You can order 1 per student. Noor already has one.")
  * and CHOOSE_CHILD ("Say who this is for."). The counter never gets them.
  */
-export type QuoteProblemCode = 'GONE' | 'SOLD_OUT' | 'LIMITED' | 'SIGN_IN' | 'CLOSED' | 'NOT_FOR_GRADE' | 'LIMIT_REACHED' | 'CHOOSE_CHILD';
+export type QuoteProblemCode = 'GONE' | 'SOLD_OUT' | 'LIMITED' | 'SIGN_IN' | 'CLOSED' | 'NOT_FOR_GRADE' | 'LIMIT_REACHED' | 'CHOOSE_CHILD' | 'CHOOSE_ITEMS';
+
+/** Slice 7: one item of a bundle's quote line. */
+export interface QuotePart {
+  itemId: string;
+  name: string;
+  /** The combination chosen ("Youth M"), or null for an item without options or not chosen yet. */
+  label: string | null;
+  /** The item's count times the number of bundles. */
+  quantity: number;
+  /** The combination chosen (or the only one), null while not chosen. */
+  variantId: string | null;
+  /** What is wrong with this item, in a sentence; null when nothing. */
+  problem: string | null;
+}
 
 export interface QuoteProblem {
   code: QuoteProblemCode;
@@ -476,6 +578,9 @@ export interface QuoteLine {
   /** Slice 6: the child this line is for, as sent. Optional so an older answer still reads. */
   studentId?: string | null;
   studentName?: string | null;
+  /** Slice 7: a bundle's line carries its items. Optional: no `kind` is an ordinary item. */
+  kind?: 'item' | 'bundle';
+  parts?: QuotePart[];
 }
 
 /** POST /shop/public/:schoolSlug/quote: a cart priced from the catalogue. */
@@ -497,6 +602,8 @@ export interface PlaceOrderItem {
   quantity: number;
   /** A signed-in parent's child this line is for. */
   studentId?: string | null;
+  /** Slice 7, a bundle: the combination chosen for each item (one without options may be left out). */
+  choices?: BundleChoice[];
 }
 
 /** POST /shop/public/:schoolSlug/orders */
@@ -540,6 +647,18 @@ export interface PublicOrderItem {
   studentName: string | null;
   /** How many of `quantity` the office has handed over (slice 3; absent from an older answer). */
   handedOver?: number;
+  /** Slice 7: a bundle is one entry with its items (`parts`, only on a bundle). Optional so an older answer still reads. */
+  kind?: 'item' | 'bundle';
+  parts?: PublicOrderPart[];
+}
+
+/** One item of a bundle on the family's order page. */
+export interface PublicOrderPart {
+  name: string;
+  sizeLabel: string | null;
+  quantity: number;
+  handedOver: number;
+  thumbUrl: string | null;
 }
 
 /** Why an order was cancelled: never paid by card, its office hold ran out, by the office, or a full refund. */
@@ -673,7 +792,18 @@ export interface ShopOrderLine {
   handedOverBy: string | null;
   /** Not fully handed over, order not cancelled, and the product has other sizes. */
   canSwap: boolean;
+  /**
+   * Slice 7: a bundle's own line (its price; quantity and handed over in
+   * bundles, from its parts), and one `part` line per item under it (amount
+   * 0, its own quantity, handed over on it). Optional: no `kind` is an item.
+   */
+  kind?: OrderLineKind;
+  /** A part's bundle line. */
+  parentLineId?: string | null;
 }
+
+/** An ordinary line, a bundle's own line, or one of its items. */
+export type OrderLineKind = 'item' | 'bundle' | 'part';
 
 export interface OrderHistoryEntry {
   kind: string;
@@ -770,7 +900,20 @@ export interface PackingSlip {
   payment: OrderPayment;
   balanceCents: number;
   note: string | null;
-  lines: { name: string; sizeLabel: string | null; quantity: number; handedOver: number; studentName: string | null }[];
+  lines: PackingSlipLine[];
+}
+
+export interface PackingSlipLine {
+  name: string;
+  sizeLabel: string | null;
+  quantity: number;
+  handedOver: number;
+  studentName: string | null;
+  // Slice 7. Optional so an older answer still reads; a part follows its bundle.
+  kind?: OrderLineKind;
+  parentLineId?: string | null;
+  /** Sent when the server has it, so a part can name its bundle's line. */
+  lineId?: string;
 }
 
 /** GET /shop/orders/slips: sorted by grade, then student, then order number. */
@@ -797,6 +940,15 @@ export interface ItemTotals {
   to: string;
   items: ItemTotal[];
   totals: { ordered: number; handedOver: number; toHandOver: number; amountCents: number };
+  /** Slice 7: bundles sold, apart from the items (whose parts count under their own products). */
+  bundles?: BundleTotal[];
+}
+
+export interface BundleTotal {
+  productId: string | null;
+  name: string;
+  ordered: number;
+  amountCents: number;
 }
 
 /** GET /shop/settings/qr (404 for a school without a link name). */
@@ -818,6 +970,9 @@ export interface HandoutLine {
   handedOver: number;
   studentName: string | null;
   studentGrade: string | null;
+  /** Slice 7, as on the office's order lines. */
+  kind?: OrderLineKind;
+  parentLineId?: string | null;
 }
 
 /**
@@ -891,7 +1046,7 @@ export type CounterPayment =
 export interface CounterOrder {
   /** A UUID per attempt. */
   clientKey: string;
-  items: { variantId: string; quantity: number; studentId?: string | null }[];
+  items: { variantId: string; quantity: number; studentId?: string | null; choices?: BundleChoice[] }[];
   buyer: { name: string; email?: string | null; phone?: string | null };
   /** Typed, when no studentId is given on the lines. */
   student?: { name: string; grade?: string | null } | null;

@@ -9,12 +9,14 @@
 // dates and a product's most-per-order. Stock still counts. From slice 6 it
 // also ignores grades and limits, but shows them ("For Grades 1 to 3 · 1 per
 // student") so the office can say no; a product with two or more options is
-// chosen by its options (shopOptions.ts).
+// chosen by its options (shopOptions.ts). From slice 7 a bundle is sold here
+// too, its items chosen one by one (its stock is its items' stock).
 
 import { formatCents, parseDollars } from './paymentField'
 import { linesWithTax } from './paymentTax'
 import { LOW_STOCK_MAX, normalizeOptions, priceRangeLabel } from './shop'
 import { shownLimitLine } from './shopLimits'
+import { estimateParts, isBundle } from './shopBundles'
 import {
   BUYER_NAME_MAX,
   CART_MAX_LINES,
@@ -23,12 +25,16 @@ import {
   PHONE_MAX,
   addItem,
   cartIsFull,
+  itemKey,
+  quoteLineKey,
   removeItem,
   setItemQuantity,
+  setLineQuantity,
   type CartItem,
 } from './shopCart'
 import { OFFICE_NOTE_MAX, PAYMENTS_UNAVAILABLE, PAYMENT_NOTE_MAX } from './shopOrders'
 import type {
+  BundleChoice,
   CounterGuardian,
   CounterHandover,
   CounterOrder,
@@ -75,17 +81,85 @@ export interface CounterProduct {
   options: ProductOption[]
   /** "For Grades 1 to 3 · 1 per student": not enforced here, shown so the office can say no. */
   limitLine: string | null
+  /** Slice 7: a bundle is chosen item by item. Optional so a list made before it still reads. */
+  kind?: 'product' | 'bundle'
+  /** A bundle's items, each with what can be chosen; [] for a product. */
+  items?: CounterBundleItem[]
+  savingCents?: number | null
+}
+
+/** One combination of a bundle's item at the counter (any price: inside a bundle only the bundle's counts). */
+export interface CounterItemSize {
+  variantId: string
+  label: string
+  optionValues: string[]
+  /** Null: not counted. */
+  stockQty: number | null
+}
+
+/** One item of a bundle at the counter. */
+export interface CounterBundleItem {
+  itemId: string
+  productId: string
+  name: string
+  thumbUrl: string | null
+  quantity: number
+  /** With only the values some size has ([] when there is nothing to choose). */
+  options: ProductOption[]
+  /** Its combinations that aren't hidden, in order. */
+  sizes: CounterItemSize[]
+}
+
+/** A bundle's items as the counter chooses them, from the school's products (an item whose product isn't there has nothing to choose). */
+function counterBundleItems(bundle: ShopProduct, products: readonly ShopProduct[]): CounterBundleItem[] {
+  return (bundle.items ?? []).map((item) => {
+    const p = products.find((x) => x.productId === item.productId)
+    const normal = p ? normalizeOptions(p) : { options: [], variants: [] }
+    const sizes = [...normal.variants]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .filter((v) => !v.hidden)
+      .map((v) => ({ variantId: v.variantId, label: v.label, optionValues: v.optionValues, stockQty: v.stockQty }))
+    // Hidden combinations can't be chosen; with one left there is nothing to choose.
+    const options = sizes.length <= 1 ? [] : normal.options
+      .map((o, i) => ({ name: o.name, values: o.values.filter((value) => sizes.some((s) => s.optionValues[i] === value)) }))
+      .filter((o) => o.values.length > 0)
+    return { itemId: item.itemId, productId: item.productId, name: item.name, thumbUrl: item.thumbUrl ?? p?.images[0]?.thumbUrl ?? null, quantity: item.quantity, options, sizes }
+  })
 }
 
 /**
  * The products the counter can sell: on sale, or a draft with a price (never
  * archived), with the sizes that aren't hidden and have a price. On sale
- * first, then drafts, each in the office's order.
+ * first, then drafts, each in the office's order. A bundle comes with its
+ * items (slice 7).
  */
 export function counterProducts(products: readonly ShopProduct[]): CounterProduct[] {
   const list: CounterProduct[] = []
   for (const p of products) {
     if (p.status === 'archived') continue
+    if (isBundle(p)) {
+      const own = p.variants.filter((v) => !v.hidden).map((v) => ({ ...v, price: typeof v.effectivePriceCents === 'number' ? v.effectivePriceCents : p.priceCents }))
+      const priced = own.find((v) => typeof v.price === 'number')
+      if (!priced || (p.items ?? []).length === 0) continue
+      list.push({
+        productId: p.productId,
+        name: p.name,
+        categoryName: p.categoryName,
+        draft: p.status === 'draft',
+        hasSizes: false,
+        thumbUrl: p.images[0]?.thumbUrl ?? p.items?.find((i) => i.thumbUrl)?.thumbUrl ?? null,
+        tax: p.tax ? { name: p.tax.name, rateMilli: p.tax.rateMilli } : null,
+        // Its one variant: no stock of its own.
+        sizes: [{ variantId: priced.variantId, label: priced.label, optionValues: [], priceCents: priced.price as number, stockQty: null }],
+        priceLabel: priceRangeLabel({ minCents: priced.price as number, maxCents: priced.price as number }),
+        options: [],
+        limitLine: shownLimitLine(p),
+        kind: 'bundle',
+        items: counterBundleItems(p, products),
+        savingCents: p.savingCents ?? null,
+      })
+      continue
+    }
     const normal = normalizeOptions(p)
     const sizes = [...normal.variants]
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -111,12 +185,93 @@ export function counterProducts(products: readonly ShopProduct[]): CounterProduc
   return [...list.filter((p) => !p.draft), ...list.filter((p) => p.draft)]
 }
 
-/** The picker's search: every word in the name, the category or a size. */
-export function counterProductMatches(p: Pick<CounterProduct, 'name' | 'categoryName' | 'sizes'>, q: string): boolean {
+/** The picker's search: every word in the name, the category, a size, or (a bundle) an item's name. */
+export function counterProductMatches(p: Pick<CounterProduct, 'name' | 'categoryName' | 'sizes' | 'items'>, q: string): boolean {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return true
-  const text = [p.name, p.categoryName ?? '', ...p.sizes.map((s) => s.label)].join(' ').toLowerCase()
+  const text = [p.name, p.categoryName ?? '', ...p.sizes.map((s) => s.label), ...(p.items ?? []).map((i) => i.name)].join(' ').toLowerCase()
   return words.every((w) => text.includes(w))
+}
+
+// ─── Bundles at the counter (slice 7) ────────────────────────────────
+
+/**
+ * How many of each combination the order takes already: an item's own
+ * lines, and each bundle line's items as chosen (its count times the
+ * bundles). The counter checks a bundle's items against what's left.
+ */
+export function piecesInOrder(items: readonly CartItem[], products: readonly CounterProduct[]): Map<string, number> {
+  const bundles = new Map<string, CounterProduct>()
+  for (const p of products) if (p.kind === 'bundle') for (const s of p.sizes) bundles.set(s.variantId, p)
+  const used = new Map<string, number>()
+  const add = (variantId: string, n: number) => used.set(variantId, (used.get(variantId) ?? 0) + n)
+  for (const line of items) {
+    const bundle = bundles.get(line.variantId)
+    if (!bundle) {
+      add(line.variantId, line.quantity)
+      continue
+    }
+    for (const c of line.choices ?? []) {
+      const item = bundle.items?.find((i) => i.itemId === c.itemId)
+      if (item) add(c.variantId, item.quantity * line.quantity)
+    }
+  }
+  return used
+}
+
+/** An item's combination at the counter: whether one more bundle can take it, and its stock (the office sees the real count). */
+export function itemSizeState(size: Pick<CounterItemSize, 'stockQty' | 'variantId'>, item: Pick<CounterBundleItem, 'quantity'>, used: ReadonlyMap<string, number>, lowAt: number = LOW_STOCK_MAX): SizeButtonState {
+  if (size.stockQty == null) return { canAdd: true, note: null, tone: null }
+  const left = size.stockQty - (used.get(size.variantId) ?? 0)
+  if (size.stockQty <= 0 || size.stockQty < item.quantity) return { canAdd: false, note: 'Sold out', tone: 'out' }
+  if (left < item.quantity) return { canAdd: false, note: 'All in the order', tone: 'low' }
+  return { canAdd: true, note: `${size.stockQty} left`, tone: size.stockQty <= lowAt ? 'low' : null }
+}
+
+/** Each item's combination as chosen at the counter (the only one for an item without options), or null for one still to choose. */
+export function counterItemSize(item: CounterBundleItem, choices: readonly (string | null)[] | undefined): CounterItemSize | null {
+  if (item.options.length === 0) return item.sizes.length === 1 ? item.sizes[0] : null
+  if (!choices || choices.length === 0 || choices.some((c) => c === null)) return null
+  return item.sizes.find((s) => item.options.every((_, i) => s.optionValues[i] === choices[i])) ?? null
+}
+
+/** The choices sent for a bundle once every item is chosen; null until then. */
+export function counterBundleChoices(bundle: Pick<CounterProduct, 'items'>, picks: Readonly<Record<string, (string | null)[]>>): BundleChoice[] | null {
+  const out: BundleChoice[] = []
+  for (const item of bundle.items ?? []) {
+    const size = counterItemSize(item, picks[item.itemId])
+    if (!size) return null
+    out.push({ itemId: item.itemId, variantId: size.variantId })
+  }
+  return out
+}
+
+/** How many more of this bundle, with these choices, the order can take: each counted item's stock left, never over 99 in all. */
+export function bundleRoomAtCounter(bundle: CounterProduct, choices: readonly BundleChoice[], items: readonly CartItem[], products: readonly CounterProduct[]): number {
+  const used = piecesInOrder(items, products)
+  const own = bundle.sizes[0]
+  const inOrder = own ? quantityIn(items, own.variantId) : 0
+  let room = CART_MAX_QUANTITY - inOrder
+  for (const c of choices) {
+    const item = bundle.items?.find((i) => i.itemId === c.itemId)
+    const size = item?.sizes.find((s) => s.variantId === c.variantId)
+    if (!item || !size) return 0
+    if (size.stockQty == null) continue
+    room = Math.min(room, Math.floor((size.stockQty - (used.get(size.variantId) ?? 0)) / Math.max(1, item.quantity)))
+  }
+  return Math.max(0, room)
+}
+
+/** One more of a bundle with these choices (when its items' stock allows); the same items otherwise. */
+export function addBundle(items: readonly CartItem[], bundle: CounterProduct, choices: readonly BundleChoice[], products: readonly CounterProduct[]): CartItem[] {
+  const own = bundle.sizes[0]
+  if (!own || bundleRoomAtCounter(bundle, choices, items, products) < 1) return [...items]
+  return addItem(items, own.variantId, 1, CART_MAX_QUANTITY, undefined, choices)
+}
+
+/** The most a bundle's line in the order can go to: what it has, and what its items' stock still allows. */
+export function bundleLineMax(line: CartItem, bundle: CounterProduct, items: readonly CartItem[], products: readonly CounterProduct[]): number {
+  return line.quantity + bundleRoomAtCounter(bundle, line.choices ?? [], items, products)
 }
 
 /** The most of one size the order can take: what's in stock when counted, never over 99. */
@@ -160,6 +315,10 @@ export const setQuantity = (items: readonly CartItem[], size: Pick<CounterSize, 
 
 export { cartIsFull as orderIsFull, removeItem as removeLine }
 
+/** One line's quantity by its key (a bundle's line carries its choices): 0 takes it out, never past `max`. */
+export const setLineQuantityAt = (items: readonly CartItem[], key: string, quantity: number, max: number): CartItem[] =>
+  setLineQuantity(items, key, Math.min(quantity, max))
+
 /** Each size the page knows, by variantId, with its product. */
 export function sizeIndex(products: readonly CounterProduct[]): Map<string, { product: CounterProduct; size: CounterSize }> {
   const index = new Map<string, { product: CounterProduct; size: CounterSize }>()
@@ -175,26 +334,37 @@ export function sizeIndex(products: readonly CounterProduct[]): Map<string, { pr
  */
 export function estimateCounterQuote(items: readonly CartItem[], products: readonly CounterProduct[], taxMode: TaxMode, last: ShopQuote | null = null): ShopQuote {
   const index = sizeIndex(products)
-  const lastLines = new Map((last?.lines ?? []).map((l) => [l.variantId, l]))
+  const lastLines = new Map((last?.lines ?? []).map((l) => [quoteLineKey(l), l]))
   const priced: { line: QuoteLine; tax: CounterProduct['tax'] }[] = []
   for (const item of items) {
     const known = index.get(item.variantId)
-    const before = lastLines.get(item.variantId)
+    const before = lastLines.get(itemKey(item))
     if (known) {
       const { product, size } = known
+      const bundle = product.kind === 'bundle'
+      const keep = before && before.quantity === item.quantity ? before.problem : null
       priced.push({
         tax: product.tax,
         line: {
           variantId: item.variantId,
           productId: product.productId,
           name: product.name,
-          sizeLabel: product.hasSizes || product.options.length > 0 ? size.label : null,
+          sizeLabel: !bundle && (product.hasSizes || product.options.length > 0) ? size.label : null,
           thumbUrl: product.thumbUrl,
           unitPriceCents: size.priceCents,
           quantity: item.quantity,
           amountCents: size.priceCents * item.quantity,
-          maxQuantity: sizeMax(size),
-          problem: before && before.quantity === item.quantity ? before.problem : null,
+          maxQuantity: bundle ? bundleLineMax(item, product, items, products) : sizeMax(size),
+          problem: keep,
+          ...(bundle
+            ? {
+                kind: 'bundle' as const,
+                parts: estimateParts((product.items ?? []).map((i) => ({ ...i, variants: i.sizes })), item.choices, item.quantity).map((part) => ({
+                  ...part,
+                  problem: keep ? before?.parts?.find((b) => b.itemId === part.itemId)?.problem ?? null : null,
+                })),
+              }
+            : {}),
         },
       })
     } else if (before) {
@@ -377,7 +547,12 @@ export function counterOrderBody(
   } else payment = { method: d.pay }
   return {
     clientKey,
-    items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, ...(studentId ? { studentId } : {}) })),
+    items: items.map((i) => ({
+      variantId: i.variantId,
+      quantity: i.quantity,
+      ...(studentId ? { studentId } : {}),
+      ...(i.choices && i.choices.length > 0 ? { choices: i.choices.map((c) => ({ itemId: c.itemId, variantId: c.variantId })) } : {}),
+    })),
     buyer: { name: d.name.trim(), email: orNull(d.email)?.toLowerCase() ?? null, phone: orNull(d.phone) },
     student: d.who === 'other' ? { name: d.name.trim(), grade: null } : null,
     handover: d.handover,

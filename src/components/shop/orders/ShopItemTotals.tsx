@@ -5,11 +5,13 @@
 // many of each product and size were ordered, handed over and still to hand
 // over, and their amount. What the office sends the supplier. Download CSV
 // and Print; only the table prints. The range is in the URL, so it is
-// remembered.
+// remembered. Bundles (slice 7): a short "Bundles sold" table comes first;
+// a bundle's items count under their own products below (what to send the
+// supplier), at no amount of their own.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownTrayIcon, ArrowLeftIcon, ChartBarIcon, PrinterIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, ArrowLeftIcon, ChartBarIcon, GiftIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { useFilterParams, useRememberedHref } from '@/hooks/useFilterParams'
@@ -28,6 +30,7 @@ import {
   schoolToday,
   type RangePreset,
 } from '@/lib/shopOrders'
+import { bundlesSold, bundlesSoldTotals } from '@/lib/shopBundles'
 import { downloadItemTotalsCsv, getItemTotals } from '@/services/shopOrdersService'
 import type { ItemTotals } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -89,6 +92,7 @@ export default function ShopItemTotals() {
   const totals = data?.totals ?? null
   const stale = !data || data.key !== key
   const groups = totals ? groupItemTotals(totals.items) : []
+  const bundles = bundlesSold(totals)
   const label = rangeLabel(range.from, range.to, today)
 
   const toolbar = (
@@ -158,6 +162,8 @@ export default function ShopItemTotals() {
       )
     }
     return (
+      <>
+      {bundles.length > 0 && <BundlesSold rows={bundles} stale={stale} />}
       <section className={`${shopCard} overflow-hidden transition-opacity duration-150 motion-reduce:transition-none print:rounded-none print:border-0 print:shadow-none ${stale ? 'opacity-50' : ''}`} aria-busy={stale} aria-label="Totals by item">
         <header className="border-b border-slate-100 px-5 py-3 print:px-0">
           <p className="font-semibold text-slate-900">Orders from {label}</p>
@@ -231,7 +237,9 @@ export default function ShopItemTotals() {
             </ul>
           </>
         )}
+        {bundles.length > 0 && groups.length > 0 && <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500 print:px-0">A bundle’s items are counted under their own products, at no amount of their own: the bundle’s price is in Bundles sold.</p>}
       </section>
+      </>
     )
   }
 
@@ -239,5 +247,45 @@ export default function ShopItemTotals() {
     <PrintShell toolbar={toolbar} width="max-w-5xl">
       {body()}
     </PrintShell>
+  )
+}
+
+/** "Bundles sold": how many of each bundle, and their amount, above the items. */
+function BundlesSold({ rows, stale }: { rows: ReturnType<typeof bundlesSold>; stale: boolean }) {
+  const sum = bundlesSoldTotals(rows)
+  return (
+    <section className={`${shopCard} overflow-hidden border-amber-200 transition-opacity duration-150 motion-reduce:transition-none print:mb-6 print:rounded-none print:border-0 print:shadow-none ${stale ? 'opacity-50' : ''}`} aria-labelledby="bundles-sold">
+      <h2 id="bundles-sold" className="flex items-center gap-2 border-b border-amber-100 bg-amber-50/50 px-5 py-3 font-semibold text-slate-900 print:bg-white print:px-0">
+        <GiftIcon className="h-5 w-5 text-amber-500" aria-hidden="true" />
+        Bundles sold
+      </h2>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th className="px-5 py-2.5 print:px-0">Bundle</th>
+            <th className="px-4 py-2.5 text-right">Sold</th>
+            <th className="px-5 py-2.5 text-right print:px-0">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.productId ?? `${r.name}-${i}`} className="border-t border-slate-100 first:border-t-0">
+              <td className="px-5 py-2 font-medium text-slate-900 print:px-0">{r.productId ? <Link href={productEditorHref(r.productId)} className="hover:text-cyan-700">{r.name}</Link> : r.name}</td>
+              <td className="px-4 py-2 text-right tabular-nums text-slate-900">{r.ordered}</td>
+              <td className="px-5 py-2 text-right tabular-nums text-slate-900 print:px-0">{formatCents(r.amountCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+        {rows.length > 1 && (
+          <tfoot>
+            <tr className="border-t-2 border-slate-200 font-semibold text-slate-900">
+              <td className="px-5 py-2.5 print:px-0">All bundles</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">{sum.ordered}</td>
+              <td className="px-5 py-2.5 text-right tabular-nums print:px-0">{formatCents(sum.amountCents)}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </section>
   )
 }

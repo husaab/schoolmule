@@ -6,7 +6,9 @@
 // fixes (lower it to what's left, put it on another child, or take it out),
 // and the totals from its quote. A quantity changes the moment it's tapped
 // and the totals follow. "Say who this is for" waits for checkout, where each
-// line names its child.
+// line names its child. A bundle's line (slice 7) shows its items under it,
+// each with its own problem; its fixes lower how many bundles, or go back to
+// its page to choose again.
 
 import React from 'react'
 import Link from 'next/link'
@@ -15,6 +17,7 @@ import { formatCents } from '@/lib/paymentField'
 import {
   applyFix,
   cartCount,
+  cartKeysFor,
   cartLineDetail,
   itemsLabel,
   lineFixes,
@@ -28,20 +31,25 @@ import {
   withoutChooseChild,
   type QuoteFix,
 } from '@/lib/shopCart'
+import { changeChoicesHref, isBundleQuoteLine, partLabel, quoteParts } from '@/lib/shopBundles'
 import type { PublicShop, QuoteLine } from '@/services/types/shop'
 import { useShop } from './ShopShell'
 import { useCartQuote } from './useCartQuote'
 import { LineThumb, Notice, PhoneActionBar, Placeholder, QuantityStepper, Totals, card, primaryButton, secondaryButton } from './storefrontUi'
 
-/** What a cart line needs from the page around it: its fixes, its link, and the most it can be raised to. */
-export function lineProps(line: QuoteLine, shop: PublicShop, slug: string) {
+/** What a cart line needs from the page around it: its fixes, its link, the most it can be raised to, and (a bundle) where to choose again. */
+export function lineProps(line: QuoteLine, shop: PublicShop, slug: string, key: string) {
   const product = shop.products.find((p) => p.productId === line.productId) ?? null
   const kids = shop.viewer.signedIn ? shop.viewer.children : []
+  const href = line.productId ? productHref(slug, line.productId) : null
   return {
-    href: line.productId ? productHref(slug, line.productId) : null,
+    href,
     fixes: lineFixes(line, { children: kids, product }),
     // The quote's maxQuantity is this line's own: what it may hold beside the size's other lines (and the limit).
     max: Math.max(line.quantity, line.maxQuantity, 1),
+    chooseHref: href && isBundleQuoteLine(line) ? changeChoicesHref(href, key) : null,
+    // A bundle without a photo of its own shows its first item's.
+    thumbUrl: line.thumbUrl ?? product?.images[0]?.thumbUrl ?? product?.items?.find((i) => i.thumbUrl)?.thumbUrl ?? null,
   }
 }
 
@@ -73,6 +81,7 @@ export default function ShopCartView() {
 
   // Who each line is for is said at checkout.
   const quote = withoutChooseChild(server, shop)
+  const keys = cartKeysFor(cart, quote.lines)
   const problems = quoteProblemCount(quote)
   // While a change is being checked, the estimate decides (checkout checks again), so the button doesn't blink.
   const ready = quote.canOrder && canShop
@@ -94,16 +103,16 @@ export default function ShopCartView() {
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-label="Items" className={`${card} divide-y divide-slate-100`}>
-          {quote.lines.map((line) => {
-            const key = quoteLineKey(line)
+          {quote.lines.map((line, n) => {
+            const key = keys[n] ?? quoteLineKey(line)
             return (
               <CartLine
                 key={key}
                 line={line}
-                {...lineProps(line, shop, slug)}
-                onQuantity={(n) => setCart(setLineQuantity(cart, key, n))}
+                {...lineProps(line, shop, slug, key)}
+                onQuantity={(q) => setCart(setLineQuantity(cart, key, q))}
                 onRemove={() => setCart(removeCartLine(cart, key))}
-                onFix={(fix) => setCart(applyFix(cart, line, fix))}
+                onFix={(fix) => setCart(applyFix(cart, line, fix, key))}
                 signIn={signInHref(shopHref(slug, 'cart'))}
               />
             )
@@ -155,6 +164,8 @@ export function CartLine({
   onRemove,
   onFix,
   signIn,
+  chooseHref = null,
+  thumbUrl,
   compact = false,
 }: {
   line: QuoteLine
@@ -166,8 +177,13 @@ export function CartLine({
   onRemove: () => void
   onFix: (fix: QuoteFix) => void
   signIn: string
+  /** A bundle's page, to choose its items again for this line. */
+  chooseHref?: string | null
+  /** The photo to show, when the page knows a better one than the line's. */
+  thumbUrl?: string | null
   compact?: boolean
 }) {
+  const parts = quoteParts(line)
   // Gone, sold out, closed, sign-in only or a limit reached: it can only come out, so no − and +.
   const removeOnly = fixes.length > 0 && fixes.every((f) => f.kind === 'remove')
   const name = [line.name, line.sizeLabel, line.studentName ? `for ${line.studentName}` : null].filter(Boolean).join(', ')
@@ -180,12 +196,23 @@ export function CartLine({
   return (
     <div className={`space-y-3 ${compact ? 'py-3' : 'p-4'}`}>
       <div className="flex gap-3">
-        <LineThumb src={line.thumbUrl} size={compact ? 'sm' : 'md'} />
+        <LineThumb src={thumbUrl ?? line.thumbUrl} size={compact ? 'sm' : 'md'} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="line-clamp-2 text-sm leading-snug">{title}</p>
               {detail && <p className="text-xs text-slate-500">{detail}</p>}
+              {parts.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5 border-l-2 border-amber-200 pl-2.5" aria-label={`In ${line.name}`}>
+                  {parts.map((part) => (
+                    <li key={part.itemId} className={`text-xs leading-snug ${part.problem ? 'font-medium text-amber-800' : 'text-slate-600'}`}>
+                      {partLabel(part, line.quantity)}
+                      {/* The first problem is the line's own, in the box below. */}
+                      {part.problem && part.problem !== line.problem?.message && <span className="block font-normal text-amber-900">{part.problem}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             {line.amountCents > 0 && (
               <p className={`shrink-0 text-sm font-semibold tabular-nums ${line.problem ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{formatCents(line.amountCents)}</p>
@@ -210,18 +237,18 @@ export function CartLine({
           <p>{line.problem.message}</p>
           <div className="flex flex-wrap items-center gap-2">
             {line.problem.code === 'SIGN_IN' && <Link href={signIn} className={`${secondaryButton} !py-1.5 sm:!min-h-9`}>Sign in</Link>}
-            {fixes.map((fix) => (
-              <button
-                key={`${fix.kind}-${fix.kind === 'child' ? fix.studentId : ''}`}
-                type="button"
-                onClick={() => onFix(fix)}
-                className={fix.kind === 'remove' && fixes.length > 1
-                  ? 'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-amber-900 underline-offset-2 hover:underline sm:min-h-9'
-                  : `${secondaryButton} !border-amber-300 !py-1.5 !text-amber-900 hover:!bg-amber-100 sm:!min-h-9`}
-              >
-                {fix.label}
-              </button>
-            ))}
+            {fixes.map((fix) => {
+              const look = fix.kind === 'remove' && fixes.length > 1
+                ? 'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-amber-900 underline-offset-2 hover:underline sm:min-h-9'
+                : `${secondaryButton} !border-amber-300 !py-1.5 !text-amber-900 hover:!bg-amber-100 sm:!min-h-9`
+              // Choosing again happens on the bundle's page.
+              if (fix.kind === 'choose') return chooseHref ? <Link key="choose" href={chooseHref} className={look}>{fix.label}</Link> : null
+              return (
+                <button key={`${fix.kind}-${fix.kind === 'child' ? fix.studentId : ''}`} type="button" onClick={() => onFix(fix)} className={look}>
+                  {fix.label}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}

@@ -8,7 +8,9 @@
 // OUT_OF_STOCK) its fresh quote shows here, with the fixes, to confirm. One
 // clientKey per attempt, a new one once the cart changes, so a repeated tap
 // or a retry never makes a second order. Placed: the cart empties and the
-// family goes to their order page (/pay/<token>) to pay or see it.
+// family goes to their order page (/pay/<token>) to pay or see it. A bundle
+// (slice 7) shows its items under it here too, and is one thing to say who
+// it's for.
 
 import React, { useRef, useState } from 'react'
 import Link from 'next/link'
@@ -22,6 +24,7 @@ import {
   applyFix,
   assignChild,
   assignEveryone,
+  cartKeysFor,
   cartSignature,
   checkoutErrorPlace,
   checkoutProblems,
@@ -42,12 +45,14 @@ import {
   setLineQuantity,
   shopHref,
   signInHref,
+  sizeKey,
   unassignedSizes,
   type CartItem,
   type CheckoutDraft,
   type CheckoutField,
 } from '@/lib/shopCart'
 import { childrenFor, gradeFits, gradePhrase, isLimited } from '@/lib/shopLimits'
+import { estimateParts, isBundle, partsSummary } from '@/lib/shopBundles'
 import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded'
 import { isApiError } from '@/services/apiClient'
 import { placeShopOrder, quoteFromError } from '@/services/shopPublicService'
@@ -162,6 +167,7 @@ function Checkout({ shop }: { shop: PublicShop }) {
   }
 
   const problemCount = quoteProblemCount(quote)
+  const lineKeys = cartKeysFor(cart, quote.lines)
   const canPlace = canShop && !shop.preview && confirmed && quote.canOrder && !placing
 
   const reveal = () =>
@@ -370,17 +376,17 @@ function Checkout({ shop }: { shop: PublicShop }) {
             </Notice>
           )}
           <div className="divide-y divide-slate-100">
-            {quote.lines.map((line) => {
-              const key = quoteLineKey(line)
+            {quote.lines.map((line, n) => {
+              const key = lineKeys[n] ?? quoteLineKey(line)
               return (
                 <CartLine
                   key={key}
                   compact
                   line={line}
-                  {...lineProps(line, shop, slug)}
-                  onQuantity={(n) => changeCart(setLineQuantity(cart, key, n))}
+                  {...lineProps(line, shop, slug, key)}
+                  onQuantity={(q) => changeCart(setLineQuantity(cart, key, q))}
                   onRemove={() => changeCart(removeCartLine(cart, key))}
-                  onFix={(fix) => changeCart(applyFix(cart, line, fix))}
+                  onFix={(fix) => changeCart(applyFix(cart, line, fix, key))}
                   signIn={signInHref(shopHref(slug, 'checkout'))}
                 />
               )
@@ -450,8 +456,9 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
 }) {
   const [opened, setOpened] = useState<string[]>([])
   const known = new Map<string, { product: PublicProduct; label: string | null; max: number }>()
-  for (const p of shop.products) for (const v of p.variants) known.set(v.variantId, { product: p, label: p.hasSizes || (p.options?.length ?? 0) > 0 ? v.label : null, max: v.maxQuantity })
-  const sizes = [...new Set(cart.map((i) => i.variantId))]
+  for (const p of shop.products) for (const v of p.variants) known.set(v.variantId, { product: p, label: !isBundle(p) && (p.hasSizes || (p.options?.length ?? 0) > 0) ? v.label : null, max: v.maxQuantity })
+  // Each size once (a bundle with its choices is one thing to say who it's for).
+  const sizes = [...new Set(cart.map(sizeKey))]
   const allFor = (studentId: string) => cart.every((i) => i.studentId === studentId)
 
   return (
@@ -468,23 +475,28 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
         </div>
       )}
       <ul className="space-y-5">
-        {sizes.map((variantId) => {
-          const info = known.get(variantId)
+        {sizes.map((size) => {
+          const lines = cart.filter((i) => sizeKey(i) === size)
+          const info = lines[0] ? known.get(lines[0].variantId) : undefined
           const product = info?.product ?? null
           const title = info ? (info.label ? `${info.product.name} · ${info.label}` : info.product.name) : 'This item'
-          const split = childSplit(cart, variantId)
-          const lines = cart.filter((i) => i.variantId === variantId)
+          // A bundle says what's in it as chosen.
+          const inIt = product && isBundle(product) && lines[0] ? partsSummary(estimateParts(product.items ?? [], lines[0].choices, 1)) : null
+          const split = childSplit(cart, size)
           const fits = childrenFor(kids, product?.grades)
           const limited = product ? isLimited(product) : false
-          const splitting = opened.includes(variantId) || lines.length > 1
+          const splitting = opened.includes(size) || lines.length > 1
           const max = info?.max ?? 99
           const room = Math.max(0, max - split.total)
-          const error = errorFor(`child:${variantId}`)
+          const error = errorFor(`child:${size}`)
           const only = lines.length === 1 ? lines[0] : null
           return (
-            <li key={variantId} className="space-y-2">
+            <li key={size} className="space-y-2">
               <p className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="font-medium text-slate-900">{title}</span>
+                <span className="min-w-0 font-medium text-slate-900">
+                  {title}
+                  {inIt && <span className="block text-xs font-normal text-slate-500">{inIt}</span>}
+                </span>
                 <span className="shrink-0 tabular-nums text-slate-500">{split.total}</span>
               </p>
               {product?.grades && product.grades.length > 0 && <p className="-mt-1 text-xs text-slate-500">For {gradePhrase(product.grades)}.</p>}
@@ -500,7 +512,7 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
                         aria-checked={only?.studentId === k.studentId}
                         disabled={!ok}
                         title={ok ? undefined : 'Not in a grade this is for'}
-                        onClick={() => onCart(assignChild(cart, variantId, k.studentId))}
+                        onClick={() => onCart(assignChild(cart, size, k.studentId))}
                         className={chipClass(only?.studentId === k.studentId, Boolean(error), !ok)}
                       >
                         {k.name}{k.grade ? <span className="font-normal text-slate-500"> · {gradeLabel(k.grade)}</span> : null}
@@ -508,12 +520,12 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
                     )
                   })}
                   {!limited && (
-                    <button type="button" role="radio" aria-checked={only?.studentId === null} onClick={() => onCart(assignChild(cart, variantId, null))} className={chipClass(only?.studentId === null, Boolean(error))}>
+                    <button type="button" role="radio" aria-checked={only?.studentId === null} onClick={() => onCart(assignChild(cart, size, null))} className={chipClass(only?.studentId === null, Boolean(error))}>
                       Someone else
                     </button>
                   )}
                   {fits.length > 1 && (
-                    <button type="button" onClick={() => setOpened((o) => [...o, variantId])} className={`${textLink} min-h-11 px-1 text-sm sm:min-h-9`}>
+                    <button type="button" onClick={() => setOpened((o) => [...o, size])} className={`${textLink} min-h-11 px-1 text-sm sm:min-h-9`}>
                       Split between children
                     </button>
                   )}
@@ -532,7 +544,7 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
                           value={mine}
                           max={mine + split.unassigned + room}
                           name={`${title} for ${k.name}`}
-                          onChange={(n) => onCart(setChildQuantity(cart, variantId, k.studentId, n, max))}
+                          onChange={(n) => onCart(setChildQuantity(cart, size, k.studentId, n, max))}
                         />
                       </div>
                     )
@@ -540,14 +552,14 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
                   {!limited && split.unassigned === 0 && (
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-sm text-slate-800">Someone else</span>
-                      <QuantityStepper compact min={split.someoneElse > 0 && split.someoneElse === split.total ? 1 : 0} value={split.someoneElse} max={split.someoneElse + room} name={`${title} for someone else`} onChange={(n) => onCart(setChildQuantity(cart, variantId, null, n, max))} />
+                      <QuantityStepper compact min={split.someoneElse > 0 && split.someoneElse === split.total ? 1 : 0} value={split.someoneElse} max={split.someoneElse + room} name={`${title} for someone else`} onChange={(n) => onCart(setChildQuantity(cart, size, null, n, max))} />
                     </div>
                   )}
                   {split.unassigned > 0 && (
                     <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-amber-800">
                       {split.unassigned} still to choose. Tap + beside who {split.unassigned === 1 ? 'it’s' : 'they’re'} for.
                       {!limited && (
-                        <button type="button" onClick={() => onCart(setChildQuantity(cart, variantId, null, split.unassigned, max))} className={`${textLink} min-h-11 sm:min-h-0`}>
+                        <button type="button" onClick={() => onCart(setChildQuantity(cart, size, null, split.unassigned, max))} className={`${textLink} min-h-11 sm:min-h-0`}>
                           {split.unassigned === 1 ? 'It’s for someone else' : 'They’re for someone else'}
                         </button>
                       )}
@@ -556,7 +568,7 @@ function ChildPerItem({ shop, cart, kids, onCart, errorFor }: {
                   <p className="text-xs text-slate-500">{split.total} in all{room === 0 && split.total > 0 ? ', the most you can order' : ''}.</p>
                 </div>
               )}
-              <FieldError id={`co-child-${variantId}`} message={error} />
+              <FieldError id={`co-child-${size}`} message={error} />
             </li>
           )
         })}

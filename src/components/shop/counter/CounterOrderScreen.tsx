@@ -12,6 +12,8 @@
 // carries a fresh quote shows it in place to confirm. One clientKey per
 // attempt, a new one once anything in the order changes. Placed, it opens the
 // order; for "card on their phone", with the QR code and link in front.
+// A bundle (slice 7) is chosen item by item in the picker; in the order it is
+// one line with its items under it.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -32,12 +34,15 @@ import { errorMessage } from '@/components/finance/format'
 import { centsToInput, formatCents } from '@/lib/paymentField'
 import { can } from '@/lib/permissions'
 import { lowMark } from '@/lib/shop'
-import { lineTitle, newClientKey, quoteFix } from '@/lib/shopCart'
+import { cartKeysFor, itemKey as itemKeyOf, lineTitle, newClientKey, quoteFix, removeCartLine } from '@/lib/shopCart'
+import { partLabel, quoteParts } from '@/lib/shopBundles'
 import {
   HANDOVER_CHOICES,
   ORDER_FULL,
+  addBundle,
   addOne,
   attemptSignature,
+  bundleLineMax,
   counterErrorPlace,
   counterOrderBody,
   counterProblems,
@@ -51,6 +56,7 @@ import {
   placeLabel,
   placedMessage,
   removeLine,
+  setLineQuantityAt,
   setQuantity,
   sizeIndex,
   type CounterDraft,
@@ -64,7 +70,7 @@ import { isApiError } from '@/services/apiClient'
 import { quoteFromError } from '@/services/shopPublicService'
 import { getShopSettings, listShopProducts } from '@/services/shopService'
 import { placeCounterOrder, quoteCounterOrder } from '@/services/shopOrdersService'
-import type { ShopSettings } from '@/services/types/shop'
+import type { BundleChoice, ShopSettings } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
@@ -144,6 +150,7 @@ export default function CounterOrderScreen() {
   const guard = useLeaveGuard(items.length > 0 && !placed)
 
   const index = sizeIndex(products ?? [])
+  const lineKeys = cartKeysFor(items, quote.lines)
   const total = quote.totalCents
   const canTakeCards = Boolean(settings?.canTakeCards) && !cardsOff
   const problems = counterProblems(draft, { lineCount: items.length, totalCents: total, canTakeCards })
@@ -163,6 +170,13 @@ export default function CounterOrderScreen() {
   const add = (size: CounterSize) => {
     if (orderIsFull(items, size.variantId)) return notify(ORDER_FULL, 'error')
     changeItems(addOne(items, size))
+  }
+
+  const addBundleLine = (bundle: CounterProduct, choices: BundleChoice[]) => {
+    const own = bundle.sizes[0]
+    if (!own) return
+    if (orderIsFull(items, own.variantId, undefined, choices)) return notify(ORDER_FULL, 'error')
+    changeItems(addBundle(items, bundle, choices, products ?? []))
   }
 
   const reveal = () =>
@@ -294,20 +308,40 @@ export default function CounterOrderScreen() {
       ) : (
         <>
           <ul className="divide-y divide-slate-100">
-            {quote.lines.map((line) => {
+            {quote.lines.map((line, n) => {
+              const key = lineKeys[n]
               const known = index.get(line.variantId)
               const fix = quoteFix(line)
               const name = lineTitle(line.name, line.sizeLabel)
+              const parts = quoteParts(line)
+              // A bundle's line: its items' stock decides how many more.
+              const ordered = items.find((i) => itemKeyOf(i) === key)
+              const bundleMax = known && known.product.kind === 'bundle' && ordered ? bundleLineMax(ordered, known.product, items, products ?? []) : null
+              const max = bundleMax ?? (known ? Math.max(line.quantity, Math.min(known.size.stockQty ?? 99, 99)) : line.quantity)
+              const setTo = (q: number) => (bundleMax !== null ? setLineQuantityAt(items, key, q, bundleMax) : known ? setQuantity(items, known.size, q) : items)
+              const remove = () => (parts.length > 0 ? removeCartLine(items, key) : removeLine(items, line.variantId))
               return (
-                <li key={line.variantId} className={`px-4 py-3 sm:px-5 ${line.problem ? 'bg-amber-50/50' : ''}`}>
+                <li key={key} className={`px-4 py-3 sm:px-5 ${line.problem ? 'bg-amber-50/50' : ''}`}>
                   <div className="flex items-start gap-3">
-                    <ProductThumb url={line.thumbUrl} />
+                    <ProductThumb url={line.thumbUrl ?? known?.product.thumbUrl} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 break-words text-sm font-medium leading-snug text-slate-900">
-                          {line.name}
-                          {line.sizeLabel && <span className="block text-xs font-normal text-slate-500">{line.sizeLabel}</span>}
-                        </p>
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-medium leading-snug text-slate-900">
+                            {line.name}
+                            {line.sizeLabel && <span className="block text-xs font-normal text-slate-500">{line.sizeLabel}</span>}
+                          </p>
+                          {parts.length > 0 && (
+                            <ul className="mt-1 space-y-0.5 border-l-2 border-amber-200 pl-2.5" aria-label={`In ${line.name}`}>
+                              {parts.map((part) => (
+                                <li key={part.itemId} className={`text-xs ${part.problem ? 'font-medium text-amber-800' : 'text-slate-600'}`}>
+                                  {partLabel(part, line.quantity)}
+                                  {part.problem && part.problem !== line.problem?.message && <span className="block font-normal text-amber-900">{part.problem}</span>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{formatCents(line.amountCents)}</span>
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2">
@@ -316,13 +350,13 @@ export default function CounterOrderScreen() {
                           name={name}
                           value={line.quantity}
                           min={1}
-                          max={known ? Math.max(line.quantity, Math.min(known.size.stockQty ?? 99, 99)) : line.quantity}
+                          max={max}
                           disabled={placing}
-                          onChange={(n) => changeItems(known ? setQuantity(items, known.size, n) : items)}
+                          onChange={(q) => changeItems(setTo(q))}
                         />
                         <span className="flex items-center gap-1">
                           {line.quantity > 1 && <span className="text-xs tabular-nums text-slate-500">{formatCents(line.unitPriceCents)} each</span>}
-                          <button type="button" onClick={() => changeItems(removeLine(items, line.variantId))} disabled={placing} aria-label={`Remove ${name}`} className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed sm:h-9 sm:w-9">
+                          <button type="button" onClick={() => changeItems(remove())} disabled={placing} aria-label={`Remove ${name}`} className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed sm:h-9 sm:w-9">
                             <XMarkIcon className="h-5 w-5" />
                           </button>
                         </span>
@@ -334,7 +368,7 @@ export default function CounterOrderScreen() {
                           {fix && (
                             <button
                               type="button"
-                              onClick={() => changeItems(fix.kind === 'lower' && known ? setQuantity(items, known.size, fix.quantity) : removeLine(items, line.variantId))}
+                              onClick={() => changeItems(fix.kind === 'lower' && known ? setTo(fix.quantity) : remove())}
                               className="cursor-pointer font-semibold text-cyan-700 underline underline-offset-2"
                             >
                               {fix.label}
@@ -368,7 +402,7 @@ export default function CounterOrderScreen() {
       {header}
 
       <div data-counter className="grid grid-cols-1 items-start gap-5 pb-28 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pb-0">
-        <CounterPicker products={products} items={items} lowAt={lowAt} full={full} onAdd={add} />
+        <CounterPicker products={products} items={items} lowAt={lowAt} full={full} onAdd={add} onAddBundle={addBundleLine} />
 
         {/* Not overflow-hidden: Place order sticks to the bottom of the window from lg up. */}
         <form onSubmit={(e) => { e.preventDefault(); void place() }} noValidate className={shopCard} aria-label="The order">

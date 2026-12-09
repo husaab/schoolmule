@@ -9,7 +9,9 @@ import { formatCents } from './paymentField'
 import { linesWithTax } from './paymentTax'
 import { countLabel, normalizeOptions, optionWord, pluralWord } from './shop'
 import { childrenFor } from './shopLimits'
+import { choiceKey, cleanChoices, estimateParts, isBundle, partsChoices } from './shopBundles'
 import type {
+  BundleChoice,
   PlaceOrder,
   PublicOrder,
   PublicOrderItem,
@@ -52,11 +54,16 @@ export const PREVIEW_NOTICE = 'Preview: your shop is closed. Only staff can see 
  * "someone else", absent while not chosen. The same combination can be in
  * the cart more than once, for different children. A cart saved before
  * slice 6 is the same list without `studentId`.
+ *
+ * Slice 7: a bundle's line names the bundle's one variant and carries the
+ * combination chosen for each item (`choices`); the same bundle with other
+ * choices is another line. A cart saved before slice 7 has no `choices`.
  */
 export interface CartItem {
   variantId: string
   quantity: number
   studentId?: string | null
+  choices?: BundleChoice[]
 }
 
 /** The part of localStorage the cart uses (a fake in tests). */
@@ -73,30 +80,48 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 const clampQuantity = (n: number, max = CART_MAX_QUANTITY): number => Math.max(0, Math.min(Math.floor(n), max))
 
-/** A line is a combination for one child, or for no child: "someone else" and "not chosen yet" are the same line to the server. */
-export const lineKey = (variantId: string, studentId?: string | null): string => `${variantId}|${studentId ?? ''}`
-export const itemKey = (i: Pick<CartItem, 'variantId' | 'studentId'>): string => lineKey(i.variantId, i.studentId)
+/**
+ * A line is a combination for one child, or for no child: "someone else" and
+ * "not chosen yet" are the same line to the server. A bundle's line also
+ * carries its choices (a line without them keeps its slice 6 key).
+ */
+export const lineKey = (variantId: string, studentId?: string | null, choices?: readonly BundleChoice[] | null): string => {
+  const base = `${variantId}|${studentId ?? ''}`
+  return choices && choices.length > 0 ? `${base}|${choiceKey(choices)}` : base
+}
+export const itemKey = (i: Pick<CartItem, 'variantId' | 'studentId' | 'choices'>): string => lineKey(i.variantId, i.studentId, i.choices)
 
-/** An item with its child as given: a child's id, null for someone else, or none (not chosen). */
-const item = (variantId: string, quantity: number, studentId?: string | null): CartItem =>
-  studentId === undefined ? { variantId, quantity } : { variantId, quantity, studentId }
+/**
+ * What is being bought, whoever it is for: the combination, or a bundle with
+ * its choices. Who each line is for is said per this (checkout's "who it's
+ * for" lists each once).
+ */
+export const sizeKey = (i: Pick<CartItem, 'variantId' | 'choices'>): string =>
+  i.choices && i.choices.length > 0 ? `${i.variantId}#${choiceKey(i.choices)}` : i.variantId
+
+/** An item with its child as given: a child's id, null for someone else, or none (not chosen); and a bundle's choices. */
+const item = (variantId: string, quantity: number, studentId?: string | null, choices?: readonly BundleChoice[] | null): CartItem => {
+  const base: CartItem = studentId === undefined ? { variantId, quantity } : { variantId, quantity, studentId }
+  return choices && choices.length > 0 ? { ...base, choices: [...choices] } : base
+}
 
 /**
  * Whatever was stored, as a clean cart: valid sizes only, whole quantities
  * from 1 to 99, the same size for the same child once (quantities added), at
- * most 20 lines. Anything unreadable is an empty cart.
+ * most 20 lines. A bundle's choices are kept when they can be read (valid
+ * ids, one per item). Anything unreadable is an empty cart.
  */
 export function normalizeCart(raw: unknown): CartItem[] {
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items) ? (raw as { items: unknown[] }).items : []
   let out: CartItem[] = []
   for (const entry of list) {
     if (!entry || typeof entry !== 'object') continue
-    const { variantId, quantity, studentId } = entry as { variantId?: unknown; quantity?: unknown; studentId?: unknown }
+    const { variantId, quantity, studentId, choices } = entry as { variantId?: unknown; quantity?: unknown; studentId?: unknown; choices?: unknown }
     if (typeof variantId !== 'string' || !ID_RE.test(variantId)) continue
     const qty = typeof quantity === 'number' && Number.isFinite(quantity) ? clampQuantity(quantity) : 0
     if (qty < 1) continue
     const who = typeof studentId === 'string' && ID_RE.test(studentId) ? studentId : studentId === null ? null : undefined
-    out = addItem(out, variantId, qty, CART_MAX_QUANTITY, who)
+    out = addItem(out, variantId, qty, CART_MAX_QUANTITY, who, cleanChoices(choices))
   }
   return out
 }
@@ -122,8 +147,8 @@ export const lineQuantity = (items: readonly CartItem[], key: string): number =>
 export const cartCount = (items: readonly CartItem[]): number => items.reduce((sum, i) => sum + i.quantity, 0)
 
 /** A new line can't go in: the cart already has 20 lines. */
-export const cartIsFull = (items: readonly CartItem[], variantId: string, studentId?: string | null): boolean =>
-  items.length >= CART_MAX_LINES && !items.some((i) => itemKey(i) === lineKey(variantId, studentId))
+export const cartIsFull = (items: readonly CartItem[], variantId: string, studentId?: string | null, choices?: readonly BundleChoice[] | null): boolean =>
+  items.length >= CART_MAX_LINES && !items.some((i) => itemKey(i) === lineKey(variantId, studentId, choices))
 
 /** Where a new line for a size goes: after the size's other lines, else last. */
 const insertLine = (items: readonly CartItem[], line: CartItem): CartItem[] => {
@@ -138,28 +163,45 @@ const insertLine = (items: readonly CartItem[], line: CartItem): CartItem[] => {
  * known). A new line goes after the size's others, else last; with 20 lines
  * already, the cart is returned as it was. More of a line marked "someone
  * else" makes it not chosen again, so the family says who the new ones are for.
+ * A bundle's `choices` make its line (the bundle's `max` covers all its lines).
  */
-export function addItem(items: readonly CartItem[], variantId: string, quantity: number, max = CART_MAX_QUANTITY, studentId?: string | null): CartItem[] {
+export function addItem(items: readonly CartItem[], variantId: string, quantity: number, max = CART_MAX_QUANTITY, studentId?: string | null, choices?: readonly BundleChoice[] | null): CartItem[] {
   const add = clampQuantity(quantity)
   if (add < 1) return [...items]
   const limit = Math.max(1, Math.min(max, CART_MAX_QUANTITY))
-  const key = lineKey(variantId, studentId)
+  const key = lineKey(variantId, studentId, choices)
   const at = items.findIndex((i) => itemKey(i) === key)
   const others = quantityOf(items, variantId) - (at >= 0 ? items[at].quantity : 0)
   if (at >= 0) {
     const current = items[at].quantity
     const next = Math.min(current + add, Math.max(limit - others, current))
-    return items.map((i, n) => (n === at ? item(variantId, next, studentId === undefined && i.studentId === null ? undefined : i.studentId) : i))
+    return items.map((i, n) => (n === at ? item(variantId, next, studentId === undefined && i.studentId === null ? undefined : i.studentId, i.choices) : i))
   }
   if (items.length >= CART_MAX_LINES) return [...items]
   const room = Math.min(add, limit - others)
   if (room < 1) return [...items]
-  return insertLine(items, item(variantId, room, studentId))
+  return insertLine(items, item(variantId, room, studentId, choices))
 }
 
 /** Sets one line's quantity (the size for that child, or for no child); 0 or less takes it out. */
-export function setItemQuantity(items: readonly CartItem[], variantId: string, quantity: number, studentId?: string | null): CartItem[] {
-  return setLineQuantity(items, lineKey(variantId, studentId), quantity)
+export function setItemQuantity(items: readonly CartItem[], variantId: string, quantity: number, studentId?: string | null, choices?: readonly BundleChoice[] | null): CartItem[] {
+  return setLineQuantity(items, lineKey(variantId, studentId, choices), quantity)
+}
+
+/**
+ * A bundle's line chosen again ("Choose again" from the cart): the line
+ * takes the new choices and keeps its quantity and child, joining a line
+ * that already has those choices.
+ */
+export function changeChoices(items: readonly CartItem[], key: string, choices: readonly BundleChoice[]): CartItem[] {
+  const from = items.find((i) => itemKey(i) === key)
+  if (!from) return [...items]
+  const target = lineKey(from.variantId, from.studentId, choices)
+  if (target === key) return [...items]
+  if (items.some((i) => itemKey(i) === target)) {
+    return removeCartLine(items, key).map((i) => (itemKey(i) === target ? { ...i, quantity: Math.min(CART_MAX_QUANTITY, i.quantity + from.quantity) } : i))
+  }
+  return items.map((i) => (itemKey(i) === key ? item(i.variantId, i.quantity, i.studentId, choices) : i))
 }
 
 export function setLineQuantity(items: readonly CartItem[], key: string, quantity: number): CartItem[] {
@@ -177,16 +219,21 @@ export const removeCartLine = (items: readonly CartItem[], key: string): CartIte
 
 /** Two carts as one (another tab's, say): the same size for the same child adds up. */
 export function mergeCarts(base: readonly CartItem[], extra: readonly CartItem[]): CartItem[] {
-  return extra.reduce<CartItem[]>((cart, i) => addItem(cart, i.variantId, i.quantity, CART_MAX_QUANTITY, i.studentId), [...base])
+  return extra.reduce<CartItem[]>((cart, i) => addItem(cart, i.variantId, i.quantity, CART_MAX_QUANTITY, i.studentId, i.choices), [...base])
 }
 
 /** The same cart always gives the same text: what a quote and an order attempt are for. */
 export const cartSignature = (items: readonly CartItem[]): string =>
-  items.map((i) => `${i.variantId}${i.studentId ? `@${i.studentId}` : ''}:${i.quantity}`).join('|')
+  items.map((i) => `${i.variantId}${i.studentId ? `@${i.studentId}` : ''}${i.choices?.length ? `#${choiceKey(i.choices)}` : ''}:${i.quantity}`).join('|')
 
-/** The items a quote or an order sends: a child's id only when there is one. */
-export const quoteItems = (items: readonly CartItem[]): { variantId: string; quantity: number; studentId?: string }[] =>
-  items.map((i) => (typeof i.studentId === 'string' ? { variantId: i.variantId, quantity: i.quantity, studentId: i.studentId } : { variantId: i.variantId, quantity: i.quantity }))
+/** The items a quote or an order sends: a child's id only when there is one, a bundle's choices only for a bundle. */
+export const quoteItems = (items: readonly CartItem[]): { variantId: string; quantity: number; studentId?: string; choices?: BundleChoice[] }[] =>
+  items.map((i) => ({
+    variantId: i.variantId,
+    quantity: i.quantity,
+    ...(typeof i.studentId === 'string' ? { studentId: i.studentId } : {}),
+    ...(i.choices && i.choices.length > 0 ? { choices: i.choices.map((c) => ({ itemId: c.itemId, variantId: c.variantId })) } : {}),
+  }))
 
 // ─── Who each line is for (slice 6) ──────────────────────────────────
 
@@ -202,9 +249,9 @@ export function cartForViewer(items: readonly CartItem[], viewer: Pick<PublicSho
   const only = kids.length === 1 ? kids[0].studentId : null
   const mine = new Set(kids.map((k) => k.studentId))
   const mapped = items.map((i) => {
-    if (only) return item(i.variantId, i.quantity, only)
-    if (typeof i.studentId === 'string' && !mine.has(i.studentId)) return item(i.variantId, i.quantity)
-    if (!viewer.signedIn || kids.length === 0) return item(i.variantId, i.quantity)
+    if (only) return item(i.variantId, i.quantity, only, i.choices)
+    if (typeof i.studentId === 'string' && !mine.has(i.studentId)) return item(i.variantId, i.quantity, undefined, i.choices)
+    if (!viewer.signedIn || kids.length === 0) return item(i.variantId, i.quantity, undefined, i.choices)
     return i
   })
   // Nothing to change: the very same cart, so a page keyed on it doesn't ask again.
@@ -212,13 +259,21 @@ export function cartForViewer(items: readonly CartItem[], viewer: Pick<PublicSho
   return mergeCarts([], mapped)
 }
 
+// Below, a "size" is what sizeKey names: a combination, or a bundle with its choices.
+
+/** The variant and choices a size stands for, from one of its lines (or the size itself, for a plain combination). */
+const sizeOf = (items: readonly CartItem[], size: string): { variantId: string; choices?: BundleChoice[] } => {
+  const line = items.find((i) => sizeKey(i) === size)
+  return line ? { variantId: line.variantId, choices: line.choices } : { variantId: size }
+}
+
 /** One size's lines, by who they're for: each child's, someone else's (null), and what's still to choose. */
-export function childSplit(items: readonly CartItem[], variantId: string): { total: number; byChild: Record<string, number>; someoneElse: number; unassigned: number } {
+export function childSplit(items: readonly CartItem[], size: string): { total: number; byChild: Record<string, number>; someoneElse: number; unassigned: number } {
   const byChild: Record<string, number> = {}
   let someoneElse = 0
   let unassigned = 0
   for (const i of items) {
-    if (i.variantId !== variantId) continue
+    if (sizeKey(i) !== size) continue
     if (typeof i.studentId === 'string') byChild[i.studentId] = (byChild[i.studentId] ?? 0) + i.quantity
     else if (i.studentId === null) someoneElse += i.quantity
     else unassigned += i.quantity
@@ -227,22 +282,22 @@ export function childSplit(items: readonly CartItem[], variantId: string): { tot
 }
 
 /** All of a size for one child (or someone else): its lines become one, where the first was. */
-export function assignChild(items: readonly CartItem[], variantId: string, studentId: string | null): CartItem[] {
-  const total = quantityOf(items, variantId)
+export function assignChild(items: readonly CartItem[], size: string, studentId: string | null): CartItem[] {
+  const total = items.reduce((sum, i) => (sizeKey(i) === size ? sum + i.quantity : sum), 0)
   if (total < 1) return [...items]
-  const first = items.findIndex((i) => i.variantId === variantId)
+  const first = items.findIndex((i) => sizeKey(i) === size)
   const out: CartItem[] = []
   items.forEach((i, n) => {
-    if (n === first) out.push(item(variantId, total, studentId))
-    else if (i.variantId !== variantId) out.push(i)
+    if (n === first) out.push(item(i.variantId, total, studentId, i.choices))
+    else if (sizeKey(i) !== size) out.push(i)
   })
   return out
 }
 
 /** "Everything for Noor". */
 export function assignEveryone(items: readonly CartItem[], studentId: string): CartItem[] {
-  const sizes = [...new Set(items.map((i) => i.variantId))]
-  return sizes.reduce<CartItem[]>((cart, v) => assignChild(cart, v, studentId), [...items])
+  const sizes = [...new Set(items.map(sizeKey))]
+  return sizes.reduce<CartItem[]>((cart, s) => assignChild(cart, s, studentId), [...items])
 }
 
 /**
@@ -251,43 +306,44 @@ export function assignEveryone(items: readonly CartItem[], studentId: string): C
  * past `max` for the size); fewer takes that child's away. `studentId` null
  * is the "someone else" line.
  */
-export function setChildQuantity(items: readonly CartItem[], variantId: string, studentId: string | null, quantity: number, max = CART_MAX_QUANTITY): CartItem[] {
+export function setChildQuantity(items: readonly CartItem[], size: string, studentId: string | null, quantity: number, max = CART_MAX_QUANTITY): CartItem[] {
   const want = clampQuantity(quantity)
-  const split = childSplit(items, variantId)
+  const split = childSplit(items, size)
   const cap = Math.min(max, CART_MAX_QUANTITY)
+  const { variantId, choices } = sizeOf(items, size)
   if (studentId === null) {
     // The size's line for no child, as "someone else".
-    const noChild = lineKey(variantId)
+    const noChild = lineKey(variantId, undefined, choices)
     const current = lineQuantity(items, noChild)
     const next = Math.min(want, current + Math.max(0, cap - split.total))
     if (next < 1) return removeCartLine(items, noChild)
-    if (items.some((i) => itemKey(i) === noChild)) return items.map((i) => (itemKey(i) === noChild ? item(variantId, next, null) : i))
-    return items.length >= CART_MAX_LINES ? [...items] : insertLine(items, item(variantId, next, null))
+    if (items.some((i) => itemKey(i) === noChild)) return items.map((i) => (itemKey(i) === noChild ? item(variantId, next, null, choices) : i))
+    return items.length >= CART_MAX_LINES ? [...items] : insertLine(items, item(variantId, next, null, choices))
   }
-  const key = lineKey(variantId, studentId)
+  const key = lineKey(variantId, studentId, choices)
   const current = lineQuantity(items, key)
   if (want <= current) return setLineQuantity(items, key, want)
   const fromChoose = Math.min(want - current, split.unassigned)
   const extra = Math.max(0, Math.min(want - current - fromChoose, cap - split.total))
   if (fromChoose + extra === 0) return [...items]
-  const out = fromChoose > 0 ? setLineQuantity(items, lineKey(variantId), split.unassigned - fromChoose) : [...items]
+  const out = fromChoose > 0 ? setLineQuantity(items, lineKey(variantId, undefined, choices), split.unassigned - fromChoose) : [...items]
   if (out.some((i) => itemKey(i) === key)) return out.map((i) => (itemKey(i) === key ? { ...i, quantity: i.quantity + fromChoose + extra } : i))
-  return out.length >= CART_MAX_LINES ? [...items] : insertLine(out, item(variantId, fromChoose + extra, studentId))
+  return out.length >= CART_MAX_LINES ? [...items] : insertLine(out, item(variantId, fromChoose + extra, studentId, choices))
 }
 
-/** The sizes a parent with two or more children still has to say who they're for. */
+/** The sizes (sizeKey) a parent with two or more children still has to say who they're for. */
 export const unassignedSizes = (items: readonly CartItem[]): string[] =>
-  [...new Set(items.filter((i) => i.studentId === undefined).map((i) => i.variantId))]
+  [...new Set(items.filter((i) => i.studentId === undefined).map(sizeKey))]
 
 /** Moves one line to another child (the fix "For Zayd instead"), adding to that child's line when there is one. */
 export function moveLine(items: readonly CartItem[], key: string, studentId: string): CartItem[] {
   const from = items.find((i) => itemKey(i) === key)
   if (!from || from.studentId === studentId) return [...items]
-  const target = lineKey(from.variantId, studentId)
+  const target = lineKey(from.variantId, studentId, from.choices)
   if (items.some((i) => itemKey(i) === target)) {
     return removeCartLine(items, key).map((i) => (itemKey(i) === target ? { ...i, quantity: Math.min(CART_MAX_QUANTITY, i.quantity + from.quantity) } : i))
   }
-  return items.map((i) => (itemKey(i) === key ? item(i.variantId, i.quantity, studentId) : i))
+  return items.map((i) => (itemKey(i) === key ? item(i.variantId, i.quantity, studentId, i.choices) : i))
 }
 
 // ─── The cart's storage ──────────────────────────────────────────────
@@ -380,9 +436,35 @@ export type QuoteFix =
   | { kind: 'remove'; label: string }
   /** Slice 6: put the line on another child ("For Zayd instead"). */
   | { kind: 'child'; studentId: string; label: string }
+  /** Slice 7: go back to the bundle's page and choose its items again. Nothing changes here. */
+  | { kind: 'choose'; label: string }
 
-/** A quote line's own key: its size and its child. */
-export const quoteLineKey = (line: Pick<QuoteLine, 'variantId' | 'studentId'>): string => lineKey(line.variantId, line.studentId)
+/** A quote line's own key: its size and its child, and for a bundle the choices its parts name. */
+export const quoteLineKey = (line: Pick<QuoteLine, 'variantId' | 'studentId' | 'parts'>): string =>
+  lineKey(line.variantId, line.studentId, partsChoices(line.parts))
+
+/**
+ * The cart line each quote line is for, by key; a line the server answered
+ * differently (a bundle's item it filled in itself, say) is the cart's line
+ * in the same place, when that is the same size for the same child. The
+ * quote lists lines in the cart's order.
+ */
+export function cartKeysFor(items: readonly CartItem[], lines: readonly Pick<QuoteLine, 'variantId' | 'studentId' | 'parts'>[]): string[] {
+  const keys = new Set(items.map(itemKey))
+  const used = new Set<string>()
+  return lines.map((line, n) => {
+    const own = quoteLineKey(line)
+    if (keys.has(own) && !used.has(own)) {
+      used.add(own)
+      return own
+    }
+    const same = (i: CartItem | undefined) => Boolean(i && i.variantId === line.variantId && (i.studentId ?? null) === (line.studentId ?? null) && !used.has(itemKey(i)))
+    const at = same(items[n]) ? items[n] : items.find(same)
+    if (!at) return own
+    used.add(itemKey(at))
+    return itemKey(at)
+  })
+}
 
 /** The one-tap fix for a line with a problem: lower it to what's left, or take it out. */
 export function quoteFix(line: Pick<QuoteLine, 'problem'>): QuoteFix | null {
@@ -401,13 +483,20 @@ export function quoteFix(line: Pick<QuoteLine, 'problem'>): QuoteFix | null {
  * and Remove.
  */
 export function lineFixes(
-  line: Pick<QuoteLine, 'problem' | 'studentId'>,
+  line: Pick<QuoteLine, 'problem' | 'studentId'> & Partial<Pick<QuoteLine, 'kind' | 'parts'>>,
   { children = [], product = null }: { children?: readonly PublicShopChild[]; product?: Pick<PublicProduct, 'grades' | 'limitLine'> | null } = {},
 ): QuoteFix[] {
   const p = line.problem
   if (!p) return []
   const remove: QuoteFix = { kind: 'remove', label: 'Remove' }
   const main = quoteFix(line)
+  // A bundle whose item can't be had as chosen: lower how many bundles, or go back and choose again.
+  const bundle = line.kind === 'bundle' || (Array.isArray(line.parts) && line.parts.length > 0)
+  if (bundle && (p.code === 'CHOOSE_ITEMS' || p.code === 'SOLD_OUT' || p.code === 'LIMITED')) {
+    const choose: QuoteFix = { kind: 'choose', label: p.code === 'CHOOSE_ITEMS' ? 'Choose now' : 'Choose again' }
+    if (main && main.kind === 'lower') return [main, choose]
+    return [choose, remove]
+  }
   if (main && main.kind === 'lower') return [main]
   const others = childrenFor(children, product?.grades).filter((c) => c.studentId !== line.studentId)
   const perStudent = /per student/i.test(product?.limitLine ?? '')
@@ -418,15 +507,15 @@ export function lineFixes(
   return [remove]
 }
 
-/** A fix applied to the line it is for. */
-export function applyFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'studentId'>, fix: QuoteFix): CartItem[] {
-  const key = quoteLineKey(line)
+/** A fix applied to the line it is for (its cart key, when the page knows it: see cartKeysFor). */
+export function applyFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'studentId'> & Partial<Pick<QuoteLine, 'parts'>>, fix: QuoteFix, key: string = quoteLineKey(line)): CartItem[] {
   if (fix.kind === 'lower') return setLineQuantity(items, key, fix.quantity)
   if (fix.kind === 'child') return moveLine(items, key, fix.studentId)
+  if (fix.kind === 'choose') return [...items]
   return removeCartLine(items, key)
 }
 
-export function applyQuoteFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'studentId' | 'problem'>): CartItem[] {
+export function applyQuoteFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'studentId' | 'problem'> & Partial<Pick<QuoteLine, 'parts'>>): CartItem[] {
   const fix = quoteFix(line)
   return fix ? applyFix(items, line, fix) : [...items]
 }
@@ -487,12 +576,13 @@ export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop,
       const { product, variant } = known
       const unit = variant.priceCents
       const keep = before && before.quantity === i.quantity ? before.problem : null
+      const bundle = isBundle(product)
       const line: QuoteLine = {
         variantId: i.variantId,
         productId: product.productId,
         name: product.name,
-        sizeLabel: product.hasSizes || (product.options?.length ?? 0) > 0 ? variant.label : null,
-        thumbUrl: product.images[0]?.thumbUrl ?? null,
+        sizeLabel: !bundle && (product.hasSizes || (product.options?.length ?? 0) > 0) ? variant.label : null,
+        thumbUrl: product.images[0]?.thumbUrl ?? product.items?.find((x) => x.thumbUrl)?.thumbUrl ?? null,
         unitPriceCents: unit,
         quantity: i.quantity,
         amountCents: unit * i.quantity,
@@ -501,6 +591,8 @@ export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop,
         problem: keep,
         studentId,
         studentName: studentId ? kids.get(studentId) ?? before?.studentName ?? null : null,
+        // A bundle's items, as chosen (their problems come with the server's answer).
+        ...(bundle ? { kind: 'bundle' as const, parts: estimateParts(product.items ?? [], i.choices, i.quantity).map((part) => ({ ...part, problem: keep ? before?.parts?.find((b) => b.itemId === part.itemId)?.problem ?? null : null })) } : {}),
       }
       lines.push(line)
       taxes.set(line, product.tax)
@@ -704,8 +796,8 @@ export function placeOrderBody(
 ): PlaceOrder {
   const body: PlaceOrder = {
     clientKey,
-    // The same size may be here more than once, for different children.
-    items: guest ? quoteItems(items).map(({ variantId, quantity }) => ({ variantId, quantity })) : quoteItems(items),
+    // The same size may be here more than once, for different children (and a bundle, with different choices).
+    items: quoteItems(guest ? items.map((i) => item(i.variantId, i.quantity, undefined, i.choices)) : items),
     buyer: { name: d.name.trim(), email: d.email.trim().toLowerCase(), phone: orNull(d.phone) },
     fulfilment: d.fulfilment as ShopFulfilment,
     method: d.method as ShopPayMethod,

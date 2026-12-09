@@ -7,17 +7,33 @@
 // the order already. A product with two or more options (slice 6) is chosen
 // by them instead (a row of chips per option, then Add), and a product for
 // certain grades or with a limit says so: the counter isn't held to it, but
-// can say no.
+// can say no. A bundle (slice 7) opens its items to choose each one (the same
+// chips), then adds the bundle; its stock is its items'.
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { MagnifyingGlassIcon, PlusIcon, TagIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { CheckIcon, ChevronDownIcon, MagnifyingGlassIcon, PlusIcon, TagIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import { chooseLabel } from '@/lib/shop'
 import { choiceState, chosenVariant, firstUnchosen, pickChoice, startingChoices, type Choices } from '@/lib/shopOptions'
-import { counterProductMatches, quantityIn, sizeButtonState, type CounterItem, type CounterProduct, type CounterSize } from '@/lib/shopCounter'
+import { bundleSubtitle, savingLabel } from '@/lib/shopBundles'
+import {
+  bundleRoomAtCounter,
+  counterBundleChoices,
+  counterItemSize,
+  counterProductMatches,
+  itemSizeState,
+  piecesInOrder,
+  quantityIn,
+  sizeButtonState,
+  type CounterBundleItem,
+  type CounterItem,
+  type CounterProduct,
+  type CounterSize,
+} from '@/lib/shopCounter'
+import type { BundleChoice } from '@/services/types/shop'
 import OptionChips from '../OptionChips'
-import { Chip, ProductThumb, shopCard } from '../shopUi'
+import { BundleChip, Chip, ProductThumb, shopCard } from '../shopUi'
 import { Placeholder } from '../orders/ordersUi'
 
 export default function CounterPicker({
@@ -26,6 +42,7 @@ export default function CounterPicker({
   lowAt,
   full,
   onAdd,
+  onAddBundle,
 }: {
   /** Null while they load. */
   products: CounterProduct[] | null
@@ -34,6 +51,8 @@ export default function CounterPicker({
   /** The order has as many different items as it can: only sizes already in it can be added to. */
   full: boolean
   onAdd: (size: CounterSize) => void
+  /** A bundle, its items chosen. */
+  onAddBundle: (bundle: CounterProduct, choices: BundleChoice[]) => void
 }) {
   const [query, setQuery] = useState('')
   const shown = (products ?? []).filter((p) => counterProductMatches(p, query))
@@ -132,6 +151,7 @@ export default function CounterPicker({
                       <div className="flex items-start justify-between gap-3">
                         <p className="min-w-0 break-words font-medium leading-snug text-slate-900">
                           {p.name}
+                          {p.kind === 'bundle' && <BundleChip className="ml-1.5 align-middle" />}
                           {p.draft && <Chip label="Draft" tone="neutral" className="ml-1.5 align-middle" />}
                         </p>
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{p.priceLabel}</span>
@@ -142,7 +162,9 @@ export default function CounterPicker({
                           {p.limitLine}
                         </p>
                       )}
-                      {p.options.length >= 2 ? (
+                      {p.kind === 'bundle' ? (
+                        <ByItems product={p} products={products} items={items} lowAt={lowAt} full={full} onAdd={onAddBundle} />
+                      ) : p.options.length >= 2 ? (
                         <ByOptions product={p} items={items} lowAt={lowAt} full={full} onAdd={onAdd} />
                       ) : (
                         <div className="mt-2.5 flex flex-wrap gap-2.5">{p.sizes.map((s) => sizeButton(p, s, lowest))}</div>
@@ -199,6 +221,112 @@ function ByOptions({ product: p, items, lowAt, full, onAdd }: { product: Counter
             {[size.priceCents !== Math.min(...p.sizes.map((s) => s.priceCents)) ? formatCents(size.priceCents) : null, state?.note].filter(Boolean).join(' · ') || null}
           </span>
         )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A bundle: what's in it, and "Choose its items", which opens a row per item
+ * (chips for an item with something to choose), then one button that adds
+ * the bundle as chosen. It stays open, so a second one for a sibling is a tap.
+ */
+function ByItems({ product: p, products, items, lowAt, full, onAdd }: {
+  product: CounterProduct
+  products: CounterProduct[]
+  items: CounterItem[]
+  lowAt: number
+  full: boolean
+  onAdd: (bundle: CounterProduct, choices: BundleChoice[]) => void
+}) {
+  const bundleItems = p.items ?? []
+  const used = piecesInOrder(items, products)
+  const canChoose = (item: CounterBundleItem) => (s: CounterBundleItem['sizes'][number]) => itemSizeState(s, item, used, lowAt).canAdd
+  const soldOut = (item: CounterBundleItem) => (s: CounterBundleItem['sizes'][number]) => s.stockQty != null && s.stockQty < item.quantity
+  const [open, setOpen] = useState(false)
+  const [picks, setPicks] = useState<Record<string, Choices>>(() =>
+    Object.fromEntries(bundleItems.filter((i) => i.options.length > 0).map((i) => [i.itemId, startingChoices(i.options, i.sizes, canChoose(i))])),
+  )
+  const choices = counterBundleChoices(p, picks)
+  const own = p.sizes[0]
+  const inOrder = own ? quantityIn(items, own.variantId) : 0
+  const room = choices ? bundleRoomAtCounter(p, choices, items, products) : 0
+  const blocked = !choices || room < 1 || (full && inOrder === 0)
+  const next = bundleItems.find((i) => !counterItemSize(i, picks[i.itemId]))
+  const saving = savingLabel(p.savingCents)
+
+  if (!open) {
+    return (
+      <div className="mt-1.5 space-y-2">
+        <p className="text-sm text-slate-600">
+          {bundleSubtitle({ items: bundleItems })}
+          {saving && <span className="font-medium text-amber-700"> · {saving}</span>}
+        </p>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          className="relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3.5 text-sm font-semibold text-cyan-900 transition duration-150 hover:bg-cyan-100 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none"
+        >
+          <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
+          Choose its items
+          {inOrder > 0 && <span className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm" aria-hidden="true">{inOrder}</span>}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mt-2.5 space-y-2.5">
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 transition duration-200 starting:opacity-0 motion-reduce:transition-none" aria-label={`In ${p.name}`}>
+        {bundleItems.map((item) => {
+          const size = counterItemSize(item, picks[item.itemId])
+          const state = size ? itemSizeState(size, item, used, lowAt) : null
+          return (
+            <li key={item.itemId} className="space-y-2 px-3 py-2.5">
+              <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                <span className="font-medium text-slate-900">{item.name}{item.quantity > 1 ? ` × ${item.quantity}` : ''}</span>
+                {item.options.length === 0 ? (
+                  <span className={`text-xs ${state?.tone === 'out' ? 'text-rose-700' : state?.tone === 'low' ? 'font-medium text-amber-700' : 'text-slate-500'}`}>{state?.note ?? 'Nothing to choose'}</span>
+                ) : size ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-cyan-800">
+                    <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />{size.label}
+                    {state?.note && <span className={state.tone === 'low' ? 'text-amber-700' : 'font-normal text-slate-500'}> · {state.note}</span>}
+                  </span>
+                ) : null}
+              </p>
+              {item.options.length > 0 && (
+                <OptionChips
+                  idPrefix={`counter-${p.productId}-${item.itemId}`}
+                  options={item.options}
+                  choices={picks[item.itemId] ?? item.options.map(() => null)}
+                  state={(i, value) => choiceState(item.sizes, picks[item.itemId] ?? item.options.map(() => null), i, value, canChoose(item), soldOut(item))}
+                  onPick={(i, value) => setPicks({ ...picks, [item.itemId]: pickChoice(item.sizes, picks[item.itemId] ?? item.options.map(() => null), i, value, canChoose(item)) })}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => choices && onAdd(p, choices)}
+          disabled={blocked}
+          aria-label={choices ? `Add ${p.name}${inOrder ? `, ${inOrder} in the order` : ''}` : undefined}
+          className="relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3.5 text-sm font-semibold text-cyan-900 transition duration-150 hover:bg-cyan-100 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:active:scale-100 motion-reduce:transition-none"
+        >
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />
+          {choices ? (room < 1 ? 'Not enough in stock' : `Add ${p.name}`) : next ? `${chooseLabel(next.options[Math.max(0, firstUnchosen(picks[next.itemId] ?? []))]?.name ?? 'Size')} for ${next.name}` : 'Not available'}
+          {inOrder > 0 && (
+            <span key={inOrder} className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none" aria-hidden="true">
+              {inOrder}
+            </span>
+          )}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} aria-expanded={true} className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-sm font-medium text-slate-500 hover:bg-slate-100 sm:min-h-9">
+          Close
+        </button>
       </div>
     </div>
   )

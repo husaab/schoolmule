@@ -5,15 +5,17 @@
 // words, the categories as chips, and a card per product with its photo,
 // price and the one thing worth knowing before opening it (sold out, only 2
 // left, ordering closed, sign in to order, order by a date). Two columns on a
-// phone.
+// phone. A bundle's card (slice 7) says "Bundle", what's in it, and "Save
+// $12.00" when it saves something; without a photo it shows its items'.
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { HomeIcon, TruckIcon } from '@heroicons/react/24/outline'
+import { GiftIcon, HomeIcon, TruckIcon } from '@heroicons/react/24/outline'
 import { cardSubtitle, fromPriceLabel, productBadge, productHref, quantityOf } from '@/lib/shopCart'
+import { bundleSubtitle, isBundle, itemThumbs, savingLabel } from '@/lib/shopBundles'
 import type { PublicProduct, PublicShop } from '@/services/types/shop'
 import { useShop } from './ShopShell'
-import { Badge, Placeholder, ProductPhoto, card } from './storefrontUi'
+import { Badge, ItemsCollage, Placeholder, ProductPhoto, card } from './storefrontUi'
 
 export default function ShopHome() {
   const { shop, slug, cart } = useShop()
@@ -112,14 +114,25 @@ function ProductCard({ product: p, href, inCart }: { product: PublicProduct; hre
   const badge = productBadge(p)
   const unavailable = p.blocked === 'sold_out' || p.blocked === 'closed'
   const cover = p.images[0]
+  const bundle = isBundle(p)
+  const saving = bundle && !unavailable ? savingLabel(p.savingCents) : null
   return (
     <Link
       href={href}
       className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-2 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-2.5"
     >
       <div className="relative aspect-square overflow-hidden rounded-xl border border-slate-100">
-        <ProductPhoto src={cover?.thumbUrl} alt={cover?.alt ?? ''} dim={unavailable} className="transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+        {bundle && !cover ? (
+          <ItemsCollage thumbs={itemThumbs(p)} dim={unavailable} />
+        ) : (
+          <ProductPhoto src={cover?.thumbUrl} alt={cover?.alt ?? ''} dim={unavailable} className="transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+        )}
         {badge && <Badge label={badge.label} tone={badge.tone} className="absolute left-2 top-2 max-w-[calc(100%-1rem)]" />}
+        {bundle && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 shadow-sm">
+            <GiftIcon className="h-3.5 w-3.5" aria-hidden="true" />Bundle
+          </span>
+        )}
         {inCart > 0 && (
           <span className="absolute bottom-2 right-2 rounded-full bg-cyan-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
             {inCart} in cart
@@ -128,8 +141,11 @@ function ProductCard({ product: p, href, inCart }: { product: PublicProduct; hre
       </div>
       <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
         <h2 className={`line-clamp-2 text-sm font-semibold leading-snug sm:text-[15px] ${unavailable ? 'text-slate-500' : 'text-slate-900'}`}>{p.name}</h2>
-        <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm">{cardSubtitle(p)}</p>
-        <p className={`mt-auto pt-1.5 text-sm font-semibold tabular-nums sm:text-base ${unavailable ? 'text-slate-400' : 'text-slate-900'}`}>{fromPriceLabel(p.priceRange)}</p>
+        <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm">{bundle ? bundleSubtitle(p) : cardSubtitle(p)}</p>
+        <p className="mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-1.5">
+          <span className={`text-sm font-semibold tabular-nums sm:text-base ${unavailable ? 'text-slate-400' : 'text-slate-900'}`}>{fromPriceLabel(p.priceRange)}</span>
+          {saving && <span className="text-xs font-semibold text-amber-700 sm:text-sm">{saving}</span>}
+        </p>
       </div>
     </Link>
   )

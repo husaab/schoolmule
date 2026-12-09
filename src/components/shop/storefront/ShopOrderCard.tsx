@@ -4,14 +4,17 @@
 // page): "Order #1001", where it stands (Received → Ready → Picked up or Sent
 // home, each step with the day it was reached), the items with their photos
 // and how much of each has been handed over, how the family gets it, and the
-// totals the page passes in (the same rows forms and requests show).
+// totals the page passes in (the same rows forms and requests show). A
+// bundle (slice 7) is one entry with its items indented under it, each with
+// its size and how much of it has been handed over.
 
 import React from 'react'
 import { CheckIcon, HomeIcon, TruckIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import { gotItLabel, itemHandedOverLabel, orderChip, orderItemDetail, orderStepDays, orderSteps, type OrderTone } from '@/lib/shopCart'
 import type { PublicPayment } from '@/services/types/payments'
-import type { PublicOrder } from '@/services/types/shop'
+import type { PublicOrder, PublicOrderPart } from '@/services/types/shop'
+import { partsProgress } from '@/lib/shopBundles'
 import { LineThumb } from './storefrontUi'
 
 const CHIP: Record<OrderTone, string> = {
@@ -73,6 +76,8 @@ export default function ShopOrderCard({ payment, order, paid, totals }: { paymen
 
       <ul className={`mt-5 divide-y divide-slate-100 border-t border-slate-100 ${cancelled ? 'opacity-70' : ''}`}>
         {order.items.map((item, i) => {
+          const parts = Array.isArray(item.parts) ? item.parts : []
+          if (parts.length > 0) return <BundleEntry key={`${item.name}-bundle-${i}`} item={item} parts={parts} order={order} cancelled={cancelled} />
           const handed = cancelled ? null : itemHandedOverLabel(item, order)
           const all = (item.handedOver ?? 0) >= item.quantity
           return (
@@ -109,5 +114,52 @@ export default function ShopOrderCard({ payment, order, paid, totals }: { paymen
         </div>
       )}
     </div>
+  )
+}
+
+/** A bundle: its name, price and how much of it is handed over, then its items, indented. */
+function BundleEntry({ item, parts, order, cancelled }: { item: PublicOrder['items'][number]; parts: PublicOrderPart[]; order: PublicOrder; cancelled: boolean }) {
+  const progress = cancelled ? null : partsProgress(parts)
+  const all = parts.every((p) => p.handedOver >= p.quantity)
+  return (
+    <li className="py-3">
+      <div className="flex items-center gap-3">
+        <LineThumb src={item.thumbUrl ?? parts.find((p) => p.thumbUrl)?.thumbUrl ?? null} size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-slate-900">
+            {item.name}
+            {item.quantity > 1 && <span className="font-normal text-slate-500"> × {item.quantity}</span>}
+          </p>
+          {item.studentName && <p className="text-xs text-slate-500">for {item.studentName}</p>}
+          {progress && (
+            <p className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${all ? 'text-emerald-700' : 'text-teal-700'}`}>
+              {all && <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />}
+              {all && order.handedOverAt ? itemHandedOverLabel({ quantity: 1, handedOver: 1 }, order) : progress}
+            </p>
+          )}
+        </div>
+        <span className="shrink-0 text-sm font-medium tabular-nums text-slate-900">{formatCents(item.amountCents)}</span>
+      </div>
+      <ul className="ml-6 mt-2 space-y-1.5 border-l-2 border-amber-200 pl-4" aria-label={`In ${item.name}`}>
+        {parts.map((p, i) => {
+          const done = !cancelled && p.handedOver >= p.quantity && p.quantity > 0
+          return (
+            <li key={`${p.name}-${p.sizeLabel}-${i}`} className="flex items-center justify-between gap-3 text-sm">
+              <span className="min-w-0 text-slate-800">
+                {p.name}
+                {p.quantity > 1 && <span className="text-slate-500"> × {p.quantity}</span>}
+                {p.sizeLabel && <span className="text-slate-500"> · {p.sizeLabel}</span>}
+              </span>
+              {!cancelled && p.handedOver > 0 && (
+                <span className={`flex shrink-0 items-center gap-1 text-xs font-medium ${done ? 'text-emerald-700' : 'text-teal-700'}`}>
+                  {done && <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />}
+                  {done ? 'Handed over' : `${p.handedOver} of ${p.quantity}`}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </li>
   )
 }
