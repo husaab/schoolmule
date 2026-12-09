@@ -7,10 +7,11 @@
 // motion".
 
 import React from 'react'
-import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon, MinusIcon, PlusIcon, ShoppingBagIcon } from '@heroicons/react/24/outline'
+import { CheckCircleIcon, ExclamationTriangleIcon, InformationCircleIcon, MinusIcon, PlusIcon, ShoppingBagIcon, TagIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import { taxBreakdown } from '@/lib/paymentTax'
 import type { BadgeTone } from '@/lib/shopCart'
+import { DISCOUNTS_LABEL, discountView, discountsTitle, minusCents, showReasons, type DiscountView } from '@/lib/shopDiscounts'
 import type { ShopQuote } from '@/services/types/shop'
 
 export const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm'
@@ -130,31 +131,96 @@ export function QuantityStepper({
   )
 }
 
-/** Subtotal, a row per tax added on top, the total, and tax already in the prices under it. */
-export function Totals({ quote, updating = false, totalLabel = 'Total' }: { quote: Pick<ShopQuote, 'totalCents' | 'taxSummary' | 'subtotalCents'>; updating?: boolean; totalLabel?: string }) {
+/**
+ * Subtotal, a row per tax added on top, the total, and tax already in the
+ * prices under it. Slice 8: when something came off, "Items" (what the lines
+ * would have cost) and a Discounts line come first, with each reason under
+ * it when there is more than one. `pending`: a code or the sibling percent
+ * could change the total, so what depends on it waits for the server, shown
+ * as placeholders shaped like the numbers (never a guess); `expectDiscount`
+ * keeps the Discounts line's place while it does.
+ */
+export function Totals({
+  quote,
+  updating = false,
+  totalLabel = 'Total',
+  pending = false,
+  expectDiscount = false,
+}: {
+  quote: Pick<ShopQuote, 'totalCents' | 'taxSummary' | 'subtotalCents' | 'listSubtotalCents' | 'discountCents' | 'discounts'>
+  updating?: boolean
+  totalLabel?: string
+  pending?: boolean
+  expectDiscount?: boolean
+}) {
   const tax = taxBreakdown(quote.totalCents, quote.taxSummary)
+  const off = discountView(quote)
+  const waiting = pending && updating
+  const showOff = Boolean(off) || (waiting && expectDiscount)
+  const money = (cents: number, className = 'font-medium text-slate-900') =>
+    waiting ? <Placeholder className="ml-auto h-4 w-16" /> : <span className={`tabular-nums ${className}`}>{formatCents(cents)}</span>
   return (
     <dl className={`space-y-2 text-sm transition-opacity duration-150 motion-reduce:transition-none ${updating ? 'opacity-60' : ''}`} aria-busy={updating}>
-      {tax.addedRows.length > 0 && (
+      {showOff ? (
         <>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-600">Subtotal</dt>
-            <dd className="font-medium tabular-nums text-slate-900">{formatCents(quote.subtotalCents)}</dd>
+            <dt className="text-slate-600">Items</dt>
+            <dd className="font-medium tabular-nums text-slate-900">{formatCents(off?.itemsCents ?? quote.listSubtotalCents ?? quote.subtotalCents)}</dd>
           </div>
-          {tax.addedRows.map((row, i) => (
-            <div key={`${row.label}-${i}`} className="flex justify-between gap-3">
-              <dt className="text-slate-600">{row.label}</dt>
-              <dd className="font-medium tabular-nums text-slate-900">{formatCents(row.cents)}</dd>
-            </div>
-          ))}
+          <DiscountRows view={off} pending={waiting} />
         </>
-      )}
-      <div className={`flex items-baseline justify-between gap-3 ${tax.addedRows.length > 0 ? 'border-t border-slate-100 pt-2' : ''}`}>
+      ) : tax.addedRows.length > 0 ? (
+        <div className="flex justify-between gap-3">
+          <dt className="text-slate-600">Subtotal</dt>
+          <dd>{money(quote.subtotalCents)}</dd>
+        </div>
+      ) : null}
+      {tax.addedRows.map((row, i) => (
+        <div key={`${row.label}-${i}`} className="flex justify-between gap-3">
+          <dt className="text-slate-600">{row.label}</dt>
+          <dd>{money(row.cents)}</dd>
+        </div>
+      ))}
+      <div className={`flex items-baseline justify-between gap-3 ${tax.addedRows.length > 0 || showOff ? 'border-t border-slate-100 pt-2' : ''}`}>
         <dt className="text-base font-semibold text-slate-900">{totalLabel}</dt>
-        <dd className="text-lg font-bold tabular-nums text-slate-900">{formatCents(quote.totalCents)}</dd>
+        <dd className="text-lg font-bold tabular-nums text-slate-900">{waiting ? <Placeholder className="h-6 w-20" /> : formatCents(quote.totalCents)}</dd>
       </div>
-      {tax.includedNote && <p className="text-right text-xs text-slate-500">{tax.includedNote}</p>}
+      {tax.includedNote && !waiting && <p className="text-right text-xs text-slate-500">{tax.includedNote}</p>}
     </dl>
+  )
+}
+
+/**
+ * The Discounts line (teal, with a minus) and, when there is more than one
+ * reason, a row for each under it. While the server works it out, a
+ * placeholder.
+ */
+export function DiscountRows({ view, pending = false, className = '' }: { view: DiscountView | null; pending?: boolean; className?: string }) {
+  if (pending || !view) {
+    return (
+      <div className={`flex items-center justify-between gap-3 ${className}`}>
+        <dt className="flex items-center gap-1.5 text-teal-800"><TagIcon className="h-4 w-4" aria-hidden="true" />{DISCOUNTS_LABEL}</dt>
+        <dd><Placeholder className="h-4 w-14" /></dd>
+      </div>
+    )
+  }
+  return (
+    <>
+      <div className={`flex justify-between gap-3 ${className}`}>
+        <dt className="flex min-w-0 items-center gap-1.5 text-teal-800">
+          <TagIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* "Discounts" is the line's own name; a single reason goes beside it. */}
+          <span className="min-w-0"><span>{DISCOUNTS_LABEL}</span>{discountsTitle(view) !== DISCOUNTS_LABEL && <span> · {view.reasons[0].label}</span>}</span>
+        </dt>
+        <dd className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-teal-700">{minusCents(view.discountCents)}</dd>
+      </div>
+      {showReasons(view) && view.reasons.map((r) => (
+        <div key={r.label} className="flex justify-between gap-3 pl-5 text-xs">
+          <dt className="min-w-0 text-slate-500">{r.label}</dt>
+          <dd className="shrink-0 whitespace-nowrap tabular-nums text-slate-500">{minusCents(r.cents)}</dd>
+        </div>
+      ))}
+    </>
   )
 }
 

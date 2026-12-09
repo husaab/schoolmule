@@ -15,6 +15,9 @@
 //   shown, and a header that stays on screen. An empty price is the
 //   product's; an empty stock isn't counted, so nothing has to be filled in.
 //
+// Slice 8: once the product has a staff price, or a combination has one, a
+// Staff price column appears beside Own price (empty uses the product's).
+//
 // Everything here edits the draft; the editor's Save sends it.
 
 import React, { useRef, useState } from 'react'
@@ -81,6 +84,8 @@ interface Props {
   serverError: string | null
   /** The product's price as typed, shown where a combination has no price of its own. */
   productPriceText: string
+  /** Slice 8: the product's staff price as typed ('' for none), shown where a combination has none of its own. */
+  productStaffText?: string
   /** While they are being saved. */
   disabled: boolean
   /** The school's low mark, for colouring a stock box (3 when not known). */
@@ -102,6 +107,16 @@ const chipButton =
   'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40'
 const quietLink =
   'inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-cyan-700 transition-colors hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-40'
+/** Slice 8: the Staff price column shows once the product or any combination has a staff price. */
+const showsStaff = (draft: OptionsDraft, productStaffText = ''): boolean =>
+  productStaffText.trim() !== '' || draft.combos.some((c) => (c.staffPriceText ?? '').trim() !== '')
+
+/** What an empty staff box means: the product's staff price, when it reads as one. */
+const staffPlaceholder = (productStaffText = ''): string => {
+  const cents = parseDollars(productStaffText)
+  return isValidPrice(cents) ? centsToInput(cents) : ''
+}
+
 const iconButton =
   'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent'
 
@@ -239,7 +254,7 @@ function Fills({ draft, option, onChange, onFilled, label = 'Fill in a common ru
   )
 }
 
-function OneOption({ draft, onChange, problems, productPriceText, lowAt = LOW_STOCK_MAX, focus }: Props & { focus: Focus }) {
+function OneOption({ draft, onChange, problems, productPriceText, productStaffText = '', lowAt = LOW_STOCK_MAX, focus }: Props & { focus: Focus }) {
   const option = draft.options[0]
   const [renaming, setRenaming] = useState(false)
   if (!option) return null
@@ -254,7 +269,11 @@ function OneOption({ draft, onChange, problems, productPriceText, lowAt = LOW_ST
   const pricePlaceholder = isValidPrice(productCents) ? centsToInput(productCents) : ''
   const most = maxValuesFor(draft.options.length)
   const full = option.values.length >= most
-  const cols = showSold ? 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_3rem_auto]' : 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_auto]'
+  const staff = showsStaff(draft, productStaffText)
+  // Whole class names, so Tailwind sees each one.
+  const cols = staff
+    ? showSold ? 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem_3rem_auto]' : 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem_auto]'
+    : showSold ? 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_3rem_auto]' : 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_auto]'
 
   const addAnother = (optionName: string) => {
     const next = addOption(draft, optionName)
@@ -289,6 +308,7 @@ function OneOption({ draft, onChange, problems, productPriceText, lowAt = LOW_ST
         <div className={`hidden gap-3 border-b border-slate-100 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:grid ${cols}`}>
           <span>{name}<span className="ml-0.5 text-rose-500">*</span></span>
           <span>Own price</span>
+          {staff && <span>Staff price</span>}
           <span>In stock</span>
           {showSold && <span className="text-right">Sold</span>}
           <span className="w-[8.5rem]"><span className="sr-only">Hide, order and remove</span></span>
@@ -319,11 +339,13 @@ function OneOption({ draft, onChange, problems, productPriceText, lowAt = LOW_ST
                 {combo && (
                   <>
                     <PriceBox combo={combo} draft={draft} onChange={onChange} placeholder={pricePlaceholder} problem={cp?.price} label="Own price" />
+                    {staff && <StaffBox combo={combo} draft={draft} onChange={onChange} placeholder={staffPlaceholder(productStaffText)} problem={cp?.staff} label="Staff price" />}
                     <StockBox combo={combo} draft={draft} onChange={onChange} lowAt={lowAt} problem={cp?.stock} label="In stock" />
                     {showSold && <div className="hidden pt-2.5 text-right text-sm tabular-nums text-slate-600 sm:block">{combo.soldCount}</div>}
                   </>
                 )}
-                <div className="col-span-2 flex items-center justify-end gap-0.5 sm:col-span-1 sm:pt-1">
+                {/* With the staff column, a phone puts these beside In stock, not on a row of their own. */}
+                <div className={`${staff ? 'col-span-1 self-end pb-1.5' : 'col-span-2'} flex items-center justify-end gap-0.5 sm:col-span-1 sm:self-auto sm:pb-0 sm:pt-1`}>
                   {combo && <HideButton combo={combo} name={label} draft={draft} onChange={onChange} />}
                   <MoveButtons name={label} onMove={(d) => onChange(moveValue(draft, option.key, value.key, d))} canUp={i > 0} canDown={i < rows.length - 1} />
                   <button
@@ -345,7 +367,7 @@ function OneOption({ draft, onChange, problems, productPriceText, lowAt = LOW_ST
       {problems?.general && <FieldError message={problems.general} />}
       {choicesProblem && <FieldError message={choicesProblem} />}
       <p className="text-xs text-slate-500">
-        Leave “In stock” empty for {/^[aeiou]/i.test(word) ? 'an' : 'a'} {word} that’s always available, and “Own price” empty to use the product’s price. {/^[aeiou]/i.test(word) ? 'An' : 'A'} {word} that has been ordered can be hidden, not removed.
+        Leave “In stock” empty for {/^[aeiou]/i.test(word) ? 'an' : 'a'} {word} that’s always available, and “Own price”{staff ? ' or “Staff price”' : ''} empty to use the product’s. {/^[aeiou]/i.test(word) ? 'An' : 'A'} {word} that has been ordered can be hidden, not removed.
         {full && ` That’s ${most} ${draftWords(draft).many}, the most a product can have.`}
       </p>
 
@@ -415,6 +437,28 @@ function PriceBox({ combo, draft, onChange, placeholder, problem, label, dense =
   )
 }
 
+/** Slice 8: a combination's own staff price; empty uses the product's. */
+function StaffBox({ combo, draft, onChange, placeholder, problem, label, dense = false }: { combo: ComboDraft; draft: OptionsDraft; onChange: (d: OptionsDraft) => void; placeholder: string; problem?: string; label: string; dense?: boolean }) {
+  return (
+    <div>
+      <BoxLabel htmlFor={`staff-${combo.key}`} short="Staff price" label={label} bare={dense} />
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-teal-500">$</span>
+        <input
+          id={`staff-${combo.key}`}
+          value={combo.staffPriceText ?? ''}
+          onChange={(e) => onChange(updateCombo(draft, combo.key, { staffPriceText: e.target.value }))}
+          inputMode="decimal"
+          placeholder={placeholder}
+          aria-invalid={Boolean(problem)}
+          className={`${inputClass} pl-6 tabular-nums placeholder:text-teal-300 ${dense ? 'sm:!py-1.5' : ''} ${invalidClass(Boolean(problem))}`}
+        />
+      </div>
+      <FieldError message={problem} />
+    </div>
+  )
+}
+
 function StockBox({ combo, draft, onChange, lowAt, problem, label, dense = false }: { combo: ComboDraft; draft: OptionsDraft; onChange: (d: OptionsDraft) => void; lowAt: number; problem?: string; label: string; dense?: boolean }) {
   return (
     <div>
@@ -426,7 +470,7 @@ function StockBox({ combo, draft, onChange, lowAt, problem, label, dense = false
         inputMode="numeric"
         placeholder="Not counted"
         aria-invalid={Boolean(problem)}
-        className={`${inputClass} tabular-nums ${dense ? 'sm:!py-1.5' : ''} ${stockBox(combo.stockText, lowAt)} ${invalidClass(Boolean(problem))}`}
+        className={`${inputClass} tabular-nums ${dense ? 'max-sm:!px-2.5 max-sm:placeholder:text-xs sm:!py-1.5' : ''} ${stockBox(combo.stockText, lowAt)} ${invalidClass(Boolean(problem))}`}
       />
       <FieldError message={problem} />
     </div>
@@ -450,7 +494,7 @@ function HideButton({ combo, name, draft, onChange }: { combo: ComboDraft; name:
 
 // ─── Two or three options: the cards and the grid ────────────────────
 
-function ManyOptions({ draft, onChange, problems, productPriceText, lowAt = LOW_STOCK_MAX, focus }: Props & { focus: Focus }) {
+function ManyOptions({ draft, onChange, problems, productPriceText, productStaffText = '', lowAt = LOW_STOCK_MAX, focus }: Props & { focus: Focus }) {
   const add = () => {
     const next = addOption(draft, '')
     focus.want(next.options[next.options.length - 1]?.key ?? null)
@@ -469,7 +513,7 @@ function ManyOptions({ draft, onChange, problems, productPriceText, lowAt = LOW_
         )}
         {problems?.general && <FieldError message={problems.general} />}
       </div>
-      <CombinationGrid draft={draft} onChange={onChange} problems={problems} productPriceText={productPriceText} lowAt={lowAt} />
+      <CombinationGrid draft={draft} onChange={onChange} problems={problems} productPriceText={productPriceText} productStaffText={productStaffText} lowAt={lowAt} />
     </div>
   )
 }
@@ -623,7 +667,7 @@ function OptionCard({ draft, option, index, onChange, problem, problems, focus }
   )
 }
 
-function CombinationGrid({ draft, onChange, problems, productPriceText, lowAt }: { draft: OptionsDraft; onChange: (d: OptionsDraft) => void; problems: OptionsProblems | null; productPriceText: string; lowAt: number }) {
+function CombinationGrid({ draft, onChange, problems, productPriceText, productStaffText = '', lowAt }: { draft: OptionsDraft; onChange: (d: OptionsDraft) => void; problems: OptionsProblems | null; productPriceText: string; productStaffText?: string; lowAt: number }) {
   const [filter, setFilter] = useState<ComboFilter | null>(null)
   const [everyPrice, setEveryPrice] = useState('')
   const [everyStock, setEveryStock] = useState('')
@@ -640,7 +684,15 @@ function CombinationGrid({ draft, onChange, problems, productPriceText, lowAt }:
   const productCents = parseDollars(productPriceText)
   const pricePlaceholder = isValidPrice(productCents) ? centsToInput(productCents) : ''
   const waiting = draft.options.filter((o) => o.values.length === 0)
-  const cols = showSold ? 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_3rem_2.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_2.5rem]'
+  const staff = showsStaff(draft, productStaffText)
+  const cols = staff
+    ? showSold ? 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem_3rem_2.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_7rem_2.5rem]'
+    : showSold ? 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_3rem_2.5rem]' : 'sm:grid-cols-[minmax(0,1fr)_7.5rem_7rem_2.5rem]'
+  // On a phone the boxes share a row: price, stock and hide; with the staff
+  // column, the three boxes take the whole row and hide moves up beside the name.
+  const phoneCols = staff ? 'grid-cols-3' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem]'
+  const nameSpan = staff ? 'order-1 col-span-2 sm:order-none' : 'col-span-3'
+  const boxOrder = staff ? 'order-3 sm:order-none' : ''
   // "Set every price", or for what the filter shows "Set price for these 7".
   const setLabel = (what: 'price' | 'stock') => (live ? `Set ${what} for these ${shown.length}` : `Set every ${what}`)
   const allHidden = shown.length > 0 && shown.every((c) => c.hidden)
@@ -683,7 +735,7 @@ function CombinationGrid({ draft, onChange, problems, productPriceText, lowAt }:
             {draft.combos.length} combination{draft.combos.length === 1 ? '' : 's'}
             {hidden > 0 && <span className="font-normal text-slate-500"> · {hidden} hidden</span>}
           </h3>
-          <p className="text-xs text-slate-500">Empty price: the product’s. Empty stock: not counted. Hide one you don’t sell.</p>
+          <p className="text-xs text-slate-500">Empty price{staff ? ' or staff price' : ''}: the product’s. Empty stock: not counted. Hide one you don’t sell.</p>
         </div>
         {draft.combos.length > FILTER_FROM && (
           <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -739,12 +791,13 @@ function CombinationGrid({ draft, onChange, problems, productPriceText, lowAt }:
 
       <div className="rounded-xl border border-slate-200">
         {/* One header for every row, kept on screen; on a phone it names the two boxes. */}
-        <div className={`sticky top-20 z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-x-2 rounded-t-xl border-b border-slate-200 bg-white/95 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500 backdrop-blur sm:gap-3 ${cols}`}>
+        <div className={`sticky top-20 z-10 grid ${phoneCols} gap-x-2 rounded-t-xl border-b border-slate-200 bg-white/95 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500 backdrop-blur sm:gap-3 ${cols}`}>
           <span className="hidden sm:block">{headerName}</span>
           <span>Own price</span>
+          {staff && <span className="text-teal-700">Staff price</span>}
           <span>In stock</span>
           {showSold && <span className="hidden text-right sm:block">Sold</span>}
-          <span><span className="sr-only">Hide</span></span>
+          <span className={staff ? 'hidden sm:block' : ''}><span className="sr-only">Hide</span></span>
         </div>
         {sections.map((g) => (
           <div key={g.key}>
@@ -759,15 +812,16 @@ function CombinationGrid({ draft, onChange, problems, productPriceText, lowAt }:
                 const label = comboValues(draft, c).join(' / ')
                 const text = rowText(c)
                 return (
-                  <li key={c.key} className={`grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-start gap-x-2 gap-y-1 px-3 py-2 sm:gap-3 sm:py-1.5 ${cols} ${c.hidden ? 'bg-slate-50/70' : ''}`}>
-                    <p className={`col-span-3 text-sm font-medium sm:col-span-1 sm:pt-1.5 ${c.hidden ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
+                  <li key={c.key} className={`grid ${phoneCols} items-start gap-x-2 gap-y-1 px-3 py-2 sm:gap-3 sm:py-1.5 ${cols} ${c.hidden ? 'bg-slate-50/70' : ''}`}>
+                    <p className={`${nameSpan} text-sm font-medium sm:col-span-1 sm:pt-1.5 ${c.hidden ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
                       {text}
                       {c.hidden && <span className="sr-only"> (hidden)</span>}
                     </p>
-                    <PriceBox combo={c} draft={draft} onChange={onChange} placeholder={pricePlaceholder} problem={cp?.price} label={`Own price, ${label}`} dense />
-                    <StockBox combo={c} draft={draft} onChange={onChange} lowAt={lowAt} problem={cp?.stock} label={`In stock, ${label}`} dense />
-                    {showSold && <span className="hidden pt-1.5 text-right text-sm tabular-nums text-slate-600 sm:block">{c.soldCount}</span>}
-                    <span className="flex justify-end pt-1 sm:pt-0.5"><HideButton combo={c} name={label} draft={draft} onChange={onChange} /></span>
+                    <div className={boxOrder}><PriceBox combo={c} draft={draft} onChange={onChange} placeholder={pricePlaceholder} problem={cp?.price} label={`Own price, ${label}`} dense /></div>
+                    {staff && <div className={boxOrder}><StaffBox combo={c} draft={draft} onChange={onChange} placeholder={staffPlaceholder(productStaffText)} problem={cp?.staff} label={`Staff price, ${label}`} dense /></div>}
+                    <div className={boxOrder}><StockBox combo={c} draft={draft} onChange={onChange} lowAt={lowAt} problem={cp?.stock} label={`In stock, ${label}`} dense /></div>
+                    {showSold && <span className={`hidden pt-1.5 text-right text-sm tabular-nums text-slate-600 sm:block ${boxOrder}`}>{c.soldCount}</span>}
+                    <span className={`flex justify-end pt-1 sm:pt-0.5 ${staff ? 'order-2 -mt-1 sm:order-none sm:mt-0' : ''}`}><HideButton combo={c} name={label} draft={draft} onChange={onChange} /></span>
                   </li>
                 )
               })}

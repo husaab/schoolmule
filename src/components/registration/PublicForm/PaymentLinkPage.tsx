@@ -13,6 +13,8 @@
 // office that ran out, or refunded). An order the signed-in parent placed
 // (`order.mine`, slice 4) offers My orders, at the top and beside Back to the
 // shop.
+// Slice 8: a shop order that had something off shows "Items" and a
+// Discounts line (with each reason) above the tax and the total.
 // Forms and requests look exactly as before.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,6 +32,8 @@ import { PARENT_SHOP_PATH } from '@/lib/parentShop';
 import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded';
 import EmbeddedStripePayment from '@/components/payments/EmbeddedStripePayment';
 import ShopOrderCard from '@/components/shop/storefront/ShopOrderCard';
+import { DiscountRows } from '@/components/shop/storefront/storefrontUi';
+import { discountView } from '@/lib/shopDiscounts';
 
 const SETTLED = new Set(['paid', 'partially_refunded', 'refunded', 'settled']);
 const settledStatus = (status: string) => SETTLED.has(status);
@@ -166,15 +170,28 @@ export default function PaymentLinkPage() {
   const heldUntil = order && order.status === 'awaiting_payment' && order.payBy ? heldUntilLabel(order.payBy) : null;
   // Why it was cancelled: not paid in time, by the school (with its note), a hold that ran out, or a refund.
   const cancelledWords = order ? cancelledSentence(order) : null;
+  // What came off a shop order, and why (null when nothing did, or for a form or a request).
+  const off = order ? discountView({ subtotalCents: payment.subtotalCents ?? tax.subtotalCents, discountCents: order.discountCents, discounts: order.discounts }) : null;
 
   const totals = (
     <>
-      {tax.addedRows.length > 0 && (
-        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
+      {off && (
+        <dl className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
           <div className="flex justify-between gap-3">
-            <span className="text-slate-600">Subtotal</span>
-            <span className="font-medium text-slate-900 tabular-nums">{formatCents(payment.subtotalCents ?? tax.subtotalCents)}</span>
+            <dt className="text-slate-600">Items</dt>
+            <dd className="font-medium text-slate-900 tabular-nums">{formatCents(off.itemsCents)}</dd>
           </div>
+          <DiscountRows view={off} />
+        </dl>
+      )}
+      {tax.addedRows.length > 0 && (
+        <div className={`mt-3 space-y-2 text-sm ${off ? '' : 'border-t border-slate-100 pt-3'}`}>
+          {!off && (
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-600">Subtotal</span>
+              <span className="font-medium text-slate-900 tabular-nums">{formatCents(payment.subtotalCents ?? tax.subtotalCents)}</span>
+            </div>
+          )}
           {tax.addedRows.map((row, i) => (
             <div key={`${row.label}-${i}`} className="flex justify-between gap-3">
               <span className="text-slate-600">{row.label}</span>

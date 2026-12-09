@@ -63,6 +63,12 @@ export interface ShopSettings {
   lowStockAt?: number;
   /** Slice 6: the school's grades in order, for "Only for certain grades". Optional so an older answer still reads. */
   grades?: string[];
+  /**
+   * Slice 8: the sibling price, 1 to 90 percent off every child's items but
+   * the one whose items come to the most, on one order. Null: off. Optional
+   * so an older answer still reads.
+   */
+  siblingPercent?: number | null;
 }
 
 /**
@@ -88,6 +94,7 @@ export type ShopSettingsInput = Partial<
     | 'taxMode'
     | 'lowStockAlerts'
     | 'lowStockAt'
+    | 'siblingPercent'
   >
 >;
 
@@ -143,6 +150,11 @@ export interface ShopVariant {
   sortOrder: number;
   /** 0 until slice 2. */
   soldCount: number;
+  // Slice 8. Optional so an older answer still reads.
+  /** Its own staff price, when it has one. */
+  staffPriceCents?: number | null;
+  /** Its own, else the product's, else null (staff pay the ordinary price). */
+  effectiveStaffPriceCents?: number | null;
 }
 
 export interface ShopProductTax {
@@ -199,6 +211,11 @@ export interface ShopProduct {
   savingCents?: number | null;
   /** For an ordinary product: the bundles it is in. */
   inBundles?: BundleRef[];
+  // Slice 8 (discounts). Optional so an older answer still reads.
+  /** What signed-in staff pay; lower than the price. A combination can have its own. */
+  staffPriceCents?: number | null;
+  /** False: the sibling price and discount codes skip it (a staff price still applies). Missing means true. */
+  discountable?: boolean;
 }
 
 // ─── Bundles (slice 7) ──────────────────────────────────────────────
@@ -302,6 +319,9 @@ export type ShopProductPatch = Partial<
   /** 1 to 99, or null. Sent with limitPer: both set or neither. */
   limitQty?: number | null;
   limitPer?: ShopLimitPer | null;
+  /** Slice 8: null takes it away. Not lower than the price: 400 "The staff price must be lower than the price." */
+  staffPriceCents?: number | null;
+  discountable?: boolean;
 };
 
 /** One combination in PUT /shop/products/:id/variants. Without variantId it is a new one. */
@@ -312,6 +332,8 @@ export interface ShopVariantInput {
   priceCents: number | null;
   stockQty: number | null;
   hidden: boolean;
+  /** Slice 8: its own staff price; null uses the product's. */
+  staffPriceCents?: number | null;
 }
 
 /**
@@ -411,8 +433,12 @@ export interface ShopSummary {
 /** A size is in stock, low (1 to 3 left) or sold out. A number above 3 is never shown. */
 export type StockState = 'in' | 'low' | 'out';
 
-/** Why this viewer can't order a product; null when they can. */
-export type OrderBlock = 'sign_in' | 'closed' | 'sold_out';
+/**
+ * Why this viewer can't order a product; null when they can. Slice 8 adds
+ * 'families': a staff viewer, in the staff view, and a product that needs a
+ * child (families-only, grade-limited or limited).
+ */
+export type OrderBlock = 'sign_in' | 'closed' | 'sold_out' | 'families';
 
 export type ShopFulfilment = 'pickup' | 'send_home';
 export type ShopPayMethod = 'card' | 'office';
@@ -434,6 +460,15 @@ export interface PublicShopViewer {
    * null. Optional so an answer from before slice 4 still reads.
    */
   ordersPath?: string | null;
+  /**
+   * Slice 8: signed in with a staff account of this school (a teacher or an
+   * admin, in either view; a "view as" preview is nobody). Staff see staff
+   * prices; for staff `name` and `email` are filled in. Optional so an older
+   * answer still reads.
+   */
+  staff?: boolean;
+  /** A staff member who also holds the parent view (says which sentence a 'families' product shows). */
+  canSwitchToParent?: boolean;
 }
 
 export interface PublicVariant {
@@ -448,6 +483,8 @@ export interface PublicVariant {
   left: number | null;
   /** min(maxPerOrder, stock when counted); 0 when out. */
   maxQuantity: number;
+  /** Slice 8, a staff viewer only: what they pay for it (its own, else the product's), or null. Absent for everyone else. */
+  staffPriceCents?: number | null;
 }
 
 export interface PublicProduct {
@@ -479,6 +516,8 @@ export interface PublicProduct {
   /** A bundle's items, in order; [] for an ordinary product. */
   items?: PublicBundleItem[];
   savingCents?: number | null;
+  /** Slice 8, a staff viewer only: the staff prices over visible variants, or null when it has none. Absent for everyone else. */
+  staffPriceRange?: { minCents: number; maxCents: number } | null;
 }
 
 /** One combination of a bundle's item. Stock is judged for one bundle (the item's quantity). */
@@ -531,14 +570,23 @@ export interface PublicShop {
   categories: { categoryId: string; name: string }[];
   /** In the office's order; [] when closed (unless a staff preview). */
   products: PublicProduct[];
+  /**
+   * Slice 8: the school's sibling percent, sent only to a signed-in parent
+   * with more than one child (null otherwise). Optional so an older answer
+   * still reads.
+   */
+  siblingPercent?: number | null;
 }
 
 /**
  * Slice 6 adds NOT_FOR_GRADE ("This is for Grades 1 to 3. Noor is in Grade
  * 5."), LIMIT_REACHED ("You can order 1 per student. Noor already has one.")
  * and CHOOSE_CHILD ("Say who this is for."). The counter never gets them.
+ * Slice 8 adds FAMILIES: a staff member in the staff view and a product that
+ * needs a child ("Switch to your parent view to order this." or "This is for
+ * families.", the server's sentence).
  */
-export type QuoteProblemCode = 'GONE' | 'SOLD_OUT' | 'LIMITED' | 'SIGN_IN' | 'CLOSED' | 'NOT_FOR_GRADE' | 'LIMIT_REACHED' | 'CHOOSE_CHILD' | 'CHOOSE_ITEMS';
+export type QuoteProblemCode = 'GONE' | 'SOLD_OUT' | 'LIMITED' | 'SIGN_IN' | 'CLOSED' | 'NOT_FOR_GRADE' | 'LIMIT_REACHED' | 'CHOOSE_CHILD' | 'CHOOSE_ITEMS' | 'FAMILIES';
 
 /** Slice 7: one item of a bundle's quote line. */
 export interface QuotePart {
@@ -581,13 +629,36 @@ export interface QuoteLine {
   /** Slice 7: a bundle's line carries its items. Optional: no `kind` is an ordinary item. */
   kind?: 'item' | 'bundle';
   parts?: QuotePart[];
+  // Slice 8. Optional so an older answer still reads. `amountCents` is what is paid for the line.
+  /** What the line would have cost; null (or the same as amountCents) when nothing came off. */
+  listAmountCents?: number | null;
+  /** What came off it (0 when nothing did). */
+  discountCents?: number;
+  /** Why: "Staff price", "Sibling 10%", "WELCOME10", or two joined with " + ". */
+  discountLabel?: string | null;
+}
+
+/** One reason something came off an order, with how much: "Sibling 10%", 520. */
+export interface DiscountReason {
+  label: string;
+  cents: number;
+}
+
+/** The code a quote was asked to use, and whether it could. `message` is the server's sentence when it couldn't. */
+export interface QuoteCode {
+  /** As the server read it (in capitals). */
+  code: string;
+  applied: boolean;
+  /** What it took off (0 when not applied). */
+  cents: number;
+  message: string | null;
 }
 
 /** POST /shop/public/:schoolSlug/quote: a cart priced from the catalogue. */
 export interface ShopQuote {
   /** In the cart's order; the same size for the same child (or no child) is merged, different children stay apart. */
   lines: QuoteLine[];
-  /** Lines without a problem, before tax added on top. */
+  /** Lines without a problem, before tax added on top (slice 8: after every reduction). */
   subtotalCents: number;
   taxCents: number;
   taxSummary: { name: string; rateMilli: number; cents: number; included: boolean }[];
@@ -595,6 +666,15 @@ export interface ShopQuote {
   totalCents: number;
   /** At least one line and no line has a problem. */
   canOrder: boolean;
+  // Slice 8. Optional so an older answer still reads.
+  /** The lines without a problem before any reduction. */
+  listSubtotalCents?: number;
+  /** Everything that came off. */
+  discountCents?: number;
+  /** One entry per reason, largest first. */
+  discounts?: DiscountReason[];
+  /** The code sent, or null when none was. */
+  code?: QuoteCode | null;
 }
 
 export interface PlaceOrderItem {
@@ -622,6 +702,8 @@ export interface PlaceOrder {
   ui?: 'embedded' | 'hosted';
   /** The honeypot field forms use; always empty from a person. */
   website?: string;
+  /** Slice 8: a discount code. When it can't be used any more: 409 CART_CHANGED with the fresh quote. */
+  code?: string;
 }
 
 /** 201 (or 200 when `clientKey` was already used). */
@@ -650,6 +732,10 @@ export interface PublicOrderItem {
   /** Slice 7: a bundle is one entry with its items (`parts`, only on a bundle). Optional so an older answer still reads. */
   kind?: 'item' | 'bundle';
   parts?: PublicOrderPart[];
+  /** Slice 8: what it would have cost (null when nothing came off), what came off and why. `amountCents` is what was paid. */
+  listAmountCents?: number | null;
+  discountCents?: number;
+  discountLabel?: string | null;
 }
 
 /** One item of a bundle on the family's order page. */
@@ -695,6 +781,11 @@ export interface PublicOrder {
    */
   mine?: boolean;
   items: PublicOrderItem[];
+  /** Slice 8: everything that came off, and why (one entry per reason, largest first). Optional so an older answer still reads. */
+  discountCents?: number;
+  discounts?: DiscountReason[];
+  /** A staff member's own order (`studentName` stays null). */
+  staffOrder?: boolean;
 }
 
 // ─── The office's orders (slice 3): /api/shop/orders ────────────────
@@ -732,6 +823,13 @@ export interface ShopOrderRow {
   channel?: OrderChannel;
   /** The staff name of whoever made a counter order. */
   placedBy?: string | null;
+  // Slice 8. Optional so an older answer still reads.
+  /** Everything that came off the order, all lines. */
+  discountCents?: number;
+  /** The code used, as it was (kept if the code is deleted); null for none. */
+  discountCode?: string | null;
+  /** A staff member's own order: it says "Staff" where it would name a student. */
+  staffOrder?: boolean;
 }
 
 /** Where an order was made: by a family online, or by the office at the counter (slice 5). */
@@ -800,6 +898,12 @@ export interface ShopOrderLine {
   kind?: OrderLineKind;
   /** A part's bundle line. */
   parentLineId?: string | null;
+  // Slice 8. Optional so an older answer still reads. `amountCents` is what is paid for the line; `unitPriceCents` stays the ordinary price.
+  /** What it would have cost; null when nothing came off. A part is always null. */
+  listAmountCents?: number | null;
+  discountCents?: number;
+  /** "Staff price", "Sibling 10%", "WELCOME10", or two joined with " + ". */
+  discountLabel?: string | null;
 }
 
 /** An ordinary line, a bundle's own line, or one of its items. */
@@ -856,6 +960,8 @@ export interface ShopOrderDetail extends ShopOrderRow {
   /** Newest last. */
   history: OrderHistoryEntry[];
   can: OrderAbilities;
+  /** Slice 8: what came off, one entry per reason, largest first. Optional so an older answer still reads. */
+  discounts?: DiscountReason[];
 }
 
 /** PUT /shop/orders/:id/handed-over: some lines' handed-over counts, or all that remain. */
@@ -901,6 +1007,14 @@ export interface PackingSlip {
   balanceCents: number;
   note: string | null;
   lines: PackingSlipLine[];
+  /**
+   * Slice 8, not in the spec's contract (the web reads them when the server
+   * sends them): what came off the order, its code, and whether it is a
+   * staff member's own order.
+   */
+  discountCents?: number;
+  discountCode?: string | null;
+  staffOrder?: boolean;
 }
 
 export interface PackingSlipLine {
@@ -1055,6 +1169,82 @@ export interface CounterOrder {
   /** The office's note on the order. */
   note?: string | null;
   expectedTotalCents: number;
+  /** Slice 8: a discount code (refused with 409 CART_CHANGED and the fresh quote when it can't be used). */
+  code?: string;
+  /** Slice 8: a staff member standing there pays the staff prices. */
+  staffPrice?: boolean;
+}
+
+/** Slice 8: what the counter's quote takes besides the items. */
+export interface CounterQuoteOptions {
+  code?: string | null;
+  staffPrice?: boolean;
+}
+
+// ─── Discount codes (slice 8): /api/shop/discounts ──────────────────
+// Shapes from planning/storefront/shop-slice-8-spec.md section 4.1.
+
+export type DiscountKind = 'percent' | 'amount';
+
+/** Where a code stands: on, turned off, before its first day, after its last, or every use taken. */
+export type DiscountState = 'on' | 'off' | 'not_started' | 'ended' | 'used_up';
+
+/** POST /shop/discounts (PATCH takes any of these). */
+export interface DiscountCodeInput {
+  /** 3 to 20 of A–Z, 0–9 and hyphens, typed in any case (stored in capitals). */
+  code: string;
+  kind: DiscountKind;
+  /** 1 to 100, for kind 'percent'. */
+  percent?: number | null;
+  /** From 50, for kind 'amount'. */
+  amountCents?: number | null;
+  /** [] or missing: everything that can be discounted. */
+  productIds?: string[];
+  /** 'YYYY-MM-DD', school time. */
+  startsOn?: string | null;
+  endsOn?: string | null;
+  /** Counted on the discountable lines after staff and sibling reductions. */
+  minSubtotalCents?: number | null;
+  maxUses?: number | null;
+  /** Needs a signed-in parent. */
+  oncePerFamily?: boolean;
+  active?: boolean;
+  /** For the office only. */
+  note?: string | null;
+}
+
+export interface DiscountCode extends Required<DiscountCodeInput> {
+  codeId: string;
+  /** Orders that aren't cancelled. */
+  uses: number;
+  state: DiscountState;
+  /** "10% off everything", "$5.00 off 2 products, on orders of $50.00 or more". */
+  summary: string;
+  /** The chosen products still in the shop, with their names. */
+  products: { productId: string; name: string }[];
+  createdAt: string;
+  /** Never used: it can be deleted (otherwise only turned off). Optional so an answer without it falls back to `uses`. */
+  canDelete?: boolean;
+}
+
+/** GET /shop/discounts: newest first. */
+export interface DiscountCodeList {
+  codes: DiscountCode[];
+}
+
+/** One order a code was used on. */
+export interface DiscountCodeOrder {
+  orderId: string;
+  orderNumber: number;
+  placedAt: string;
+  buyerName: string;
+  discountCents: number;
+  status: OrderStatus;
+}
+
+/** GET /shop/discounts/:id/orders: newest first, cancelled ones too (each with its status). */
+export interface DiscountCodeOrders {
+  orders: DiscountCodeOrder[];
 }
 
 // ─── The families' side (slice 4): /api/parent-portal/shop ──────────

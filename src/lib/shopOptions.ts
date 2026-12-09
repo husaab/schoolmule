@@ -19,6 +19,8 @@ import {
   ONE_SIZE_LABEL,
   OPTION_NAME_MAX,
   PRICE_PROBLEM,
+  STAFF_PRICE_NOT_LOWER,
+  STAFF_PRICE_PROBLEM,
   STOCK_TEXT_PROBLEM,
   VALUE_MAX,
   combinationLabel,
@@ -63,6 +65,8 @@ export interface ComboDraft {
   soldCount: number
   /** Missing from the saved product (never offered): not sent while it stays hidden. */
   absent?: boolean
+  /** Slice 8: its own staff price; empty uses the product's (missing reads as empty). */
+  staffPriceText?: string
 }
 
 /** A saved combination, to give back its id should its values come back before a save. */
@@ -72,6 +76,7 @@ interface ComboSeed {
   stockText: string
   hidden: boolean
   soldCount: number
+  staffPriceText: string
 }
 
 /** A saved variant that fits no combination of the options (ordered, then its value went): the server keeps it hidden. */
@@ -111,12 +116,13 @@ export const comboValues = (d: Pick<OptionsDraft, 'options'>, c: Pick<ComboDraft
 /** "Youth M / Navy". */
 export const comboLabel = (d: Pick<OptionsDraft, 'options'>, c: Pick<ComboDraft, 'picks'>): string => combinationLabel(comboValues(d, c))
 
-const seedOf = (v: { variantId: string; priceCents: number | null; stockQty: number | null; hidden: boolean; soldCount: number }): ComboSeed => ({
+const seedOf = (v: { variantId: string; priceCents: number | null; stockQty: number | null; hidden: boolean; soldCount: number; staffPriceCents?: number | null }): ComboSeed => ({
   variantId: v.variantId,
   priceText: v.priceCents == null ? '' : centsToInput(v.priceCents),
   stockText: v.stockQty == null ? '' : String(v.stockQty),
   hidden: v.hidden,
   soldCount: v.soldCount,
+  staffPriceText: typeof v.staffPriceCents === 'number' ? centsToInput(v.staffPriceCents) : '',
 })
 
 const comboFromSeed = (s: ComboSeed, picks: Record<string, string>): ComboDraft => ({
@@ -127,6 +133,7 @@ const comboFromSeed = (s: ComboSeed, picks: Record<string, string>): ComboDraft 
   stockText: s.stockText,
   hidden: s.hidden,
   soldCount: s.soldCount,
+  staffPriceText: s.staffPriceText,
 })
 
 const blankCombo = (picks: Record<string, string>): ComboDraft => ({
@@ -257,7 +264,7 @@ export function switchToNoOptions(d: OptionsDraft): OptionsDraft {
   return {
     ...d,
     hasOptions: false,
-    combos: [{ ...first, picks: {}, priceText: '', hidden: false }],
+    combos: [{ ...first, picks: {}, priceText: '', staffPriceText: '', hidden: false }],
     setAside: d.options.length > 0 ? { options: d.options, combos: d.combos } : null,
   }
 }
@@ -420,7 +427,7 @@ export function addPreset(d: OptionsDraft, optionKey: string | null, values: rea
 
 // ─── Combinations ────────────────────────────────────────────────────
 
-export type ComboPatch = Partial<Pick<ComboDraft, 'priceText' | 'stockText' | 'hidden'>>
+export type ComboPatch = Partial<Pick<ComboDraft, 'priceText' | 'stockText' | 'hidden' | 'staffPriceText'>>
 
 export const updateCombo = (d: OptionsDraft, comboKey: string, patch: ComboPatch): OptionsDraft => ({
   ...d,
@@ -463,22 +470,27 @@ export interface OptionsProblems {
   choices: Record<string, string>
   /** Beside each value, by value key. */
   values: Record<string, string>
-  /** Beside each combination, by combo key. */
-  combos: Record<string, { price?: string; stock?: string }>
+  /** Beside each combination, by combo key (slice 8: and its own staff price). */
+  combos: Record<string, { price?: string; stock?: string; staff?: string }>
   /** About the whole. */
   general: string | null
   /** The first problem anywhere, for a summary. */
   first: string | null
 }
 
-/** What to fix before the options can be saved, in the server's words where it has them. Mirrors the server; it decides. */
-export function optionsProblems(d: OptionsDraft): OptionsProblems {
+/**
+ * What to fix before the options can be saved, in the server's words where
+ * it has them. Mirrors the server; it decides. `productPriceText` (slice 8):
+ * the product's price as typed, which a combination without its own price
+ * uses, so its own staff price must be lower than that.
+ */
+export function optionsProblems(d: OptionsDraft, productPriceText?: string): OptionsProblems {
   const options: OptionsProblems['options'] = {}
   const choices: OptionsProblems['choices'] = {}
   const values: OptionsProblems['values'] = {}
   const combos: OptionsProblems['combos'] = {}
   let general: string | null = null
-  const putCombo = (key: string, field: 'price' | 'stock', message: string) => {
+  const putCombo = (key: string, field: 'price' | 'stock' | 'staff', message: string) => {
     combos[key] = { ...combos[key], [field]: combos[key]?.[field] ?? message }
   }
   if (d.hasOptions) {
@@ -505,24 +517,44 @@ export function optionsProblems(d: OptionsDraft): OptionsProblems {
       })
     })
     for (const c of d.combos) if (priceFromText(c.priceText) === undefined) putCombo(c.key, 'price', PRICE_PROBLEM)
+    // Slice 8: an own staff price is a price, lower than the combination's own price (the product's is checked by the editor).
+    for (const c of d.combos) {
+      const staff = priceFromText(c.staffPriceText ?? '')
+      const own = priceFromText(c.priceText)
+      const price = typeof own === 'number' ? own : own === null && productPriceText !== undefined ? priceFromText(productPriceText) : undefined
+      if (staff === undefined) putCombo(c.key, 'staff', STAFF_PRICE_PROBLEM)
+      else if (staff !== null && typeof price === 'number' && staff >= price) putCombo(c.key, 'staff', STAFF_PRICE_NOT_LOWER)
+    }
   }
   for (const c of d.combos) if (stockFromText(c.stockText) === undefined) putCombo(c.key, 'stock', STOCK_TEXT_PROBLEM)
   const firstOption = d.options.map((o) => options[o.key] ?? choices[o.key]).find(Boolean)
   const firstValue = d.options.flatMap((o) => o.values.map((v) => values[v.key])).find(Boolean)
   const firstCombo = d.combos.map((c) => combos[c.key]).find(Boolean)
-  const first = general ?? firstOption ?? firstValue ?? (firstCombo ? firstCombo.price ?? firstCombo.stock ?? null : null)
+  const first = general ?? firstOption ?? firstValue ?? (firstCombo ? firstCombo.price ?? firstCombo.stock ?? firstCombo.staff ?? null : null)
   return { options, choices, values, combos, general, first }
 }
 
 /** The combinations sent: all but one never offered that stays hidden. */
 const sentCombos = (d: OptionsDraft): ComboDraft[] => d.combos.filter((c) => !(c.absent && c.hidden && !c.variantId))
 
+/**
+ * Slice 8: a combination's own staff price, sent once any staff price is in
+ * play (one typed here, or one the product's variants had when it loaded),
+ * so a product that never had one sends what it always did.
+ */
+const usesStaffPrices = (d: OptionsDraft): boolean =>
+  d.combos.some((c) => (c.staffPriceText ?? '').trim() !== '') || Object.values(d.pool).some((s) => s.staffPriceText !== '')
+
+const staffOf = (d: OptionsDraft, c: ComboDraft | null): Pick<ShopVariantInput, 'staffPriceCents'> =>
+  usesStaffPrices(d) ? { staffPriceCents: c ? priceFromText(c.staffPriceText ?? '') ?? null : null } : {}
+
 /** The body of PUT …/variants. Check optionsProblems first. */
 export function optionsPayload(d: OptionsDraft): ShopVariantsInput {
   const withId = (c: ComboDraft): Pick<ShopVariantInput, 'variantId'> => (c.variantId ? { variantId: c.variantId } : {})
   if (!d.hasOptions) {
     const c = d.combos[0]
-    return { options: [], variants: c ? [{ ...withId(c), optionValues: [], priceCents: null, stockQty: stockFromText(c.stockText) ?? null, hidden: false }] : [] }
+    // Without options the product's own staff price is the one: the variant has none of its own.
+    return { options: [], variants: c ? [{ ...withId(c), optionValues: [], priceCents: null, stockQty: stockFromText(c.stockText) ?? null, hidden: false, ...staffOf(d, null) }] : [] }
   }
   const options: ProductOption[] = d.options.map((o) => ({ name: o.name.trim(), values: o.values.map((v) => v.text.trim()) }))
   return {
@@ -533,6 +565,7 @@ export function optionsPayload(d: OptionsDraft): ShopVariantsInput {
       priceCents: priceFromText(c.priceText) ?? null,
       stockQty: stockFromText(c.stockText) ?? null,
       hidden: c.hidden,
+      ...staffOf(d, c),
     })),
   }
 }
@@ -547,6 +580,7 @@ const optionsKey = (d: OptionsDraft): string =>
       d.hasOptions ? priceKey(c.priceText) : '',
       intKey(c.stockText),
       d.hasOptions && c.hidden,
+      d.hasOptions ? priceKey(c.staffPriceText ?? '') : '',
     ]),
   ])
 

@@ -11,6 +11,12 @@
 // family goes to their order page (/pay/<token>) to pay or see it. A bundle
 // (slice 7) shows its items under it here too, and is one thing to say who
 // it's for.
+//
+// Slice 8: a staff member orders as themselves (their details filled in,
+// nothing asks for a student: "Ordering as staff"). "Have a code?" sits with
+// the order; the code goes with the order only once the server has applied
+// it to this very cart, and a code used up in between comes back as
+// CART_CHANGED with the fresh quote, which shows here with the reason.
 
 import React, { useRef, useState } from 'react'
 import Link from 'next/link'
@@ -53,6 +59,7 @@ import {
 } from '@/lib/shopCart'
 import { childrenFor, gradeFits, gradePhrase, isLimited } from '@/lib/shopLimits'
 import { estimateParts, isBundle, partsSummary } from '@/lib/shopBundles'
+import { STAFF_CHIP, STAFF_ORDERING, codeToSend, ordersAsStaff } from '@/lib/shopDiscounts'
 import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded'
 import { isApiError } from '@/services/apiClient'
 import { placeShopOrder, quoteFromError } from '@/services/shopPublicService'
@@ -60,6 +67,7 @@ import type { PublicProduct, PublicShop, PublicShopChild, ShopFulfilment, ShopPa
 import { CartLine, lineProps } from './ShopCartView'
 import { useShop } from './ShopShell'
 import { useCartQuote } from './useCartQuote'
+import { CodeBox } from './discountParts'
 import { ButtonSpinner, Notice, PhoneActionBar, Placeholder, QuantityStepper, Totals, card, primaryButton, textLink } from './storefrontUi'
 
 const input =
@@ -116,11 +124,18 @@ export default function ShopCheckoutView() {
 
 function Checkout({ shop }: { shop: PublicShop }) {
   const router = useRouter()
-  const { slug, cart, setCart, reload, canShop } = useShop()
-  const { quote, confirmed, error: quoteError, retry, accept } = useCartQuote(slug, cart, shop)
-  const guest = !shop.viewer.signedIn
+  const { slug, cart, setCart, reload, canShop, code, setCode } = useShop()
+  const { quote, confirmed, pending, hadDiscount, error: quoteError, retry, accept } = useCartQuote(slug, cart, shop, code)
+  // A staff member's own order: no student asked, "Staff" where a student's name would go.
+  const asStaff = ordersAsStaff(shop.viewer)
+  const guest = !shop.viewer.signedIn && !asStaff
   const kids = shop.viewer.signedIn ? shop.viewer.children : []
-  const [draft, setDraft] = useState<CheckoutDraft>(() => newCheckoutDraft(shop))
+  // Staff collect their own order at the office when the shop offers it.
+  const ways = asStaff && fulfilmentChoices(shop).includes('pickup') ? (['pickup'] as ShopFulfilment[]) : fulfilmentChoices(shop)
+  const [draft, setDraft] = useState<CheckoutDraft>(() => {
+    const fresh = newCheckoutDraft(shop)
+    return ways.length === 1 ? { ...fresh, fulfilment: ways[0] } : fresh
+  })
   const [tried, setTried] = useState(false)
   const [serverErrors, setServerErrors] = useState<Partial<Record<CheckoutField, string>>>({})
   const [refusal, setRefusal] = useState<Refusal>(null)
@@ -130,7 +145,6 @@ function Checkout({ shop }: { shop: PublicShop }) {
   // One key per attempt at this cart: a repeated tap or a retry returns the first order.
   const attempt = useRef<{ sig: string; key: string } | null>(null)
 
-  const ways = fulfilmentChoices(shop)
   const pays = payChoices(shop)
   const payHere = canPayHere(stripePublishableKey(), shop.paying.testMode)
   // With two or more children, each item says who it's for (on the cart's lines, so the quote checks grades and limits).
@@ -197,11 +211,13 @@ function Checkout({ shop }: { shop: PublicShop }) {
         guest,
         expectedTotalCents: quote.totalCents,
         ui: payHere ? 'embedded' : 'hosted',
+        code: codeToSend(quote, confirmed),
       })
       if (honeypot) body.website = honeypot
       const order = await placeShopOrder(slug, body)
       setPlaced(true)
       setCart([])
+      setCode(null)
       if (order.method === 'card' && !payHere && order.payment?.url) {
         // Stripe's page is already open for this order; Stripe brings them back to /pay.
         window.location.assign(order.payment.url)
@@ -212,7 +228,8 @@ function Checkout({ shop }: { shop: PublicShop }) {
       setPlacing(false)
       const fresh = quoteFromError(err)
       if (fresh) {
-        accept(fresh, sent)
+        // A code kept but not sent (the server had said why) keeps that answer; one sent says now why it can't be used.
+        accept(fresh.code == null && code ? { ...fresh, code: quote.code ?? null } : fresh, sent, code)
         setRefusal({ message: err instanceof Error ? err.message : 'Something in your cart changed.', confirm: true })
         reveal()
         return
@@ -244,8 +261,8 @@ function Checkout({ shop }: { shop: PublicShop }) {
 
   const total = quote.totalCents
   const label = refusal?.confirm
-    ? draft.method === 'card' ? `Confirm and pay ${formatCents(total)}` : 'Confirm and place order'
-    : placeOrderLabel(draft.method, total)
+    ? draft.method === 'card' && !pending ? `Confirm and pay ${formatCents(total)}` : 'Confirm and place order'
+    : placeOrderLabel(draft.method, pending ? null : total)
   // Pressable whenever the order could go: a field still to fill shows where once pressed.
   const button = (
     <button type="button" onClick={() => void place()} disabled={!canPlace} className={`${primaryButton} w-full`}>
@@ -315,6 +332,11 @@ function Checkout({ shop }: { shop: PublicShop }) {
                   Have a SchoolMule account? <Link href={signInHref(shopHref(slug, 'checkout'))} className={textLink}>Sign in</Link> to pick your child instead.
                 </p>
               </div>
+            ) : asStaff ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 ring-1 ring-inset ring-teal-200">{STAFF_CHIP}</span>
+                <span><span className="font-medium text-slate-900">{STAFF_ORDERING}.</span> It’s your own order, so nothing asks for a student.</span>
+              </p>
             ) : kids.length === 1 ? (
               <p className="text-sm text-slate-700">Everything is for <span className="font-medium text-slate-900">{kids[0].name}</span>{kids[0].grade ? ` · ${gradeLabel(kids[0].grade)}` : ''}.</p>
             ) : (
@@ -331,7 +353,7 @@ function Checkout({ shop }: { shop: PublicShop }) {
                   checked={draft.fulfilment === w}
                   onChange={() => set('fulfilment', w)}
                   icon={w === 'pickup' ? HomeIcon : TruckIcon}
-                  title={w === 'pickup' ? 'Pick up at the office' : guest ? 'Send it home with the student' : 'Send it home with my child'}
+                  title={w === 'pickup' ? 'Pick up at the office' : asStaff ? 'Sent home' : guest ? 'Send it home with the student' : 'Send it home with my child'}
                   detail={w === 'pickup' ? shop.fulfilment.pickupNote : null}
                   invalid={Boolean(errorFor('fulfilment'))}
                 />
@@ -393,8 +415,9 @@ function Checkout({ shop }: { shop: PublicShop }) {
             })}
             {quote.lines.length < cart.length && <div className="py-3"><Placeholder className="h-12 w-full" /></div>}
           </div>
-          <div className="border-t border-slate-100 pt-4">
-            <Totals quote={quote} updating={!confirmed} />
+          <div className="space-y-3 border-t border-slate-100 pt-4">
+            <CodeBox kept={code} result={quote.code} confirmed={confirmed} onApply={(c) => { setCode(c); setRefusal(null) }} onRemove={() => { setCode(null); setRefusal(null) }} disabled={placing} />
+            <Totals quote={quote} updating={!confirmed} pending={pending} expectDiscount={hadDiscount} />
           </div>
           {quoteError && (
             <Notice tone="bad" role="alert">

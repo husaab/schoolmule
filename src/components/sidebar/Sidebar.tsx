@@ -42,7 +42,8 @@ import {
   ArchiveBoxIcon,
   AdjustmentsHorizontalIcon,
   GiftIcon,
-  InboxStackIcon
+  InboxStackIcon,
+  ReceiptPercentIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
@@ -538,6 +539,7 @@ const Sidebar = () => {
                 <SubNavItem href="/admin-panel/shop/orders" label="Orders" icon={InboxStackIcon} />
                 <SubNavItem href="/admin-panel/shop/products" label="Products" icon={TagIcon} />
                 <SubNavItem href="/admin-panel/shop/stock" label="Stock" icon={ArchiveBoxIcon} />
+                <SubNavItem href="/admin-panel/shop/discounts" label="Discount codes" icon={ReceiptPercentIcon} />
                 <SubNavItem href="/admin-panel/shop/settings" label="Settings" icon={AdjustmentsHorizontalIcon} />
               </DropdownSection>
             )}

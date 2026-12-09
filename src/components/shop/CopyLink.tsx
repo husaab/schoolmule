@@ -3,10 +3,11 @@
 // Copying the shop's links, for the office's quick links. A Copy button says
 // "Copied" where it is; when the browser refuses the clipboard, the link is
 // shown selected so it can be copied by hand. "View" links open the shop in
-// a new tab (staff see their closed shop as a preview).
+// a new tab (staff see their closed shop as a preview). Slice 8: a discount
+// code as a chip that copies itself (CopyChip).
 
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowTopRightOnSquareIcon, CheckIcon, LinkIcon } from '@heroicons/react/24/outline'
+import { ArrowTopRightOnSquareIcon, CheckIcon, ClipboardDocumentIcon, LinkIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import { linkLabel } from '@/lib/shop'
@@ -40,11 +41,11 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** The link, selected, for when the clipboard said no. */
-export function CopyFallbackModal({ text, onClose }: { text: string | null; onClose: () => void }) {
+/** The link (or a code), selected, for when the clipboard said no. */
+export function CopyFallbackModal({ text, onClose, what = 'link' }: { text: string | null; onClose: () => void; what?: 'link' | 'code' }) {
   return (
-    <Modal isOpen={Boolean(text)} onClose={onClose} size="sm" ariaLabel="Copy the link">
-      <ModalHeader title="Copy the link" icon={LinkIcon} />
+    <Modal isOpen={Boolean(text)} onClose={onClose} size="sm" ariaLabel={`Copy the ${what}`}>
+      <ModalHeader title={`Copy the ${what}`} icon={what === 'code' ? ClipboardDocumentIcon : LinkIcon} />
       <ModalBody>
         <p className="text-sm text-slate-600">Your browser didn’t let SchoolMule copy it. It’s selected below: press Ctrl+C (⌘C on a Mac) to copy it.</p>
         <input
@@ -52,7 +53,7 @@ export function CopyFallbackModal({ text, onClose }: { text: string | null; onCl
           autoFocus
           value={text ?? ''}
           onFocus={(e) => e.currentTarget.select()}
-          aria-label="The link"
+          aria-label={`The ${what}`}
           className="w-full rounded-xl border border-cyan-200 bg-cyan-50/50 px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
         />
       </ModalBody>
@@ -166,5 +167,37 @@ export function LinkField({ path, viewLabel = 'View shop' }: { path: string; vie
       </div>
       {full && <p className="text-xs text-slate-500">Your browser didn’t let SchoolMule copy it. It’s selected: press Ctrl+C (⌘C on a Mac).</p>}
     </div>
+  )
+}
+
+/**
+ * A discount code as a chip: tap it to copy the code ("Copied" in place, a
+ * tick for two seconds); when the browser refuses, the code is shown
+ * selected to copy by hand.
+ */
+export function CopyChip({ text, className = '', size = 'md' }: { text: string; className?: string; size?: 'sm' | 'md' }) {
+  const [copied, flash] = useCopied()
+  const [fallback, setFallback] = useState<string | null>(null)
+  const copy = async () => {
+    if (await copyText(text)) flash()
+    else setFallback(text)
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        title={copied ? 'Copied' : 'Copy the code'}
+        className={`inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg border font-mono font-semibold tracking-wide transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${
+          copied ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-cyan-200 bg-cyan-50 text-cyan-900 hover:border-cyan-300 hover:bg-cyan-100'
+        } ${size === 'sm' ? 'min-h-7 px-2 py-0.5 text-xs' : 'min-h-9 px-2.5 py-1 text-sm'} ${className}`}
+      >
+        <span className="truncate">{text}</span>
+        {copied ? <CheckIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> : <ClipboardDocumentIcon className="h-4 w-4 shrink-0 text-cyan-600" aria-hidden="true" />}
+        <span className="sr-only">{copied ? ', copied' : ', copy it'}</span>
+        <span className="sr-only" aria-live="polite">{copied ? 'Copied' : ''}</span>
+      </button>
+      <CopyFallbackModal text={fallback} onClose={() => setFallback(null)} what="code" />
+    </>
   )
 }

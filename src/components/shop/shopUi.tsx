@@ -4,7 +4,7 @@
 // thumbnail, move up / move down buttons and a field's error line.
 
 import React from 'react'
-import { ChevronDownIcon, ChevronUpIcon, GiftIcon, PhotoIcon } from '@heroicons/react/24/outline'
+import { ChevronDownIcon, ChevronUpIcon, GiftIcon, IdentificationIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import type { ChipTone, StockSummary } from '@/lib/shop'
@@ -55,6 +55,16 @@ export function BundleChip({ className = '' }: { className?: string }) {
     <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 ${className}`}>
       <GiftIcon className="h-3.5 w-3.5" aria-hidden="true" />
       Bundle
+    </span>
+  )
+}
+
+/** "Staff" on a staff member's own order (slice 8): teal, beside the status chips. */
+export function StaffChip({ className = '' }: { className?: string }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 ring-1 ring-inset ring-teal-200 ${className}`}>
+      <IdentificationIcon className="h-3.5 w-3.5" aria-hidden="true" />
+      Staff
     </span>
   )
 }

@@ -17,6 +17,7 @@ import { linesWithTax } from './paymentTax'
 import { LOW_STOCK_MAX, normalizeOptions, priceRangeLabel } from './shop'
 import { shownLimitLine } from './shopLimits'
 import { estimateParts, isBundle } from './shopBundles'
+import { STAFF_PRICE_LABEL, discountTotalsOf } from './shopDiscounts'
 import {
   BUYER_NAME_MAX,
   CART_MAX_LINES,
@@ -62,7 +63,13 @@ export interface CounterSize {
   priceCents: number
   /** Null: not counted (always available). */
   stockQty: number | null
+  /** Slice 8: what a staff member pays with "Staff price" ticked (its own, else the product's), when lower. Optional so a list made before still reads. */
+  staffPriceCents?: number | null
 }
+
+/** A size's staff price, when it has one lower than its price. */
+export const counterStaffPrice = (size: Pick<CounterSize, 'priceCents' | 'staffPriceCents'>): number | null =>
+  typeof size.staffPriceCents === 'number' && size.staffPriceCents < size.priceCents ? size.staffPriceCents : null
 
 export interface CounterProduct {
   productId: string
@@ -127,6 +134,12 @@ function counterBundleItems(bundle: ShopProduct, products: readonly ShopProduct[
   })
 }
 
+/** A variant's staff price as the office's catalogue sends it (its own, else the product's); nothing when it has none, so a size reads as before. */
+const staffOfVariant = (v: { effectiveStaffPriceCents?: number | null; staffPriceCents?: number | null }, p: Pick<ShopProduct, 'staffPriceCents'>): Pick<CounterSize, 'staffPriceCents'> => {
+  const own = typeof v.effectiveStaffPriceCents === 'number' ? v.effectiveStaffPriceCents : typeof v.staffPriceCents === 'number' ? v.staffPriceCents : p.staffPriceCents
+  return typeof own === 'number' ? { staffPriceCents: own } : {}
+}
+
 /**
  * The products the counter can sell: on sale, or a draft with a price (never
  * archived), with the sizes that aren't hidden and have a price. On sale
@@ -150,7 +163,7 @@ export function counterProducts(products: readonly ShopProduct[]): CounterProduc
         thumbUrl: p.images[0]?.thumbUrl ?? p.items?.find((i) => i.thumbUrl)?.thumbUrl ?? null,
         tax: p.tax ? { name: p.tax.name, rateMilli: p.tax.rateMilli } : null,
         // Its one variant: no stock of its own.
-        sizes: [{ variantId: priced.variantId, label: priced.label, optionValues: [], priceCents: priced.price as number, stockQty: null }],
+        sizes: [{ variantId: priced.variantId, label: priced.label, optionValues: [], priceCents: priced.price as number, stockQty: null, ...staffOfVariant(priced, p) }],
         priceLabel: priceRangeLabel({ minCents: priced.price as number, maxCents: priced.price as number }),
         options: [],
         limitLine: shownLimitLine(p),
@@ -164,7 +177,7 @@ export function counterProducts(products: readonly ShopProduct[]): CounterProduc
     const sizes = [...normal.variants]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .filter((v) => !v.hidden && typeof v.effectivePriceCents === 'number')
-      .map((v) => ({ variantId: v.variantId, label: v.label, optionValues: v.optionValues, priceCents: v.effectivePriceCents as number, stockQty: v.stockQty }))
+      .map((v) => ({ variantId: v.variantId, label: v.label, optionValues: v.optionValues, priceCents: v.effectivePriceCents as number, stockQty: v.stockQty, ...staffOfVariant(v, p) }))
     if (sizes.length === 0) continue
     const options = normal.options.map((o, i) => ({ name: o.name, values: o.values.filter((value) => sizes.some((s) => s.optionValues[i] === value)) }))
     const prices = sizes.map((s) => s.priceCents)
@@ -332,7 +345,7 @@ export function sizeIndex(products: readonly CounterProduct[]): Map<string, { pr
  * totals follow at once. A size the page doesn't know keeps the last quote's
  * line; problems come only from the server.
  */
-export function estimateCounterQuote(items: readonly CartItem[], products: readonly CounterProduct[], taxMode: TaxMode, last: ShopQuote | null = null): ShopQuote {
+export function estimateCounterQuote(items: readonly CartItem[], products: readonly CounterProduct[], taxMode: TaxMode, last: ShopQuote | null = null, { staffPrice = false }: { staffPrice?: boolean } = {}): ShopQuote {
   const index = sizeIndex(products)
   const lastLines = new Map((last?.lines ?? []).map((l) => [quoteLineKey(l), l]))
   const priced: { line: QuoteLine; tax: CounterProduct['tax'] }[] = []
@@ -343,6 +356,8 @@ export function estimateCounterQuote(items: readonly CartItem[], products: reado
       const { product, size } = known
       const bundle = product.kind === 'bundle'
       const keep = before && before.quantity === item.quantity ? before.problem : null
+      // Slice 8: "Staff price" ticked, the size's staff price (the catalogue's own number); a code waits for the server.
+      const staff = staffPrice ? counterStaffPrice(size) : null
       priced.push({
         tax: product.tax,
         line: {
@@ -353,7 +368,8 @@ export function estimateCounterQuote(items: readonly CartItem[], products: reado
           thumbUrl: product.thumbUrl,
           unitPriceCents: size.priceCents,
           quantity: item.quantity,
-          amountCents: size.priceCents * item.quantity,
+          amountCents: (staff ?? size.priceCents) * item.quantity,
+          ...(staff !== null ? { listAmountCents: size.priceCents * item.quantity, discountCents: (size.priceCents - staff) * item.quantity, discountLabel: STAFF_PRICE_LABEL } : {}),
           maxQuantity: bundle ? bundleLineMax(item, product, items, products) : sizeMax(size),
           problem: keep,
           ...(bundle
@@ -368,11 +384,14 @@ export function estimateCounterQuote(items: readonly CartItem[], products: reado
         },
       })
     } else if (before) {
-      priced.push({ tax: null, line: { ...before, quantity: item.quantity, amountCents: before.unitPriceCents * item.quantity } })
+      const line: QuoteLine = { ...before, quantity: item.quantity, amountCents: before.unitPriceCents * item.quantity }
+      if (typeof before.listAmountCents === 'number') Object.assign(line, { listAmountCents: null, discountCents: 0, discountLabel: null })
+      priced.push({ tax: null, line })
     }
   }
   const counted = priced.filter((p) => !p.line.problem)
   const taxed = linesWithTax(counted.map((p) => ({ amountCents: p.line.amountCents, tax: p.tax })), taxMode)
+  const off = discountTotalsOf(counted.map((p) => p.line))
   return {
     lines: priced.map((p) => p.line),
     subtotalCents: taxed.subtotalCents,
@@ -380,6 +399,7 @@ export function estimateCounterQuote(items: readonly CartItem[], products: reado
     taxSummary: taxed.taxes,
     totalCents: taxed.totalCents,
     canOrder: priced.length > 0 && priced.length === items.length && counted.length === priced.length,
+    ...(off ?? {}),
   }
 }
 
@@ -537,7 +557,7 @@ const orNull = (text: string): string | null => text.trim() || null
 export function counterOrderBody(
   d: CounterDraft,
   items: readonly CartItem[],
-  { clientKey, expectedTotalCents }: { clientKey: string; expectedTotalCents: number },
+  { clientKey, expectedTotalCents, code, staffPrice = false }: { clientKey: string; expectedTotalCents: number; code?: string; staffPrice?: boolean },
 ): CounterOrder {
   const studentId = d.who === 'student' && d.student ? d.student.studentId : null
   let payment: CounterPayment
@@ -559,6 +579,9 @@ export function counterOrderBody(
     payment,
     note: orNull(d.note),
     expectedTotalCents,
+    // Slice 8: sent only when used, so an order without them reads as before.
+    ...(code ? { code } : {}),
+    ...(staffPrice ? { staffPrice: true } : {}),
   }
 }
 

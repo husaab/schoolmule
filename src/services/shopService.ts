@@ -4,6 +4,10 @@ import { BANNER_UPLOAD_FAILED, PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/
 import type { ApiEnvelope } from "./types/finance";
 import type {
   BundleItemsInput,
+  DiscountCode,
+  DiscountCodeInput,
+  DiscountCodeList,
+  DiscountCodeOrders,
   ShopCategory,
   ShopImageTie,
   ShopProduct,
@@ -154,6 +158,28 @@ export const getShopStockHistory = (variantId: string) =>
 
 export const getShopSummary = () =>
   apiClient<ApiEnvelope<ShopSummary>>(`${BASE}/summary`);
+
+// ─── Discount codes (slice 8) ───────────────────────────────────────
+
+/** The school's codes, newest first. */
+export const listDiscountCodes = () =>
+  apiClient<ApiEnvelope<DiscountCodeList>>(`${BASE}/discounts`);
+
+/** 201 with the code. 409 CODE_EXISTS "You already have a code called WELCOME10."; 400 with the field's sentence. */
+export const createDiscountCode = (body: DiscountCodeInput) =>
+  apiClient<ApiEnvelope<DiscountCode>>(`${BASE}/discounts`, { method: "POST", body });
+
+/** Any of the input's fields (`active` turns it off or on). */
+export const updateDiscountCode = (codeId: string, body: Partial<DiscountCodeInput>) =>
+  apiClient<ApiEnvelope<DiscountCode>>(`${BASE}/discounts/${id(codeId)}`, { method: "PATCH", body });
+
+/** Only a code never used: 409 USED "This code has been used, so it can only be turned off." */
+export const deleteDiscountCode = (codeId: string) =>
+  apiClient<ApiEnvelope<{ deleted: true }>>(`${BASE}/discounts/${id(codeId)}`, { method: "DELETE" });
+
+/** The orders a code was used on. */
+export const getDiscountCodeOrders = (codeId: string) =>
+  apiClient<ApiEnvelope<DiscountCodeOrders>>(`${BASE}/discounts/${id(codeId)}/orders`);
 
 // ─── The browser-only calls: uploading a photo or the banner ────────
 //

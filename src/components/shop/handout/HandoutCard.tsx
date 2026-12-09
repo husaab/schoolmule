@@ -157,6 +157,8 @@ export default function HandoutCard({
           const forWho = handoutLineStudent(order, l)
           const text = partsProgress(parts)
           const allDone = partsDone(parts)
+          // Counted as things, like "1 of 4 handed over" beside it (an item × 2 is two).
+          const things = parts.reduce((n, p) => n + p.quantity, 0)
           return (
             <li key={l.lineId} className="bg-amber-50/30">
               <div className="flex items-center gap-3 py-2.5 pl-4 pr-3">
@@ -168,7 +170,7 @@ export default function HandoutCard({
                   </span>
                   {forWho && <span className="mt-0.5 block text-sm text-slate-600">for {forWho}</span>}
                 </span>
-                <span className={`shrink-0 text-sm ${allDone ? 'font-semibold text-emerald-700' : text ? 'font-medium text-teal-700' : 'text-slate-500'}`}>{text ?? `${parts.length} items`}</span>
+                <span className={`shrink-0 text-sm ${allDone ? 'font-semibold text-emerald-700' : text ? 'font-medium text-teal-700' : 'text-slate-500'}`}>{text ?? (things === 1 ? '1 item' : `${things} items`)}</span>
               </div>
               <ul className="ml-6 border-l-2 border-amber-200" aria-label={`In ${l.name}`}>
                 {parts.map((part) => <li key={part.lineId}>{row(part, true)}</li>)}

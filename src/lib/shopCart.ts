@@ -10,6 +10,7 @@ import { linesWithTax } from './paymentTax'
 import { countLabel, normalizeOptions, optionWord, pluralWord } from './shop'
 import { childrenFor } from './shopLimits'
 import { choiceKey, cleanChoices, estimateParts, isBundle, partsChoices } from './shopBundles'
+import { STAFF_PRICE_LABEL, discountTotalsOf, isStaffViewer, reasonsFromLines, staffUnitPrice } from './shopDiscounts'
 import type {
   BundleChoice,
   PlaceOrder,
@@ -533,6 +534,8 @@ export const CHILD_PROBLEMS: readonly string[] = ['NOT_FOR_GRADE', 'LIMIT_REACHE
 const totalsOf = (lines: QuoteLine[], taxOf: (line: QuoteLine) => PublicProduct['tax'], taxMode: TaxMode, expected: number): ShopQuote => {
   const counted = lines.filter((l) => !l.problem)
   const taxed = linesWithTax(counted.map((l) => ({ amountCents: l.amountCents, tax: taxOf(l) })), taxMode)
+  // Slice 8: what came off the lines (tax is on what is paid); nothing added when nothing did.
+  const off = discountTotalsOf(counted)
   return {
     lines,
     subtotalCents: taxed.subtotalCents,
@@ -540,6 +543,7 @@ const totalsOf = (lines: QuoteLine[], taxOf: (line: QuoteLine) => PublicProduct[
     taxSummary: taxed.taxes,
     totalCents: taxed.totalCents,
     canOrder: lines.length > 0 && lines.length === expected && counted.length === lines.length,
+    ...(off ?? {}),
   }
 }
 
@@ -552,7 +556,18 @@ export function withoutChooseChild(quote: ShopQuote, shop: Pick<PublicShop, 'pro
   if (!quote.lines.some((l) => l.problem?.code === 'CHOOSE_CHILD')) return quote
   const lines = quote.lines.map((l) => (l.problem?.code === 'CHOOSE_CHILD' ? { ...l, problem: null } : l))
   const taxOf = (l: QuoteLine) => shop?.products.find((p) => p.productId === l.productId)?.tax ?? null
-  return totalsOf(lines, taxOf, shop?.taxMode ?? 'added', lines.length)
+  const shown = totalsOf(lines, taxOf, shop?.taxMode ?? 'added', lines.length)
+  // Slice 8: the server's reasons for what it priced, and what came off the lines it left out (their staff prices).
+  const waiting = quote.lines.filter((l) => l.problem?.code === 'CHOOSE_CHILD')
+  const extra = reasonsFromLines(waiting)
+  const reasons = [...(quote.discounts ?? [])]
+  for (const r of extra) {
+    const at = reasons.findIndex((x) => x.label === r.label)
+    if (at >= 0) reasons[at] = { label: r.label, cents: reasons[at].cents + r.cents }
+    else reasons.push(r)
+  }
+  const discounts = quote.discounts ? { discounts: reasons.sort((a, b) => b.cents - a.cents) } : {}
+  return { ...shown, ...discounts, ...(quote.code !== undefined ? { code: quote.code } : {}) }
 }
 
 /**
@@ -561,7 +576,7 @@ export function withoutChooseChild(quote: ShopQuote, shop: Pick<PublicShop, 'pro
  * quantities and totals follow at once. Sizes the page doesn't know keep the
  * last quote's line. Problems come only from the server.
  */
-export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop, 'products' | 'taxMode'> & { viewer?: Pick<PublicShopViewer, 'children'> } | null, last: ShopQuote | null = null): ShopQuote {
+export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop, 'products' | 'taxMode'> & { viewer?: Pick<PublicShopViewer, 'children' | 'staff'> } | null, last: ShopQuote | null = null): ShopQuote {
   const sizes = new Map<string, { product: PublicProduct; variant: PublicVariant }>()
   for (const product of shop?.products ?? []) for (const variant of product.variants) sizes.set(variant.variantId, { product, variant })
   const kids = new Map((shop?.viewer?.children ?? []).map((c) => [c.studentId, c.name]))
@@ -577,6 +592,8 @@ export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop,
       const unit = variant.priceCents
       const keep = before && before.quantity === i.quantity ? before.problem : null
       const bundle = isBundle(product)
+      // Slice 8: a staff viewer's staff price is the server's own number for them (never a guess at a code or the sibling percent).
+      const staff = isStaffViewer(shop?.viewer) ? staffUnitPrice(variant) : null
       const line: QuoteLine = {
         variantId: i.variantId,
         productId: product.productId,
@@ -585,7 +602,8 @@ export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop,
         thumbUrl: product.images[0]?.thumbUrl ?? product.items?.find((x) => x.thumbUrl)?.thumbUrl ?? null,
         unitPriceCents: unit,
         quantity: i.quantity,
-        amountCents: unit * i.quantity,
+        amountCents: (staff ?? unit) * i.quantity,
+        ...(staff !== null ? { listAmountCents: unit * i.quantity, discountCents: (unit - staff) * i.quantity, discountLabel: STAFF_PRICE_LABEL } : {}),
         // What this line may hold beside the size's other lines, as the server says it.
         maxQuantity: Math.max(0, variant.maxQuantity - (quantityOf(items, i.variantId) - i.quantity)),
         problem: keep,
@@ -597,7 +615,9 @@ export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop,
       lines.push(line)
       taxes.set(line, product.tax)
     } else if (before) {
-      const line = { ...before, quantity: i.quantity, amountCents: before.unitPriceCents * i.quantity }
+      // Its old price: nothing known comes off it (the server says, once it answers).
+      const line: QuoteLine = { ...before, quantity: i.quantity, amountCents: before.unitPriceCents * i.quantity }
+      if (typeof before.listAmountCents === 'number') Object.assign(line, { listAmountCents: null, discountCents: 0, discountLabel: null })
       lines.push(line)
       taxes.set(line, null)
     }
@@ -667,6 +687,8 @@ export function productBadge(p: Pick<PublicProduct, 'blocked' | 'hasSizes' | 'va
   if (p.blocked === 'closed') return { label: 'Ordering closed', tone: 'muted' }
   if (p.blocked === 'sold_out') return { label: 'Sold out', tone: 'muted' }
   if (p.blocked === 'sign_in') return { label: 'Sign in to order', tone: 'info' }
+  // Slice 8: a staff viewer and a product that needs a child.
+  if (p.blocked === 'families') return { label: 'For families', tone: 'muted' }
   const low = p.variants.filter((v) => v.stock === 'low')
   if (low.length > 0) {
     const available = p.variants.filter((v) => v.stock !== 'out')
@@ -737,16 +759,18 @@ export function payChoices(shop: Pick<PublicShop, 'paying'>): ShopPayMethod[] {
 }
 
 /**
- * A fresh checkout: a signed-in parent's name and email filled in, and the
- * only choice already made. Who each line is for lives on the cart's lines
- * (slice 6), so a quote can check the grades and limits.
+ * A fresh checkout: a signed-in parent's name and email filled in (slice 8:
+ * a staff member's too), and the only choice already made. Who each line is
+ * for lives on the cart's lines (slice 6), so a quote can check the grades
+ * and limits.
  */
 export function newCheckoutDraft(shop: Pick<PublicShop, 'viewer' | 'fulfilment' | 'paying'>): CheckoutDraft {
   const ways = fulfilmentChoices(shop)
   const pays = payChoices(shop)
+  const known = shop.viewer.signedIn || isStaffViewer(shop.viewer)
   return {
-    name: shop.viewer.signedIn ? shop.viewer.name ?? '' : '',
-    email: shop.viewer.signedIn ? shop.viewer.email ?? '' : '',
+    name: known ? shop.viewer.name ?? '' : '',
+    email: known ? shop.viewer.email ?? '' : '',
     phone: '',
     studentName: '',
     studentGrade: '',
@@ -792,7 +816,7 @@ const orNull = (text: string): string | null => text.trim() || null
 export function placeOrderBody(
   d: CheckoutDraft,
   items: readonly CartItem[],
-  { clientKey, guest, expectedTotalCents, ui }: { clientKey: string; guest: boolean; expectedTotalCents: number; ui?: 'embedded' | 'hosted' },
+  { clientKey, guest, expectedTotalCents, ui, code }: { clientKey: string; guest: boolean; expectedTotalCents: number; ui?: 'embedded' | 'hosted'; code?: string },
 ): PlaceOrder {
   const body: PlaceOrder = {
     clientKey,
@@ -807,6 +831,8 @@ export function placeOrderBody(
   }
   if (guest) body.student = { name: d.studentName.trim(), grade: orNull(d.studentGrade) }
   if (body.method === 'card') body.ui = ui ?? 'hosted'
+  // Slice 8: only a code the server applied to this very cart (see codeToSend).
+  if (code) body.code = code
   return body
 }
 
@@ -827,9 +853,9 @@ export function checkoutErrorPlace(message: string): CheckoutField | null {
 /** "The office holds your order for 7 days." */
 export const holdNote = (days: number): string => `The office holds your order for ${days} ${days === 1 ? 'day' : 'days'}.`
 
-/** "Place order and pay $86.00" by card; "Place order" to pay at the office. */
-export const placeOrderLabel = (method: ShopPayMethod | '', totalCents: number): string =>
-  method === 'card' && totalCents > 0 ? `Place order and pay ${formatCents(totalCents)}` : 'Place order'
+/** "Place order and pay $86.00" by card; "Place order" to pay at the office (or while the total is still being worked out: `totalCents` null). */
+export const placeOrderLabel = (method: ShopPayMethod | '', totalCents: number | null): string =>
+  method === 'card' && typeof totalCents === 'number' && totalCents > 0 ? `Place order and pay ${formatCents(totalCents)}` : 'Place order'
 
 /** A one-time key for one attempt at an order (a UUID). */
 export function newClientKey(random: () => number = Math.random): string {

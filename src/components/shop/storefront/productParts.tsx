@@ -4,13 +4,15 @@
 // from the product page): the way back to the shop, a row of choices for one
 // option (the same chips, greyed and off the same way, whether it is a
 // product's size or a bundle's item's), and how the family gets an order.
+// Slice 8: what a staff viewer sees on something that needs a child.
 
 import React from 'react'
 import Link from 'next/link'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { colourSwatch } from '@/lib/shopOptions'
 import { shopHref } from '@/lib/shopCart'
-import type { PublicShop } from '@/services/types/shop'
+import { FAMILIES_ONLY, familiesNote } from '@/lib/shopDiscounts'
+import type { PublicShop, PublicShopViewer } from '@/services/types/shop'
 
 export function BackLink({ slug }: { slug: string }) {
   return (
@@ -89,4 +91,22 @@ export function GetIt({ shop }: { shop: PublicShop }) {
   const text = pickup && sendHome ? 'Pick it up at the office, or have it sent home with your child.' : pickup ? 'Pick it up at the office.' : sendHome ? 'Sent home with your child.' : null
   if (!text) return null
   return <p className="border-t border-slate-100 pt-4 text-sm text-slate-500">{text}</p>
+}
+
+/**
+ * A staff viewer in the staff view, and a product that needs a child
+ * (families-only, for certain grades, or limited): "Switch to your parent
+ * view to order this." when they hold one, else "For families".
+ */
+export function FamiliesOnly({ viewer }: { viewer: Pick<PublicShopViewer, 'canSwitchToParent'> }) {
+  const note = familiesNote(viewer)
+  return (
+    <p className="flex items-start gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
+      <UserGroupIcon className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />
+      <span>
+        <span className="block font-medium text-slate-900">{note}</span>
+        {note === FAMILIES_ONLY && <span className="block text-slate-500">Families order it for their own children.</span>}
+      </span>
+    </p>
+  )
 }
