@@ -240,7 +240,7 @@ describe('canOpenPath', () => {
 
   it('the shop pages need the shop key, like the forms need forms', () => {
     for (const p of [
-      '/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/settings',
+      '/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/discounts', '/admin-panel/shop/settings',
       '/admin-panel/shop/orders', '/admin-panel/shop/orders/x-orderId', '/admin-panel/shop/orders/slips', '/admin-panel/shop/orders/totals', '/admin-panel/shop/settings/poster',
     ]) {
       expect(canOpenPath(p, restrictedAdmin(['shop'])), p).toBe(true)
@@ -256,7 +256,7 @@ describe('canOpenPath', () => {
     expect(canOpenPath('/admin-panel/shop/hand-out', handout)).toBe(true)
     for (const p of [
       '/admin-panel/shop/orders', '/admin-panel/shop/orders/new', '/admin-panel/shop/orders/x-orderId', '/admin-panel/shop/products',
-      '/admin-panel/shop/stock', '/admin-panel/shop/settings', '/admin-panel/shop/orders/slips', '/admin-panel/shop/orders/totals', '/admin-panel',
+      '/admin-panel/shop/stock', '/admin-panel/shop/discounts', '/admin-panel/shop/settings', '/admin-panel/shop/orders/slips', '/admin-panel/shop/orders/totals', '/admin-panel',
     ]) {
       expect(canOpenPath(p, handout), p).toBe(false)
     }

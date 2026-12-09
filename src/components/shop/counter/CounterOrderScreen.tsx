@@ -14,6 +14,11 @@
 // order; for "card on their phone", with the QR code and link in front.
 // A bundle (slice 7) is chosen item by item in the picker; in the order it is
 // one line with its items under it.
+//
+// Slice 8: under the order's lines, a code box (the server says whether it
+// applies, in its words) and a "Staff price" tick for a staff member
+// standing there. Each line shows what came off it, and the totals a
+// Discounts line. No free-hand discounts.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -36,6 +41,7 @@ import { can } from '@/lib/permissions'
 import { lowMark } from '@/lib/shop'
 import { cartKeysFor, itemKey as itemKeyOf, lineTitle, newClientKey, quoteFix, removeCartLine } from '@/lib/shopCart'
 import { partLabel, quoteParts } from '@/lib/shopBundles'
+import { codeToSend } from '@/lib/shopDiscounts'
 import {
   HANDOVER_CHOICES,
   ORDER_FULL,
@@ -77,7 +83,8 @@ import { useUserStore } from '@/store/useUserStore'
 import { useRememberedHref } from '@/hooks/useFilterParams'
 import { LeaveConfirmModal, useLeaveGuard } from '../LeaveGuard'
 import { ErrorBanner, FieldError, ProductThumb, ShopPage, invalidClass, shopCard } from '../shopUi'
-import { QuantityStepper, Totals, PhoneActionBar, ButtonSpinner, primaryButton } from '../storefront/storefrontUi'
+import { QuantityStepper, Totals, PhoneActionBar, ButtonSpinner, Placeholder, primaryButton } from '../storefront/storefrontUi'
+import { CodeBox, LineOffNote, LinePrice } from '../storefront/discountParts'
 import CounterPicker from './CounterPicker'
 import CounterWho from './CounterWho'
 import { useCounterQuote } from './useCounterQuote'
@@ -127,6 +134,9 @@ export default function CounterOrderScreen() {
   const [placed, setPlaced] = useState(false)
   // Found out on a refusal: the school can't take cards just now.
   const [cardsOff, setCardsOff] = useState(false)
+  // Slice 8: a code typed at the counter, and "Staff price" for a staff member standing there.
+  const [code, setCode] = useState<string | null>(null)
+  const [staffPrice, setStaffPrice] = useState(false)
   const attempt = useRef<{ sig: string; key: string } | null>(null)
 
   useEffect(() => {
@@ -146,7 +156,7 @@ export default function CounterOrderScreen() {
   // The school's low mark, for the stock beside each size.
   useEffect(() => { if (ready) void loadSummary() }, [ready, loadSummary])
 
-  const { quote, confirmed, error: quoteError, retry, accept } = useCounterQuote(items, products, settings?.taxMode ?? 'added')
+  const { quote, confirmed, pending, error: quoteError, retry, accept } = useCounterQuote(items, products, settings?.taxMode ?? 'added', { code, staffPrice })
   const guard = useLeaveGuard(items.length > 0 && !placed)
 
   const index = sizeIndex(products ?? [])
@@ -199,9 +209,11 @@ export default function CounterOrderScreen() {
     setRefusal(null)
     // Pressed before the quote for this very order arrived: ask for it first (a moment), so the total sent is the server's.
     let priced = quote
+    let pricedNow = confirmed
     if (!confirmed) {
       try {
-        priced = (await quoteCounterOrder(sent)).data
+        priced = (await quoteCounterOrder(sent, { code, staffPrice })).data
+        pricedNow = true
         accept(priced, sent)
       } catch (err) {
         setPlacing(false)
@@ -214,7 +226,7 @@ export default function CounterOrderScreen() {
       reveal()
       return
     }
-    const body = counterOrderBody(draft, sent, { clientKey: '', expectedTotalCents: priced.totalCents })
+    const body = counterOrderBody(draft, sent, { clientKey: '', expectedTotalCents: priced.totalCents, code: codeToSend(priced, pricedNow), staffPrice })
     const sig = attemptSignature(body)
     if (!attempt.current || attempt.current.sig !== sig) attempt.current = { sig, key: newClientKey() }
     body.clientKey = attempt.current.key
@@ -283,7 +295,8 @@ export default function CounterOrderScreen() {
 
   const pays = payChoices(settings?.holdDays ?? 7)
   const part = partPaymentLine(draft, total)
-  const label = refusal?.confirm ? 'Confirm and place order' : placeLabel(draft, total)
+  // While a code is being checked, the total isn't known yet: no amount on the button.
+  const label = refusal?.confirm ? 'Confirm and place order' : pending ? 'Place order' : placeLabel(draft, total)
   const count = itemCount(items)
   const why = items.length === 0 ? null : quoteProblems > 0 ? 'Fix what’s marked in the order first.' : null
 
@@ -331,6 +344,7 @@ export default function CounterOrderScreen() {
                             {line.name}
                             {line.sizeLabel && <span className="block text-xs font-normal text-slate-500">{line.sizeLabel}</span>}
                           </p>
+                          {!line.problem && <LineOffNote line={line} />}
                           {parts.length > 0 && (
                             <ul className="mt-1 space-y-0.5 border-l-2 border-amber-200 pl-2.5" aria-label={`In ${line.name}`}>
                               {parts.map((part) => (
@@ -342,7 +356,7 @@ export default function CounterOrderScreen() {
                             </ul>
                           )}
                         </div>
-                        <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{formatCents(line.amountCents)}</span>
+                        <LinePrice line={line} />
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <QuantityStepper
@@ -382,8 +396,17 @@ export default function CounterOrderScreen() {
               )
             })}
           </ul>
+          <div className="flex flex-col items-start gap-1 border-t border-slate-100 px-4 py-3 sm:px-5">
+            <div className="w-full min-w-0">
+              <CodeBox kept={code} result={quote.code} confirmed={confirmed} onApply={(c) => { setCode(c); setRefusal(null) }} onRemove={() => { setCode(null); setRefusal(null) }} disabled={placing} />
+            </div>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700 sm:min-h-9">
+              <input type="checkbox" checked={staffPrice} onChange={(e) => { setStaffPrice(e.target.checked); setRefusal(null) }} disabled={placing} className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+              <span><span className="font-medium">Staff price</span> <span className="text-slate-500">· a staff member buying</span></span>
+            </label>
+          </div>
           <div className="border-t border-slate-100 px-4 py-3 sm:px-5">
-            <Totals quote={quote} updating={!confirmed} />
+            <Totals quote={quote} updating={!confirmed} pending={pending} expectDiscount={Boolean(code)} />
             {quoteError && (
               <p role="alert" className="mt-2 text-sm text-rose-700">
                 {quoteError} <button type="button" className="font-medium underline" onClick={retry}>Try again</button>
@@ -531,7 +554,11 @@ export default function CounterOrderScreen() {
         <div className={`flex items-center gap-3 ${refusal ? 'mt-2' : ''}`}>
           <div className="min-w-0 shrink-0">
             <p className="text-xs text-slate-500">{count === 0 ? 'Nothing yet' : count === 1 ? '1 item' : `${count} items`}</p>
-            <p className={`text-lg font-bold tabular-nums text-slate-900 transition-opacity duration-150 ${confirmed || items.length === 0 ? '' : 'opacity-60'}`}>{formatCents(items.length ? total : 0)}</p>
+            {pending ? (
+              <Placeholder className="mt-1 h-6 w-20" />
+            ) : (
+              <p className={`text-lg font-bold tabular-nums text-slate-900 transition-opacity duration-150 ${confirmed || items.length === 0 ? '' : 'opacity-60'}`}>{formatCents(items.length ? total : 0)}</p>
+            )}
           </div>
           {placeButton('flex-1 !px-3 !text-sm')}
         </div>

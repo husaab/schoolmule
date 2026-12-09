@@ -6,6 +6,7 @@ import type {
   CancelOrderInput,
   CounterOrder,
   CounterPeople,
+  CounterQuoteOptions,
   HandOverInput,
   ItemTotals,
   OrderPayLink,
@@ -102,11 +103,16 @@ export const resendShopOrderEmail = (orderId: string, kind: ResendKind) =>
  * date, no grades or limits): GONE, SOLD_OUT, LIMITED only, never
  * NOT_FOR_GRADE, LIMIT_REACHED or CHOOSE_CHILD.
  */
-export const quoteCounterOrder = (items: readonly { variantId: string; quantity: number; choices?: BundleChoice[] }[]) =>
+export const quoteCounterOrder = (items: readonly { variantId: string; quantity: number; choices?: BundleChoice[] }[], { code, staffPrice }: CounterQuoteOptions = {}) =>
   apiClient<ApiEnvelope<ShopQuote>>(`${BASE}/orders/quote`, {
     method: "POST",
-    // Slice 7: a bundle's line carries the combination chosen for each item.
-    body: { items: items.map(({ variantId, quantity, choices }) => (choices && choices.length > 0 ? { variantId, quantity, choices } : { variantId, quantity })) },
+    body: {
+      // Slice 7: a bundle's line carries the combination chosen for each item.
+      items: items.map(({ variantId, quantity, choices }) => (choices && choices.length > 0 ? { variantId, quantity, choices } : { variantId, quantity })),
+      // Slice 8: a code typed at the counter, and "Staff price" for a staff member standing there.
+      ...(code ? { code } : {}),
+      ...(staffPrice ? { staffPrice: true } : {}),
+    },
   });
 
 /**

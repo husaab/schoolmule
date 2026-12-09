@@ -490,14 +490,17 @@ export interface ItemsCost {
 /** What the items would cost bought on their own (the saving's other half). */
 export function itemsCost(items: readonly Pick<BundleItemDraft, 'productId' | 'name' | 'quantity'>[], products: readonly ShopProduct[]): ItemsCost {
   let cents = 0
+  let known = true
   const unpriced: string[] = []
   for (const i of items) {
     const p = products.find((x) => x.productId === i.productId)
-    const each = p ? cheapestPrice(p) : null
+    // A product that isn't in the list (it didn't load) says nothing: only one we can see has "no price".
+    if (!p) { known = false; continue }
+    const each = cheapestPrice(p)
     if (each === null) unpriced.push(i.name)
     else cents += each * i.quantity
   }
-  return { cents: items.length > 0 && unpriced.length === 0 ? cents : null, unpriced }
+  return { cents: items.length > 0 && known && unpriced.length === 0 ? cents : null, unpriced }
 }
 
 /** The saving: what the items cost on their own less the bundle's price, when that is more than nothing. */

@@ -22,6 +22,11 @@
 // Slice 7: a bundle is its own row (its price, "2 of 3 handed over") with
 // its items indented under it; the ticks and Swap are on the items, and the
 // counts that decide where the order stands leave the bundle's row out.
+//
+// Slice 8: a line that had something off shows its price before crossed out
+// and why; the totals have Items and a Discounts line; the code used is in
+// the details as a chip that copies it; a staff member's own order has a
+// Staff chip, and "Staff" where it would name a student.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -80,6 +85,7 @@ import {
   type PendingHandOver,
 } from '@/lib/shopOrders'
 import { countedLines, groupLines, isBundleLine, isPartLine, partsDone, partsProgress, withBundleCounts } from '@/lib/shopBundles'
+import { DISCOUNTS_PATH, STAFF_CHIP, discountView, reasonsFromLines } from '@/lib/shopDiscounts'
 import { isApiError } from '@/services/apiClient'
 import {
   getShopOrder,
@@ -93,8 +99,10 @@ import type { ShopOrderDetail, ShopOrderLine } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
-import { CopyButton, ViewLink, absoluteUrl } from '../CopyLink'
-import { BundleChip, Chip, ProductThumb, ShopPage, shopCard } from '../shopUi'
+import { CopyButton, CopyChip, ViewLink, absoluteUrl } from '../CopyLink'
+import { BundleChip, Chip, ProductThumb, ShopPage, StaffChip, shopCard } from '../shopUi'
+import { DiscountRows } from '../storefront/storefrontUi'
+import { LineOffNote, LinePrice } from '../storefront/discountParts'
 import { CancelOrderModal, RecordPaymentModal, SwapSizeModal } from './OrderModals'
 import { HandOverControl, HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder } from './ordersUi'
 import PayByPhone from './PayByPhone'
@@ -334,6 +342,11 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
   const cancelled = order.status === 'cancelled'
   const canHandOver = order.can.handOver && !cancelled
   const tax = taxBreakdown(order.totalCents, order.taxSummary)
+  // What came off, and why: the server's reasons; from an older answer, the lines' own (a bundle's items
+  // carry none), listed only when each line has one: "Sibling 10% + WELCOME10" can't be split.
+  const lineReasons = reasonsFromLines(order.lines.filter((l) => !isPartLine(l)))
+  const reasons = order.discounts ?? (lineReasons.every((r) => !r.label.includes(' + ')) ? lineReasons : [])
+  const off = discountView({ subtotalCents: tax.subtotalCents, discountCents: order.discountCents ?? lineReasons.reduce((sum, r) => sum + r.cents, 0), discounts: reasons })
   const anyBusy = busy !== null
 
   const moreItems: KebabItem[] = actions.more.map((a, i) => ({
@@ -350,6 +363,8 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
   const forCell = (l: ShopOrderLine) => {
     const name = l.studentName ?? (typedFor ? order.studentName : null)
     const grade = l.studentName ? l.studentGrade : typedFor ? order.studentGrade : null
+    // A staff member's own order says Staff where a student's name would be.
+    if (!name && order.staffOrder) return <span className="text-sm font-medium text-teal-800">{STAFF_CHIP}</span>
     if (!name) return <span className="text-slate-400">—</span>
     const gradeText = grade ? gradeLabel(grade) : ''
     return (
@@ -380,6 +395,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
           {isBundleLine(l) && <BundleChip />}
         </span>
         {l.sizeLabel && <p className="text-xs text-slate-500">{l.sizeLabel}</p>}
+        {!isPartLine(l) && <LineOffNote line={l} />}
       </div>
     </div>
   )
@@ -472,6 +488,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
               <OrderStatusChip status={status} />
               <OrderPaymentChip payment={order.payment} status={order.status} />
               {counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
+              {order.staffOrder && <StaffChip />}
               {progress && <Chip label={progress} tone="neutral" />}
             </div>
             <p className="text-sm text-slate-600">
@@ -536,7 +553,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
                     <td className="max-w-[300px] px-3 py-3">{itemCell(l, parts)}</td>
                     <td className="max-w-[200px] px-3 py-3">{forCell(l)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{l.quantity}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatCents(l.amountCents)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right align-middle"><LinePrice line={l} /></td>
                     <td className="px-3 py-3 text-right">{isBundleLine(l) ? null : swapButton(l)}</td>
                   </tr>
                   {parts.map((part) => (
@@ -560,7 +577,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
                 <div className="flex items-start justify-between gap-3">
                   {itemCell(l, parts)}
                   <span className="shrink-0 pt-0.5 text-right text-sm tabular-nums text-slate-900">
-                    {formatCents(l.amountCents)}
+                    <LinePrice line={l} />
                     {l.quantity > 1 && <span className="block text-xs text-slate-500">{l.quantity} × {formatCents(l.unitPriceCents)}</span>}
                   </span>
                 </div>
@@ -594,9 +611,15 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
           </ul>
 
           <dl className="ml-auto max-w-xs space-y-1 border-t border-slate-100 px-3 py-3 text-sm">
+            {off && (
+              <>
+                <div className="flex justify-between gap-3"><dt className="text-slate-500">Items</dt><dd className="tabular-nums text-slate-700">{formatCents(off.itemsCents)}</dd></div>
+                <DiscountRows view={off} />
+              </>
+            )}
             {tax.addedRows.length > 0 && (
               <>
-                <div className="flex justify-between gap-3"><dt className="text-slate-500">Subtotal</dt><dd className="tabular-nums text-slate-700">{formatCents(tax.subtotalCents)}</dd></div>
+                {!off && <div className="flex justify-between gap-3"><dt className="text-slate-500">Subtotal</dt><dd className="tabular-nums text-slate-700">{formatCents(tax.subtotalCents)}</dd></div>}
                 {tax.addedRows.map((r) => (
                   <div key={r.label} className="flex justify-between gap-3"><dt className="text-slate-500">{r.label}</dt><dd className="tabular-nums text-slate-700">{formatCents(r.cents)}</dd></div>
                 ))}
@@ -663,6 +686,16 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
                   </button>
                 )}
               </dd>
+
+              {order.discountCode && (
+                <>
+                  <dt className="pt-1 text-slate-500">Code</dt>
+                  <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <CopyChip text={order.discountCode} size="sm" />
+                    <Link href={DISCOUNTS_PATH} className="text-sm font-medium text-cyan-700 hover:underline">Discount codes</Link>
+                  </dd>
+                </>
+              )}
 
               <dt className="text-slate-500">Family’s note</dt>
               <dd className={order.note ? 'whitespace-pre-line break-words text-slate-900' : 'text-slate-400'}>{order.note ? `“${order.note}”` : 'None'}</dd>

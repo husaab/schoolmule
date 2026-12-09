@@ -7,7 +7,9 @@
 // and the family's note. ?ids=a,b (the ticked orders, or one order) or
 // ?status=new / ready. Print opens the browser's dialog; only the slips print.
 // A bundle (slice 7) is its name with its items indented under it; the boxes
-// to tick are on the items.
+// to tick are on the items. Slice 8: "to collect" says what came off the
+// order (and its code) when the server sends it; a staff member's own order
+// is for "Staff".
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -20,6 +22,8 @@ import { can } from '@/lib/permissions'
 import { BULK_MAX, ORDERS_PATH, fulfilmentLong, orderDay, slipGrade, slipPaymentLine, slipsHref, sortSlips } from '@/lib/shopOrders'
 import { getPackingSlips } from '@/services/shopOrdersService'
 import { groupSlipLines, isBundleLine } from '@/lib/shopBundles'
+import { STAFF_CHIP } from '@/lib/shopDiscounts'
+import { formatCents } from '@/lib/paymentField'
 import type { OrderStatus, PackingSlip, PackingSlipLine, PackingSlips } from '@/services/types/shop'
 import { useUserStore } from '@/store/useUserStore'
 import { shopCard } from '../shopUi'
@@ -28,6 +32,7 @@ import { Placeholder } from './ordersUi'
 
 function Slip({ slip, shopName, schoolName }: { slip: PackingSlip; shopName: string; schoolName: string }) {
   const collect = slip.balanceCents > 0
+  const off = typeof slip.discountCents === 'number' && slip.discountCents > 0 ? slip.discountCents : 0
   return (
     <section className={`${shopCard} break-inside-avoid p-6 print:break-after-page print:rounded-none print:border-0 print:p-0 print:shadow-none print:last:break-after-auto`} aria-label={`Order #${slip.orderNumber}`}>
       <header className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-3">
@@ -44,7 +49,7 @@ function Slip({ slip, shopName, schoolName }: { slip: PackingSlip; shopName: str
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wider text-slate-500">For</p>
-          <p className="text-xl font-semibold text-slate-900">{slip.forWhom || slip.buyerName}</p>
+          <p className="text-xl font-semibold text-slate-900">{slip.forWhom || (slip.staffOrder ? STAFF_CHIP : slip.buyerName)}</p>
           {slipGrade(slip) && <p className="text-sm font-medium text-slate-700">{slipGrade(slip)}</p>}
           <p className="mt-0.5 text-sm text-slate-500">Ordered by {slip.buyerName}</p>
         </div>
@@ -86,9 +91,14 @@ function Slip({ slip, shopName, schoolName }: { slip: PackingSlip; shopName: str
       </table>
 
       <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
-        <p className={`rounded-lg px-3 py-2 text-base font-semibold ${collect ? 'border-2 border-amber-500 bg-amber-50 text-amber-900 print:bg-white' : 'border border-slate-300 text-slate-800'}`}>
-          {slipPaymentLine(slip)}
-        </p>
+        <div className={`rounded-lg px-3 py-2 ${collect ? 'border-2 border-amber-500 bg-amber-50 text-amber-900 print:bg-white' : 'border border-slate-300 text-slate-800'}`}>
+          <p className="text-base font-semibold">{slipPaymentLine(slip)}</p>
+          {off > 0 && (
+            <p className="text-xs font-medium">
+              {formatCents(off)} {collect ? 'already taken off' : 'came off'}{slip.discountCode ? ` · code ${slip.discountCode}` : ''}
+            </p>
+          )}
+        </div>
         {slip.note && (
           <div className="max-w-md text-sm">
             <p className="text-xs uppercase tracking-wider text-slate-500">Family’s note</p>

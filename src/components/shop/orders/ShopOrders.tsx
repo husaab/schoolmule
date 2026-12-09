@@ -14,6 +14,7 @@
 // Slice 5: New order (selling at the counter) is the header's main button,
 // with Hand out beside the other links; counter orders carry a Counter chip
 // and who made them, and the Counter chip by the search shows only those.
+// Slice 8: a staff member's own order carries a Staff chip.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -64,7 +65,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { LinkField } from '../CopyLink'
-import { Chip, ShopPage, shopCard } from '../shopUi'
+import { Chip, ShopPage, StaffChip, shopCard } from '../shopUi'
 import { HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder, headerButtonClass } from './ordersUi'
 
 const newOrderClass =
@@ -299,6 +300,7 @@ export default function ShopOrders() {
             {s.number}
           </Link>
           {s.counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
+          {r.staffOrder && <StaffChip />}
           {s.counterBy && <span className="min-w-0 truncate text-[11px] text-slate-500" title={`Made at the counter ${s.counterBy}`}>{s.counterBy}</span>}
         </span>
         <p className="truncate text-xs text-slate-500" title={s.buyer}>{s.placed} · {s.buyer}</p>
@@ -409,6 +411,7 @@ export default function ShopOrders() {
                     {tab === 'all' && <OrderStatusChip status={r.status} />}
                     <OrderPaymentChip payment={r.payment} status={r.status} />
                     {s.counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
+                    {r.staffOrder && <StaffChip />}
                     {s.counterBy && <span className="text-slate-500">{s.counterBy} ·</span>}
                     <span>{s.getBy}</span>
                     {s.progress && <span className="font-medium text-teal-700">· {s.progress}</span>}

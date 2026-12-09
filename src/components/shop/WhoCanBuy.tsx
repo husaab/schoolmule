@@ -5,6 +5,7 @@
 // certain grades" with the school's grades as chips, and "Limit how many"
 // (a number, per student or per family). The line under it says what
 // families will see, and that a limited product needs them to sign in.
+// Slice 8: "No discounts on this", with the line saying what it skips.
 // It edits the details draft; the editor's Save sends it.
 
 import React from 'react'
@@ -125,6 +126,19 @@ export default function WhoCanBuy({ details, edit, whoChoices, schoolGrades, sho
       </div>
 
       <p className={`rounded-lg px-3 py-2 text-xs ${limited ? 'bg-amber-50 text-amber-900' : 'bg-white text-slate-600'}`}>{whoCanBuyNote(details, shopSetting)}</p>
+
+      <div className="space-y-1 border-t border-slate-200 pt-3">
+        <label className="flex items-start gap-2.5 text-sm text-slate-700">
+          <input type="checkbox" checked={details.discountable === false} onChange={(e) => edit('discountable', !e.target.checked)} className={tick} />
+          <span className="font-medium">No discounts on this</span>
+        </label>
+        <p className={`pl-6 text-xs ${details.discountable === false ? 'font-medium text-teal-800' : 'text-slate-500'}`}>
+          {details.discountable === false
+            ? 'The sibling price and discount codes skip it. A staff price still applies.'
+            : 'Tick it so the sibling price and discount codes skip it. A staff price still applies.'}
+        </p>
+        <FieldError message={fieldError('discountable')} />
+      </div>
     </div>
   )
 }

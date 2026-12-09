@@ -11,6 +11,8 @@
 // poster. What families see while it's closed is with the shop's name and
 // intro. Under the switch, the banner (slice 5), which saves as it changes;
 // under "Who hears about new orders", the low-stock email and its mark.
+// Slice 8: the sibling price, a tick and a percent, with the sentence
+// families will see.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -30,7 +32,10 @@ import {
   SHOP_NAME_MAX,
   SHOP_TEXT_MAX,
   SHOP_WHO_LABELS,
+  SIBLING_MAX,
+  SIBLING_MIN,
   cantOpenProblems,
+  draftSiblingPercent,
   openProblems,
   settingsDirty,
   settingsDraftFrom,
@@ -40,6 +45,7 @@ import {
   type SettingsDraft,
   type SettingsField,
 } from '@/lib/shop'
+import { siblingLine } from '@/lib/shopDiscounts'
 import { isApiError } from '@/services/apiClient'
 import { getShopSettings, updateShopSettings } from '@/services/shopService'
 import type { ShopSettings, ShopWhoCanOrder } from '@/services/types/shop'
@@ -404,6 +410,41 @@ export default function ShopSettingsScreen() {
                 </label>
                 <p className="mt-1 text-xs text-slate-500">From {HOLD_DAYS_MIN} to {HOLD_DAYS_MAX}. Its items are kept for the family until then.</p>
                 <FieldError message={errorFor('holdDaysText')} />
+              </div>
+            )}
+          </Setting>
+
+          <Setting
+            title="Sibling price"
+            help="Off the items for a family’s second child onward, when they order for their children together. The child whose items come to the most pays full price."
+          >
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={draft.siblingOn} onChange={(e) => set('siblingOn', e.target.checked)} className={checkbox} />
+              <span>Give families a sibling price</span>
+            </label>
+            {draft.siblingOn && (
+              <div className="space-y-2 pl-6">
+                <label htmlFor="shop-sibling" className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                  <input
+                    id="shop-sibling"
+                    value={draft.siblingPercentText}
+                    onChange={(e) => set('siblingPercentText', e.target.value)}
+                    inputMode="numeric"
+                    aria-invalid={Boolean(errorFor('siblingPercentText'))}
+                    aria-describedby="shop-sibling-help"
+                    className={`${inputClass} !w-20 text-center tabular-nums ${invalidClass(Boolean(errorFor('siblingPercentText')))}`}
+                  />
+                  % off
+                </label>
+                <FieldError message={errorFor('siblingPercentText')} />
+                <div id="shop-sibling-help" className="space-y-1">
+                  {siblingLine(draftSiblingPercent(draft)) && (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      Families with more than one child see: <span className="font-medium">“{siblingLine(draftSiblingPercent(draft))}”</span>
+                    </p>
+                  )}
+                  <p className="text-xs text-slate-500">From {SIBLING_MIN} to {SIBLING_MAX}. Products marked “No discounts on this” are left out.</p>
+                </div>
               </div>
             )}
           </Setting>

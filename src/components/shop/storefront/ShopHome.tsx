@@ -7,14 +7,19 @@
 // left, ordering closed, sign in to order, order by a date). Two columns on a
 // phone. A bundle's card (slice 7) says "Bundle", what's in it, and "Save
 // $12.00" when it saves something; without a photo it shows its items'.
+// Slice 8: a parent with more than one child sees one line about the
+// sibling price; a staff member sees "Staff price $20.00" on the cards, the
+// ordinary price crossed out, and "For families" on what needs a child.
 
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { GiftIcon, HomeIcon, TruckIcon } from '@heroicons/react/24/outline'
-import { cardSubtitle, fromPriceLabel, productBadge, productHref, quantityOf } from '@/lib/shopCart'
+import { cardSubtitle, productBadge, productHref, quantityOf } from '@/lib/shopCart'
 import { bundleSubtitle, isBundle, itemThumbs, savingLabel } from '@/lib/shopBundles'
+import { cardPrice, isStaffViewer, siblingLine } from '@/lib/shopDiscounts'
 import type { PublicProduct, PublicShop } from '@/services/types/shop'
 import { useShop } from './ShopShell'
+import { PerkLine, PriceTag } from './discountParts'
 import { Badge, ItemsCollage, Placeholder, ProductPhoto, card } from './storefrontUi'
 
 export default function ShopHome() {
@@ -79,6 +84,9 @@ function Intro({ shop }: { shop: PublicShop }) {
     shop.fulfilment.sendHome ? { icon: TruckIcon, label: 'Sent home with your child' } : null,
   ].filter(Boolean) as { icon: typeof HomeIcon; label: string }[]
   const banner = shop.bannerUrl || null
+  // One line each, only for who it's for: the sibling price (a parent with two or more children), staff prices.
+  const sibling = shop.viewer.signedIn ? siblingLine(shop.siblingPercent, shop.viewer.children.length) : null
+  const staff = isStaffViewer(shop.viewer) && shop.products.some((p) => p.staffPriceRange || p.variants.some((v) => typeof v.staffPriceCents === 'number'))
   return (
     <section className={`${card} overflow-hidden ${banner ? '' : 'border-t-4 border-t-cyan-500'}`}>
       {banner && (
@@ -105,6 +113,12 @@ function Intro({ shop }: { shop: PublicShop }) {
             ))}
           </ul>
         )}
+        {(sibling || staff) && (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {sibling && <PerkLine tone="amber">{sibling}</PerkLine>}
+            {staff && <PerkLine>You’re signed in as staff, so you see staff prices.</PerkLine>}
+          </div>
+        )}
       </div>
     </section>
   )
@@ -116,6 +130,7 @@ function ProductCard({ product: p, href, inCart }: { product: PublicProduct; hre
   const cover = p.images[0]
   const bundle = isBundle(p)
   const saving = bundle && !unavailable ? savingLabel(p.savingCents) : null
+  const price = cardPrice(p)
   return (
     <Link
       href={href}
@@ -143,7 +158,7 @@ function ProductCard({ product: p, href, inCart }: { product: PublicProduct; hre
         <h2 className={`line-clamp-2 text-sm font-semibold leading-snug sm:text-[15px] ${unavailable ? 'text-slate-500' : 'text-slate-900'}`}>{p.name}</h2>
         <p className="mt-0.5 truncate text-xs text-slate-500 sm:text-sm">{bundle ? bundleSubtitle(p) : cardSubtitle(p)}</p>
         <p className="mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-1.5">
-          <span className={`text-sm font-semibold tabular-nums sm:text-base ${unavailable ? 'text-slate-400' : 'text-slate-900'}`}>{fromPriceLabel(p.priceRange)}</span>
+          {price && <PriceTag shown={price} size="card" muted={unavailable} />}
           {saving && <span className="text-xs font-semibold text-amber-700 sm:text-sm">{saving}</span>}
         </p>
       </div>

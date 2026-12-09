@@ -59,10 +59,11 @@ export const getPublicShop = async (schoolSlug: string): Promise<PublicShop> => 
 /**
  * Prices a cart from the catalogue and says what can't be ordered. Each
  * line carries the child it is for when there is one (slice 6), so the same
- * size can be sent twice, for two children.
+ * size can be sent twice, for two children. Slice 8: with a discount code,
+ * the quote says whether it applies (`code`), in the server's words.
  */
-export const quoteShopCart = async (schoolSlug: string, items: readonly CartItem[]): Promise<ShopQuote> =>
-  (await request<ShopQuote>(`${slugPath(schoolSlug)}/quote`, { method: 'POST', body: { items: quoteItems(items) } })).data
+export const quoteShopCart = async (schoolSlug: string, items: readonly CartItem[], code?: string | null): Promise<ShopQuote> =>
+  (await request<ShopQuote>(`${slugPath(schoolSlug)}/quote`, { method: 'POST', body: { items: quoteItems(items), ...(code ? { code } : {}) } })).data
 
 /**
  * Places the order. 201 for a new order; 200 with the same answer when the

@@ -505,6 +505,14 @@ describe('the price and the saving', () => {
     expect(priceLine(7000, cost)).toBe('Tie has no price of its own, so no saving is shown.')
     expect(priceLine(7000, itemsCost([], []))).toBeNull()
   })
+
+  it('says nothing about a product it can’t see (the list didn’t load)', () => {
+    const cost = itemsCost(itemsDraftFrom(kit).items, [])
+    expect(cost).toEqual({ cents: null, unpriced: [] })
+    expect(priceLine(7000, cost)).toBeNull()
+    // One it can see without a price is still named.
+    expect(itemsCost([{ productId: 'p-tie', name: 'Tie', quantity: 1 }, { productId: 'p-gone', name: 'Gone', quantity: 1 }], [noPrice]).unpriced).toEqual(['Tie'])
+  })
 })
 
 describe('before a bundle can go on sale', () => {

@@ -11,6 +11,10 @@
 // theirs (slice 6). A closed shop shows its message here, in
 // place of whichever page was asked for; staff with the Shop permission get
 // a preview instead.
+//
+// Slice 8: the discount code a family applied is kept with the cart (in this
+// browser, one per school) until the order is placed or it is removed; a
+// staff member signed in sees "Signed in as … · Staff".
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import Image from 'next/image'
@@ -33,6 +37,7 @@ import {
   type CartStore,
 } from '@/lib/shopCart'
 import { DEFAULT_CLOSED_MESSAGE } from '@/lib/shop'
+import { codeStorageKey, createCodeStore, isStaffViewer, type CodeStore } from '@/lib/shopDiscounts'
 import { PARENT_HOME_PATH } from '@/lib/parentShop'
 import { Placeholder, card, primaryButton, secondaryButton } from './storefrontUi'
 
@@ -49,6 +54,9 @@ interface ShopContextValue {
   count: number
   /** Ordering is possible here: open and able to be paid, or a staff preview (which stops at Place order). */
   canShop: boolean
+  /** Slice 8: the discount code kept with the cart, in capitals, or null. */
+  code: string | null
+  setCode: (code: string | null) => void
 }
 
 const ShopContext = createContext<ShopContextValue | null>(null)
@@ -65,6 +73,12 @@ function useCartStore(slug: string): CartStore {
   // On the server there is no cart; the browser's is read after hydration.
   return useMemo(() => createCartStore(slug, typeof window === 'undefined' ? null : browserStorage()), [slug])
 }
+
+function useCodeStore(slug: string): CodeStore {
+  return useMemo(() => createCodeStore(slug, typeof window === 'undefined' ? null : browserStorage()), [slug])
+}
+
+const NO_CODE = () => null
 
 export default function ShopShell({ slug, children }: { slug: string; children: React.ReactNode }) {
   const pathname = usePathname()
@@ -90,19 +104,24 @@ export default function ShopShell({ slug, children }: { slug: string; children: 
 
   const store = useCartStore(slug)
   const stored = useSyncExternalStore(store.subscribe, store.get, () => EMPTY)
+  const codes = useCodeStore(slug)
+  const code = useSyncExternalStore(codes.subscribe, codes.get, NO_CODE)
   const viewer = shop?.viewer ?? null
   const cart = useMemo(() => cartForViewer(stored, viewer), [stored, viewer])
   // Another tab changed this school's cart.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === null || e.key === cartStorageKey(slug)) store.refresh() }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === cartStorageKey(slug)) store.refresh()
+      if (e.key === null || e.key === codeStorageKey(slug)) codes.refresh()
+    }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [slug, store])
+  }, [slug, store, codes])
 
   const canShop = Boolean(shop && (shop.canTakeOrders || shop.preview))
   const value = useMemo<ShopContextValue>(
-    () => ({ slug, shop, status, reload, cart, setCart: (items) => store.set(items), count: cartCount(cart), canShop }),
-    [slug, shop, status, reload, cart, store, canShop],
+    () => ({ slug, shop, status, reload, cart, setCart: (items) => store.set(items), count: cartCount(cart), canShop, code, setCode: (c) => codes.set(c) }),
+    [slug, shop, status, reload, cart, store, canShop, code, codes],
   )
 
   const closed = Boolean(shop && !shop.open && !shop.preview)
@@ -151,8 +170,11 @@ export default function ShopShell({ slug, children }: { slug: string; children: 
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              {shop?.viewer.signedIn && shop.viewer.name && (
-                <span className="hidden text-sm text-slate-500 md:inline">Signed in as {shop.viewer.name}</span>
+              {(shop?.viewer.signedIn || isStaffViewer(shop?.viewer)) && shop?.viewer.name && (
+                <span className="hidden items-center gap-1.5 text-sm text-slate-500 md:inline-flex">
+                  Signed in as {shop.viewer.name}
+                  {isStaffViewer(shop.viewer) && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 ring-1 ring-inset ring-teal-200">Staff</span>}
+                </span>
               )}
               {ordersPath && (
                 <Link

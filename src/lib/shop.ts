@@ -90,6 +90,16 @@ export const PHOTO_TYPE = 'Use a JPEG, PNG or WebP photo.'
 export const PHOTO_UPLOAD_FAILED = 'The photo didn’t upload. Check your connection and try again.'
 export const GET_ORDER_PROBLEM = 'Choose at least one way for families to get their order.'
 export const HAS_ORDERS = 'This product has been ordered, so it can only be archived.'
+/** Slice 8: the server's 400 for a staff price that isn't lower than the ordinary one. */
+export const STAFF_PRICE_NOT_LOWER = 'The staff price must be lower than the price.'
+/** Ours: a staff price box that isn't a price. */
+export const STAFF_PRICE_PROBLEM = 'Enter a staff price between $0.50 and $10,000.00, or leave it empty.'
+/** Slice 8: the server's 400 for a sibling percent out of range. */
+export const SIBLING_PROBLEM = 'Choose a percent from 1 to 90.'
+export const SIBLING_MIN = 1
+export const SIBLING_MAX = 90
+/** The percent Shop settings offers when the sibling price is first ticked. */
+export const SIBLING_DEFAULT = 10
 
 /** saleProblems, in the server's order. */
 export const SALE_PROBLEMS = {
@@ -584,6 +594,11 @@ export interface DetailsDraft {
   limitOn: boolean
   limitQtyText: string
   limitPer: ShopLimitPer
+  // Slice 8.
+  /** What signed-in staff pay; '' for no staff price. */
+  staffPriceText: string
+  /** Unticked "No discounts on this": the sibling price and codes may take something off. */
+  discountable: boolean
 }
 
 export type DetailsField = keyof DetailsDraft
@@ -603,7 +618,20 @@ export const detailsDraftFrom = (p: ShopProduct): DetailsDraft => ({
   limitOn: typeof p.limitQty === 'number' && Boolean(p.limitPer),
   limitQtyText: String(typeof p.limitQty === 'number' ? p.limitQty : 1),
   limitPer: p.limitPer ?? 'student',
+  staffPriceText: typeof p.staffPriceCents === 'number' ? centsToInput(p.staffPriceCents) : '',
+  discountable: p.discountable !== false,
 })
+
+/**
+ * What's wrong with a staff price box, or null: empty is none; otherwise a
+ * price, lower than the ordinary one it replaces (`priceCents`, when known).
+ */
+export function staffPriceProblem(staffText: string, priceCents: number | null | undefined): string | null {
+  const staff = priceFromText(staffText)
+  if (staff === undefined) return STAFF_PRICE_PROBLEM
+  if (staff !== null && typeof priceCents === 'number' && staff >= priceCents) return STAFF_PRICE_NOT_LOWER
+  return null
+}
 
 /** The grades and limit a draft would save: none, or what is ticked. */
 export function draftLimits(d: Pick<DetailsDraft, 'gradesOn' | 'grades' | 'limitOn' | 'limitQtyText' | 'limitPer'>): { grades: string[]; limitQty: number | null; limitPer: ShopLimitPer | null } {
@@ -645,7 +673,11 @@ export function detailsProblems(d: DetailsDraft): Partial<Record<DetailsField, s
   const problems: Partial<Record<DetailsField, string>> = {}
   const name = productNameProblem(d.name)
   if (name) problems.name = name
-  if (priceFromText(d.priceText) === undefined) problems.priceText = PRICE_PROBLEM
+  const price = priceFromText(d.priceText)
+  if (price === undefined) problems.priceText = PRICE_PROBLEM
+  // Slice 8: lower than the product's price (a combination's own staff price is checked in its row).
+  const staff = staffPriceProblem(d.staffPriceText ?? '', price ?? null)
+  if (staff) problems.staffPriceText = staff
   if (d.description.trim().length > DESCRIPTION_MAX) problems.description = 'Keep the description to 2,000 characters.'
   if (d.availabilityNote.trim().length > AVAILABILITY_NOTE_MAX) problems.availabilityNote = `Keep the note to ${AVAILABILITY_NOTE_MAX} characters.`
   const most = intKey(d.maxPerOrderText)
@@ -690,6 +722,10 @@ export function detailsPatch(d: DetailsDraft, p: ShopProduct): ShopProductPatch 
     patch.limitQty = limits.limitQty
     patch.limitPer = limits.limitPer
   }
+  // Slice 8: an older answer has neither; only a change is sent.
+  const staff = priceFromText(d.staffPriceText ?? '')
+  if (staff !== undefined && staff !== (p.staffPriceCents ?? null)) patch.staffPriceCents = staff
+  if ((d.discountable ?? true) !== (p.discountable !== false)) patch.discountable = d.discountable ?? true
   return patch
 }
 
@@ -711,6 +747,8 @@ const detailsKey = (d: DetailsDraft): string => {
     d.limitOn ? intKey(d.limitQtyText) : '',
     d.limitOn ? d.limitPer : '',
     limits.limitQty,
+    priceKey(d.staffPriceText ?? ''),
+    d.discountable ?? true,
   ])
 }
 
@@ -735,6 +773,9 @@ const FIELD_NAMES: Record<string, DetailsField | 'sizes'> = {
   grades: 'grades',
   limitQty: 'limitQtyText',
   limitPer: 'limitQtyText',
+  staffPriceCents: 'staffPriceText',
+  staffPrice: 'staffPriceText',
+  discountable: 'discountable',
 }
 
 /**
@@ -750,6 +791,8 @@ export function errorPlace(message: string, data?: unknown): ErrorPlace {
   if (/per student|per family|how many|\blimit\b/.test(m)) return 'limitQtyText'
   if (/\bsizes?\b|\boptions?\b|\bcombinations?\b|\bchoices?\b/.test(m)) return 'sizes'
   if (/\bpaid\b|stripe/.test(m)) return null
+  if (/staff price/.test(m)) return 'staffPriceText'
+  if (/discount/.test(m)) return 'discountable'
   if (/\bprice\b/.test(m)) return 'priceText'
   if (/\bdescription\b/.test(m)) return 'description'
   if (/\bper order\b|1 to 99/.test(m)) return 'maxPerOrderText'
@@ -977,9 +1020,18 @@ export interface SettingsDraft {
   lowStockAlerts: boolean
   /** "when it has [3] or fewer left", as typed. */
   lowStockAtText: string
+  // Slice 8: the sibling price.
+  /** "Give families a sibling price" is ticked. */
+  siblingOn: boolean
+  /** The percent as typed (kept while unticked). */
+  siblingPercentText: string
 }
 
 export type SettingsField = keyof SettingsDraft
+
+/** A school's sibling percent, or null (off, or an answer from before slice 8). */
+export const siblingPercentOf = (s: Pick<ShopSettings, 'siblingPercent'>): number | null =>
+  typeof s.siblingPercent === 'number' && s.siblingPercent > 0 ? s.siblingPercent : null
 
 /** A school's low-stock settings, with the defaults an older answer leaves out. */
 export const lowStockSettings = (s: Pick<ShopSettings, 'lowStockAlerts' | 'lowStockAt'>): { alerts: boolean; at: number } => ({
@@ -1004,6 +1056,8 @@ export const settingsDraftFrom = (s: ShopSettings): SettingsDraft => ({
   taxMode: s.taxMode,
   lowStockAlerts: lowStockSettings(s).alerts,
   lowStockAtText: String(lowStockSettings(s).at),
+  siblingOn: siblingPercentOf(s) !== null,
+  siblingPercentText: String(siblingPercentOf(s) ?? SIBLING_DEFAULT),
 })
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
@@ -1043,7 +1097,18 @@ export function settingsProblems(d: SettingsDraft): Partial<Record<SettingsField
   if (!mark || mark.startsWith('?') || Number(mark) < LOW_STOCK_AT_MIN || Number(mark) > LOW_STOCK_AT_MAX) {
     problems.lowStockAtText = LOW_STOCK_AT_PROBLEM
   }
+  if (d.siblingOn) {
+    const pct = intKey(d.siblingPercentText ?? '')
+    if (!pct || pct.startsWith('?') || Number(pct) < SIBLING_MIN || Number(pct) > SIBLING_MAX) problems.siblingPercentText = SIBLING_PROBLEM
+  }
   return problems
+}
+
+/** The sibling percent a draft would save: the number when ticked and readable, else null (off). */
+export function draftSiblingPercent(d: Pick<SettingsDraft, 'siblingOn' | 'siblingPercentText'>): number | null {
+  if (!d.siblingOn) return null
+  const n = Number(intKey(d.siblingPercentText ?? ''))
+  return Number.isInteger(n) && n >= SIBLING_MIN && n <= SIBLING_MAX ? n : null
 }
 
 /** Only what changed, for PUT /shop/settings. Check settingsProblems first. */
@@ -1067,6 +1132,8 @@ export function settingsPatch(d: SettingsDraft, s: ShopSettings): ShopSettingsIn
   if (d.lowStockAlerts !== low.alerts) patch.lowStockAlerts = d.lowStockAlerts
   const mark = Number(intKey(d.lowStockAtText))
   if (Number.isInteger(mark) && mark !== low.at) patch.lowStockAt = mark
+  const sibling = draftSiblingPercent(d)
+  if ((d.siblingOn ?? false) === (sibling !== null) && sibling !== siblingPercentOf(s)) patch.siblingPercent = sibling
   return patch
 }
 
@@ -1079,6 +1146,7 @@ export function settingsDirty(d: SettingsDraft, s: ShopSettings): boolean {
       x.name.trim(), x.intro.trim(), x.closedMessage.trim(), x.whoCanOrder, x.offerPickup, x.offerSendHome, x.pickupNote.trim(),
       x.allowOffline, intKey(x.holdDaysText), x.notifyMode, bad ? `?${x.emailsText}` : emails, x.taxMode,
       x.lowStockAlerts, intKey(x.lowStockAtText),
+      x.siblingOn ?? false, x.siblingOn ? intKey(x.siblingPercentText ?? '') : '',
     ])
   }
   return key(d) !== key(base)
@@ -1089,6 +1157,7 @@ export function settingsErrorPlace(message: string, code?: string | null): Setti
   const m = message.toLowerCase()
   if (code === 'NO_WAY_TO_PAY' || sameSentence(message, NO_WAY_TO_PAY)) return 'allowOffline'
   if (sameSentence(message, LOW_STOCK_AT_PROBLEM) || /1 to 50|running low|low stock|lowstock/.test(m)) return 'lowStockAtText'
+  if (sameSentence(message, SIBLING_PROBLEM) || /1 to 90|sibling|percent/.test(m)) return 'siblingPercentText'
   if (sameSentence(message, GET_ORDER_PROBLEM) || /get their order/.test(m)) return 'offerPickup'
   if (/closed message/.test(m)) return 'closedMessage'
   if (/e-?mail|address/.test(m)) return 'emailsText'

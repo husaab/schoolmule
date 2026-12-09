@@ -9,6 +9,9 @@
 // then "View cart". Choosing is instant: everything it needs is already on
 // the page. On a phone the quantity and Add to cart stay at the bottom.
 // A bundle (slice 7) has its own page, ShopBundleView, with the same chips.
+// Slice 8: a staff viewer sees "Staff price $20.00" with the ordinary price
+// crossed out (following the choice too), and on something that needs a
+// child, "Switch to your parent view to order this." or "For families".
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -44,8 +47,10 @@ import {
   CART_MAX_LINES,
 } from '@/lib/shopCart'
 import { isBundle } from '@/lib/shopBundles'
+import { paidUnitPrice, priceShown } from '@/lib/shopDiscounts'
 import type { PublicProduct, PublicShop } from '@/services/types/shop'
-import { BackLink, GetIt, OptionRow } from './productParts'
+import { BackLink, FamiliesOnly, GetIt, OptionRow } from './productParts'
+import { PriceTag } from './discountParts'
 import BundleDetail from './ShopBundleView'
 import { useShop } from './ShopShell'
 import { Notice, PhoneActionBar, Placeholder, ProductPhoto, QuantityStepper, card, primaryButton, secondaryButton, textLink } from './storefrontUi'
@@ -131,19 +136,16 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
     setHint(null)
   }
 
-  // The price follows the choices: the combination's, or the range of those still possible.
+  // The price follows the choices: the combination's, or the range of those still possible (for staff, the staff price).
   const possible = compatibleVariants(variants, choices)
-  const price = variant
-    ? formatCents(variant.priceCents)
-    : possible.length > 0
-      ? fromPriceLabel({ minCents: Math.min(...possible.map((v) => v.priceCents)), maxCents: Math.max(...possible.map((v) => v.priceCents)) })
-      : fromPriceLabel(product.priceRange)
-  const lineTotal = variant ? formatCents(variant.priceCents * count) : null
+  const price = priceShown(variant ? [variant] : possible.length > 0 ? possible : variants) ?? { label: fromPriceLabel(product.priceRange), was: null, staff: false }
+  const lineTotal = variant ? formatCents(paidUnitPrice(variant) * count) : null
   const where = options.length === 1 ? ` in this ${optionWord(options[0].name)}` : options.length > 1 ? ' of this one' : ''
 
   // What the family can do here: one main action (none when it can't be ordered).
   const action = (() => {
     if (!canShop || blocked === 'closed' || blocked === 'sold_out') return null
+    if (blocked === 'families') return <FamiliesOnly viewer={shop.viewer} />
     if (blocked === 'sign_in') {
       return (
         <div className="space-y-2">
@@ -231,7 +233,7 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
             {category && <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{category}</p>}
             <h1 className="mt-1 font-display text-2xl font-bold text-slate-900 sm:text-3xl">{product.name}</h1>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-2xl font-bold tabular-nums text-slate-900">{price}</span>
+              <PriceTag shown={price} />
               {taxNote && <span className="text-sm text-slate-500">{taxNote}</span>}
             </p>
             {limitText && (

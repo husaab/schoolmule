@@ -6,15 +6,17 @@
 // and how much of each has been handed over, how the family gets it, and the
 // totals the page passes in (the same rows forms and requests show). A
 // bundle (slice 7) is one entry with its items indented under it, each with
-// its size and how much of it has been handed over.
+// its size and how much of it has been handed over. Slice 8: a line that
+// had something off shows its price before crossed out and why.
 
 import React from 'react'
 import { CheckIcon, HomeIcon, TruckIcon } from '@heroicons/react/24/outline'
-import { formatCents } from '@/lib/paymentField'
 import { gotItLabel, itemHandedOverLabel, orderChip, orderItemDetail, orderStepDays, orderSteps, type OrderTone } from '@/lib/shopCart'
 import type { PublicPayment } from '@/services/types/payments'
 import type { PublicOrder, PublicOrderPart } from '@/services/types/shop'
 import { partsProgress } from '@/lib/shopBundles'
+import { STAFF_CHIP } from '@/lib/shopDiscounts'
+import { LineOffNote, LinePrice } from './discountParts'
 import { LineThumb } from './storefrontUi'
 
 const CHIP: Record<OrderTone, string> = {
@@ -41,6 +43,7 @@ export default function ShopOrderCard({ payment, order, paid, totals }: { paymen
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${CHIP[chip.tone]}`}>{chip.label}</span>
+          {order.staffOrder && <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 ring-1 ring-inset ring-teal-200">{STAFF_CHIP}</span>}
           {payment.testMode && <span className="rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-xs text-slate-500">Test</span>}
         </div>
       </div>
@@ -89,6 +92,7 @@ export default function ShopOrderCard({ payment, order, paid, totals }: { paymen
                   {item.quantity > 1 && <span className="font-normal text-slate-500"> × {item.quantity}</span>}
                 </p>
                 {orderItemDetail(item) && <p className="text-xs text-slate-500">{orderItemDetail(item)}</p>}
+                <LineOffNote line={item} />
                 {handed && (
                   <p className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${all ? 'text-emerald-700' : 'text-teal-700'}`}>
                     {all && <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />}
@@ -96,7 +100,7 @@ export default function ShopOrderCard({ payment, order, paid, totals }: { paymen
                   </p>
                 )}
               </div>
-              <span className="shrink-0 text-sm font-medium tabular-nums text-slate-900">{formatCents(item.amountCents)}</span>
+              <LinePrice line={item} />
             </li>
           )
         })}
@@ -108,7 +112,7 @@ export default function ShopOrderCard({ payment, order, paid, totals }: { paymen
         <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
           {order.fulfilment === 'pickup' ? <HomeIcon className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" /> : <TruckIcon className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />}
           <div>
-            <p className="font-medium text-slate-900">{gotItLabel(order)}</p>
+            <p className="font-medium text-slate-900">{order.staffOrder && order.fulfilment === 'send_home' && order.status !== 'handed_over' ? 'It will be sent home.' : gotItLabel(order)}</p>
             {order.fulfilment === 'pickup' && order.pickupNote && order.status !== 'handed_over' && <p className="mt-0.5 whitespace-pre-line text-slate-600">{order.pickupNote}</p>}
           </div>
         </div>
@@ -131,6 +135,7 @@ function BundleEntry({ item, parts, order, cancelled }: { item: PublicOrder['ite
             {item.quantity > 1 && <span className="font-normal text-slate-500"> × {item.quantity}</span>}
           </p>
           {item.studentName && <p className="text-xs text-slate-500">for {item.studentName}</p>}
+          <LineOffNote line={item} />
           {progress && (
             <p className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${all ? 'text-emerald-700' : 'text-teal-700'}`}>
               {all && <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />}
@@ -138,7 +143,7 @@ function BundleEntry({ item, parts, order, cancelled }: { item: PublicOrder['ite
             </p>
           )}
         </div>
-        <span className="shrink-0 text-sm font-medium tabular-nums text-slate-900">{formatCents(item.amountCents)}</span>
+        <LinePrice line={item} />
       </div>
       <ul className="ml-6 mt-2 space-y-1.5 border-l-2 border-amber-200 pl-4" aria-label={`In ${item.name}`}>
         {parts.map((p, i) => {

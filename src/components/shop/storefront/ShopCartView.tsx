@@ -9,6 +9,10 @@
 // line names its child. A bundle's line (slice 7) shows its items under it,
 // each with its own problem; its fixes lower how many bundles, or go back to
 // its page to choose again.
+//
+// Slice 8: "Have a code?" in the summary (the code stays with the cart until
+// the order is placed or it is removed); each line shows what it would have
+// cost crossed out and what came off, and the totals a Discounts line.
 
 import React from 'react'
 import Link from 'next/link'
@@ -32,9 +36,11 @@ import {
   type QuoteFix,
 } from '@/lib/shopCart'
 import { changeChoicesHref, isBundleQuoteLine, partLabel, quoteParts } from '@/lib/shopBundles'
+import { lineOff } from '@/lib/shopDiscounts'
 import type { PublicShop, QuoteLine } from '@/services/types/shop'
 import { useShop } from './ShopShell'
 import { useCartQuote } from './useCartQuote'
+import { CodeBox, LineOffNote, LinePrice } from './discountParts'
 import { LineThumb, Notice, PhoneActionBar, Placeholder, QuantityStepper, Totals, card, primaryButton, secondaryButton } from './storefrontUi'
 
 /** What a cart line needs from the page around it: its fixes, its link, the most it can be raised to, and (a bundle) where to choose again. */
@@ -54,8 +60,8 @@ export function lineProps(line: QuoteLine, shop: PublicShop, slug: string, key: 
 }
 
 export default function ShopCartView() {
-  const { shop, slug, cart, setCart, canShop } = useShop()
-  const { quote: server, confirmed, error, retry } = useCartQuote(slug, cart, shop)
+  const { shop, slug, cart, setCart, canShop, code, setCode } = useShop()
+  const { quote: server, confirmed, pending, hadDiscount, error, retry } = useCartQuote(slug, cart, shop, code)
 
   if (!shop) return <CartSkeleton />
 
@@ -130,7 +136,10 @@ export default function ShopCartView() {
             <span>{itemsLabel(cartCount(cart))}</span>
             {!confirmed && <span className="text-xs text-slate-400">Updating…</span>}
           </p>
-          <Totals quote={quote} updating={!confirmed} />
+          <div className="border-b border-slate-100 pb-3">
+            <CodeBox kept={code} result={quote.code} confirmed={confirmed} onApply={setCode} onRemove={() => setCode(null)} />
+          </div>
+          <Totals quote={quote} updating={!confirmed} pending={pending} expectDiscount={hadDiscount} />
           {error && (
             <Notice tone="bad" role="alert">
               <p>{error}</p>
@@ -146,7 +155,11 @@ export default function ShopCartView() {
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <div className="min-w-0">
             <p className="text-xs text-slate-500">Total</p>
-            <p className={`text-lg font-bold tabular-nums text-slate-900 transition-opacity duration-150 motion-reduce:transition-none ${confirmed ? '' : 'opacity-60'}`}>{formatCents(quote.totalCents)}</p>
+            {pending ? (
+              <Placeholder className="mt-1 h-6 w-20" />
+            ) : (
+              <p className={`text-lg font-bold tabular-nums text-slate-900 transition-opacity duration-150 motion-reduce:transition-none ${confirmed ? '' : 'opacity-60'}`}>{formatCents(quote.totalCents)}</p>
+            )}
           </div>
           <div className="flex-1">{checkout}</div>
         </div>
@@ -187,7 +200,8 @@ export function CartLine({
   // Gone, sold out, closed, sign-in only or a limit reached: it can only come out, so no − and +.
   const removeOnly = fixes.length > 0 && fixes.every((f) => f.kind === 'remove')
   const name = [line.name, line.sizeLabel, line.studentName ? `for ${line.studentName}` : null].filter(Boolean).join(', ')
-  const detail = cartLineDetail(line)
+  // Something came off: the crossed-out price and the note say it, not "$24.00 each".
+  const detail = cartLineDetail(lineOff(line) ? { ...line, quantity: 1 } : line)
   const title = href ? (
     <Link href={href} className="font-medium text-slate-900 hover:text-cyan-700">{line.name}</Link>
   ) : (
@@ -202,6 +216,7 @@ export function CartLine({
             <div className="min-w-0">
               <p className="line-clamp-2 text-sm leading-snug">{title}</p>
               {detail && <p className="text-xs text-slate-500">{detail}</p>}
+              {!line.problem && <LineOffNote line={line} />}
               {parts.length > 0 && (
                 <ul className="mt-1.5 space-y-0.5 border-l-2 border-amber-200 pl-2.5" aria-label={`In ${line.name}`}>
                   {parts.map((part) => (
@@ -214,9 +229,7 @@ export function CartLine({
                 </ul>
               )}
             </div>
-            {line.amountCents > 0 && (
-              <p className={`shrink-0 text-sm font-semibold tabular-nums ${line.problem ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{formatCents(line.amountCents)}</p>
-            )}
+            {(line.amountCents > 0 || lineOff(line)) && <LinePrice line={line} struck={Boolean(line.problem)} />}
           </div>
           <div className={`mt-2 flex items-center gap-2 ${removeOnly ? 'justify-end' : 'justify-between'}`}>
             {!removeOnly && <QuantityStepper value={line.quantity} max={max} onChange={onQuantity} name={name} compact />}

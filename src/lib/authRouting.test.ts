@@ -569,7 +569,7 @@ describe('permission-aware routing', () => {
 
   it('a shop holder opens the shop and the overview; without it, a shop page goes home as a forms page does', () => {
     const shop = restricted(['shop'])
-    for (const p of ['/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/settings', '/admin-panel']) {
+    for (const p of ['/admin-panel/shop/products', '/admin-panel/shop/products/x-productId', '/admin-panel/shop/stock', '/admin-panel/shop/discounts', '/admin-panel/shop/settings', '/admin-panel']) {
       expect(resolveRedirect(p, signedInState(shop)), p).toBeNull()
     }
     expect(resolveRedirect('/admin-panel/forms', signedInState(shop))).toBe('/dashboard')

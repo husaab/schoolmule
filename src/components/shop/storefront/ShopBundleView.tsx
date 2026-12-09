@@ -11,6 +11,8 @@
 //
 // From the cart's "Choose again" (?change=<line>), the page starts on that
 // line's choices and its button puts the new ones on that line instead.
+// Slice 8: a staff viewer sees the bundle's staff price, the ordinary one
+// crossed out ("Save $X" is still from ordinary prices).
 
 import React, { useState } from 'react'
 import Link from 'next/link'
@@ -46,8 +48,10 @@ import {
   signInHref,
   taxNoteLabel,
 } from '@/lib/shopCart'
+import { paidUnitPrice, priceShown } from '@/lib/shopDiscounts'
 import type { PublicBundleItem, PublicProduct, PublicShop } from '@/services/types/shop'
-import { BackLink, GetIt, OptionRow } from './productParts'
+import { BackLink, FamiliesOnly, GetIt, OptionRow } from './productParts'
+import { PriceTag } from './discountParts'
 import { useShop } from './ShopShell'
 import { ItemsCollage, Notice, PhoneActionBar, ProductPhoto, QuantityStepper, card, primaryButton, secondaryButton, textLink } from './storefrontUi'
 
@@ -78,7 +82,8 @@ export default function BundleDetail({ shop, product }: { shop: PublicShop; prod
   const count = Math.min(qty, max)
   const full = own ? cartIsFull(cart, own.variantId, undefined, choices) : false
   const blocked = product.blocked
-  const price = own?.priceCents ?? product.priceRange.minCents
+  const price = own ? paidUnitPrice(own) : product.priceRange.minCents
+  const shownPrice = (own && priceShown([own])) || { label: formatCents(price), was: null, staff: false }
   const saving = savingLabel(product.savingCents)
   const taxNote = taxNoteLabel(product.tax, shop.taxMode)
   const category = shop.categories.find((c) => c.categoryId === product.categoryId)?.name
@@ -120,6 +125,7 @@ export default function BundleDetail({ shop, product }: { shop: PublicShop; prod
   // One main action (none when it can't be ordered).
   const action = (() => {
     if (!canShop || blocked === 'closed' || blocked === 'sold_out' || !own) return null
+    if (blocked === 'families') return <FamiliesOnly viewer={shop.viewer} />
     if (blocked === 'sign_in') {
       return (
         <div className="space-y-2">
@@ -226,7 +232,7 @@ export default function BundleDetail({ shop, product }: { shop: PublicShop; prod
             </p>
             <h1 className="mt-1.5 font-display text-2xl font-bold text-slate-900 sm:text-3xl">{product.name}</h1>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="text-2xl font-bold tabular-nums text-slate-900">{formatCents(price)}</span>
+              <PriceTag shown={shownPrice} />
               {taxNote && <span className="text-sm text-slate-500">{taxNote}</span>}
               {saving && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">{saving}</span>}
             </p>

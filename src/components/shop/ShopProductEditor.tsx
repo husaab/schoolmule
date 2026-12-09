@@ -17,6 +17,10 @@
 // the items cost on their own and the saving, and its checklist is its own.
 // An ordinary product in bundles says so under its name, and archiving it
 // says which bundles go back to drafts, before and after.
+//
+// Slice 8: a Staff price box beside Price (a bundle has one too), a Staff
+// price column in the combinations once there is one, and "No discounts on
+// this" in Who can buy it.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -231,7 +235,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   }
 
   const shownProblems = tried ? detailsProblems(details) : {}
-  const sizeProblems = tried && !bundle ? optionsProblems(sizes) : null
+  const sizeProblems = tried && !bundle ? optionsProblems(sizes, details.priceText) : null
   const itemProblem = tried && bundle && itemsDirty(items, product) ? itemsProblem(items) : null
   const fieldError = (f: DetailsField) => shownProblems[f] ?? errors.fields[f] ?? null
 
@@ -271,7 +275,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   /** Saves what changed. The saved product, or null when something was refused (every edit is kept). */
   const save = async (): Promise<ShopProduct | null> => {
     setTried(true)
-    const partsProblem = bundle ? (itemsDirty(items, product) ? itemsProblem(items) : null) : optionsProblems(sizes).first
+    const partsProblem = bundle ? (itemsDirty(items, product) ? itemsProblem(items) : null) : optionsProblems(sizes, details.priceText).first
     if (Object.keys(detailsProblems(details)).length > 0 || partsProblem) {
       setErrors(NO_ERRORS)
       revealProblem()
@@ -517,7 +521,8 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
             {/* 1. Name and price */}
             <section className={`${shopCard} space-y-4 p-5`} aria-labelledby="sec-details">
               <h2 id="sec-details" className={sectionTitle}>1 · Name and price</h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                <div className="sm:col-span-2 xl:col-span-1">
                 <Field label="Name" htmlFor="product-name" required>
                   <input
                     id="product-name"
@@ -529,6 +534,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   />
                   <FieldError message={fieldError('name')} />
                 </Field>
+                </div>
                 <Field
                   label="Price"
                   htmlFor="product-price"
@@ -552,6 +558,21 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                       {costLine}
                     </p>
                   )}
+                </Field>
+                <Field label="Staff price" htmlFor="product-staff-price" hint={!bundle && sizes.options.length > 0 ? 'Optional. What signed-in staff pay. A combination can have its own.' : 'Optional. What signed-in staff pay.'}>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-teal-500">$</span>
+                    <input
+                      id="product-staff-price"
+                      value={details.staffPriceText}
+                      onChange={(e) => edit('staffPriceText', e.target.value)}
+                      inputMode="decimal"
+                      placeholder="None"
+                      aria-invalid={Boolean(fieldError('staffPriceText'))}
+                      className={`${inputClass} pl-7 tabular-nums ${invalidClass(Boolean(fieldError('staffPriceText')))}`}
+                    />
+                  </div>
+                  <FieldError message={fieldError('staffPriceText')} />
                 </Field>
               </div>
               <Field label="Description · optional" htmlFor="product-description">
@@ -647,6 +668,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   problems={sizeProblems}
                   serverError={errors.sizes}
                   productPriceText={details.priceText}
+                  productStaffText={details.staffPriceText}
                   disabled={saving}
                   lowAt={lowMark(settings?.lowStockAt)}
                 />
