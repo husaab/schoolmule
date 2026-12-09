@@ -158,8 +158,9 @@ const SetupTab: React.FC<Props> = ({ setup, onChange, reload, notify }) => {
               </select>
             </EmailRow>
             <EmailRow checked={setup.emailTeacherList} onChange={(v) => void settings({ emailTeacherList: v })} title="Each teacher's list for the next day" hint={`${setup.cutoffMin == null ? '8:00 PM' : timeLabel(setup.cutoffMin)} the evening before, once booking closes`} />
+            <EmailRow checked={setup.emailTeacherUpdates} onChange={(v) => void settings({ emailTeacherUpdates: v })} title="Changes to each teacher's meetings" hint="When a family books, moves, cancels, or switches between in person and a phone call. Changes close together go in one email." />
           </div>
-          <p className="mt-3 text-xs text-slate-500">Booking confirmations and changes always send.</p>
+          <p className="mt-3 text-xs text-slate-500">Families’ booking confirmations and changes always send.</p>
         </section>
 
         {/* Teachers */}

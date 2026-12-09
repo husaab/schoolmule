@@ -253,6 +253,7 @@ const TeacherMeetings: React.FC<Props> = ({ event, dayId, setDayId, autoPrint, o
           <Button className="w-full" loading={busy === 'print'} disabled={day.booked === 0} onClick={() => void print()}>
             <PrinterIcon className="h-4 w-4" /> Print {dayShort(day.date).split(',')[0]} · {day.booked} {day.booked === 1 ? 'family' : 'families'}
           </Button>
+          {event.emailTeacherUpdates && <p className="mt-3 text-xs text-slate-500">You’ll get an email when a family books, moves, cancels or switches a meeting.</p>}
           {event.emailTeacherList && <p className="mt-3 text-xs text-slate-500">You’ll also get each day’s list by email the evening before, once booking closes.</p>}
         </section>
         <section data-tour="meetings.hours" className={`${card} p-5`}>

@@ -41,6 +41,7 @@ export interface MeetingEventBase {
   emailReminder: boolean
   reminderMin: number
   emailTeacherList: boolean
+  emailTeacherUpdates: boolean
   /** Families may choose a phone call instead of coming in. */
   allowPhone: boolean
 }
@@ -306,6 +307,7 @@ export interface MeetingSettingsChange {
   emailReminder?: boolean
   reminderMin?: number
   emailTeacherList?: boolean
+  emailTeacherUpdates?: boolean
   allowPhone?: boolean
   opensAt?: string | null
 }

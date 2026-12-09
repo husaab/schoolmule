@@ -28,7 +28,7 @@ const teacher = (teacherId: string, studentIds: string[], mon: ReturnType<typeof
 const event = (teachers: ParentMeetingTeacher[], bookings: ParentMeetingEvent['bookings'] = [], siblingsShare = true): ParentMeetingEvent => ({
   eventId: 'e', title: 'Meetings', status: 'open', phase: 'open', slotMinutes: 10, opensAt: null, openedAt: null, cutoffMin: H(20),
   useGradeRoom: true, siblingsShare, teachersEditHours: true, emailInvite: true, emailLastCall: true, lastCallAt: null, allowPhone: true, phone: null,
-  lastCallSentAt: null, emailReminder: true, reminderMin: H(18), emailTeacherList: true,
+  lastCallSentAt: null, emailReminder: true, reminderMin: H(18), emailTeacherList: true, emailTeacherUpdates: true,
   days: [
     { dayId: MON, date: '2026-11-30', start: H(15, 30), end: H(19, 30), everyone: true, cutoffAt: '', bookable: true, window: null },
     { dayId: TUE, date: '2026-12-01', start: H(9), end: H(13), everyone: true, cutoffAt: '', bookable: true, window: null },
