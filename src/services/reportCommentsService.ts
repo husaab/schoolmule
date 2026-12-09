@@ -1,5 +1,6 @@
 // Report comment rules: the word limits a school sets for report card and
-// progress report comments, and the review lock (lib/commentRules.ts).
+// progress report comments, every field on progress reports, and the review
+// lock (lib/commentRules.ts).
 import apiClient from './apiClient';
 import type { CommentKind } from '@/lib/commentRules';
 import type {
@@ -7,6 +8,8 @@ import type {
   ClassCommentRulesResponse,
   CommentLimitsResponse,
   CommentsOverviewResponse,
+  RequiredFields,
+  RequiredFieldsResponse,
   SchoolCommentLimits,
 } from './types/reportComments';
 
@@ -24,6 +27,14 @@ export const saveCommentLimits = async (limits: SchoolCommentLimits): Promise<Co
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: limits,
+  });
+
+/** PUT /report-comments/required → whether progress report feedback saves only with every field filled in. */
+export const saveRequiredFields = async (required: RequiredFields): Promise<RequiredFieldsResponse> =>
+  apiClient<RequiredFieldsResponse>(`/report-comments/required`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: required,
   });
 
 /** PUT /report-comments/locks/term → lock or reopen a whole term for a document; answers with the term's overview. */

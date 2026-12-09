@@ -6,6 +6,11 @@ export interface SchoolCommentLimits {
   progressReport: CommentLimits
 }
 
+/** Which documents save feedback only with every field filled in (progress reports only). */
+export interface RequiredFields {
+  progressReport: boolean
+}
+
 export interface TermCommentLock {
   locked: boolean
   lockedAt: string | null
@@ -26,6 +31,7 @@ export interface ReviewClass {
 
 export interface CommentsOverview {
   limits: SchoolCommentLimits
+  required: RequiredFields
   /** The term shown; null when the school has no term yet. */
   term: { termId: string; name: string; isActive: boolean } | null
   termLocks: { reportCard: TermCommentLock; progressReport: TermCommentLock }
@@ -47,6 +53,12 @@ export interface CommentsOverviewResponse {
 export interface CommentLimitsResponse {
   status: string
   data: SchoolCommentLimits
+  message?: string
+}
+
+export interface RequiredFieldsResponse {
+  status: string
+  data: RequiredFields
   message?: string
 }
 

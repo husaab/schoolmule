@@ -1,16 +1,18 @@
 // src/components/gradebook/workspace/CommentRulesNotice.tsx
 // What the comment pages say about the school's comment rules
-// (lib/commentRules.ts): the lock notice and the word limit above the
-// comments, and the word count under each comment box.
+// (lib/commentRules.ts): the lock notice, the word limit and (progress
+// reports) every field above the comments, and the word count under each
+// comment box.
 'use client'
 
 import Link from 'next/link'
-import { LockClosedIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
+import { CheckCircleIcon, LockClosedIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
 import {
   hasLimits,
   limitConsequences,
   limitRange,
   lockNotice,
+  requiredNotice,
   wordCountLine,
   type CommentKind,
   type CommentLimits,
@@ -30,13 +32,28 @@ interface CommentRulesNoticeProps {
   ratingsStayOpen?: boolean
   /** Changes made before the lock arrived that could not be saved (they stay on screen). */
   unsavedCount?: number
+  /** A goals-and-comment class: every field is its rating and the comment. */
+  commentsOnly?: boolean
+  /** Say that every field is required (when it is). Off where the page already shows it, e.g. by Save. */
+  showRequired?: boolean
 }
 
-/** The lock (when locked) and the word limit (when set), above the comments. Nothing when neither applies. */
-export function CommentRulesNotice({ kind, rule, canEditLocked, className = 'mb-6', ratingsStayOpen = false, unsavedCount = 0 }: CommentRulesNoticeProps) {
+/** The lock (when locked), the word limit (when set) and every field (when required), above the comments. Nothing when none applies. */
+export function CommentRulesNotice({
+  kind,
+  rule,
+  canEditLocked,
+  className = 'mb-6',
+  ratingsStayOpen = false,
+  unsavedCount = 0,
+  commentsOnly = false,
+  showRequired = true,
+}: CommentRulesNoticeProps) {
   const lock = lockNotice(kind, rule, canEditLocked)
   const range = limitRange(rule)
-  if (!lock && !range) return null
+  // Nothing to fill in while the page is read-only.
+  const required = showRequired && rule.requireComplete && !(rule.locked && !canEditLocked) ? requiredNotice(commentsOnly) : null
+  if (!lock && !range && !required) return null
 
   return (
     <div className={`space-y-3 ${className}`}>
@@ -82,6 +99,17 @@ export function CommentRulesNotice({ kind, rule, canEditLocked, className = 'mb-
             <p className="mt-0.5 text-cyan-950/75">
               {limitConsequences(rule).join(' ')} The count is under each comment.
             </p>
+          </div>
+        </div>
+      )}
+      {required && (
+        <div className="flex items-start gap-3 rounded-2xl border border-cyan-200 bg-cyan-50 px-5 py-4 text-sm text-cyan-950">
+          <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-cyan-100">
+            <CheckCircleIcon className="h-4 w-4 text-cyan-700" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold">{required.title}</p>
+            <p className="mt-0.5 text-cyan-950/75">{required.body}</p>
           </div>
         </div>
       )}

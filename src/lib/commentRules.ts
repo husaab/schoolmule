@@ -1,6 +1,7 @@
 // src/lib/commentRules.ts
 // The school's rules for the comments teachers write on report cards and
-// progress reports: word limits, and the review lock.
+// progress reports: word limits, the review lock, and (progress reports)
+// every field before the feedback saves.
 //
 // Limits (grades 1-8). A comment over the maximum is not saved until it is
 // shortened. A comment under the minimum saves as a draft and counts as not
@@ -10,9 +11,16 @@
 // teachers can then read but not change them. Whoever holds School setup
 // still can.
 //
-// The server enforces both (409 COMMENTS_LOCKED, 400 COMMENT_TOO_LONG); this
-// file is what the pages say and count. Platform-neutral: the app copies it
-// verbatim. Pure, unit-tested (commentRules.test.ts).
+// Every field (progress reports, grades 1-8). On unless the school turns it
+// off: a student's feedback saves only once Core Standards, Work Habits,
+// Behavior and the comment are all filled in (a goals-and-comment class: its
+// rating and the comment). Clearing every field still saves.
+//
+// The server enforces all three (409 COMMENTS_LOCKED, 400 COMMENT_TOO_LONG,
+// 400 FEEDBACK_INCOMPLETE; services/reportComments/complete.js is its twin of
+// the fields check); this file is what the pages say and count.
+// Platform-neutral: the app copies it verbatim. Pure, unit-tested
+// (commentRules.test.ts).
 
 export type CommentKind = 'report_card' | 'progress_report'
 
@@ -27,6 +35,8 @@ export interface CommentRule extends CommentLimits {
   locked: boolean
   /** What locked (or reopened) it: the whole term, or this class on its own. */
   lockScope: 'term' | 'class' | null
+  /** Feedback saves only with every field filled in (progress reports, grades 1-8; false elsewhere). */
+  requireComplete: boolean
 }
 
 /** What a class's comment pages work under (GET /report-comments/class/:classId). */
@@ -38,11 +48,12 @@ export interface ClassCommentRules {
 }
 
 /** No limits, not locked: what a page assumes until the rules have loaded. */
-export const OPEN_RULE: CommentRule = { minWords: null, maxWords: null, locked: false, lockScope: null }
+export const OPEN_RULE: CommentRule = { minWords: null, maxWords: null, locked: false, lockScope: null, requireComplete: false }
 export const OPEN_RULES: ClassCommentRules = { reportCard: OPEN_RULE, progressReport: OPEN_RULE, canEditLocked: false }
 
 export const COMMENTS_LOCKED = 'COMMENTS_LOCKED'
 export const COMMENT_TOO_LONG = 'COMMENT_TOO_LONG'
+export const FEEDBACK_INCOMPLETE = 'FEEDBACK_INCOMPLETE'
 /** The most words a limit can be set to. */
 export const MAX_WORDS_CEILING = 2000
 
@@ -142,6 +153,67 @@ export function wordCountLine(
   }
   if (state === 'empty') return { state, text: range ? `No comment yet. Limit: ${range}.` : '' }
   return { state, text: range ? `${plural(words)}. Limit: ${range}.` : plural(words) }
+}
+
+// ── Every field (progress reports) ──────────────────────────────────────────
+
+export type ProgressField = 'coreStandards' | 'workHabit' | 'behavior' | 'comment'
+export type ProgressEntry = Partial<Record<ProgressField, string | null>>
+
+const ALL_PROGRESS_FIELDS: readonly ProgressField[] = ['coreStandards', 'workHabit', 'behavior', 'comment']
+// A goals-and-comment class asks for one rating (stored as work habits) and the comment.
+const COMMENTS_ONLY_FIELDS: readonly ProgressField[] = ['workHabit', 'comment']
+
+/** The fields a class's progress report feedback asks for. */
+export const requiredProgressFields = (commentsOnly: boolean): readonly ProgressField[] =>
+  commentsOnly ? COMMENTS_ONLY_FIELDS : ALL_PROGRESS_FIELDS
+
+const isFilled = (field: ProgressField, value: string | null | undefined): boolean =>
+  field === 'comment' ? countWords(value) > 0 : typeof value === 'string' && value.trim() !== ''
+
+/** The required fields this entry leaves blank, in the page's order. */
+export const missingProgressFields = (entry: ProgressEntry | null | undefined, commentsOnly: boolean): ProgressField[] =>
+  requiredProgressFields(commentsOnly).filter((f) => !isFilled(f, entry?.[f]))
+
+/** Some of the required fields are filled in and some are not (all blank is a cleared entry). */
+export function progressIncomplete(entry: ProgressEntry | null | undefined, commentsOnly: boolean): boolean {
+  const missing = missingProgressFields(entry, commentsOnly).length
+  return missing > 0 && missing < requiredProgressFields(commentsOnly).length
+}
+
+/** Held back: the school requires every field and only some are filled in. The server draws the same line. */
+export const heldForIncomplete = (
+  entry: ProgressEntry | null | undefined,
+  rule: Pick<CommentRule, 'requireComplete'>,
+  commentsOnly: boolean,
+): boolean => rule.requireComplete && progressIncomplete(entry, commentsOnly)
+
+const FIELD_WORDS: Record<ProgressField, string> = {
+  coreStandards: 'Core Standards',
+  workHabit: 'Work Habits',
+  behavior: 'Behavior',
+  comment: 'a comment',
+}
+
+const listWords = (words: string[]): string =>
+  words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+
+/** What is still needed, in words: "Behavior and a comment"; "a rating" in a goals-and-comment class. */
+export const missingFieldsText = (missing: readonly ProgressField[], commentsOnly: boolean): string =>
+  listWords(missing.map((f) => (commentsOnly && f === 'workHabit' ? 'a rating' : FIELD_WORDS[f])))
+
+/** The line beside a held entry: "Not saved: still needs Behavior and a comment." */
+export const incompleteLine = (missing: readonly ProgressField[], commentsOnly: boolean): string =>
+  `Not saved: still needs ${missingFieldsText(missing, commentsOnly)}.`
+
+/** The notice above the progress report comments when every field is required. */
+export function requiredNotice(commentsOnly: boolean): { title: string; body: string } {
+  return {
+    title: 'Every field is required',
+    body: commentsOnly
+      ? "A student's feedback saves once the rating and the comment are both filled in. Until then it stays here, marked Not saved."
+      : "A student's feedback saves once Core Standards, Work Habits, Behavior and the comment are all filled in. Until then it stays here, marked Not saved.",
+  }
 }
 
 // ── The lock ────────────────────────────────────────────────────────────────
