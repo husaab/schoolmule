@@ -61,6 +61,8 @@ export interface ShopSettings {
   lowStockAlerts?: boolean;
   /** The low mark, 1 to 50 (default 3): the office's "low" call-outs use it too. */
   lowStockAt?: number;
+  /** Slice 6: the school's grades in order, for "Only for certain grades". Optional so an older answer still reads. */
+  grades?: string[];
 }
 
 /**
@@ -96,6 +98,21 @@ export interface ShopCategory {
   productCount: number;
 }
 
+// ─── Options (slice 6) ──────────────────────────────────────────────
+// Shapes from planning/storefront/shop-slice-6-spec.md section 4. Every new
+// field is optional here because an older answer (a server or an app build
+// from before slice 6) leaves it out; `normalizeOptions` in lib/shop.ts reads
+// such a product as one option "Size" made of its variants' labels.
+
+/** One of a product's options ("Size", "Colour") and its values, in the office's order. */
+export interface ProductOption {
+  name: string;
+  values: string[];
+}
+
+/** A product can carry "at most N per student" or "at most N per family". */
+export type ShopLimitPer = 'student' | 'family';
+
 export interface ShopImage {
   imageId: string;
   /** The large copy (longest side 1600px). */
@@ -104,11 +121,18 @@ export interface ShopImage {
   thumbUrl: string;
   alt: string | null;
   sortOrder: number;
+  /** Slice 6: the option this photo shows a value of (0-based), or null. */
+  optionIndex?: number | null;
+  /** And which value ("Navy"). */
+  optionValue?: string | null;
 }
 
 export interface ShopVariant {
   variantId: string;
+  /** Its values joined with " / " ("Youth M / Navy"), or 'One size'. */
   label: string;
+  /** Slice 6: aligned with the product's options; [] for a product without options. */
+  optionValues?: string[];
   /** Its own price, when different from the product's. */
   priceCents: number | null;
   /** Its own, else the product's. */
@@ -158,6 +182,15 @@ export interface ShopProduct {
   saleProblems: string[];
   createdAt: string;
   updatedAt: string;
+  // Slice 6. Optional so an older answer still reads.
+  /** [] for a product without options. */
+  options?: ProductOption[];
+  /** [] means every grade. */
+  grades?: string[];
+  limitQty?: number | null;
+  limitPer?: ShopLimitPer | null;
+  /** "For Grades 1 to 3 · 1 per student", ready to show; null when unlimited. */
+  limitLine?: string | null;
 }
 
 export interface ShopProductCounts {
@@ -201,21 +234,39 @@ export type ShopProductPatch = Partial<
     | 'orderBy'
     | 'availabilityNote'
   >
->;
+> & {
+  /** Slice 6: each one of the school's grades (400 "Choose from your school's grades."); [] for everyone. */
+  grades?: string[];
+  /** 1 to 99, or null. Sent with limitPer: both set or neither. */
+  limitQty?: number | null;
+  limitPer?: ShopLimitPer | null;
+};
 
-/** One row of PUT /shop/products/:id/variants. Without variantId it is a new size. */
+/** One combination in PUT /shop/products/:id/variants. Without variantId it is a new one. */
 export interface ShopVariantInput {
   variantId?: string;
-  label: string;
+  /** One value of each option, in the options' order; [] for a product without options. */
+  optionValues: string[];
   priceCents: number | null;
   stockQty: number | null;
   hidden: boolean;
 }
 
-/** PUT /shop/products/:id/variants: replaces the list. */
+/**
+ * PUT /shop/products/:id/variants (slice 6): replaces the options and the
+ * combinations. With `options: []` the product ends with one variant
+ * (`variants[0]` carries its stock). A combination left out is removed, or
+ * hidden if it has been ordered.
+ */
 export interface ShopVariantsInput {
-  hasSizes: boolean;
+  options: ProductOption[];
   variants: ShopVariantInput[];
+}
+
+/** PATCH /shop/products/:id/images/:imageId: tie a photo to one value, or to nothing (both null). */
+export interface ShopImageTie {
+  optionIndex: number | null;
+  optionValue: string | null;
 }
 
 // ─── Stock ──────────────────────────────────────────────────────────
@@ -228,6 +279,8 @@ export interface StockRow {
   productStatus: 'draft' | 'active';
   hasSizes: boolean;
   label: string;
+  /** Slice 6: the combination's values ([] without options). Optional so an older answer still reads. */
+  optionValues?: string[];
   /** Null: not counted. */
   stockQty: number | null;
   hidden: boolean;
@@ -323,8 +376,10 @@ export interface PublicShopViewer {
 
 export interface PublicVariant {
   variantId: string;
-  /** 'One size' for a product without sizes. */
+  /** 'One size' for a product without sizes; "Youth M / Navy" for a combination. */
   label: string;
+  /** Slice 6: aligned with the product's options. Optional so an older answer still reads. */
+  optionValues?: string[];
   priceCents: number;
   stock: StockState;
   /** 1 to 3 when low, otherwise null. */
@@ -338,7 +393,7 @@ export interface PublicProduct {
   name: string;
   description: string | null;
   categoryId: string | null;
-  images: { url: string; thumbUrl: string; alt: string | null }[];
+  images: { url: string; thumbUrl: string; alt: string | null; optionIndex?: number | null; optionValue?: string | null }[];
   hasSizes: boolean;
   /** Visible sizes, in order. */
   variants: PublicVariant[];
@@ -348,8 +403,15 @@ export interface PublicProduct {
   /** 'YYYY-MM-DD' */
   orderBy: string | null;
   availabilityNote: string | null;
-  /** sold_out only when every size is out. */
+  /** sold_out only when every size is out. A limited or grade-limited product is 'sign_in' for a guest. */
   blocked: OrderBlock | null;
+  // Slice 6. Optional so an older answer still reads.
+  /** Only values that have a visible combination. */
+  options?: ProductOption[];
+  /** [] means every grade. */
+  grades?: string[];
+  /** "For Grades 1 to 3 · 1 per student"; null when unlimited. */
+  limitLine?: string | null;
 }
 
 /** GET /shop/public/:schoolSlug (404 "School not found" for an unknown slug). */
@@ -383,12 +445,17 @@ export interface PublicShop {
   products: PublicProduct[];
 }
 
-export type QuoteProblemCode = 'GONE' | 'SOLD_OUT' | 'LIMITED' | 'SIGN_IN' | 'CLOSED';
+/**
+ * Slice 6 adds NOT_FOR_GRADE ("This is for Grades 1 to 3. Noor is in Grade
+ * 5."), LIMIT_REACHED ("You can order 1 per student. Noor already has one.")
+ * and CHOOSE_CHILD ("Say who this is for."). The counter never gets them.
+ */
+export type QuoteProblemCode = 'GONE' | 'SOLD_OUT' | 'LIMITED' | 'SIGN_IN' | 'CLOSED' | 'NOT_FOR_GRADE' | 'LIMIT_REACHED' | 'CHOOSE_CHILD';
 
 export interface QuoteProblem {
   code: QuoteProblemCode;
   message: string;
-  /** LIMITED: what the page should lower the quantity to. */
+  /** LIMITED and LIMIT_REACHED: what the page should lower the quantity to, when some can still be ordered. */
   availableQuantity?: number;
 }
 
@@ -397,7 +464,7 @@ export interface QuoteLine {
   productId: string | null;
   /** The product's name ('This item' when it is gone). */
   name: string;
-  /** Null for a product without sizes. */
+  /** Null for a product without sizes; the combination ("Youth M / Navy") for one with options. */
   sizeLabel: string | null;
   thumbUrl: string | null;
   unitPriceCents: number;
@@ -406,11 +473,14 @@ export interface QuoteLine {
   amountCents: number;
   maxQuantity: number;
   problem: QuoteProblem | null;
+  /** Slice 6: the child this line is for, as sent. Optional so an older answer still reads. */
+  studentId?: string | null;
+  studentName?: string | null;
 }
 
 /** POST /shop/public/:schoolSlug/quote: a cart priced from the catalogue. */
 export interface ShopQuote {
-  /** In the cart's order; the same size twice is merged. */
+  /** In the cart's order; the same size for the same child (or no child) is merged, different children stay apart. */
   lines: QuoteLine[];
   /** Lines without a problem, before tax added on top. */
   subtotalCents: number;
@@ -664,6 +734,8 @@ export type HandOverInput = { lines: { lineId: string; handedOver: number }[] } 
 export interface SwapOption {
   variantId: string;
   label: string;
+  /** Slice 6: the combination's values. Optional so an older answer still reads. */
+  optionValues?: string[];
   stock: StockState;
   left: number | null;
   samePrice: boolean;

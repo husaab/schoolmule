@@ -75,6 +75,9 @@ import {
   swapOptionState,
   tabStatus,
   withPending,
+  isCombination,
+  swapRows,
+  swapValues,
 } from './shopOrders'
 
 const NOW = new Date('2026-12-01T17:00:00Z') // Tuesday, noon in Toronto
@@ -369,7 +372,32 @@ describe('swapping a size', () => {
     expect(swapOptionState(opt({ stock: 'out' }), 'Youth M')).toEqual({ disabled: true, note: 'Sold out' })
     expect(swapOptionState(opt({ samePrice: false }), 'Youth M')).toEqual({ disabled: true, note: 'Different price' })
     expect(swapOptionState(opt({ label: 'Youth M' }), 'Youth M')).toEqual({ disabled: true, note: 'Current size' })
+    expect(swapOptionState(opt({ label: 'M / Navy', optionValues: ['M', 'Navy'] }), 'M / Navy')).toEqual({ disabled: true, note: 'Current one' })
     expect(DIFFERENT_PRICE).toBe('That size has a different price. Refund this one and place a new order.')
+  })
+})
+
+describe('swapping by options (slice 6)', () => {
+  const opt = (label: string, over: Partial<SwapOption> = {}): SwapOption => ({ variantId: label, label, stock: 'in', left: null, samePrice: true, ...over })
+
+  it('reads a combination’s values, as sent or from its label', () => {
+    expect(swapValues(opt('M / Navy', { optionValues: ['M', 'Navy'] }))).toEqual(['M', 'Navy'])
+    expect(swapValues(opt('M / Navy'))).toEqual(['M', 'Navy'])
+    expect(isCombination('M / Navy')).toBe(true)
+    expect(isCombination('Youth M')).toBe(false)
+    expect(isCombination(null)).toBe(false)
+  })
+
+  it('makes a row per option, starting from the line’s own combination', () => {
+    const options = [opt('S / Navy'), opt('S / White'), opt('M / Navy'), opt('L / White')]
+    expect(swapRows(options, 'M / White')).toEqual({ rows: [['S', 'M', 'L'], ['Navy', 'White']], current: ['M', 'White'] })
+    // Its own value missing from the others still shows, so it can be seen chosen.
+    expect(swapRows([opt('S / Navy'), opt('M / Navy')], 'XL / Red')).toEqual({ rows: [['XL', 'S', 'M'], ['Red', 'Navy']], current: ['XL', 'Red'] })
+  })
+
+  it('keeps the row of buttons for one option', () => {
+    expect(swapRows([opt('Youth S'), opt('Youth L')], 'Youth M')).toBeNull()
+    expect(swapRows([], null)).toBeNull()
   })
 })
 

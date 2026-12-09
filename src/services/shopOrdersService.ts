@@ -96,7 +96,11 @@ export const resendShopOrderEmail = (orderId: string, kind: ResendKind) =>
 
 // ─── Selling at the counter (slice 5) ───────────────────────────────
 
-/** Prices the order by the counter's rules (open or closed, any order-by date): GONE, SOLD_OUT, LIMITED only. */
+/**
+ * Prices the order by the counter's rules (open or closed, any order-by
+ * date, no grades or limits): GONE, SOLD_OUT, LIMITED only, never
+ * NOT_FOR_GRADE, LIMIT_REACHED or CHOOSE_CHILD.
+ */
 export const quoteCounterOrder = (items: readonly { variantId: string; quantity: number }[]) =>
   apiClient<ApiEnvelope<ShopQuote>>(`${BASE}/orders/quote`, {
     method: "POST",

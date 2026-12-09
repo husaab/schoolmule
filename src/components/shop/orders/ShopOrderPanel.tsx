@@ -46,6 +46,7 @@ import { gradeLabel } from '@/lib/paymentRequests'
 import { taxBreakdown } from '@/lib/paymentTax'
 import { can } from '@/lib/permissions'
 import {
+  isCombination,
   COUNTER_CHIP,
   OFFICE_NOTE_MAX,
   ORDERS_PATH,
@@ -399,7 +400,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
         className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-sm font-medium text-cyan-700 hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:py-1"
       >
         <ArrowsRightLeftIcon className="h-4 w-4" aria-hidden="true" />
-        Swap size<span className="sr-only">: {l.name}</span>
+        {isCombination(l.sizeLabel) ? 'Swap' : 'Swap size'}<span className="sr-only">: {l.name}</span>
       </button>
     ) : null
 

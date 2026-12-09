@@ -4,16 +4,22 @@ import {
   BANNER_HINT,
   GET_ORDER_PROBLEM,
   LOW_STOCK_AT_PROBLEM,
-  MAX_SIZES,
-  ONE_SIZE_LABEL,
   PHOTO_LIMIT,
   PHOTO_TOO_BIG,
   PHOTO_TYPE,
   PRICE_PROBLEM,
   SALE_PROBLEMS,
-  SIZE_PRESETS,
-  addPresetSizes,
-  addSize,
+  COMMON_COLOURS,
+  chooseLabel,
+  combinationLabel,
+  draftLimits,
+  hasOptions,
+  normalizeOptions,
+  pluralWord,
+  stockProducts,
+  toggleGrade,
+  variantWords,
+  whoCanBuyNote,
   adjustInput,
   adjustProblem,
   adjustResult,
@@ -30,7 +36,6 @@ import {
   fileSizeLabel,
   isRealDate,
   moveItem,
-  moveSize,
   moveWithinGroup,
   movementChange,
   movementReasonLabel,
@@ -39,7 +44,6 @@ import {
   parseWholeNumber,
   photoFileProblem,
   planPhotoUploads,
-  presetAdded,
   priceLabel,
   priceRangeLabel,
   productChip,
@@ -50,7 +54,6 @@ import {
   productStockSummary,
   productTaxChoices,
   productWhoChoices,
-  removeSize,
   saleChecklist,
   holdDaysLine,
   NO_WAY_TO_PAY,
@@ -69,11 +72,6 @@ import {
   settingsPatch,
   settingsProblems,
   shortDate,
-  sizeRemoveBlock,
-  sizesDirty,
-  sizesDraftFrom,
-  sizesPayload,
-  sizesProblems,
   statusChangedMessage,
   statusLabel,
   statusMoves,
@@ -83,12 +81,8 @@ import {
   stockRowName,
   stockTone,
   stockToneAt,
-  switchToOneSize,
-  switchToSizes,
   tabLabel,
-  updateSize,
   worthAdding,
-  type SizesDraft,
 } from './shop'
 
 const NOW = new Date(2026, 10, 30) // Nov 30, 2026
@@ -138,8 +132,6 @@ const sized = (labels: string[], over: Partial<ShopVariant>[] = []) =>
     hasSizes: true,
     variants: labels.map((label, i) => variant({ variantId: `v${i}`, label, sortOrder: i, ...over[i] })),
   })
-
-const labelsOf = (d: SizesDraft) => d.rows.map((r) => r.label)
 
 const settings = (over: Partial<ShopSettings> = {}): ShopSettings => ({
   isOpen: false,
@@ -345,134 +337,163 @@ describe('stock adjustments', () => {
   })
 })
 
-describe('sizes', () => {
-  it('has the three presets from the mockup', () => {
-    expect(SIZE_PRESETS.map((p) => p.label)).toEqual(['Youth XS–XL', 'Adult S–XXL', 'Sizes 4–16'])
-    expect(SIZE_PRESETS[2].sizes).toContain('Size 10')
+describe('options: reading any answer', () => {
+  it('reads an answer from before slice 6 with sizes as one option "Size" made of its labels, in order', () => {
+    const p = sized(['Youth M', 'Youth S'], [{ sortOrder: 2 }, { sortOrder: 1 }])
+    const { options, variants } = normalizeOptions(p)
+    expect(options).toEqual([{ name: 'Size', values: ['Youth S', 'Youth M'] }])
+    expect(variants.map((v) => v.optionValues)).toEqual([['Youth M'], ['Youth S']])
+    expect(hasOptions(p)).toBe(true)
   })
 
-  it('reads a product into a draft, in order, with text as the boxes show it', () => {
-    const p = sized(['Youth M', 'Youth S'], [{ sortOrder: 2, priceCents: 2000, stockQty: 15 }, { sortOrder: 1 }])
-    const d = sizesDraftFrom(p)
-    expect(labelsOf(d)).toEqual(['Youth S', 'Youth M'])
-    expect(d.rows[1]).toMatchObject({ variantId: 'v0', priceText: '20.00', stockText: '15' })
-    expect(d.rows[0]).toMatchObject({ priceText: '', stockText: '' })
+  it('reads a product without options as none, its one variant with no values', () => {
+    expect(normalizeOptions(product())).toEqual({ options: [], variants: [expect.objectContaining({ optionValues: [] })] })
+    expect(hasOptions(product())).toBe(false)
+    expect(hasOptions(product({ options: [] }))).toBe(false)
   })
 
-  it('switching to sizes leaves the one size waiting for a name, and a preset fills it first', () => {
-    const one = sizesDraftFrom(product({ variants: [variant({ variantId: 'v1', stockQty: 4 })] }))
-    const s = switchToSizes(one)
-    expect(s.hasSizes).toBe(true)
-    expect(s.rows).toHaveLength(1)
-    expect(s.rows[0]).toMatchObject({ variantId: 'v1', label: '', stockText: '4' })
-    const filled = addPresetSizes(s, SIZE_PRESETS[0])
-    expect(labelsOf(filled)).toEqual(['Youth XS', 'Youth S', 'Youth M', 'Youth L', 'Youth XL'])
-    expect(filled.rows[0].variantId).toBe('v1')
-  })
-
-  it('a preset straight from one size switches too', () => {
-    const d = addPresetSizes(sizesDraftFrom(product()), SIZE_PRESETS[1])
-    expect(d.hasSizes).toBe(true)
-    expect(labelsOf(d)).toEqual(['Adult S', 'Adult M', 'Adult L', 'Adult XL', 'Adult XXL'])
-  })
-
-  it('adds a preset without duplicating names, whatever their case', () => {
-    const d = sizesDraftFrom(sized(['youth m', 'Adult S']))
-    const next = addPresetSizes(d, SIZE_PRESETS[0])
-    expect(labelsOf(next)).toEqual(['youth m', 'Adult S', 'Youth XS', 'Youth S', 'Youth L', 'Youth XL'])
-    expect(presetAdded(next, SIZE_PRESETS[0])).toBe(true)
-    expect(presetAdded(next, SIZE_PRESETS[1])).toBe(false)
-    expect(labelsOf(addPresetSizes(next, SIZE_PRESETS[0]))).toEqual(labelsOf(next))
-  })
-
-  it('never goes past 40 sizes', () => {
-    const many = sizesDraftFrom(sized(Array.from({ length: 38 }, (_, i) => `S${i}`)))
-    expect(addPresetSizes(many, SIZE_PRESETS[0]).rows).toHaveLength(MAX_SIZES)
-    const full = addPresetSizes(many, SIZE_PRESETS[0])
-    expect(addSize(full).rows).toHaveLength(MAX_SIZES)
-  })
-
-  it('adds, renames, moves and removes a size', () => {
-    let d = sizesDraftFrom(sized(['Youth S', 'Youth M']))
-    d = addSize(d)
-    expect(labelsOf(d)).toEqual(['Youth S', 'Youth M', ''])
-    const key = d.rows[2].key
-    d = updateSize(d, key, { label: 'Youth L', priceText: '20', stockText: '5' })
-    expect(d.rows[2]).toMatchObject({ label: 'Youth L', priceText: '20', stockText: '5', variantId: null })
-    d = moveSize(d, key, -1)
-    expect(labelsOf(d)).toEqual(['Youth S', 'Youth L', 'Youth M'])
-    d = moveSize(d, d.rows[0].key, -1)
-    expect(labelsOf(d)).toEqual(['Youth S', 'Youth L', 'Youth M'])
-    d = removeSize(d, key)
-    expect(labelsOf(d)).toEqual(['Youth S', 'Youth M'])
-  })
-
-  it('adding a size from one size names the one size first instead of adding a second blank', () => {
-    const d = addSize(sizesDraftFrom(product()))
-    expect(d.hasSizes).toBe(true)
-    expect(labelsOf(d)).toEqual([''])
-  })
-
-  it('keeps the last size and ordered sizes', () => {
-    const one = sizesDraftFrom(sized(['Youth S']))
-    expect(sizeRemoveBlock(one, one.rows[0])).toBe('A product needs at least one size.')
-    expect(removeSize(one, one.rows[0].key).rows).toHaveLength(1)
-    const sold = sizesDraftFrom(sized(['Youth S', 'Youth M'], [{ soldCount: 2 }]))
-    expect(sizeRemoveBlock(sold, sold.rows[0])).toBe('It has been ordered, so hide it instead.')
-    expect(removeSize(sold, sold.rows[0].key).rows).toHaveLength(2)
-  })
-
-  it('switching to one size keeps the first size, and switching back before saving brings the rest back', () => {
-    const d = updateSize(sizesDraftFrom(sized(['Youth S', 'Youth M'], [{ priceCents: 2000, stockQty: 5 }])), 'v0', {})
-    const one = switchToOneSize(d)
-    expect(one.hasSizes).toBe(false)
-    expect(one.rows).toEqual([expect.objectContaining({ variantId: 'v0', label: ONE_SIZE_LABEL, priceText: '', stockText: '5' })])
-    const typed = updateSize(one, 'v0', { stockText: '8' })
-    const back = switchToSizes(typed)
-    expect(labelsOf(back)).toEqual(['Youth S', 'Youth M'])
-    expect(back.rows[0]).toMatchObject({ priceText: '20.00', stockText: '8' })
-  })
-
-  it('checks names, prices and stock beside each size', () => {
-    let d = sizesDraftFrom(sized(['Youth M', 'youth m ', '']))
-    d = updateSize(d, 'v0', { priceText: '0.25', stockText: '-1' })
-    const p = sizesProblems(d)
-    expect(p.rows.v0).toEqual({ price: PRICE_PROBLEM, stock: 'Enter a whole number from 0 to 100,000, or leave it empty.' })
-    expect(p.rows.v1).toEqual({ label: 'You have two sizes called youth m.' })
-    expect(p.rows.v2).toEqual({ label: 'Give this size a name.' })
-    expect(p.first).toBe(PRICE_PROBLEM)
-    expect(sizesProblems(sizesDraftFrom(sized(['S', 'M']))).first).toBeNull()
-    expect(sizesProblems({ hasSizes: true, rows: [], setAside: null }).general).toBe('Add at least one size.')
-    expect(sizesProblems(updateSize(sizesDraftFrom(sized(['S'])), 'v0', { label: 'x'.repeat(41) })).rows.v0.label).toBe('Keep size names to 40 characters.')
-  })
-
-  it('builds the PUT body: ids kept, new sizes without one, empty boxes as null', () => {
-    let d = sizesDraftFrom(sized(['Youth S']))
-    d = addSize(d)
-    d = updateSize(d, d.rows[1].key, { label: ' Youth M ', priceText: '20', stockText: '15' })
-    d = updateSize(d, 'v0', { hidden: true })
-    expect(sizesPayload(d)).toEqual({
+  it('keeps the options sent, and fills a variant’s values from its label when they are missing', () => {
+    const p = product({
       hasSizes: true,
-      variants: [
-        { variantId: 'v0', label: 'Youth S', priceCents: null, stockQty: null, hidden: true },
-        { label: 'Youth M', priceCents: 2000, stockQty: 15, hidden: false },
-      ],
+      options: [{ name: 'Size', values: ['S', 'M'] }, { name: 'Colour', values: ['Navy'] }],
+      variants: [variant({ variantId: 'a', label: 'S / Navy', optionValues: ['S', 'Navy'] }), variant({ variantId: 'b', label: 'M / Navy' })],
     })
-    const one = switchToOneSize(d)
-    expect(sizesPayload(one)).toEqual({ hasSizes: false, variants: [{ variantId: 'v0', label: 'One size', priceCents: null, stockQty: null, hidden: false }] })
+    const { options, variants } = normalizeOptions(p)
+    expect(options.map((o) => o.name)).toEqual(['Size', 'Colour'])
+    expect(variants.map((v) => v.optionValues)).toEqual([['S', 'Navy'], ['M', 'Navy']])
   })
 
-  it('knows when the sizes changed, reading "24" and "24.00" as the same price', () => {
-    const p = sized(['Youth S', 'Youth M'], [{ priceCents: 2400 }])
-    const d = sizesDraftFrom(p)
-    expect(sizesDirty(d, p)).toBe(false)
-    expect(sizesDirty(updateSize(d, 'v0', { priceText: '24' }), p)).toBe(false)
-    expect(sizesDirty(updateSize(d, 'v0', { priceText: '24x' }), p)).toBe(true)
-    expect(sizesDirty(updateSize(d, 'v1', { stockText: '3' }), p)).toBe(true)
-    expect(sizesDirty(moveSize(d, 'v1', -1), p)).toBe(true)
-    expect(sizesDirty(switchToSizes(switchToOneSize(d)), p)).toBe(false)
-    const one = product()
-    expect(sizesDirty(switchToOneSize(switchToSizes(sizesDraftFrom(one))), one)).toBe(false)
+  it('keeps values as they were sent, even when they are no longer a combination', () => {
+    const p = product({
+      hasSizes: true,
+      options: [{ name: 'Size', values: ['S'] }],
+      variants: [variant({ variantId: 'a', label: 'S', optionValues: ['S'] }), variant({ variantId: 'gone', label: 'XS', optionValues: [], hidden: true })],
+    })
+    expect(normalizeOptions(p).variants.map((v) => v.optionValues)).toEqual([['S'], []])
+  })
+
+  it('joins values into a label', () => {
+    expect(combinationLabel(['Youth M', ' Navy '])).toBe('Youth M / Navy')
+    expect(combinationLabel(['Youth M'])).toBe('Youth M')
+  })
+
+  it('words what a product comes in', () => {
+    expect(variantWords([{ name: 'Size', values: [] }])).toEqual({ one: 'size', many: 'sizes' })
+    expect(variantWords([{ name: 'Colour', values: [] }])).toEqual({ one: 'colour', many: 'colours' })
+    expect(variantWords([{ name: 'Size', values: [] }, { name: 'Colour', values: [] }])).toEqual({ one: 'combination', many: 'combinations' })
+    expect(pluralWord('class')).toBe('classes')
+    expect(pluralWord('activity')).toBe('activities')
+    expect(pluralWord('day')).toBe('days')
+    expect(chooseLabel('Colour')).toBe('Choose a colour')
+    expect(chooseLabel('Size')).toBe('Choose a size')
+    expect(chooseLabel('Edition')).toBe('Choose an edition')
+  })
+
+  it('says "12 combinations" for two options and "3 colours" for one called Colour', () => {
+    const two = product({
+      hasSizes: true,
+      options: [{ name: 'Size', values: ['S', 'M'] }, { name: 'Colour', values: ['Navy', 'White'] }],
+      variants: ['S / Navy', 'S / White', 'M / Navy', 'M / White'].map((label, i) => variant({ variantId: `c${i}`, label, hidden: i === 3 })),
+    })
+    expect(productFacts(two)).toBe('4 combinations, 1 hidden · no photo')
+    const colours = product({ hasSizes: true, options: [{ name: 'Colour', values: ['Navy', 'Red', 'Gold'] }], variants: ['Navy', 'Red', 'Gold'].map((label) => variant({ label })) })
+    expect(productFacts(colours)).toBe('3 colours · no photo')
+    expect(COMMON_COLOURS).toContain('Navy')
+  })
+})
+
+describe('stock by combination', () => {
+  const row = (over: Partial<StockRow> = {}): StockRow => ({
+    variantId: 'v', productId: 'polo', productName: 'Polo', productStatus: 'active', hasSizes: true,
+    label: 'Youth M / Navy', optionValues: ['Youth M', 'Navy'], stockQty: 3, hidden: false, thumbUrl: null, ...over,
+  })
+
+  it('names a combination by its label, and narrows to one product', () => {
+    expect(stockRowName(row())).toBe('Polo · Youth M / Navy')
+    const rows = [row(), row({ variantId: 'w', label: 'Youth M / White' }), row({ variantId: 't', productId: 'tie', productName: 'Tie', hasSizes: false, label: 'One size' })]
+    expect(filterStockRows(rows, { productId: 'polo' }).map((r) => r.variantId)).toEqual(['v', 'w'])
+    expect(filterStockRows(rows, { q: 'white' }).map((r) => r.variantId)).toEqual(['w'])
+    expect(filterStockRows(rows, { productId: null }).length).toBe(3)
+    expect(stockProducts(rows)).toEqual([{ productId: 'polo', name: 'Polo', count: 2 }, { productId: 'tie', name: 'Tie', count: 1 }])
+  })
+})
+
+describe('who can buy it', () => {
+  it('reads the product’s grades and limit into the draft, with a limit of 1 per student ready to tick', () => {
+    const d = detailsDraftFrom(product())
+    expect(d).toMatchObject({ gradesOn: false, grades: [], limitOn: false, limitQtyText: '1', limitPer: 'student' })
+    const limited = detailsDraftFrom(product({ grades: ['3', '1', '2'], limitQty: 2, limitPer: 'family' }))
+    expect(limited).toMatchObject({ gradesOn: true, grades: ['1', '2', '3'], limitOn: true, limitQtyText: '2', limitPer: 'family' })
+  })
+
+  it('ticks and unticks a grade, in school order', () => {
+    expect(toggleGrade(['3'], '1')).toEqual(['1', '3'])
+    expect(toggleGrade(['1', '3'], 'Grade 1')).toEqual(['3'])
+    expect(toggleGrade(['SK'], 'JK')).toEqual(['JK', 'SK'])
+  })
+
+  it('checks a grade is chosen and the limit is 1 to 99', () => {
+    const d = detailsDraftFrom(product())
+    expect(detailsProblems({ ...d, gradesOn: true }).grades).toBe('Choose at least one grade, or untick “Only for certain grades”.')
+    expect(detailsProblems({ ...d, gradesOn: true, grades: ['5'] }).grades).toBeUndefined()
+    expect(detailsProblems({ ...d, limitOn: true, limitQtyText: '0' }).limitQtyText).toBe('Enter a number from 1 to 99.')
+    expect(detailsProblems({ ...d, limitOn: true, limitQtyText: '100' }).limitQtyText).toBeDefined()
+    expect(detailsProblems({ ...d, limitOn: true, limitQtyText: '2' }).limitQtyText).toBeUndefined()
+    // Unticked, what's typed doesn't matter.
+    expect(detailsProblems({ ...d, limitOn: false, limitQtyText: 'x' }).limitQtyText).toBeUndefined()
+  })
+
+  it('sends the grades when they change, and the limit whole (both or neither)', () => {
+    const p = product()
+    const d = detailsDraftFrom(p)
+    expect(detailsPatch({ ...d, gradesOn: true, grades: ['2', '1'] }, p)).toEqual({ grades: ['1', '2'] })
+    expect(detailsPatch({ ...d, limitOn: true, limitQtyText: '1', limitPer: 'student' }, p)).toEqual({ limitQty: 1, limitPer: 'student' })
+    const limited = product({ grades: ['1'], limitQty: 1, limitPer: 'student' })
+    const ld = detailsDraftFrom(limited)
+    expect(detailsPatch(ld, limited)).toEqual({})
+    expect(detailsPatch({ ...ld, limitPer: 'family' }, limited)).toEqual({ limitQty: 1, limitPer: 'family' })
+    expect(detailsPatch({ ...ld, limitOn: false }, limited)).toEqual({ limitQty: null, limitPer: null })
+    expect(detailsPatch({ ...ld, gradesOn: false }, limited)).toEqual({ grades: [] })
+    // An answer from before slice 6 has none of them: nothing to send.
+    expect(detailsPatch(detailsDraftFrom(product()), product())).toEqual({})
+  })
+
+  it('knows when who can buy it changed', () => {
+    const p = product({ grades: ['1'], limitQty: 1, limitPer: 'student' })
+    const d = detailsDraftFrom(p)
+    expect(detailsDirty(d, p)).toBe(false)
+    expect(detailsDirty({ ...d, grades: ['1', '2'] }, p)).toBe(true)
+    expect(detailsDirty({ ...d, limitQtyText: '01' }, p)).toBe(false)
+    expect(detailsDirty({ ...d, limitPer: 'family' }, p)).toBe(true)
+    const none = product()
+    // Ticking with nothing chosen is a change; unticking again isn't.
+    expect(detailsDirty({ ...detailsDraftFrom(none), gradesOn: true }, none)).toBe(true)
+    expect(detailsDirty({ ...detailsDraftFrom(none), limitQtyText: '7' }, none)).toBe(false)
+  })
+
+  it('works out the grades and limit a draft saves', () => {
+    expect(draftLimits({ gradesOn: false, grades: ['1'], limitOn: true, limitQtyText: '3', limitPer: 'family' })).toEqual({ grades: [], limitQty: 3, limitPer: 'family' })
+    expect(draftLimits({ gradesOn: true, grades: ['2', '1'], limitOn: true, limitQtyText: 'x', limitPer: 'family' })).toEqual({ grades: ['1', '2'], limitQty: null, limitPer: null })
+  })
+
+  it('says what families will see', () => {
+    const d = detailsDraftFrom(product())
+    expect(whoCanBuyNote({ ...d, gradesOn: true, grades: ['1', '2', '3'], limitOn: true }, 'anyone')).toBe(
+      'Families see “For Grades 1 to 3 · 1 per student” under the price. Only signed-in families can order it, and they say which child each one is for.',
+    )
+    expect(whoCanBuyNote(d, 'anyone')).toBe('Anyone with the shop’s link can order it.')
+    expect(whoCanBuyNote({ ...d, whoCanOrder: 'families' }, 'anyone')).toBe('Only signed-in families can order it. Guests see “Sign in to order”.')
+    expect(whoCanBuyNote(d, null)).toBe('It follows your shop’s setting for who can order.')
+  })
+
+  it('puts a refused grade or limit beside it', () => {
+    expect(errorPlace("Choose from your school's grades.")).toBe('grades')
+    expect(errorPlace('Choose how many, and whether it is per student or per family.')).toBe('limitQtyText')
+    expect(errorPlace('Choose a limit from 1 to 99.')).toBe('limitQtyText')
+    expect(errorPlace('Choose per student or per family.')).toBe('limitQtyText')
+    expect(errorPlace('Something went wrong', { field: 'limitPer' })).toBe('limitQtyText')
+    expect(errorPlace('Something went wrong', { field: 'options' })).toBe('sizes')
+    expect(errorPlace('You have two options called Colour.')).toBe('sizes')
   })
 })
 

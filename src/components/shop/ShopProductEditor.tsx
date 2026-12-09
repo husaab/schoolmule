@@ -1,11 +1,11 @@
 'use client'
 
-// Shop → Products → one product, on one page: its name and price, photos,
-// sizes and stock, and when it can be ordered, with "Before it can go on
-// sale" beside them.
+// Shop → Products → one product, on one page: its name and price and who can
+// buy it, photos, options and stock, and when it can be ordered, with
+// "Before it can go on sale" beside them.
 //
-// Details and sizes are edited as drafts and sent by Save (details first,
-// then sizes, each only when changed). A refused save keeps every edit and
+// Details and options are edited as drafts and sent by Save (details first,
+// then options, each only when changed). A refused save keeps every edit and
 // shows the server's words beside what they concern. Photos save as they
 // go (ProductPhotos) and never hold up the rest of the page. Leaving with
 // unsaved edits, or with photos still going up, asks first. A product on
@@ -46,23 +46,20 @@ import {
   errorPlace,
   findCategoryByName,
   lowMark,
+  normalizeOptions,
   productShopPath,
   productTaxChoices,
   productWhoChoices,
   saleChecklist,
   shortDate,
-  sizesDirty,
-  sizesDraftFrom,
-  sizesPayload,
-  sizesProblems,
   statusChangedMessage,
   taxModeHint,
   worthAdding,
   type ChecklistItem,
   type DetailsDraft,
   type DetailsField,
-  type SizesDraft,
 } from '@/lib/shop'
+import { optionsDirty, optionsDraftFrom, optionsPayload, optionsProblems, type OptionsDraft } from '@/lib/shopOptions'
 import { isApiError } from '@/services/apiClient'
 import {
   createShopCategory,
@@ -79,8 +76,9 @@ import type { ShopCategory, ShopImage, ShopProduct, ShopProductStatus, ShopSetti
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { LeaveConfirmModal, useLeaveGuard } from './LeaveGuard'
+import ProductOptions from './ProductOptions'
 import ProductPhotos from './ProductPhotos'
-import ProductSizes from './ProductSizes'
+import WhoCanBuy from './WhoCanBuy'
 import { ErrorBanner, FieldError, ShopPage, SmallSpinner, StatusChip, invalidClass, shopCard } from './shopUi'
 import { CopyButton, ViewLink, absoluteUrl } from './CopyLink'
 
@@ -116,7 +114,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   const [categories, setCategories] = useState<ShopCategory[] | null>(null)
 
   const [details, setDetails] = useState<DetailsDraft | null>(null)
-  const [sizes, setSizes] = useState<SizesDraft | null>(null)
+  const [sizes, setSizes] = useState<OptionsDraft | null>(null)
   // Problems show once Save has been tried.
   const [tried, setTried] = useState(false)
   const [errors, setErrors] = useState<SaveErrors>(NO_ERRORS)
@@ -134,7 +132,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
         setProduct(res.data)
         setImages(res.data.images)
         setDetails(detailsDraftFrom(res.data))
-        setSizes(sizesDraftFrom(res.data))
+        setSizes(optionsDraftFrom(res.data))
         setLoadError(null)
       })
       .catch((err) => {
@@ -158,7 +156,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     return () => { live = false }
   }, [ready])
 
-  const dirty = Boolean(product && details && sizes && (detailsDirty(details, product) || sizesDirty(sizes, product)))
+  const dirty = Boolean(product && details && sizes && (detailsDirty(details, product) || optionsDirty(sizes, product)))
   const guard = useLeaveGuard(dirty || uploadsPending > 0)
 
   if (!product || !details || !sizes) {
@@ -186,7 +184,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   }
 
   const shownProblems = tried ? detailsProblems(details) : {}
-  const sizeProblems = tried ? sizesProblems(sizes) : null
+  const sizeProblems = tried ? optionsProblems(sizes) : null
   const fieldError = (f: DetailsField) => shownProblems[f] ?? errors.fields[f] ?? null
 
   const edit = <K extends DetailsField>(field: K, value: DetailsDraft[K]) => {
@@ -194,7 +192,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     if (errors.fields[field]) setErrors((e) => ({ ...e, fields: { ...e.fields, [field]: undefined } }))
   }
 
-  const editSizes = (next: SizesDraft) => {
+  const editSizes = (next: OptionsDraft) => {
     setSizes(next)
     if (errors.sizes) setErrors((e) => ({ ...e, sizes: null }))
   }
@@ -219,7 +217,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   /** Saves what changed. The saved product, or null when something was refused (every edit is kept). */
   const save = async (): Promise<ShopProduct | null> => {
     setTried(true)
-    if (Object.keys(detailsProblems(details)).length > 0 || sizesProblems(sizes).first) {
+    if (Object.keys(detailsProblems(details)).length > 0 || optionsProblems(sizes).first) {
       setErrors(NO_ERRORS)
       revealProblem()
       return null
@@ -243,12 +241,14 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
           return null
         }
       }
-      if (sizesDirty(sizes, current)) {
+      if (optionsDirty(sizes, current)) {
         try {
-          const res = await saveShopVariants(product.productId, sizesPayload(sizes))
+          const res = await saveShopVariants(product.productId, optionsPayload(sizes))
           current = res.data
           setProduct(current)
-          setSizes(sizesDraftFrom(current))
+          setSizes(optionsDraftFrom(current))
+          // A renamed or removed value renames or unties its photos; nothing else is changing them while none is going up.
+          if (uploadsPending === 0) setImages(current.images)
         } catch (err) {
           setErrors(refused(err, 'sizes'))
           revealProblem()
@@ -331,7 +331,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
       message: 'Nobody has ordered it, so it can be deleted. This can’t be undone.',
       consequences: {
         title: 'What happens',
-        items: ['It is removed from your shop, with its sizes and stock', 'Its photos are deleted too', ...(dirty ? ['Your unsaved changes go with it'] : [])],
+        items: ['It is removed from your shop, with its options and stock', 'Its photos are deleted too', ...(dirty ? ['Your unsaved changes go with it'] : [])],
       },
       confirmLabel: 'Delete product',
       onConfirm: async () => {
@@ -365,6 +365,9 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   // Until the shop's rates arrive (or if they don't), the product's own rate only.
   const taxChoices = productTaxChoices(settings ? settings.taxRates : null, details.taxRateId || null, product.taxRateId === (details.taxRateId || null) ? product.tax : null)
   const whoChoices = productWhoChoices(settings?.whoCanOrder ?? null)
+  // The saved product's options: a photo can only show a value it has.
+  const savedOptions = normalizeOptions(product).options
+  const schoolGrades = settings && Array.isArray(settings.grades) ? settings.grades : null
 
   const statusButton =
     product.status === 'draft' ? (
@@ -435,7 +438,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   />
                   <FieldError message={fieldError('name')} />
                 </Field>
-                <Field label="Price" htmlFor="product-price" hint="From $0.50 to $10,000. A size can have its own.">
+                <Field label="Price" htmlFor="product-price" hint={`From $0.50 to $10,000. ${sizes.options.length >= 2 ? 'Each combination' : 'A size'} can have its own.`}>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">$</span>
                     <input
@@ -467,7 +470,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                 )}
                 <FieldError message={fieldError('description')} />
               </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem]">
                 <CategoryField
                   value={details.categoryId}
                   categories={categories}
@@ -491,17 +494,6 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   </select>
                   <FieldError message={fieldError('taxRateId')} />
                 </Field>
-                <Field label="Who can order" htmlFor="product-who" hint="Families only: guests see “Sign in to order”.">
-                  <select
-                    id="product-who"
-                    value={details.whoCanOrder}
-                    onChange={(e) => edit('whoCanOrder', e.target.value as DetailsDraft['whoCanOrder'])}
-                    className={selectClass}
-                  >
-                    {whoChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
-                  <FieldError message={fieldError('whoCanOrder')} />
-                </Field>
                 <Field label="Most per order" htmlFor="product-most" hint="Stops one order emptying the shelf.">
                   <input
                     id="product-most"
@@ -514,18 +506,26 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   <FieldError message={fieldError('maxPerOrderText')} />
                 </Field>
               </div>
+              <WhoCanBuy
+                details={details}
+                edit={edit}
+                whoChoices={whoChoices}
+                schoolGrades={schoolGrades}
+                shopSetting={settings?.whoCanOrder ?? null}
+                fieldError={fieldError}
+              />
             </section>
 
             {/* 2. Photos */}
             <section className={`${shopCard} space-y-3 border-cyan-200 p-5`} aria-labelledby="sec-photos">
               <h2 id="sec-photos" className={sectionTitle}>2 · Photos <span className="normal-case tracking-normal">· recommended</span></h2>
-              <ProductPhotos productId={product.productId} images={images} onImages={setImages} onPendingChange={setUploadsPending} />
+              <ProductPhotos productId={product.productId} images={images} options={savedOptions} onImages={setImages} onPendingChange={setUploadsPending} />
             </section>
 
-            {/* 3. Sizes and stock */}
+            {/* 3. Options and stock */}
             <section className={`${shopCard} space-y-3 p-5`} aria-labelledby="sec-sizes">
-              <h2 id="sec-sizes" className={sectionTitle}>3 · Sizes and stock</h2>
-              <ProductSizes
+              <h2 id="sec-sizes" className={sectionTitle}>3 · Options and stock</h2>
+              <ProductOptions
                 draft={sizes}
                 onChange={editSizes}
                 problems={sizeProblems}

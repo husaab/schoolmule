@@ -6,11 +6,15 @@
 // server prices the order again by the counter's rules and decides.
 //
 // The counter ignores whether the shop is open, "families only", order-by
-// dates and a product's most-per-order. Stock still counts.
+// dates and a product's most-per-order. Stock still counts. From slice 6 it
+// also ignores grades and limits, but shows them ("For Grades 1 to 3 · 1 per
+// student") so the office can say no; a product with two or more options is
+// chosen by its options (shopOptions.ts).
 
 import { formatCents, parseDollars } from './paymentField'
 import { linesWithTax } from './paymentTax'
-import { LOW_STOCK_MAX, priceRangeLabel } from './shop'
+import { LOW_STOCK_MAX, normalizeOptions, priceRangeLabel } from './shop'
+import { shownLimitLine } from './shopLimits'
 import {
   BUYER_NAME_MAX,
   CART_MAX_LINES,
@@ -31,6 +35,7 @@ import type {
   CounterPayment,
   CounterStudent,
   OfficePaymentKind,
+  ProductOption,
   QuoteLine,
   ShopOrderDetail,
   ShopProduct,
@@ -44,8 +49,10 @@ export type { CartItem as CounterItem }
 
 export interface CounterSize {
   variantId: string
-  /** 'One size' for a product without sizes. */
+  /** 'One size' for a product without sizes; "Youth M / Navy" for a combination. */
   label: string
+  /** Aligned with the product's options ([] without options). */
+  optionValues: string[]
   priceCents: number
   /** Null: not counted (always available). */
   stockQty: number | null
@@ -64,6 +71,10 @@ export interface CounterProduct {
   sizes: CounterSize[]
   /** "$24.00", or "$24.00 to $27.00". */
   priceLabel: string
+  /** Its options, with only the values some size here has ([] without options). */
+  options: ProductOption[]
+  /** "For Grades 1 to 3 · 1 per student": not enforced here, shown so the office can say no. */
+  limitLine: string | null
 }
 
 /**
@@ -75,11 +86,13 @@ export function counterProducts(products: readonly ShopProduct[]): CounterProduc
   const list: CounterProduct[] = []
   for (const p of products) {
     if (p.status === 'archived') continue
-    const sizes = [...p.variants]
+    const normal = normalizeOptions(p)
+    const sizes = [...normal.variants]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .filter((v) => !v.hidden && typeof v.effectivePriceCents === 'number')
-      .map((v) => ({ variantId: v.variantId, label: v.label, priceCents: v.effectivePriceCents as number, stockQty: v.stockQty }))
+      .map((v) => ({ variantId: v.variantId, label: v.label, optionValues: v.optionValues, priceCents: v.effectivePriceCents as number, stockQty: v.stockQty }))
     if (sizes.length === 0) continue
+    const options = normal.options.map((o, i) => ({ name: o.name, values: o.values.filter((value) => sizes.some((s) => s.optionValues[i] === value)) }))
     const prices = sizes.map((s) => s.priceCents)
     list.push({
       productId: p.productId,
@@ -91,6 +104,8 @@ export function counterProducts(products: readonly ShopProduct[]): CounterProduc
       tax: p.tax ? { name: p.tax.name, rateMilli: p.tax.rateMilli } : null,
       sizes,
       priceLabel: priceRangeLabel({ minCents: Math.min(...prices), maxCents: Math.max(...prices) }),
+      options,
+      limitLine: shownLimitLine(p),
     })
   }
   return [...list.filter((p) => !p.draft), ...list.filter((p) => p.draft)]
@@ -116,6 +131,9 @@ export interface SizeButtonState {
   tone: 'out' | 'low' | null
 }
 
+/** Whether the counter can add one more of a size: in stock, and not all of it in the order already. */
+export const counterCanAdd = (size: Pick<CounterSize, 'stockQty'>, inOrder: number): boolean => sizeButtonState(size, inOrder).canAdd
+
 /** A size button on the picker: whether a tap adds one, and the stock beside it (the office sees the real count). */
 export function sizeButtonState(size: Pick<CounterSize, 'stockQty'>, inOrder: number, lowAt: number = LOW_STOCK_MAX): SizeButtonState {
   const max = sizeMax(size)
@@ -130,7 +148,7 @@ export function sizeButtonState(size: Pick<CounterSize, 'stockQty'>, inOrder: nu
 export const ORDER_FULL = `An order can have up to ${CART_MAX_LINES} different items.`
 
 export const quantityIn = (items: readonly CartItem[], variantId: string): number =>
-  items.find((i) => i.variantId === variantId)?.quantity ?? 0
+  items.reduce((sum, i) => (i.variantId === variantId ? sum + i.quantity : sum), 0)
 
 /** One more of a size (to its stock); the same items when it can't take another. */
 export const addOne = (items: readonly CartItem[], size: Pick<CounterSize, 'variantId' | 'stockQty'>): CartItem[] =>
@@ -170,7 +188,7 @@ export function estimateCounterQuote(items: readonly CartItem[], products: reado
           variantId: item.variantId,
           productId: product.productId,
           name: product.name,
-          sizeLabel: product.hasSizes ? size.label : null,
+          sizeLabel: product.hasSizes || product.options.length > 0 ? size.label : null,
           thumbUrl: product.thumbUrl,
           unitPriceCents: size.priceCents,
           quantity: item.quantity,

@@ -4,6 +4,7 @@ import { BANNER_UPLOAD_FAILED, PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/
 import type { ApiEnvelope } from "./types/finance";
 import type {
   ShopCategory,
+  ShopImageTie,
   ShopProduct,
   ShopProductFilters,
   ShopProductList,
@@ -80,7 +81,11 @@ export const getShopProduct = (productId: string) =>
 export const updateShopProduct = (productId: string, body: ShopProductPatch) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}`, { method: "PATCH", body });
 
-/** Replaces the product's sizes. Rows without a variantId are new; sizes left out are removed. */
+/**
+ * Replaces the product's options and combinations (slice 6's body: options
+ * and each combination's values). Rows without a variantId are new; one left
+ * out is removed, or hidden if it has been ordered.
+ */
 export const saveShopVariants = (productId: string, body: ShopVariantsInput) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/variants`, { method: "PUT", body });
 
@@ -104,6 +109,10 @@ export const reorderShopProducts = (productIds: string[]) =>
 export const updateShopProductImage = (productId: string, imageId: string, alt: string | null) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/images/${id(imageId)}`, { method: "PATCH", body: { alt } });
 
+/** Ties a photo to one value of one option ("this is the Navy one"), or to nothing (both null). Slice 6. */
+export const tieShopProductImage = (productId: string, imageId: string, tie: ShopImageTie) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/images/${id(imageId)}`, { method: "PATCH", body: tie });
+
 export const deleteShopProductImage = (productId: string, imageId: string) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/images/${id(imageId)}`, { method: "DELETE" });
 
@@ -112,7 +121,7 @@ export const reorderShopProductImages = (productId: string, imageIds: string[]) 
 
 // ─── Stock ──────────────────────────────────────────────────────────
 
-/** Every size of the products that aren't archived, in product order then size order. */
+/** Every size (combination) of the products that aren't archived, in product order then size order. */
 export const listShopStock = () =>
   apiClient<ApiEnvelope<StockRow[]>>(`${BASE}/stock`);
 

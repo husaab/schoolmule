@@ -556,11 +556,38 @@ export const replaceHandoutOrder = <O extends { orderId: string }>(orders: reado
 
 /** Whether a size can be chosen, and the few words beside it. */
 export function swapOptionState(o: SwapOption, currentLabel?: string | null): { disabled: boolean; note: string | null } {
-  if (currentLabel && o.label === currentLabel) return { disabled: true, note: 'Current size' }
+  if (currentLabel && o.label === currentLabel) return { disabled: true, note: currentNote(o) }
   if (!o.samePrice) return { disabled: true, note: 'Different price' }
   if (o.stock === 'out') return { disabled: true, note: 'Sold out' }
   if (o.stock === 'low' && o.left != null) return { disabled: false, note: `${o.left} left` }
   return { disabled: false, note: null }
+}
+
+const currentNote = (o: Pick<SwapOption, 'label' | 'optionValues'>): string =>
+  (o.optionValues?.length ?? o.label.split(' / ').length) > 1 ? 'Current one' : 'Current size'
+
+/** "Youth M / Navy": a line of a product with two or more options (its label joins their values). */
+export const isCombination = (label: string | null | undefined): boolean => Boolean(label && label.includes(' / '))
+
+/** A swap option's values: as sent, else read from its label ("Youth M / Navy"). */
+export const swapValues = (o: Pick<SwapOption, 'label' | 'optionValues'>): string[] =>
+  Array.isArray(o.optionValues) && o.optionValues.length > 0 ? o.optionValues : o.label.split(' / ')
+
+/**
+ * The swap dialog by options (slice 6), for a product with two or more: a
+ * row of values per option, in the order they first appear, with the line's
+ * own combination to start from. Null for a product with one option or
+ * none (the dialog keeps its row of buttons).
+ */
+export function swapRows(options: readonly SwapOption[], currentLabel: string | null | undefined): { rows: string[][]; current: (string | null)[] } | null {
+  const all = options.map(swapValues)
+  const width = Math.max(0, ...all.map((v) => v.length))
+  if (width < 2 || all.some((v) => v.length !== width)) return null
+  const rows = Array.from({ length: width }, (_, i) => [...new Set(all.map((v) => v[i]))])
+  const mine = currentLabel ? currentLabel.split(' / ') : []
+  const current = rows.map((row, i) => (mine.length === width && row.includes(mine[i]) ? mine[i] : null))
+  mine.forEach((value, i) => { if (mine.length === width && rows[i] && !rows[i].includes(value)) rows[i].unshift(value) })
+  return { rows, current: mine.length === width ? mine : current }
 }
 
 // ─── Date ranges (Totals by item) ────────────────────────────────────
