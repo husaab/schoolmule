@@ -6,7 +6,9 @@
 // A signed-in parent also gets My orders beside the cart and Back to
 // SchoolMule beside the logo (slice 4, from `viewer.ordersPath`).
 // It loads the shop once for all its pages and keeps the family's cart (in
-// this browser, one per school). A closed shop shows its message here, in
+// this browser, one per school), as this viewer can send it: a guest's lines
+// name no child, a parent's only their own, and with one child every line is
+// theirs (slice 6). A closed shop shows its message here, in
 // place of whichever page was asked for; staff with the Shop permission get
 // a preview instead.
 
@@ -23,6 +25,7 @@ import {
   SHOP_CANT_ORDER,
   browserStorage,
   cartCount,
+  cartForViewer,
   cartStorageKey,
   createCartStore,
   shopHref,
@@ -86,7 +89,9 @@ export default function ShopShell({ slug, children }: { slug: string; children: 
   }, [slug, tick])
 
   const store = useCartStore(slug)
-  const cart = useSyncExternalStore(store.subscribe, store.get, () => EMPTY)
+  const stored = useSyncExternalStore(store.subscribe, store.get, () => EMPTY)
+  const viewer = shop?.viewer ?? null
+  const cart = useMemo(() => cartForViewer(stored, viewer), [stored, viewer])
   // Another tab changed this school's cart.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => { if (e.key === null || e.key === cartStorageKey(slug)) store.refresh() }

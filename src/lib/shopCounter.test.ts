@@ -31,6 +31,7 @@ import {
   setWho,
   sizeButtonState,
   sizeMax,
+  counterCanAdd,
   type CounterDraft,
 } from './shopCounter'
 import { PAYMENTS_UNAVAILABLE } from './shopOrders'
@@ -325,5 +326,49 @@ describe('the words', () => {
     expect(placedMessage({ orderNumber: 1043, amountPaidCents: 6102 }, { pay: 'cash', handover: 'now' })).toBe('Order #1043 placed. Cash of $61.02 recorded. Everything is handed over.')
     expect(placedMessage({ orderNumber: 1043, amountPaidCents: 0 }, { pay: 'card_link', handover: 'pickup' })).toBe('Order #1043 placed. They can scan the code to pay.')
     expect(placedMessage({ orderNumber: 1043, amountPaidCents: 0 }, { pay: 'later', handover: 'send_home' })).toBe('Order #1043 placed. To pay at the office.')
+  })
+})
+
+describe('options and limits at the counter (slice 6)', () => {
+  const tee = product({
+    productId: 'tee',
+    name: 'Spirit tee',
+    options: [{ name: 'Size', values: ['S', 'M'] }, { name: 'Colour', values: ['Navy', 'White'] }],
+    grades: ['1', '2', '3'],
+    limitQty: 1,
+    limitPer: 'student',
+    limitLine: 'For Grades 1 to 3 · 1 per student',
+    variants: [
+      variant({ variantId: 'sn', label: 'S / Navy', optionValues: ['S', 'Navy'], stockQty: 2, sortOrder: 0 }),
+      variant({ variantId: 'sw', label: 'S / White', optionValues: ['S', 'White'], stockQty: 0, sortOrder: 1 }),
+      variant({ variantId: 'mn', label: 'M / Navy', optionValues: ['M', 'Navy'], sortOrder: 2 }),
+      variant({ variantId: 'mw', label: 'M / White', optionValues: ['M', 'White'], hidden: true, sortOrder: 3 }),
+    ],
+  })
+
+  it('carries the options (only values some size here has), each size’s values, and the limit line to show', () => {
+    const [p] = counterProducts([tee])
+    expect(p.options).toEqual([{ name: 'Size', values: ['S', 'M'] }, { name: 'Colour', values: ['Navy', 'White'] }])
+    expect(p.sizes.map((x) => [x.label, x.optionValues])).toEqual([['S / Navy', ['S', 'Navy']], ['S / White', ['S', 'White']], ['M / Navy', ['M', 'Navy']]])
+    expect(p.limitLine).toBe('For Grades 1 to 3 · 1 per student')
+    // An answer from before slice 6: one option "Size"; no limit.
+    const [old] = counterProducts([product()])
+    expect(old.options).toEqual([{ name: 'Size', values: ['Youth S', 'Youth M', 'Youth L'] }])
+    expect(old.limitLine).toBeNull()
+    expect(counterProducts([product({ hasSizes: false, variants: [variant()] })])[0].options).toEqual([])
+  })
+
+  it('finds a combination by a value, and adds one while there’s stock', () => {
+    const [p] = counterProducts([tee])
+    expect(counterProductMatches(p, 'white')).toBe(true)
+    expect(counterCanAdd(p.sizes[0], 1)).toBe(true)
+    expect(counterCanAdd(p.sizes[0], 2)).toBe(false)
+    expect(counterCanAdd(p.sizes[1], 0)).toBe(false)
+  })
+
+  it('prices a combination’s line with its label, never with the grades or the limit', () => {
+    const est = estimateCounterQuote([{ variantId: 'sn', quantity: 2 }], counterProducts([tee]), 'added')
+    expect(est.lines[0]).toMatchObject({ sizeLabel: 'S / Navy', quantity: 2, problem: null })
+    expect(est.canOrder).toBe(true)
   })
 })

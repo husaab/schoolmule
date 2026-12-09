@@ -4,13 +4,19 @@
 // sell with its sizes as buttons. A tap adds one; the button shows how many
 // are in the order and what's left in stock (the office sees the real
 // count). A sold-out size can't be tapped; nor can one with all its stock in
-// the order already.
+// the order already. A product with two or more options (slice 6) is chosen
+// by them instead (a row of chips per option, then Add), and a product for
+// certain grades or with a limit says so: the counter isn't held to it, but
+// can say no.
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { MagnifyingGlassIcon, TagIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { MagnifyingGlassIcon, PlusIcon, TagIcon, UserGroupIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
+import { chooseLabel } from '@/lib/shop'
+import { choiceState, chosenVariant, firstUnchosen, pickChoice, startingChoices, type Choices } from '@/lib/shopOptions'
 import { counterProductMatches, quantityIn, sizeButtonState, type CounterItem, type CounterProduct, type CounterSize } from '@/lib/shopCounter'
+import OptionChips from '../OptionChips'
 import { Chip, ProductThumb, shopCard } from '../shopUi'
 import { Placeholder } from '../orders/ordersUi'
 
@@ -130,7 +136,17 @@ export default function CounterPicker({
                         </p>
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{p.priceLabel}</span>
                       </div>
-                      <div className="mt-2.5 flex flex-wrap gap-2.5">{p.sizes.map((s) => sizeButton(p, s, lowest))}</div>
+                      {p.limitLine && (
+                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-teal-700">
+                          <UserGroupIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          {p.limitLine}
+                        </p>
+                      )}
+                      {p.options.length >= 2 ? (
+                        <ByOptions product={p} items={items} lowAt={lowAt} full={full} onAdd={onAdd} />
+                      ) : (
+                        <div className="mt-2.5 flex flex-wrap gap-2.5">{p.sizes.map((s) => sizeButton(p, s, lowest))}</div>
+                      )}
                     </div>
                   </div>
                 </li>
@@ -140,5 +156,50 @@ export default function CounterPicker({
         )}
       </div>
     </section>
+  )
+}
+
+/** A product with two or more options: a row of chips per option, then one button that adds the combination chosen. */
+function ByOptions({ product: p, items, lowAt, full, onAdd }: { product: CounterProduct; items: CounterItem[]; lowAt: number; full: boolean; onAdd: (size: CounterSize) => void }) {
+  const canAdd = (s: CounterSize) => sizeButtonState(s, quantityIn(items, s.variantId), lowAt).canAdd
+  const soldOut = (s: CounterSize) => s.stockQty != null && s.stockQty <= 0
+  const [choices, setChoices] = useState<Choices>(() => startingChoices(p.options, p.sizes, canAdd))
+  const size = chosenVariant(p.sizes, choices)
+  const inOrder = size ? quantityIn(items, size.variantId) : 0
+  const state = size ? sizeButtonState(size, inOrder, lowAt) : null
+  const next = firstUnchosen(choices)
+  const blocked = !size || !state?.canAdd || (full && inOrder === 0)
+  return (
+    <div className="mt-2.5 space-y-2.5">
+      <OptionChips
+        idPrefix={`counter-${p.productId}`}
+        options={p.options}
+        choices={choices}
+        state={(i, value) => choiceState(p.sizes, choices, i, value, canAdd, soldOut)}
+        onPick={(i, value) => setChoices(pickChoice(p.sizes, choices, i, value, canAdd))}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => size && onAdd(size)}
+          disabled={blocked}
+          aria-label={size ? `Add ${p.name}, ${size.label}${state?.note ? ` (${state.note})` : ''}${inOrder ? `, ${inOrder} in the order` : ''}` : undefined}
+          className="relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3.5 text-sm font-semibold text-cyan-900 transition duration-150 hover:bg-cyan-100 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 disabled:active:scale-100 motion-reduce:transition-none"
+        >
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />
+          {size ? `Add ${size.label}` : next >= 0 ? chooseLabel(p.options[next].name) : 'Not on sale'}
+          {inOrder > 0 && (
+            <span key={inOrder} className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none" aria-hidden="true">
+              {inOrder}
+            </span>
+          )}
+        </button>
+        {size && (
+          <span className={`text-xs ${state?.tone === 'low' ? 'font-medium text-amber-700' : state?.tone === 'out' ? 'text-slate-400' : 'text-slate-500'}`}>
+            {[size.priceCents !== Math.min(...p.sizes.map((s) => s.priceCents)) ? formatCents(size.priceCents) : null, state?.note].filter(Boolean).join(' · ') || null}
+          </span>
+        )}
+      </div>
+    </div>
   )
 }

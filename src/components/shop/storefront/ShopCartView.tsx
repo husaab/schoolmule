@@ -1,34 +1,53 @@
 'use client'
 
-// The cart (/<school>/shop/cart): each item with − and + and Remove, the
-// server's word on anything that can't be ordered as it is (with a one-tap
-// fix: lower it to what's left, or take it out), and the totals from its
-// quote. A quantity changes the moment it's tapped and the totals follow.
+// The cart (/<school>/shop/cart): each line with − and + and Remove, its
+// combination ("Youth M / Navy") and, once chosen, who it's for; the
+// server's word on anything that can't be ordered as it is, with its one-tap
+// fixes (lower it to what's left, put it on another child, or take it out),
+// and the totals from its quote. A quantity changes the moment it's tapped
+// and the totals follow. "Say who this is for" waits for checkout, where each
+// line names its child.
 
 import React from 'react'
 import Link from 'next/link'
 import { ArrowLeftIcon, ShoppingBagIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import {
-  applyQuoteFix,
+  applyFix,
   cartCount,
+  cartLineDetail,
   itemsLabel,
+  lineFixes,
   productHref,
-  quoteFix,
+  quoteLineKey,
   quoteProblemCount,
-  removeItem,
-  setItemQuantity,
+  removeCartLine,
+  setLineQuantity,
   shopHref,
   signInHref,
+  withoutChooseChild,
+  type QuoteFix,
 } from '@/lib/shopCart'
-import type { QuoteLine } from '@/services/types/shop'
+import type { PublicShop, QuoteLine } from '@/services/types/shop'
 import { useShop } from './ShopShell'
 import { useCartQuote } from './useCartQuote'
 import { LineThumb, Notice, PhoneActionBar, Placeholder, QuantityStepper, Totals, card, primaryButton, secondaryButton } from './storefrontUi'
 
+/** What a cart line needs from the page around it: its fixes, its link, and the most it can be raised to. */
+export function lineProps(line: QuoteLine, shop: PublicShop, slug: string) {
+  const product = shop.products.find((p) => p.productId === line.productId) ?? null
+  const kids = shop.viewer.signedIn ? shop.viewer.children : []
+  return {
+    href: line.productId ? productHref(slug, line.productId) : null,
+    fixes: lineFixes(line, { children: kids, product }),
+    // The quote's maxQuantity is this line's own: what it may hold beside the size's other lines (and the limit).
+    max: Math.max(line.quantity, line.maxQuantity, 1),
+  }
+}
+
 export default function ShopCartView() {
   const { shop, slug, cart, setCart, canShop } = useShop()
-  const { quote, confirmed, error, retry } = useCartQuote(slug, cart, shop)
+  const { quote: server, confirmed, error, retry } = useCartQuote(slug, cart, shop)
 
   if (!shop) return <CartSkeleton />
 
@@ -52,6 +71,8 @@ export default function ShopCartView() {
     )
   }
 
+  // Who each line is for is said at checkout.
+  const quote = withoutChooseChild(server, shop)
   const problems = quoteProblemCount(quote)
   // While a change is being checked, the estimate decides (checkout checks again), so the button doesn't blink.
   const ready = quote.canOrder && canShop
@@ -73,17 +94,20 @@ export default function ShopCartView() {
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-label="Items" className={`${card} divide-y divide-slate-100`}>
-          {quote.lines.map((line) => (
-            <CartLine
-              key={line.variantId}
-              line={line}
-              href={line.productId ? productHref(slug, line.productId) : null}
-              onQuantity={(n) => setCart(setItemQuantity(cart, line.variantId, n))}
-              onRemove={() => setCart(removeItem(cart, line.variantId))}
-              onFix={() => setCart(applyQuoteFix(cart, line))}
-              signIn={signInHref(shopHref(slug, 'cart'))}
-            />
-          ))}
+          {quote.lines.map((line) => {
+            const key = quoteLineKey(line)
+            return (
+              <CartLine
+                key={key}
+                line={line}
+                {...lineProps(line, shop, slug)}
+                onQuantity={(n) => setCart(setLineQuantity(cart, key, n))}
+                onRemove={() => setCart(removeCartLine(cart, key))}
+                onFix={(fix) => setCart(applyFix(cart, line, fix))}
+                signIn={signInHref(shopHref(slug, 'cart'))}
+              />
+            )
+          })}
           {quote.lines.length < cart.length && (
             <div className="flex items-center gap-3 p-4" aria-hidden="true">
               <Placeholder className="h-16 w-16 rounded-xl" />
@@ -125,6 +149,8 @@ export default function ShopCartView() {
 export function CartLine({
   line,
   href,
+  max,
+  fixes,
   onQuantity,
   onRemove,
   onFix,
@@ -133,16 +159,19 @@ export function CartLine({
 }: {
   line: QuoteLine
   href: string | null
+  /** The most this line can go to: what's left of the size beside its other lines. */
+  max: number
+  fixes: QuoteFix[]
   onQuantity: (n: number) => void
   onRemove: () => void
-  onFix: () => void
+  onFix: (fix: QuoteFix) => void
   signIn: string
   compact?: boolean
 }) {
-  const fix = quoteFix(line)
-  // Gone, sold out, closed or sign-in only: it can only come out, so no − and +.
-  const removeOnly = fix?.kind === 'remove'
-  const name = line.sizeLabel ? `${line.name}, ${line.sizeLabel}` : line.name
+  // Gone, sold out, closed, sign-in only or a limit reached: it can only come out, so no − and +.
+  const removeOnly = fixes.length > 0 && fixes.every((f) => f.kind === 'remove')
+  const name = [line.name, line.sizeLabel, line.studentName ? `for ${line.studentName}` : null].filter(Boolean).join(', ')
+  const detail = cartLineDetail(line)
   const title = href ? (
     <Link href={href} className="font-medium text-slate-900 hover:text-cyan-700">{line.name}</Link>
   ) : (
@@ -156,16 +185,14 @@ export function CartLine({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="line-clamp-2 text-sm leading-snug">{title}</p>
-              <p className="text-xs text-slate-500">
-                {[line.sizeLabel, line.quantity > 1 ? `${formatCents(line.unitPriceCents)} each` : null].filter(Boolean).join(' · ')}
-              </p>
+              {detail && <p className="text-xs text-slate-500">{detail}</p>}
             </div>
             {line.amountCents > 0 && (
               <p className={`shrink-0 text-sm font-semibold tabular-nums ${line.problem ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{formatCents(line.amountCents)}</p>
             )}
           </div>
           <div className={`mt-2 flex items-center gap-2 ${removeOnly ? 'justify-end' : 'justify-between'}`}>
-            {!removeOnly && <QuantityStepper value={line.quantity} max={Math.max(line.quantity, line.maxQuantity, 1)} onChange={onQuantity} name={name} compact />}
+            {!removeOnly && <QuantityStepper value={line.quantity} max={max} onChange={onQuantity} name={name} compact />}
             <button
               type="button"
               onClick={onRemove}
@@ -178,13 +205,24 @@ export function CartLine({
           </div>
         </div>
       </div>
-      {line.problem && fix && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span>{line.problem.message}</span>
-          <span className="flex items-center gap-2">
+      {line.problem && fixes.length > 0 && (
+        <div role="alert" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p>{line.problem.message}</p>
+          <div className="flex flex-wrap items-center gap-2">
             {line.problem.code === 'SIGN_IN' && <Link href={signIn} className={`${secondaryButton} !py-1.5 sm:!min-h-9`}>Sign in</Link>}
-            <button type="button" onClick={onFix} className={`${secondaryButton} !border-amber-300 !py-1.5 !text-amber-900 hover:!bg-amber-100 sm:!min-h-9`}>{fix.label}</button>
-          </span>
+            {fixes.map((fix) => (
+              <button
+                key={`${fix.kind}-${fix.kind === 'child' ? fix.studentId : ''}`}
+                type="button"
+                onClick={() => onFix(fix)}
+                className={fix.kind === 'remove' && fixes.length > 1
+                  ? 'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-amber-900 underline-offset-2 hover:underline sm:min-h-9'
+                  : `${secondaryButton} !border-amber-300 !py-1.5 !text-amber-900 hover:!bg-amber-100 sm:!min-h-9`}
+              >
+                {fix.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

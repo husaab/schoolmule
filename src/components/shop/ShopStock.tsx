@@ -1,9 +1,10 @@
 'use client'
 
-// Shop → Stock: every size of the products that aren't archived, with how
-// many are left or "Not counted", low and sold-out sizes called out. Adjust
-// records a delivery, a count or a correction; History says why a number
-// changed and who changed it.
+// Shop → Stock: every size (or combination: "Youth M / Navy") of the
+// products that aren't archived, with how many are left or "Not counted",
+// low and sold-out ones called out. When there are many, a product filter
+// narrows it to one product. Adjust records a delivery, a count or a
+// correction; History says why a number changed and who changed it.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -12,7 +13,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { can } from '@/lib/permissions'
-import { filterStockRows, lowMark, stockCounts, stockLabel, stockRowName, stockToneAt } from '@/lib/shop'
+import { STOCK_FILTER_FROM, filterStockRows, lowMark, stockCounts, stockLabel, stockProducts, stockRowName, stockToneAt } from '@/lib/shop'
 import { listShopStock } from '@/services/shopService'
 import type { StockRow } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -47,6 +48,7 @@ export default function ShopStock() {
   const [tick, setTick] = useState(0)
   const [query, setQuery] = useState('')
   const [attention, setAttention] = useState(false)
+  const [productId, setProductId] = useState<string>('')
   const [adjusting, setAdjusting] = useState<StockRow | null>(null)
   const [history, setHistory] = useState<StockRow | null>(null)
 
@@ -60,7 +62,11 @@ export default function ShopStock() {
   }, [ready, tick])
 
   const counts = stockCounts(rows ?? [], lowAt)
-  const shown = filterStockRows(rows ?? [], { q: query, attention, lowAt })
+  const products = stockProducts(rows ?? [])
+  const offerFilter = (rows?.length ?? 0) > STOCK_FILTER_FROM && products.length > 1
+  // A product no longer listed shows everything.
+  const onlyProduct = offerFilter && products.some((p) => p.productId === productId) ? productId : null
+  const shown = filterStockRows(rows ?? [], { q: query, attention, lowAt, productId: onlyProduct })
 
   const adjusted = (row: StockRow) => {
     setRows((list) => (list ? list.map((r) => (r.variantId === row.variantId ? row : r)) : list))
@@ -83,10 +89,14 @@ export default function ShopStock() {
     <div className="flex min-w-0 items-center gap-3">
       <ProductThumb url={r.thumbUrl} size="sm" />
       <div className="min-w-0">
-        {/* A long product name gives way; the size always shows. */}
-        <Link href={`/admin-panel/shop/products/${encodeURIComponent(r.productId)}`} className="flex min-w-0 font-medium text-slate-900 hover:text-cyan-700" title={stockRowName(r)}>
-          <span className="min-w-0 truncate">{r.productName}</span>
-          {r.hasSizes && <span className="max-w-[60%] shrink-0 truncate">&nbsp;·&nbsp;{r.label}</span>}
+        {/* A long product name gives way; the size (or "Youth M / Navy") always shows, on its own line on a phone. */}
+        <Link href={`/admin-panel/shop/products/${encodeURIComponent(r.productId)}`} className="block min-w-0 font-medium text-slate-900 hover:text-cyan-700 md:flex" title={stockRowName(r)}>
+          <span className="block min-w-0 truncate">{r.productName}</span>
+          {r.hasSizes && (
+            <span className="block break-words text-sm font-normal text-slate-600 md:max-w-[60%] md:shrink-0 md:truncate md:font-medium md:text-inherit">
+              <span className="hidden md:inline">&nbsp;·&nbsp;</span>{r.label}
+            </span>
+          )}
         </Link>
         {(r.productStatus === 'draft' || r.hidden) && (
           <div className="mt-0.5 flex gap-1">
@@ -124,7 +134,7 @@ export default function ShopStock() {
     return (
       <div className={`${shopCard} overflow-hidden`}>
         {shown.length === 0 ? (
-          <EmptyState icon={MagnifyingGlassIcon} title="Nothing matches" description={attention ? 'No size is low or sold out.' : 'Try another word.'} />
+          <EmptyState icon={MagnifyingGlassIcon} title="Nothing matches" description={attention ? 'Nothing here is low or sold out.' : 'Try another word.'} />
         ) : (
           <>
             <table className="hidden w-full text-sm md:table">
@@ -187,6 +197,17 @@ export default function ShopStock() {
             )}
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {offerFilter && (
+              <select
+                value={onlyProduct ?? ''}
+                onChange={(e) => setProductId(e.target.value)}
+                aria-label="Show one product"
+                className="rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 sm:max-w-[14rem]"
+              >
+                <option value="">All products</option>
+                {products.map((p) => <option key={p.productId} value={p.productId}>{p.name} ({p.count})</option>)}
+              </select>
+            )}
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500" />
               Only low and sold out
@@ -196,7 +217,7 @@ export default function ShopStock() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search products and sizes"
+                placeholder="Search products, sizes, colours"
                 aria-label="Search stock"
                 className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
               />

@@ -7,12 +7,16 @@
 
 import { formatCents } from './paymentField'
 import { linesWithTax } from './paymentTax'
+import { countLabel, normalizeOptions, optionWord, pluralWord } from './shop'
+import { childrenFor } from './shopLimits'
 import type {
   PlaceOrder,
   PublicOrder,
   PublicOrderItem,
   PublicProduct,
   PublicShop,
+  PublicShopChild,
+  PublicShopViewer,
   PublicVariant,
   QuoteLine,
   ShopFulfilment,
@@ -42,10 +46,17 @@ export const PREVIEW_NOTICE = 'Preview: your shop is closed. Only staff can see 
 
 // ─── The cart ────────────────────────────────────────────────────────
 
-/** One size in the cart. The cart is only ever a list of these. */
+/**
+ * One line of the cart: a size (a combination) and how many, and, once a
+ * signed-in parent says so, who it is for (slice 6): a child's id, null for
+ * "someone else", absent while not chosen. The same combination can be in
+ * the cart more than once, for different children. A cart saved before
+ * slice 6 is the same list without `studentId`.
+ */
 export interface CartItem {
   variantId: string
   quantity: number
+  studentId?: string | null
 }
 
 /** The part of localStorage the cart uses (a fake in tests). */
@@ -62,21 +73,30 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 const clampQuantity = (n: number, max = CART_MAX_QUANTITY): number => Math.max(0, Math.min(Math.floor(n), max))
 
+/** A line is a combination for one child, or for no child: "someone else" and "not chosen yet" are the same line to the server. */
+export const lineKey = (variantId: string, studentId?: string | null): string => `${variantId}|${studentId ?? ''}`
+export const itemKey = (i: Pick<CartItem, 'variantId' | 'studentId'>): string => lineKey(i.variantId, i.studentId)
+
+/** An item with its child as given: a child's id, null for someone else, or none (not chosen). */
+const item = (variantId: string, quantity: number, studentId?: string | null): CartItem =>
+  studentId === undefined ? { variantId, quantity } : { variantId, quantity, studentId }
+
 /**
  * Whatever was stored, as a clean cart: valid sizes only, whole quantities
- * from 1 to 99, the same size once (quantities added), at most 20 sizes.
- * Anything unreadable is an empty cart.
+ * from 1 to 99, the same size for the same child once (quantities added), at
+ * most 20 lines. Anything unreadable is an empty cart.
  */
 export function normalizeCart(raw: unknown): CartItem[] {
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items) ? (raw as { items: unknown[] }).items : []
   let out: CartItem[] = []
   for (const entry of list) {
     if (!entry || typeof entry !== 'object') continue
-    const { variantId, quantity } = entry as { variantId?: unknown; quantity?: unknown }
+    const { variantId, quantity, studentId } = entry as { variantId?: unknown; quantity?: unknown; studentId?: unknown }
     if (typeof variantId !== 'string' || !ID_RE.test(variantId)) continue
     const qty = typeof quantity === 'number' && Number.isFinite(quantity) ? clampQuantity(quantity) : 0
     if (qty < 1) continue
-    out = addItem(out, variantId, qty)
+    const who = typeof studentId === 'string' && ID_RE.test(studentId) ? studentId : studentId === null ? null : undefined
+    out = addItem(out, variantId, qty, CART_MAX_QUANTITY, who)
   }
   return out
 }
@@ -91,50 +111,184 @@ export function parseCart(text: string | null | undefined): CartItem[] {
   }
 }
 
+/** How many of a size the cart has, across every child. */
 export const quantityOf = (items: readonly CartItem[], variantId: string): number =>
-  items.find((i) => i.variantId === variantId)?.quantity ?? 0
+  items.reduce((sum, i) => (i.variantId === variantId ? sum + i.quantity : sum), 0)
+
+/** How many one line has. */
+export const lineQuantity = (items: readonly CartItem[], key: string): number => items.find((i) => itemKey(i) === key)?.quantity ?? 0
 
 /** Every item, counted: "Cart · 3". */
 export const cartCount = (items: readonly CartItem[]): number => items.reduce((sum, i) => sum + i.quantity, 0)
 
-/** A new size can't go in: the cart already has 20 different sizes. */
-export const cartIsFull = (items: readonly CartItem[], variantId: string): boolean =>
-  items.length >= CART_MAX_LINES && !items.some((i) => i.variantId === variantId)
+/** A new line can't go in: the cart already has 20 lines. */
+export const cartIsFull = (items: readonly CartItem[], variantId: string, studentId?: string | null): boolean =>
+  items.length >= CART_MAX_LINES && !items.some((i) => itemKey(i) === lineKey(variantId, studentId))
+
+/** Where a new line for a size goes: after the size's other lines, else last. */
+const insertLine = (items: readonly CartItem[], line: CartItem): CartItem[] => {
+  let at = -1
+  items.forEach((i, n) => { if (i.variantId === line.variantId) at = n })
+  return at < 0 ? [...items, line] : [...items.slice(0, at + 1), line, ...items.slice(at + 1)]
+}
 
 /**
- * Adds to the cart: the same size again adds to its quantity, up to `max`
- * (the size's maxQuantity when known). A new size goes last; with 20 sizes
- * already, the cart is returned as it was.
+ * Adds to the cart: the same size for the same child adds to its line, never
+ * taking the size past `max` across all its lines (the size's maxQuantity when
+ * known). A new line goes after the size's others, else last; with 20 lines
+ * already, the cart is returned as it was. More of a line marked "someone
+ * else" makes it not chosen again, so the family says who the new ones are for.
  */
-export function addItem(items: readonly CartItem[], variantId: string, quantity: number, max = CART_MAX_QUANTITY): CartItem[] {
+export function addItem(items: readonly CartItem[], variantId: string, quantity: number, max = CART_MAX_QUANTITY, studentId?: string | null): CartItem[] {
   const add = clampQuantity(quantity)
   if (add < 1) return [...items]
   const limit = Math.max(1, Math.min(max, CART_MAX_QUANTITY))
-  const at = items.findIndex((i) => i.variantId === variantId)
+  const key = lineKey(variantId, studentId)
+  const at = items.findIndex((i) => itemKey(i) === key)
+  const others = quantityOf(items, variantId) - (at >= 0 ? items[at].quantity : 0)
   if (at >= 0) {
-    return items.map((i, n) => (n === at ? { ...i, quantity: Math.min(i.quantity + add, Math.max(limit, i.quantity)) } : i))
+    const current = items[at].quantity
+    const next = Math.min(current + add, Math.max(limit - others, current))
+    return items.map((i, n) => (n === at ? item(variantId, next, studentId === undefined && i.studentId === null ? undefined : i.studentId) : i))
   }
   if (items.length >= CART_MAX_LINES) return [...items]
-  return [...items, { variantId, quantity: Math.min(add, limit) }]
+  const room = Math.min(add, limit - others)
+  if (room < 1) return [...items]
+  return insertLine(items, item(variantId, room, studentId))
 }
 
-/** Sets one size's quantity; 0 or less takes it out. */
-export function setItemQuantity(items: readonly CartItem[], variantId: string, quantity: number): CartItem[] {
+/** Sets one line's quantity (the size for that child, or for no child); 0 or less takes it out. */
+export function setItemQuantity(items: readonly CartItem[], variantId: string, quantity: number, studentId?: string | null): CartItem[] {
+  return setLineQuantity(items, lineKey(variantId, studentId), quantity)
+}
+
+export function setLineQuantity(items: readonly CartItem[], key: string, quantity: number): CartItem[] {
   const qty = clampQuantity(quantity)
-  if (qty < 1) return removeItem(items, variantId)
-  return items.map((i) => (i.variantId === variantId ? { ...i, quantity: qty } : i))
+  if (qty < 1) return removeCartLine(items, key)
+  return items.map((i) => (itemKey(i) === key ? { ...i, quantity: qty } : i))
 }
 
+/** Takes a size out of the cart, every child's line of it. */
 export const removeItem = (items: readonly CartItem[], variantId: string): CartItem[] =>
   items.filter((i) => i.variantId !== variantId)
 
-/** Two carts as one (another tab's, say): the same size adds up. */
+/** Takes one line out. */
+export const removeCartLine = (items: readonly CartItem[], key: string): CartItem[] => items.filter((i) => itemKey(i) !== key)
+
+/** Two carts as one (another tab's, say): the same size for the same child adds up. */
 export function mergeCarts(base: readonly CartItem[], extra: readonly CartItem[]): CartItem[] {
-  return extra.reduce<CartItem[]>((cart, i) => addItem(cart, i.variantId, i.quantity), [...base])
+  return extra.reduce<CartItem[]>((cart, i) => addItem(cart, i.variantId, i.quantity, CART_MAX_QUANTITY, i.studentId), [...base])
 }
 
 /** The same cart always gives the same text: what a quote and an order attempt are for. */
-export const cartSignature = (items: readonly CartItem[]): string => items.map((i) => `${i.variantId}:${i.quantity}`).join('|')
+export const cartSignature = (items: readonly CartItem[]): string =>
+  items.map((i) => `${i.variantId}${i.studentId ? `@${i.studentId}` : ''}:${i.quantity}`).join('|')
+
+/** The items a quote or an order sends: a child's id only when there is one. */
+export const quoteItems = (items: readonly CartItem[]): { variantId: string; quantity: number; studentId?: string }[] =>
+  items.map((i) => (typeof i.studentId === 'string' ? { variantId: i.variantId, quantity: i.quantity, studentId: i.studentId } : { variantId: i.variantId, quantity: i.quantity }))
+
+// ─── Who each line is for (slice 6) ──────────────────────────────────
+
+/**
+ * The cart as this viewer can send it: a guest names no child (and one
+ * child named by someone signed in before is dropped); a parent's lines name
+ * only their own children; with one child, everything is for them. Lines
+ * that become the same are added up.
+ */
+export function cartForViewer(items: readonly CartItem[], viewer: Pick<PublicShopViewer, 'signedIn' | 'children'> | null | undefined): CartItem[] {
+  if (!viewer) return [...items]
+  const kids = viewer.signedIn ? viewer.children : []
+  const only = kids.length === 1 ? kids[0].studentId : null
+  const mine = new Set(kids.map((k) => k.studentId))
+  const mapped = items.map((i) => {
+    if (only) return item(i.variantId, i.quantity, only)
+    if (typeof i.studentId === 'string' && !mine.has(i.studentId)) return item(i.variantId, i.quantity)
+    if (!viewer.signedIn || kids.length === 0) return item(i.variantId, i.quantity)
+    return i
+  })
+  // Nothing to change: the very same cart, so a page keyed on it doesn't ask again.
+  if (mapped.every((m, n) => m === items[n])) return items as CartItem[]
+  return mergeCarts([], mapped)
+}
+
+/** One size's lines, by who they're for: each child's, someone else's (null), and what's still to choose. */
+export function childSplit(items: readonly CartItem[], variantId: string): { total: number; byChild: Record<string, number>; someoneElse: number; unassigned: number } {
+  const byChild: Record<string, number> = {}
+  let someoneElse = 0
+  let unassigned = 0
+  for (const i of items) {
+    if (i.variantId !== variantId) continue
+    if (typeof i.studentId === 'string') byChild[i.studentId] = (byChild[i.studentId] ?? 0) + i.quantity
+    else if (i.studentId === null) someoneElse += i.quantity
+    else unassigned += i.quantity
+  }
+  return { total: someoneElse + unassigned + Object.values(byChild).reduce((a, b) => a + b, 0), byChild, someoneElse, unassigned }
+}
+
+/** All of a size for one child (or someone else): its lines become one, where the first was. */
+export function assignChild(items: readonly CartItem[], variantId: string, studentId: string | null): CartItem[] {
+  const total = quantityOf(items, variantId)
+  if (total < 1) return [...items]
+  const first = items.findIndex((i) => i.variantId === variantId)
+  const out: CartItem[] = []
+  items.forEach((i, n) => {
+    if (n === first) out.push(item(variantId, total, studentId))
+    else if (i.variantId !== variantId) out.push(i)
+  })
+  return out
+}
+
+/** "Everything for Noor". */
+export function assignEveryone(items: readonly CartItem[], studentId: string): CartItem[] {
+  const sizes = [...new Set(items.map((i) => i.variantId))]
+  return sizes.reduce<CartItem[]>((cart, v) => assignChild(cart, v, studentId), [...items])
+}
+
+/**
+ * A child's stepper when a size is split between children ("1 for Noor, 1
+ * for Zayd"): more takes from what's still to choose first, then adds (never
+ * past `max` for the size); fewer takes that child's away. `studentId` null
+ * is the "someone else" line.
+ */
+export function setChildQuantity(items: readonly CartItem[], variantId: string, studentId: string | null, quantity: number, max = CART_MAX_QUANTITY): CartItem[] {
+  const want = clampQuantity(quantity)
+  const split = childSplit(items, variantId)
+  const cap = Math.min(max, CART_MAX_QUANTITY)
+  if (studentId === null) {
+    // The size's line for no child, as "someone else".
+    const noChild = lineKey(variantId)
+    const current = lineQuantity(items, noChild)
+    const next = Math.min(want, current + Math.max(0, cap - split.total))
+    if (next < 1) return removeCartLine(items, noChild)
+    if (items.some((i) => itemKey(i) === noChild)) return items.map((i) => (itemKey(i) === noChild ? item(variantId, next, null) : i))
+    return items.length >= CART_MAX_LINES ? [...items] : insertLine(items, item(variantId, next, null))
+  }
+  const key = lineKey(variantId, studentId)
+  const current = lineQuantity(items, key)
+  if (want <= current) return setLineQuantity(items, key, want)
+  const fromChoose = Math.min(want - current, split.unassigned)
+  const extra = Math.max(0, Math.min(want - current - fromChoose, cap - split.total))
+  if (fromChoose + extra === 0) return [...items]
+  const out = fromChoose > 0 ? setLineQuantity(items, lineKey(variantId), split.unassigned - fromChoose) : [...items]
+  if (out.some((i) => itemKey(i) === key)) return out.map((i) => (itemKey(i) === key ? { ...i, quantity: i.quantity + fromChoose + extra } : i))
+  return out.length >= CART_MAX_LINES ? [...items] : insertLine(out, item(variantId, fromChoose + extra, studentId))
+}
+
+/** The sizes a parent with two or more children still has to say who they're for. */
+export const unassignedSizes = (items: readonly CartItem[]): string[] =>
+  [...new Set(items.filter((i) => i.studentId === undefined).map((i) => i.variantId))]
+
+/** Moves one line to another child (the fix "For Zayd instead"), adding to that child's line when there is one. */
+export function moveLine(items: readonly CartItem[], key: string, studentId: string): CartItem[] {
+  const from = items.find((i) => itemKey(i) === key)
+  if (!from || from.studentId === studentId) return [...items]
+  const target = lineKey(from.variantId, studentId)
+  if (items.some((i) => itemKey(i) === target)) {
+    return removeCartLine(items, key).map((i) => (itemKey(i) === target ? { ...i, quantity: Math.min(CART_MAX_QUANTITY, i.quantity + from.quantity) } : i))
+  }
+  return items.map((i) => (itemKey(i) === key ? item(i.variantId, i.quantity, studentId) : i))
+}
 
 // ─── The cart's storage ──────────────────────────────────────────────
 
@@ -221,22 +375,60 @@ export function createCartStore(schoolSlug: string, storage: CartStorage | null)
 
 // ─── A quote's fixes ─────────────────────────────────────────────────
 
-export type QuoteFix = { kind: 'lower'; quantity: number; label: string } | { kind: 'remove'; label: string }
+export type QuoteFix =
+  | { kind: 'lower'; quantity: number; label: string }
+  | { kind: 'remove'; label: string }
+  /** Slice 6: put the line on another child ("For Zayd instead"). */
+  | { kind: 'child'; studentId: string; label: string }
+
+/** A quote line's own key: its size and its child. */
+export const quoteLineKey = (line: Pick<QuoteLine, 'variantId' | 'studentId'>): string => lineKey(line.variantId, line.studentId)
 
 /** The one-tap fix for a line with a problem: lower it to what's left, or take it out. */
 export function quoteFix(line: Pick<QuoteLine, 'problem'>): QuoteFix | null {
   const p = line.problem
   if (!p) return null
-  if (p.code === 'LIMITED' && typeof p.availableQuantity === 'number' && p.availableQuantity >= 1) {
+  if ((p.code === 'LIMITED' || p.code === 'LIMIT_REACHED') && typeof p.availableQuantity === 'number' && p.availableQuantity >= 1) {
     return { kind: 'lower', quantity: p.availableQuantity, label: `Change to ${p.availableQuantity}` }
   }
   return { kind: 'remove', label: 'Remove' }
 }
 
-export function applyQuoteFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'problem'>): CartItem[] {
+/**
+ * Every one-tap fix a line offers, the best first: lower it to what's left;
+ * for the wrong grade, or no child said, each child the product is for
+ * ("For Zayd instead"); for a per-student limit reached, each other child;
+ * and Remove.
+ */
+export function lineFixes(
+  line: Pick<QuoteLine, 'problem' | 'studentId'>,
+  { children = [], product = null }: { children?: readonly PublicShopChild[]; product?: Pick<PublicProduct, 'grades' | 'limitLine'> | null } = {},
+): QuoteFix[] {
+  const p = line.problem
+  if (!p) return []
+  const remove: QuoteFix = { kind: 'remove', label: 'Remove' }
+  const main = quoteFix(line)
+  if (main && main.kind === 'lower') return [main]
+  const others = childrenFor(children, product?.grades).filter((c) => c.studentId !== line.studentId)
+  const perStudent = /per student/i.test(product?.limitLine ?? '')
+  if (p.code === 'NOT_FOR_GRADE' || p.code === 'CHOOSE_CHILD' || (p.code === 'LIMIT_REACHED' && perStudent)) {
+    const instead = p.code !== 'CHOOSE_CHILD' && others.length === 1
+    return [...others.map((c): QuoteFix => ({ kind: 'child', studentId: c.studentId, label: instead ? `For ${c.name} instead` : `For ${c.name}` })), remove]
+  }
+  return [remove]
+}
+
+/** A fix applied to the line it is for. */
+export function applyFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'studentId'>, fix: QuoteFix): CartItem[] {
+  const key = quoteLineKey(line)
+  if (fix.kind === 'lower') return setLineQuantity(items, key, fix.quantity)
+  if (fix.kind === 'child') return moveLine(items, key, fix.studentId)
+  return removeCartLine(items, key)
+}
+
+export function applyQuoteFix(items: readonly CartItem[], line: Pick<QuoteLine, 'variantId' | 'studentId' | 'problem'>): CartItem[] {
   const fix = quoteFix(line)
-  if (!fix) return [...items]
-  return fix.kind === 'lower' ? setItemQuantity(items, line.variantId, fix.quantity) : removeItem(items, line.variantId)
+  return fix ? applyFix(items, line, fix) : [...items]
 }
 
 /** Every fix at once. */
@@ -246,55 +438,80 @@ export const applyQuoteFixes = (items: readonly CartItem[], quote: Pick<ShopQuot
 export const quoteProblemCount = (quote: Pick<ShopQuote, 'lines'> | null | undefined): number =>
   (quote?.lines ?? []).filter((l) => l.problem).length
 
+/** Problems whose fix is a tap on the line itself (the product page's limit can't be seen from here). */
+export const CHILD_PROBLEMS: readonly string[] = ['NOT_FOR_GRADE', 'LIMIT_REACHED', 'CHOOSE_CHILD']
+
+const totalsOf = (lines: QuoteLine[], taxOf: (line: QuoteLine) => PublicProduct['tax'], taxMode: TaxMode, expected: number): ShopQuote => {
+  const counted = lines.filter((l) => !l.problem)
+  const taxed = linesWithTax(counted.map((l) => ({ amountCents: l.amountCents, tax: taxOf(l) })), taxMode)
+  return {
+    lines,
+    subtotalCents: taxed.subtotalCents,
+    taxCents: taxed.taxes.reduce((sum, t) => sum + t.cents, 0),
+    taxSummary: taxed.taxes,
+    totalCents: taxed.totalCents,
+    canOrder: lines.length > 0 && lines.length === expected && counted.length === lines.length,
+  }
+}
+
+/**
+ * The cart page's view of a quote: "Say who this is for" waits for
+ * checkout (where each line names its child), so those lines count in the
+ * totals here and don't stop Checkout.
+ */
+export function withoutChooseChild(quote: ShopQuote, shop: Pick<PublicShop, 'products' | 'taxMode'> | null): ShopQuote {
+  if (!quote.lines.some((l) => l.problem?.code === 'CHOOSE_CHILD')) return quote
+  const lines = quote.lines.map((l) => (l.problem?.code === 'CHOOSE_CHILD' ? { ...l, problem: null } : l))
+  const taxOf = (l: QuoteLine) => shop?.products.find((p) => p.productId === l.productId)?.tax ?? null
+  return totalsOf(lines, taxOf, shop?.taxMode ?? 'added', lines.length)
+}
+
 /**
  * The cart priced from the shop the page already has, before the server's
  * quote arrives (or after the cart changed and it hasn't answered yet), so
  * quantities and totals follow at once. Sizes the page doesn't know keep the
  * last quote's line. Problems come only from the server.
  */
-export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop, 'products' | 'taxMode'> | null, last: ShopQuote | null = null): ShopQuote {
+export function estimateQuote(items: readonly CartItem[], shop: Pick<PublicShop, 'products' | 'taxMode'> & { viewer?: Pick<PublicShopViewer, 'children'> } | null, last: ShopQuote | null = null): ShopQuote {
   const sizes = new Map<string, { product: PublicProduct; variant: PublicVariant }>()
   for (const product of shop?.products ?? []) for (const variant of product.variants) sizes.set(variant.variantId, { product, variant })
-  const lastLines = new Map((last?.lines ?? []).map((l) => [l.variantId, l]))
-  const priced: { line: QuoteLine; tax: PublicProduct['tax'] }[] = []
-  for (const item of items) {
-    const known = sizes.get(item.variantId)
-    const before = lastLines.get(item.variantId)
+  const kids = new Map((shop?.viewer?.children ?? []).map((c) => [c.studentId, c.name]))
+  const lastLines = new Map((last?.lines ?? []).map((l) => [quoteLineKey(l), l]))
+  const lines: QuoteLine[] = []
+  const taxes = new Map<QuoteLine, PublicProduct['tax']>()
+  for (const i of items) {
+    const known = sizes.get(i.variantId)
+    const before = lastLines.get(itemKey(i))
+    const studentId = typeof i.studentId === 'string' ? i.studentId : null
     if (known) {
       const { product, variant } = known
       const unit = variant.priceCents
-      const keep = before && before.quantity === item.quantity ? before.problem : null
-      priced.push({
-        tax: product.tax,
-        line: {
-          variantId: item.variantId,
-          productId: product.productId,
-          name: product.name,
-          sizeLabel: product.hasSizes ? variant.label : null,
-          thumbUrl: product.images[0]?.thumbUrl ?? null,
-          unitPriceCents: unit,
-          quantity: item.quantity,
-          amountCents: unit * item.quantity,
-          maxQuantity: variant.maxQuantity,
-          problem: keep,
-        },
-      })
+      const keep = before && before.quantity === i.quantity ? before.problem : null
+      const line: QuoteLine = {
+        variantId: i.variantId,
+        productId: product.productId,
+        name: product.name,
+        sizeLabel: product.hasSizes || (product.options?.length ?? 0) > 0 ? variant.label : null,
+        thumbUrl: product.images[0]?.thumbUrl ?? null,
+        unitPriceCents: unit,
+        quantity: i.quantity,
+        amountCents: unit * i.quantity,
+        // What this line may hold beside the size's other lines, as the server says it.
+        maxQuantity: Math.max(0, variant.maxQuantity - (quantityOf(items, i.variantId) - i.quantity)),
+        problem: keep,
+        studentId,
+        studentName: studentId ? kids.get(studentId) ?? before?.studentName ?? null : null,
+      }
+      lines.push(line)
+      taxes.set(line, product.tax)
     } else if (before) {
-      priced.push({ tax: null, line: { ...before, quantity: item.quantity, amountCents: before.unitPriceCents * item.quantity } })
+      const line = { ...before, quantity: i.quantity, amountCents: before.unitPriceCents * i.quantity }
+      lines.push(line)
+      taxes.set(line, null)
     }
   }
-  const counted = priced.filter((p) => !p.line.problem)
-  const taxed = linesWithTax(counted.map((p) => ({ amountCents: p.line.amountCents, tax: p.tax })), shop?.taxMode ?? 'added')
-  const taxCents = taxed.taxes.reduce((sum, t) => sum + t.cents, 0)
-  return {
-    lines: priced.map((p) => p.line),
-    subtotalCents: taxed.subtotalCents,
-    taxCents,
-    taxSummary: taxed.taxes,
-    totalCents: taxed.totalCents,
-    // A size the page can't price yet waits for the server.
-    canOrder: priced.length > 0 && priced.length === items.length && counted.length === priced.length,
-  }
+  // A size the page can't price yet waits for the server.
+  return totalsOf(lines, (l) => taxes.get(l) ?? null, shop?.taxMode ?? 'added', items.length)
 }
 
 // ─── Words on the shop and product pages ─────────────────────────────
@@ -321,12 +538,19 @@ export function stockNote(v: Pick<PublicVariant, 'stock' | 'left'>): string | nu
   return null
 }
 
-/** Under a product's name on its card: "Youth XS to Adult L", "One size", or the office's note. */
-export function cardSubtitle(p: Pick<PublicProduct, 'hasSizes' | 'variants' | 'availabilityNote'>): string {
+/**
+ * Under a product's name on its card: "Youth XS to Adult L", "One size",
+ * for two or more options what they come in ("6 sizes · 3 colours"), or
+ * the office's note.
+ */
+export function cardSubtitle(p: Pick<PublicProduct, 'hasSizes' | 'variants' | 'availabilityNote' | 'options'>): string {
   if (p.availabilityNote) return p.availabilityNote
-  if (!p.hasSizes || p.variants.length === 0) return 'One size'
-  const first = p.variants[0].label
-  const last = p.variants[p.variants.length - 1].label
+  const { options } = normalizeOptions(p)
+  if (options.length === 0 || p.variants.length === 0) return 'One size'
+  if (options.length >= 2) return options.map((o) => countLabel(o.values.length, optionWord(o.name), pluralWord(optionWord(o.name)))).join(' · ')
+  const values = options[0].values
+  const first = values[0] ?? p.variants[0].label
+  const last = values[values.length - 1] ?? p.variants[p.variants.length - 1].label
   return first === last ? first : `${first} to ${last}`
 }
 
@@ -347,27 +571,33 @@ export type BadgeTone = 'warn' | 'muted' | 'info'
  * closed", "Sold out", "Sign in to order", "Only 2 left", "Order by Dec 5",
  * in that order of importance; null when there's nothing to say.
  */
-export function productBadge(p: Pick<PublicProduct, 'blocked' | 'hasSizes' | 'variants' | 'orderBy'>): { label: string; tone: BadgeTone } | null {
+export function productBadge(p: Pick<PublicProduct, 'blocked' | 'hasSizes' | 'variants' | 'orderBy' | 'options'>): { label: string; tone: BadgeTone } | null {
   if (p.blocked === 'closed') return { label: 'Ordering closed', tone: 'muted' }
   if (p.blocked === 'sold_out') return { label: 'Sold out', tone: 'muted' }
   if (p.blocked === 'sign_in') return { label: 'Sign in to order', tone: 'info' }
   const low = p.variants.filter((v) => v.stock === 'low')
   if (low.length > 0) {
     const available = p.variants.filter((v) => v.stock !== 'out')
-    if (!p.hasSizes || (low.length === 1 && available.length === 1)) return { label: stockNote(low[0]) ?? 'Only a few left', tone: 'warn' }
+    const { options } = normalizeOptions(p)
+    if (options.length === 0 || (low.length === 1 && available.length === 1)) return { label: stockNote(low[0]) ?? 'Only a few left', tone: 'warn' }
     if (low.length === 1) return { label: `${stockNote(low[0])} in ${low[0].label}`, tone: 'warn' }
-    return { label: 'Some sizes almost gone', tone: 'warn' }
+    const many = options.length === 1 ? pluralWord(optionWord(options[0].name)) : 'choices'
+    return { label: `Some ${many} almost gone`, tone: 'warn' }
   }
   if (p.orderBy) return { label: `Order by ${dayOf(p.orderBy).toLocaleDateString('en-CA', SHORT_DAY)}`, tone: 'warn' }
   return null
 }
 
 /** The size to start with: the only one that can be ordered, else none (the family picks). */
-export function startingVariant(p: Pick<PublicProduct, 'hasSizes' | 'variants'>): PublicVariant | null {
+export function startingVariant(p: Pick<PublicProduct, 'hasSizes' | 'variants' | 'options'>): PublicVariant | null {
   const open = p.variants.filter((v) => v.stock !== 'out')
-  if (!p.hasSizes) return p.variants[0] ?? null
+  if (normalizeOptions(p).options.length === 0) return p.variants[0] ?? null
   return open.length === 1 ? open[0] : null
 }
+
+/** A combination on the product page can go in the cart: in stock, and some allowed. */
+export const canOrderVariant = (v: Pick<PublicVariant, 'stock' | 'maxQuantity'>): boolean => v.stock !== 'out' && v.maxQuantity > 0
+export const isSoldOutVariant = (v: Pick<PublicVariant, 'stock'>): boolean => v.stock === 'out'
 
 /** How many more of this size can go in the cart. */
 export const roomFor = (v: Pick<PublicVariant, 'variantId' | 'maxQuantity'>, items: readonly CartItem[]): number =>
@@ -375,6 +605,10 @@ export const roomFor = (v: Pick<PublicVariant, 'variantId' | 'maxQuantity'>, ite
 
 /** "Polo shirt, navy · Youth M": a cart or order line's name with its size. */
 export const lineTitle = (name: string, sizeLabel: string | null | undefined): string => (sizeLabel ? `${name} · ${sizeLabel}` : name)
+
+/** Under a cart line's name: "Youth M / Navy · for Noor · $24.00 each". */
+export const cartLineDetail = (line: Pick<QuoteLine, 'sizeLabel' | 'studentName' | 'quantity' | 'unitPriceCents'>): string =>
+  [line.sizeLabel, line.studentName ? `for ${line.studentName}` : null, line.quantity > 1 ? `${formatCents(line.unitPriceCents)} each` : null].filter(Boolean).join(' · ')
 
 /** Where "Sign in" goes and comes back from. */
 export const signInHref = (returnPath: string): string => `/login?next=${encodeURIComponent(returnPath)}`
@@ -397,8 +631,6 @@ export interface CheckoutDraft {
   note: string
   fulfilment: ShopFulfilment | ''
   method: ShopPayMethod | ''
-  /** A signed-in parent's choice per size: a child's id, null for "someone else", undefined for not chosen yet. */
-  childFor: Record<string, string | null | undefined>
 }
 
 export type CheckoutField = 'name' | 'email' | 'phone' | 'studentName' | 'studentGrade' | 'note' | 'fulfilment' | 'method' | `child:${string}`
@@ -412,13 +644,14 @@ export function payChoices(shop: Pick<PublicShop, 'paying'>): ShopPayMethod[] {
   return [...(shop.paying.card ? ['card' as const] : []), ...(shop.paying.office ? ['office' as const] : [])]
 }
 
-/** A fresh checkout: a signed-in parent's name and email filled in, and the only choice already made. */
-export function newCheckoutDraft(shop: Pick<PublicShop, 'viewer' | 'fulfilment' | 'paying'>, items: readonly CartItem[] = []): CheckoutDraft {
+/**
+ * A fresh checkout: a signed-in parent's name and email filled in, and the
+ * only choice already made. Who each line is for lives on the cart's lines
+ * (slice 6), so a quote can check the grades and limits.
+ */
+export function newCheckoutDraft(shop: Pick<PublicShop, 'viewer' | 'fulfilment' | 'paying'>): CheckoutDraft {
   const ways = fulfilmentChoices(shop)
   const pays = payChoices(shop)
-  const kids = shop.viewer.signedIn ? shop.viewer.children : []
-  const childFor: Record<string, string | null | undefined> = {}
-  if (kids.length === 1) for (const i of items) childFor[i.variantId] = kids[0].studentId
   return {
     name: shop.viewer.signedIn ? shop.viewer.name ?? '' : '',
     email: shop.viewer.signedIn ? shop.viewer.email ?? '' : '',
@@ -428,7 +661,6 @@ export function newCheckoutDraft(shop: Pick<PublicShop, 'viewer' | 'fulfilment' 
     note: '',
     fulfilment: ways.length === 1 ? ways[0] : '',
     method: pays[0] ?? '',
-    childFor,
   }
 }
 
@@ -437,7 +669,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /**
  * What to fix before the order can be placed, beside each field. Mirrors the
  * server's checks; it decides. `childLines` are the sizes a signed-in parent
- * with two or more children must say who each is for.
+ * with two or more children hasn't said who they're for yet (unassignedSizes).
  */
 export function checkoutProblems(d: CheckoutDraft, { guest, childLines = [] }: { guest: boolean; childLines?: readonly string[] }): Partial<Record<CheckoutField, string>> {
   const p: Partial<Record<CheckoutField, string>> = {}
@@ -454,7 +686,7 @@ export function checkoutProblems(d: CheckoutDraft, { guest, childLines = [] }: {
     else if (student.length > STUDENT_NAME_MAX) p.studentName = `Keep the name to ${STUDENT_NAME_MAX} characters.`
     if (d.studentGrade.trim().length > GRADE_MAX) p.studentGrade = `Keep the grade to ${GRADE_MAX} characters.`
   } else {
-    for (const variantId of childLines) if (d.childFor[variantId] === undefined) p[`child:${variantId}`] = 'Choose who this is for.'
+    for (const variantId of childLines) p[`child:${variantId}`] = 'Choose who this is for.'
   }
   if (d.note.trim().length > NOTE_MAX) p.note = `Keep the note to ${NOTE_MAX} characters.`
   if (!d.fulfilment) p.fulfilment = FULFILMENT_PROBLEM
@@ -472,11 +704,8 @@ export function placeOrderBody(
 ): PlaceOrder {
   const body: PlaceOrder = {
     clientKey,
-    items: items.map((i) => ({
-      variantId: i.variantId,
-      quantity: i.quantity,
-      ...(!guest && typeof d.childFor[i.variantId] === 'string' ? { studentId: d.childFor[i.variantId] as string } : {}),
-    })),
+    // The same size may be here more than once, for different children.
+    items: guest ? quoteItems(items).map(({ variantId, quantity }) => ({ variantId, quantity })) : quoteItems(items),
     buyer: { name: d.name.trim(), email: d.email.trim().toLowerCase(), phone: orNull(d.phone) },
     fulfilment: d.fulfilment as ShopFulfilment,
     method: d.method as ShopPayMethod,

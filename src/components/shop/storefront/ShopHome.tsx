@@ -10,7 +10,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { HomeIcon, TruckIcon } from '@heroicons/react/24/outline'
-import { cardSubtitle, fromPriceLabel, productBadge, productHref } from '@/lib/shopCart'
+import { cardSubtitle, fromPriceLabel, productBadge, productHref, quantityOf } from '@/lib/shopCart'
 import type { PublicProduct, PublicShop } from '@/services/types/shop'
 import { useShop } from './ShopShell'
 import { Badge, Placeholder, ProductPhoto, card } from './storefrontUi'
@@ -20,7 +20,8 @@ export default function ShopHome() {
   const [category, setCategory] = useState<string>('all')
   if (!shop) return <HomeSkeleton />
 
-  const inCart = (p: PublicProduct) => p.variants.reduce((sum, v) => sum + (cart.find((i) => i.variantId === v.variantId)?.quantity ?? 0), 0)
+  // Every line of it, whoever each is for.
+  const inCart = (p: PublicProduct) => p.variants.reduce((sum, v) => sum + quantityOf(cart, v.variantId), 0)
   const uncategorised = shop.products.some((p) => !p.categoryId)
   const showChips = shop.categories.length > 1 || (shop.categories.length === 1 && uncategorised)
   const shown = category === 'all' ? shop.products : shop.products.filter((p) => p.categoryId === category)

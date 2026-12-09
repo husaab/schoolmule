@@ -1,6 +1,6 @@
 import { ApiError } from './apiClient'
 import type { PlaceOrder, PlacedOrder, PublicShop, ShopQuote } from './types/shop'
-import type { CartItem } from '@/lib/shopCart'
+import { quoteItems, type CartItem } from '@/lib/shopCart'
 
 // The school shop's public pages (/api/shop/public, no sign-in needed).
 // A stored token goes with every call, so a signed-in parent is known (their
@@ -56,9 +56,13 @@ async function request<T>(url: string, init: { method?: 'GET' | 'POST'; body?: u
 /** The shop as this viewer sees it. 404 "School not found" for an unknown school. */
 export const getPublicShop = async (schoolSlug: string): Promise<PublicShop> => (await request<PublicShop>(slugPath(schoolSlug))).data
 
-/** Prices a cart from the catalogue and says what can't be ordered. */
+/**
+ * Prices a cart from the catalogue and says what can't be ordered. Each
+ * line carries the child it is for when there is one (slice 6), so the same
+ * size can be sent twice, for two children.
+ */
 export const quoteShopCart = async (schoolSlug: string, items: readonly CartItem[]): Promise<ShopQuote> =>
-  (await request<ShopQuote>(`${slugPath(schoolSlug)}/quote`, { method: 'POST', body: { items: items.map(({ variantId, quantity }) => ({ variantId, quantity })) } })).data
+  (await request<ShopQuote>(`${slugPath(schoolSlug)}/quote`, { method: 'POST', body: { items: quoteItems(items) } })).data
 
 /**
  * Places the order. 201 for a new order; 200 with the same answer when the

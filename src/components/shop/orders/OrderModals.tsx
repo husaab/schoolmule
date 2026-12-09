@@ -1,7 +1,8 @@
 'use client'
 
 // The order panel's three dialogs: Swap size (the product's other sizes, the
-// ones it can't be marked and why), Record a payment (cash, a cheque or other,
+// ones it can't be marked and why; for a product with two or more options,
+// a row of chips per option instead), Record a payment (cash, a cheque or other,
 // up to what is still owed), and Cancel order (an optional note for the
 // family, with "Put the items back in stock" and "Email the family" ticked).
 // Each sends once, shows its button busy, keeps the dialog open on a refusal
@@ -23,12 +24,17 @@ import {
   handedOverTotals,
   orderEmail,
   paymentAmountProblem,
+  isCombination,
   receiptLine,
   swapOptionState,
+  swapRows,
+  swapValues,
 } from '@/lib/shopOrders'
+import { choiceState, chosenVariant, pickChoice, type Choices } from '@/lib/shopOptions'
 import { isApiError } from '@/services/apiClient'
 import { cancelShopOrder, getShopOrderSwapOptions, recordShopOrderPayment, swapShopOrderLine } from '@/services/shopOrdersService'
 import type { OfficePaymentKind, ShopOrderDetail, ShopOrderLine, SwapOption } from '@/services/types/shop'
+import OptionChips from '../OptionChips'
 import { ErrorBanner, FieldError, SmallSpinner, invalidClass } from '../shopUi'
 
 const checkbox = 'mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500'
@@ -37,7 +43,7 @@ const checkbox = 'mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-cyan-600
 
 export function SwapSizeModal({ order, line, onClose, onSwapped }: { order: ShopOrderDetail; line: ShopOrderLine | null; onClose: () => void; onSwapped: (order: ShopOrderDetail, label: string) => void }) {
   return (
-    <Modal isOpen={Boolean(line)} onClose={onClose} size="md" ariaLabel="Swap size">
+    <Modal isOpen={Boolean(line)} onClose={onClose} size="md" ariaLabel={line && isCombination(line.sizeLabel) ? 'Swap' : 'Swap size'}>
       {line && <SwapForm key={line.lineId} order={order} line={line} onClose={onClose} onSwapped={onSwapped} />}
     </Modal>
   )
@@ -47,6 +53,8 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
   const [options, setOptions] = useState<SwapOption[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [choice, setChoice] = useState<string | null>(null)
+  // Choosing by options: the line's own combination to start from.
+  const [choices, setChoices] = useState<Choices | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,7 +66,13 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
     return () => { live = false }
   }, [order.orderId, line.lineId])
 
-  const picked = options?.find((o) => o.variantId === choice) ?? null
+  const byOptions = options ? swapRows(options, line.sizeLabel) : null
+  const combos = (options ?? []).map((o) => ({ ...o, optionValues: swapValues(o) }))
+  const canSwap = (o: SwapOption) => !swapOptionState(o, line.sizeLabel).disabled
+  const chosen = byOptions ? choices ?? byOptions.current : null
+  const combo = byOptions && chosen ? chosenVariant(combos, chosen) : null
+  const comboState = combo ? swapOptionState(combo, line.sizeLabel) : null
+  const picked = byOptions ? (combo && comboState && !comboState.disabled ? combo : null) : options?.find((o) => o.variantId === choice) ?? null
 
   const swap = async () => {
     if (!picked || busy) return
@@ -74,17 +88,42 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
   }
 
   const choosable = (options ?? []).filter((o) => !swapOptionState(o, line.sizeLabel).disabled)
+  const combination = isCombination(line.sizeLabel) || Boolean(byOptions)
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void swap() }}>
-      <ModalHeader title="Swap size" subtitle={`${line.name}${line.sizeLabel ? ` · ${line.sizeLabel} now` : ''}${line.quantity > 1 ? ` · ${line.quantity} of them` : ''}`} icon={ArrowsRightLeftIcon} />
+      <ModalHeader title={combination ? 'Swap' : 'Swap size'} subtitle={`${line.name}${line.sizeLabel ? ` · ${line.sizeLabel} now` : ''}${line.quantity > 1 ? ` · ${line.quantity} of them` : ''}`} icon={ArrowsRightLeftIcon} />
       <ModalBody>
         {loadError ? (
           <ErrorBanner message={loadError} />
         ) : !options ? (
           <SmallSpinner className="py-8" />
         ) : options.length === 0 ? (
-          <p className="text-sm text-slate-600">This product has no other sizes.</p>
+          <p className="text-sm text-slate-600">{combination ? 'This product has nothing else to swap to.' : 'This product has no other sizes.'}</p>
+        ) : byOptions && chosen ? (
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm text-slate-600">Same price only. The stock of both is updated, and the payment’s line takes the new one.</legend>
+            <OptionChips
+              idPrefix={`swap-${line.lineId}`}
+              options={byOptions.rows.map((values) => ({ name: '', values }))}
+              choices={chosen}
+              state={(i, value) => choiceState(combos, chosen, i, value, canSwap, (o) => o.stock === 'out')}
+              onPick={(i, value) => setChoices(pickChoice(combos, chosen, i, value, canSwap))}
+            />
+            <p className={`rounded-xl px-3 py-2 text-sm ${picked ? 'bg-cyan-50 text-cyan-900' : 'bg-slate-50 text-slate-600'}`} aria-live="polite">
+              {picked
+                ? `${picked.label}${comboState?.note ? ` · ${comboState.note}` : ' · same price'}`
+                : combo && comboState
+                  ? `${combo.label} · ${comboState.note ?? 'Can’t be swapped to'}`
+                  : chosen.some((c) => c === null)
+                    ? 'Choose one of each.'
+                    : chosen.join(' / ') === line.sizeLabel
+                      ? 'That’s the one it is now. Choose another.'
+                      : 'That one isn’t on sale.'}
+            </p>
+            {choosable.length === 0 && <p className="text-sm text-slate-600">Nothing else can be swapped to right now.</p>}
+            {options.some((o) => !o.samePrice) && <p className="text-xs text-slate-500">One with a different price can’t be swapped to: refund this one and place a new order.</p>}
+          </fieldset>
         ) : (
           <fieldset>
             <legend className="mb-2 text-sm text-slate-600">Same price only. The stock of both sizes is updated, and the payment’s line takes the new size.</legend>

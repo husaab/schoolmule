@@ -3,7 +3,9 @@
 // The product editor's photos: drop them in or choose them, and each goes up
 // on its own with its progress while the rest of the editor stays in use.
 // The first photo is the cover; arrows move a photo earlier or later;
-// "Describe" sets the words a screen reader says; Remove asks first.
+// "Describe" sets the words a screen reader says; Remove asks first. For a
+// product with options, "This shows…" ties a photo to one value ("Navy"):
+// the shop shows it when a family chooses that value (slice 6).
 //
 // Photo changes save straight away (they are not part of the editor's Save).
 // They run one at a time, in the order they were asked for, so an answer
@@ -26,14 +28,17 @@ import { Button, Field, ModalBody, ModalFooter, ModalHeader, inputClass } from '
 import ConfirmActionModal, { type ConfirmRequest } from '@/components/finance/ConfirmActionModal'
 import { errorMessage } from '@/components/finance/format'
 import { ALT_MAX, MAX_PHOTOS, PHOTO_ACCEPT, PHOTO_LIMIT, PHOTO_UPLOAD_FAILED, altProblem, fileSizeLabel, moveItem, planPhotoUploads } from '@/lib/shop'
-import { deleteShopProductImage, getShopProduct, reorderShopProductImages, updateShopProductImage, uploadShopProductImage } from '@/services/shopService'
-import type { ShopImage } from '@/services/types/shop'
+import { photoTie, photoTieChoices, photoTieOffered, readTieValue, tieValue } from '@/lib/shopOptions'
+import { deleteShopProductImage, getShopProduct, reorderShopProductImages, tieShopProductImage, updateShopProductImage, uploadShopProductImage } from '@/services/shopService'
+import type { ProductOption, ShopImage } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { FieldError } from './shopUi'
 
 interface Props {
   productId: string
   images: ShopImage[]
+  /** The saved product's options: a photo can show one of their values. */
+  options?: ProductOption[]
   /** Every photo change answers with the product's photos as the server now has them. */
   onImages: (images: ShopImage[]) => void
   /** How many uploads are waiting or going up, so leaving can ask first. */
@@ -58,7 +63,7 @@ let uploadSeq = 0
 const tileButton =
   'inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-slate-600 shadow-sm ring-1 ring-slate-200 transition-colors hover:text-cyan-700 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
 
-export default function ProductPhotos({ productId, images, onImages, onPendingChange }: Props) {
+export default function ProductPhotos({ productId, images, options = [], onImages, onPendingChange }: Props) {
   const notify = useNotificationStore((s) => s.showNotification)
   const [uploads, setUploads] = useState<Upload[]>([])
   const [refused, setRefused] = useState<{ name: string; message: string }[]>([])
@@ -198,11 +203,31 @@ export default function ProductPhotos({ productId, images, onImages, onPendingCh
       fromServer(res.data.images)
     })
 
+  // "This shows…": the tile shows the choice at once; the server's answer settles it.
+  const tieChoices = photoTieOffered(options) ? photoTieChoices(options) : []
+  const tie = (image: ShopImage, text: string) => {
+    const next = readTieValue(text)
+    onImages(images.map((x) => (x.imageId === image.imageId ? { ...x, ...next } : x)))
+    markBusy(image.imageId, true)
+    void enqueue(async () => {
+      try {
+        const res = await tieShopProductImage(productId, image.imageId, next)
+        fromServer(res.data.images)
+      } catch (err) {
+        notify(errorMessage(err, 'Could not save what the photo shows'), 'error')
+        resync()
+      } finally {
+        markBusy(image.imageId, false)
+      }
+    })
+  }
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {images.map((image, i) => {
           const busy = busyIds.includes(image.imageId)
+          const tied = photoTie(image, options)
           return (
             <figure key={image.imageId} className="space-y-1.5">
               <div className="relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
@@ -210,6 +235,11 @@ export default function ProductPhotos({ productId, images, onImages, onPendingCh
                 <img src={image.thumbUrl} alt={image.alt ?? ''} className={`h-full w-full object-cover ${busy ? 'opacity-60' : ''}`} />
                 {i === 0 && (
                   <span className="absolute left-2 top-2 rounded-full bg-cyan-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">Cover</span>
+                )}
+                {tied && (
+                  <span className="absolute right-2 top-2 max-w-[60%] truncate rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-teal-800 shadow-sm ring-1 ring-teal-200">
+                    {tied.value}
+                  </span>
                 )}
                 <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1">
                   <span className="flex gap-1">
@@ -233,6 +263,22 @@ export default function ProductPhotos({ productId, images, onImages, onPendingCh
               <figcaption className={`line-clamp-2 text-xs ${image.alt ? 'text-slate-600' : 'text-slate-400'}`}>
                 {image.alt || 'Not described yet'}
               </figcaption>
+              {tieChoices.length > 0 && (
+                <select
+                  value={tied ? tieValue(tied.index, tied.value) : ''}
+                  onChange={(e) => tie(image, e.target.value)}
+                  disabled={busy}
+                  aria-label={`What photo ${i + 1} shows`}
+                  className={`w-full truncate rounded-lg border bg-white py-1 pl-2 pr-7 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500 ${tied ? 'border-teal-200 font-medium text-teal-800' : 'border-slate-200 text-slate-500'}`}
+                >
+                  <option value="">This shows…</option>
+                  {tieChoices.map((g) => (
+                    <optgroup key={g.index} label={g.option}>
+                      {g.values.map((v) => <option key={v} value={tieValue(g.index, v)}>{v}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              )}
             </figure>
           )
         })}

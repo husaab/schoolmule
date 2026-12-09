@@ -50,6 +50,7 @@ import {
   tabLabel,
   type StatusMove,
 } from '@/lib/shop'
+import { shownLimitLine } from '@/lib/shopLimits'
 import { isApiError } from '@/services/apiClient'
 import { duplicateShopProduct, deleteShopProduct, listShopProducts, reorderShopProducts, setShopProductStatus } from '@/services/shopService'
 import type { ShopProduct, ShopProductList, ShopProductStatus } from '@/services/types/shop'
@@ -198,7 +199,7 @@ export default function ShopProducts() {
       icon: TrashIcon,
       tone: 'danger',
       message: 'Nobody has ordered it, so it can be deleted. This can’t be undone.',
-      consequences: { title: 'What happens', items: ['It is removed from your shop, with its sizes and stock', 'Its photos are deleted too'] },
+      consequences: { title: 'What happens', items: ['It is removed from your shop, with its options and stock', 'Its photos are deleted too'] },
       confirmLabel: 'Delete product',
       onConfirm: async () => {
         await deleteShopProduct(p.productId)
@@ -261,6 +262,7 @@ export default function ShopProducts() {
           {p.name}
         </Link>
         <p className="truncate text-xs text-slate-500">{productFacts(p)}</p>
+        {shownLimitLine(p) && <p className="truncate text-xs font-medium text-teal-700" title={shownLimitLine(p) ?? undefined}>{shownLimitLine(p)}</p>}
       </div>
     </div>
   )
@@ -283,7 +285,7 @@ export default function ShopProducts() {
             iconClassName="text-cyan-300"
             className="py-14"
             title="Your shop has no products yet"
-            description="A product is something your shop sells: a polo shirt, a hoodie, an agenda. Give it a price, its sizes and a photo or two. It stays a draft, seen only by staff, until you put it on sale."
+            description="A product is something your shop sells: a polo shirt, a hoodie, an agenda. Give it a price, its sizes or colours and a photo or two. It stays a draft, seen only by staff, until you put it on sale."
             action={<Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />New product</Button>}
           />
         </div>

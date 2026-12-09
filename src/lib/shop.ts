@@ -3,12 +3,19 @@
 // the draft editing behind the product editor and Shop settings. Pure, so the
 // web and the app share it (shop.test.ts). The server checks everything again
 // and is the authority; these only say what's wrong before anything is sent.
+//
+// Slice 6: a product's options are read in one place, `normalizeOptions`
+// (an answer from before slice 6 is one option "Size"). The editor's options
+// and combinations are in shopOptions.ts; who can buy it in shopLimits.ts.
 
 import { centsToInput, formatCents, parseDollars } from './paymentField'
 import { rateChoices, type RateChoice } from './paymentTax'
+import { LIMIT_QTY_MAX, LIMIT_QTY_MIN, LIMIT_QTY_PROBLEM, NO_GRADE_CHOSEN, limitLine, orderedGrades, sameGrade } from './shopLimits'
 import type {
+  ProductOption,
   ProductWhoCanOrder,
   ShopCategory,
+  ShopLimitPer,
   ShopNotifyMode,
   ShopProduct,
   ShopProductCounts,
@@ -18,9 +25,6 @@ import type {
   ShopSettings,
   ShopSettingsInput,
   ShopTaxRate,
-  ShopVariant,
-  ShopVariantInput,
-  ShopVariantsInput,
   ShopWhoCanOrder,
   StockAdjustInput,
   StockAdjustMode,
@@ -40,8 +44,21 @@ export const AVAILABILITY_NOTE_MAX = 200
 export const MAX_PER_ORDER_MIN = 1
 export const MAX_PER_ORDER_MAX = 99
 export const CATEGORY_NAME_MAX = 40
+/** A value of an option ("Youth M", "Navy"): 1 to 40 characters. */
 export const SIZE_LABEL_MAX = 40
-export const MAX_SIZES = 40
+export const VALUE_MAX = SIZE_LABEL_MAX
+/** Values in each option of a product with two or three. */
+export const MAX_VALUES = 20
+/** Values when a product has one option alone: the 40 sizes a product could always have. */
+export const MAX_VALUES_ONE_OPTION = 40
+export const MAX_SIZES = MAX_VALUES_ONE_OPTION
+/** How many values each option may have, with this many options. */
+export const maxValuesFor = (optionCount: number): number => (optionCount <= 1 ? MAX_VALUES_ONE_OPTION : MAX_VALUES)
+/** Options on one product. */
+export const MAX_OPTIONS = 3
+export const OPTION_NAME_MAX = 20
+/** Combinations on one product. */
+export const MAX_COMBINATIONS = 200
 export const MAX_PHOTOS = 6
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
 export const PHOTO_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp']
@@ -87,6 +104,84 @@ export const SALE_PROBLEMS = {
 /** "1 photo", "3 photos", "no photo". */
 export const countLabel = (n: number, one: string, many = `${one}s`, none = `no ${one}`): string =>
   n === 0 ? none : `${n} ${n === 1 ? one : many}`
+
+/** An option's name as a plain word: "Size" → "size", "Colour" → "colour". */
+export const optionWord = (name: string): string => {
+  const n = name.trim()
+  return n ? n.charAt(0).toLowerCase() + n.slice(1) : 'choice'
+}
+
+/** "sizes", "colours", "classes", "activities". */
+export function pluralWord(word: string): string {
+  const w = word.trim()
+  if (/(s|x|z|ch|sh)$/i.test(w)) return `${w}es`
+  if (/[^aeiou]y$/i.test(w)) return `${w.slice(0, -1)}ies`
+  return `${w}s`
+}
+
+/** "Choose a size", "Choose a colour", "Choose an edition". */
+export const chooseLabel = (optionName: string): string => {
+  const w = optionWord(optionName)
+  return `Choose ${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`
+}
+
+// ─── Options: the one place an answer's options are read ────────────
+
+/** The label of a combination: its values joined with " / " ("Youth M / Navy"). */
+export const COMBINATION_JOIN = ' / '
+export const combinationLabel = (values: readonly string[]): string => values.map((v) => v.trim()).join(COMBINATION_JOIN)
+
+const isOptionShape = (o: unknown): o is ProductOption =>
+  Boolean(o && typeof o === 'object' && typeof (o as ProductOption).name === 'string' && Array.isArray((o as ProductOption).values))
+
+/**
+ * A product's options, and each variant's values aligned with them, from any
+ * answer. A product without `options` (an answer from before slice 6) that
+ * has sizes is one option "Size" made of its variants' labels, in order; a
+ * variant without `optionValues` (an older answer) takes them from its
+ * label. Values that are sent are kept as they are, even when they are no
+ * longer a combination of the options (a combination removed after it was
+ * ordered, kept hidden): screens treat that variant as removed. Every screen
+ * reads a product's options through here.
+ */
+export function normalizeOptions<V extends { label: string; optionValues?: string[] | null; sortOrder?: number }>(p: {
+  options?: ProductOption[] | null
+  hasSizes: boolean
+  variants: readonly V[]
+}): { options: ProductOption[]; variants: (V & { optionValues: string[] })[] } {
+  const given = Array.isArray(p.options) ? p.options.filter(isOptionShape) : []
+  const ordered = [...p.variants].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+  let options: ProductOption[]
+  if (given.length > 0) {
+    options = given.map((o) => ({ name: o.name, values: o.values.filter((v): v is string => typeof v === 'string') }))
+  } else if (p.hasSizes) {
+    const values: string[] = []
+    for (const v of ordered) if (!values.includes(v.label)) values.push(v.label)
+    options = [{ name: 'Size', values }]
+  } else {
+    options = []
+  }
+  const valuesOf = (v: V): string[] => {
+    if (options.length === 0) return []
+    if (Array.isArray(v.optionValues)) return v.optionValues.filter((x): x is string => typeof x === 'string')
+    const own: string[] = []
+    if (options.length === 1) return [v.label]
+    const parts = v.label.split(COMBINATION_JOIN)
+    return parts.length === options.length ? parts : own
+  }
+  return { options, variants: p.variants.map((v) => ({ ...v, optionValues: valuesOf(v) })) }
+}
+
+/** Whether a product comes in choices (has at least one option). */
+export const hasOptions = (p: { options?: ProductOption[] | null; hasSizes: boolean }): boolean =>
+  (Array.isArray(p.options) && p.options.length > 0) || p.hasSizes
+
+/** The words for a product's variants: "size"/"sizes" for one option called Size, "combination"/"combinations" for two or more. */
+export function variantWords(options: readonly ProductOption[]): { one: string; many: string } {
+  if (options.length >= 2) return { one: 'combination', many: 'combinations' }
+  const one = optionWord(options[0]?.name ?? 'Size')
+  return { one, many: pluralWord(one) }
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -189,13 +284,19 @@ export function priceRangeLabel(range: { minCents: number; maxCents: number } | 
 export const productPriceLabel = (p: Pick<ShopProduct, 'priceRange' | 'priceCents'>): string =>
   p.priceRange ? priceRangeLabel(p.priceRange) : priceLabel(p.priceCents)
 
-/** "7 sizes · 3 photos", "One size · 1 photo", "6 sizes, 1 hidden · no photo". */
-export function productFacts(p: Pick<ShopProduct, 'hasSizes' | 'variants' | 'images'>): string {
+/**
+ * "7 sizes · 3 photos", "One size · 1 photo", "6 sizes, 1 hidden · no
+ * photo", "3 colours · 2 photos", and for two or more options "12
+ * combinations, 2 hidden · 3 photos".
+ */
+export function productFacts(p: Pick<ShopProduct, 'hasSizes' | 'variants' | 'images' | 'options'>): string {
   const hidden = p.variants.filter((v) => v.hidden).length
-  const sizes = p.hasSizes
-    ? `${countLabel(p.variants.length, 'size', 'sizes', 'No sizes')}${hidden ? `, ${hidden} hidden` : ''}`
+  const { options } = normalizeOptions(p)
+  const words = variantWords(options)
+  const what = options.length > 0
+    ? `${countLabel(p.variants.length, words.one, words.many, `No ${words.many}`)}${hidden ? `, ${hidden} hidden` : ''}`
     : ONE_SIZE_LABEL
-  return `${sizes} · ${countLabel(p.images.length, 'photo')}`
+  return `${what} · ${countLabel(p.images.length, 'photo')}`
 }
 
 // ─── Stock ───────────────────────────────────────────────────────────
@@ -233,12 +334,12 @@ export interface StockSummary {
  * ("Youth L sold out", "Youth M · 3"), otherwise how many are in stock, or
  * "Not counted". Hidden sizes don't count.
  */
-export function productStockSummary(p: Pick<ShopProduct, 'hasSizes' | 'variants'>, maxChips = 3, lowAt: number = LOW_STOCK_MAX): StockSummary {
+export function productStockSummary(p: Pick<ShopProduct, 'hasSizes' | 'variants' | 'options'>, maxChips = 3, lowAt: number = LOW_STOCK_MAX): StockSummary {
   const visible = p.variants.filter((v) => !v.hidden)
   if (visible.length === 0) return { chips: [], more: 0, text: '—' }
   const counted = visible.filter((v) => v.stockQty !== null)
   if (counted.length === 0) return { chips: [], more: 0, text: 'Not counted' }
-  if (!p.hasSizes) {
+  if (!hasOptions(p)) {
     const qty = counted[0].stockQty as number
     const tone = stockToneAt(qty, lowAt)
     if (tone === 'out' || tone === 'low') return { chips: [{ label: stockLabel(qty), tone }], more: 0, text: null }
@@ -276,17 +377,32 @@ export function stockCounts(rows: readonly StockRow[], lowAt: number = LOW_STOCK
   return { low, soldOut }
 }
 
-/** The Stock page's search and its "Low and sold out" filter. */
+/** The Stock page's search, its "Low and sold out" filter, and (slice 6) one product's combinations. */
 export function filterStockRows(
   rows: readonly StockRow[],
-  { q = '', attention = false, lowAt = LOW_STOCK_MAX }: { q?: string; attention?: boolean; lowAt?: number } = {},
+  { q = '', attention = false, lowAt = LOW_STOCK_MAX, productId = null }: { q?: string; attention?: boolean; lowAt?: number; productId?: string | null } = {},
 ): StockRow[] {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return rows.filter((r) => {
+    if (productId && r.productId !== productId) return false
     if (attention && !stockNeedsAttention(r, lowAt)) return false
     const text = `${r.productName} ${r.label}`.toLowerCase()
     return words.every((w) => text.includes(w))
   })
+}
+
+/** Rows above which Stock offers a product filter. */
+export const STOCK_FILTER_FROM = 12
+
+/** The Stock page's product filter: each product with rows, once, in the list's order, with how many rows it has. */
+export function stockProducts(rows: readonly StockRow[]): { productId: string; name: string; count: number }[] {
+  const list: { productId: string; name: string; count: number }[] = []
+  for (const r of rows) {
+    const known = list.find((p) => p.productId === r.productId)
+    if (known) known.count++
+    else list.push({ productId: r.productId, name: r.productName, count: 1 })
+  }
+  return list
 }
 
 // ─── Stock adjustments ───────────────────────────────────────────────
@@ -380,7 +496,8 @@ export function movementChange(m: Pick<StockMovement, 'delta' | 'resultingQty'>)
   return `${sign}${Math.abs(m.delta)}, now ${m.resultingQty}`
 }
 
-// ─── Sizes: presets and the editor's draft ───────────────────────────
+// ─── Sizes and colours: presets, and reading what was typed ─────────
+// The editor's options and combinations are in shopOptions.ts.
 
 export interface SizePreset {
   id: string
@@ -394,108 +511,12 @@ export const SIZE_PRESETS: readonly SizePreset[] = [
   { id: 'kids', label: 'Sizes 4–16', sizes: ['Size 4', 'Size 6', 'Size 8', 'Size 10', 'Size 12', 'Size 14', 'Size 16'] },
 ]
 
-/** One size as the editor holds it: text as typed. */
-export interface SizeRowDraft {
-  /** The variantId, or a made-up key for a new size. */
-  key: string
-  variantId: string | null
-  label: string
-  /** Its own price; empty uses the product's. */
-  priceText: string
-  /** Empty: not counted. */
-  stockText: string
-  hidden: boolean
-  soldCount: number
-}
-
-export interface SizesDraft {
-  hasSizes: boolean
-  rows: SizeRowDraft[]
-  /** The sizes put aside by switching to one size; switching back before saving brings them back. */
-  setAside: SizeRowDraft[] | null
-}
-
-let newKeySeq = 0
-const newRowKey = () => `new-${++newKeySeq}`
+/** "Add colour" offers these, one tap each. */
+export const COMMON_COLOURS: readonly string[] = ['Navy', 'Black', 'White', 'Grey', 'Red', 'Royal blue', 'Green', 'Maroon']
 
 /** Two names are the same size whatever their case and spacing. */
 export const sameSizeName = (a: string, b: string): boolean =>
   a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase()
-
-const rowFromVariant = (v: ShopVariant): SizeRowDraft => ({
-  key: v.variantId,
-  variantId: v.variantId,
-  label: v.label,
-  priceText: v.priceCents == null ? '' : centsToInput(v.priceCents),
-  stockText: v.stockQty == null ? '' : String(v.stockQty),
-  hidden: v.hidden,
-  soldCount: v.soldCount,
-})
-
-export function sizesDraftFrom(p: Pick<ShopProduct, 'hasSizes' | 'variants'>): SizesDraft {
-  return { hasSizes: p.hasSizes, rows: [...p.variants].sort((a, b) => a.sortOrder - b.sortOrder).map(rowFromVariant), setAside: null }
-}
-
-const blankRow = (): SizeRowDraft => ({ key: newRowKey(), variantId: null, label: '', priceText: '', stockText: '', hidden: false, soldCount: 0 })
-
-/** "It comes in sizes". The single "One size" row waits for a name; sizes put aside come back. */
-export function switchToSizes(draft: SizesDraft): SizesDraft {
-  if (draft.hasSizes) return draft
-  if (draft.setAside && draft.setAside.length > 0) {
-    const one = draft.rows[0]
-    const rows = draft.setAside.map((r) => (one && r.key === one.key ? { ...r, stockText: one.stockText } : r))
-    return { hasSizes: true, rows, setAside: null }
-  }
-  const rows = draft.rows.length > 0 ? draft.rows.map((r) => (sameSizeName(r.label, ONE_SIZE_LABEL) ? { ...r, label: '' } : r)) : [blankRow()]
-  return { hasSizes: true, rows, setAside: null }
-}
-
-/** "One size": the first size stays (renamed "One size", the product's price); the rest go when saved. */
-export function switchToOneSize(draft: SizesDraft): SizesDraft {
-  if (!draft.hasSizes) return draft
-  const first = draft.rows[0] ?? blankRow()
-  return {
-    hasSizes: false,
-    rows: [{ ...first, label: ONE_SIZE_LABEL, priceText: '', hidden: false }],
-    setAside: draft.rows.length > 0 ? draft.rows : null,
-  }
-}
-
-/** Whether every size of a preset is already in the list. */
-export const presetAdded = (draft: SizesDraft, preset: SizePreset): boolean =>
-  draft.hasSizes && preset.sizes.every((s) => draft.rows.some((r) => sameSizeName(r.label, s)))
-
-/**
- * Adds a preset's sizes that aren't there yet (whatever their case),
- * filling sizes still waiting for a name first, and never past 40 sizes.
- */
-export function addPresetSizes(draft: SizesDraft, preset: SizePreset): SizesDraft {
-  const base = switchToSizes(draft)
-  const missing = preset.sizes.filter((s) => !base.rows.some((r) => sameSizeName(r.label, s)))
-  const rows = [...base.rows]
-  for (const label of missing) {
-    const blank = rows.findIndex((r) => r.label.trim() === '')
-    if (blank >= 0) rows[blank] = { ...rows[blank], label }
-    else if (rows.length < MAX_SIZES) rows.push({ ...blankRow(), label })
-  }
-  return { ...base, rows }
-}
-
-/** "Add a size": a new empty size at the end (not past 40). */
-export function addSize(draft: SizesDraft): SizesDraft {
-  const base = switchToSizes(draft)
-  // Switching from one size already left a size waiting for its name.
-  if (base !== draft && base.rows.some((r) => r.label.trim() === '')) return base
-  if (base.rows.length >= MAX_SIZES) return base
-  return { ...base, rows: [...base.rows, blankRow()] }
-}
-
-export type SizeRowPatch = Partial<Pick<SizeRowDraft, 'label' | 'priceText' | 'stockText' | 'hidden'>>
-
-export const updateSize = (draft: SizesDraft, key: string, patch: SizeRowPatch): SizesDraft => ({
-  ...draft,
-  rows: draft.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)),
-})
 
 /** A copy of the list with one item moved up (-1) or down (+1); the same order when it can't move. */
 export function moveItem<T>(list: readonly T[], index: number, delta: -1 | 1): T[] {
@@ -506,35 +527,10 @@ export function moveItem<T>(list: readonly T[], index: number, delta: -1 | 1): T
   return copy
 }
 
-export function moveSize(draft: SizesDraft, key: string, delta: -1 | 1): SizesDraft {
-  return { ...draft, rows: moveItem(draft.rows, draft.rows.findIndex((r) => r.key === key), delta) }
-}
+export const STOCK_TEXT_PROBLEM = 'Enter a whole number from 0 to 100,000, or leave it empty.'
 
-/** Why a size can't be removed, or null. An ordered size can only be hidden. */
-export function sizeRemoveBlock(draft: SizesDraft, row: SizeRowDraft): string | null {
-  if (row.soldCount > 0) return 'It has been ordered, so hide it instead.'
-  if (draft.rows.length <= 1) return 'A product needs at least one size.'
-  return null
-}
-
-export function removeSize(draft: SizesDraft, key: string): SizesDraft {
-  const row = draft.rows.find((r) => r.key === key)
-  if (!row || sizeRemoveBlock(draft, row)) return draft
-  return { ...draft, rows: draft.rows.filter((r) => r.key !== key) }
-}
-
-export interface SizesProblems {
-  /** Beside each size, by key. */
-  rows: Record<string, { label?: string; price?: string; stock?: string }>
-  /** About the list as a whole. */
-  general: string | null
-  /** The first problem anywhere, for a summary. */
-  first: string | null
-}
-
-const STOCK_TEXT_PROBLEM = 'Enter a whole number from 0 to 100,000, or leave it empty.'
-
-const stockFromText = (text: string): number | null | undefined => {
+/** A stock box as typed: a number, null for empty (not counted), or undefined when it can't be read. */
+export const stockFromText = (text: string): number | null | undefined => {
   const t = text.trim()
   if (!t) return null
   if (!/^\d+$/.test(t)) return undefined
@@ -542,82 +538,27 @@ const stockFromText = (text: string): number | null | undefined => {
   return n <= STOCK_QTY_MAX ? n : undefined
 }
 
-const priceFromText = (text: string): number | null | undefined => {
+/** A price box as typed: cents, null for empty (the product's price), or undefined when it isn't a price. */
+export const priceFromText = (text: string): number | null | undefined => {
   const t = text.trim()
   if (!t) return null
   const cents = parseDollars(t)
   return isValidPrice(cents) ? cents : undefined
 }
 
-/** What to fix before the sizes can be saved. Mirrors the server; it decides. */
-export function sizesProblems(draft: SizesDraft): SizesProblems {
-  const rows: SizesProblems['rows'] = {}
-  let general: string | null = null
-  const put = (key: string, field: 'label' | 'price' | 'stock', message: string) => {
-    rows[key] = { ...rows[key], [field]: rows[key]?.[field] ?? message }
-  }
-  if (draft.hasSizes) {
-    if (draft.rows.length === 0) general = 'Add at least one size.'
-    else if (draft.rows.length > MAX_SIZES) general = `A product can have up to ${MAX_SIZES} sizes.`
-    draft.rows.forEach((r, i) => {
-      const label = r.label.trim()
-      if (!label) put(r.key, 'label', 'Give this size a name.')
-      else if (label.length > SIZE_LABEL_MAX) put(r.key, 'label', `Keep size names to ${SIZE_LABEL_MAX} characters.`)
-      else if (draft.rows.slice(0, i).some((o) => sameSizeName(o.label, label))) put(r.key, 'label', `You have two sizes called ${label}.`)
-      if (priceFromText(r.priceText) === undefined) put(r.key, 'price', PRICE_PROBLEM)
-    })
-  }
-  for (const r of draft.rows) if (stockFromText(r.stockText) === undefined) put(r.key, 'stock', STOCK_TEXT_PROBLEM)
-  const firstRow = draft.rows.map((r) => rows[r.key]).find(Boolean)
-  const first = general ?? (firstRow ? firstRow.label ?? firstRow.price ?? firstRow.stock ?? null : null)
-  return { rows, general, first }
-}
-
-/** The body of PUT …/variants. Check sizesProblems first. */
-export function sizesPayload(draft: SizesDraft): ShopVariantsInput {
-  const withId = (r: SizeRowDraft): Pick<ShopVariantInput, 'variantId'> => (r.variantId ? { variantId: r.variantId } : {})
-  if (!draft.hasSizes) {
-    const r = draft.rows[0]
-    return {
-      hasSizes: false,
-      variants: r ? [{ ...withId(r), label: ONE_SIZE_LABEL, priceCents: null, stockQty: stockFromText(r.stockText) ?? null, hidden: false }] : [],
-    }
-  }
-  return {
-    hasSizes: true,
-    variants: draft.rows.map((r) => ({
-      ...withId(r),
-      label: r.label.trim(),
-      priceCents: priceFromText(r.priceText) ?? null,
-      stockQty: stockFromText(r.stockText) ?? null,
-      hidden: r.hidden,
-    })),
-  }
-}
-
 // What a typed price or number means, for telling an edit from the saved
 // value: "24" and "24.00" are the same price, while "24x" is an edit.
-const priceKey = (text: string): string => {
+export const priceKey = (text: string): string => {
   const t = text.trim()
   if (!t) return ''
   const cents = parseDollars(t)
   return cents === null ? `?${t}` : String(cents)
 }
-const intKey = (text: string): string => {
+export const intKey = (text: string): string => {
   const t = text.trim()
   if (!t) return ''
   return /^\d+$/.test(t) ? String(Number(t)) : `?${t}`
 }
-
-const sizesKey = (d: SizesDraft): string =>
-  JSON.stringify([
-    d.hasSizes,
-    d.rows.map((r) => [r.variantId, d.hasSizes ? r.label.trim() : ONE_SIZE_LABEL, d.hasSizes ? priceKey(r.priceText) : '', intKey(r.stockText), d.hasSizes && r.hidden]),
-  ])
-
-/** Whether the sizes differ from what's saved. */
-export const sizesDirty = (draft: SizesDraft, p: Pick<ShopProduct, 'hasSizes' | 'variants'>): boolean =>
-  sizesKey(draft) !== sizesKey(sizesDraftFrom(p))
 
 // ─── Product details: the editor's draft ─────────────────────────────
 
@@ -634,6 +575,15 @@ export interface DetailsDraft {
   /** 'YYYY-MM-DD', or '' for no deadline. */
   orderBy: string
   availabilityNote: string
+  // Who can buy it (slice 6).
+  /** "Only for certain grades" is ticked. */
+  gradesOn: boolean
+  /** The grades ticked, kept while unticked so ticking again brings them back. */
+  grades: string[]
+  /** "Limit how many" is ticked. */
+  limitOn: boolean
+  limitQtyText: string
+  limitPer: ShopLimitPer
 }
 
 export type DetailsField = keyof DetailsDraft
@@ -648,7 +598,39 @@ export const detailsDraftFrom = (p: ShopProduct): DetailsDraft => ({
   maxPerOrderText: String(p.maxPerOrder),
   orderBy: p.orderBy ?? '',
   availabilityNote: p.availabilityNote ?? '',
+  gradesOn: (p.grades ?? []).length > 0,
+  grades: orderedGrades(p.grades ?? []),
+  limitOn: typeof p.limitQty === 'number' && Boolean(p.limitPer),
+  limitQtyText: String(typeof p.limitQty === 'number' ? p.limitQty : 1),
+  limitPer: p.limitPer ?? 'student',
 })
+
+/** The grades and limit a draft would save: none, or what is ticked. */
+export function draftLimits(d: Pick<DetailsDraft, 'gradesOn' | 'grades' | 'limitOn' | 'limitQtyText' | 'limitPer'>): { grades: string[]; limitQty: number | null; limitPer: ShopLimitPer | null } {
+  const qty = Number(intKey(d.limitQtyText))
+  const limited = d.limitOn && Number.isInteger(qty) && qty >= LIMIT_QTY_MIN && qty <= LIMIT_QTY_MAX
+  return {
+    grades: d.gradesOn ? orderedGrades(d.grades) : [],
+    limitQty: limited ? qty : null,
+    limitPer: limited ? d.limitPer : null,
+  }
+}
+
+/**
+ * The line under "Who can buy it": what families will see, and that a
+ * limited product needs them to sign in and say which child each is for.
+ */
+export function whoCanBuyNote(d: Pick<DetailsDraft, 'whoCanOrder' | 'gradesOn' | 'grades' | 'limitOn' | 'limitQtyText' | 'limitPer'>, shopSetting: ShopWhoCanOrder | null): string {
+  const line = limitLine(draftLimits(d))
+  if (line) return `Families see “${line}” under the price. Only signed-in families can order it, and they say which child each one is for.`
+  if (d.whoCanOrder === 'families' || shopSetting === 'families') return 'Only signed-in families can order it. Guests see “Sign in to order”.'
+  return shopSetting === 'anyone' ? 'Anyone with the shop’s link can order it.' : 'It follows your shop’s setting for who can order.'
+}
+
+/** Ticks or unticks one grade (whatever its case or "Grade" prefix). */
+export function toggleGrade(grades: readonly string[], grade: string): string[] {
+  return grades.some((g) => sameGrade(g, grade)) ? grades.filter((g) => !sameGrade(g, grade)) : orderedGrades([...grades, grade])
+}
 
 /** What's wrong with a product's name, or null (also for "New product"). */
 export function productNameProblem(name: string): string | null {
@@ -671,12 +653,23 @@ export function detailsProblems(d: DetailsDraft): Partial<Record<DetailsField, s
     problems.maxPerOrderText = 'Enter a number from 1 to 99.'
   }
   if (d.orderBy && !isRealDate(d.orderBy)) problems.orderBy = 'Enter a real date, or leave it empty.'
+  if (d.gradesOn && d.grades.length === 0) problems.grades = NO_GRADE_CHOSEN
+  if (d.limitOn) {
+    const qty = intKey(d.limitQtyText)
+    if (!qty || qty.startsWith('?') || Number(qty) < LIMIT_QTY_MIN || Number(qty) > LIMIT_QTY_MAX) problems.limitQtyText = LIMIT_QTY_PROBLEM
+  }
   return problems
 }
 
 const orNull = (text: string): string | null => text.trim() || null
 
-/** Only the fields that changed, for PATCH /shop/products/:id. Check detailsProblems first. */
+const gradesKey = (grades: readonly string[]): string => orderedGrades(grades).map((g) => g.trim().toLowerCase()).join('|')
+
+/**
+ * Only the fields that changed, for PATCH /shop/products/:id. Check
+ * detailsProblems first. A limit is sent whole (how many and per what,
+ * both set or both null), as the server asks.
+ */
 export function detailsPatch(d: DetailsDraft, p: ShopProduct): ShopProductPatch {
   const patch: ShopProductPatch = {}
   const name = d.name.trim()
@@ -691,11 +684,18 @@ export function detailsPatch(d: DetailsDraft, p: ShopProduct): ShopProductPatch 
   if (Number.isInteger(most) && most !== p.maxPerOrder) patch.maxPerOrder = most
   if ((d.orderBy || null) !== p.orderBy) patch.orderBy = d.orderBy || null
   if (orNull(d.availabilityNote) !== (p.availabilityNote ?? null)) patch.availabilityNote = orNull(d.availabilityNote)
+  const limits = draftLimits(d)
+  if (gradesKey(limits.grades) !== gradesKey(p.grades ?? [])) patch.grades = limits.grades
+  if (limits.limitQty !== (p.limitQty ?? null) || limits.limitPer !== (p.limitPer ?? null)) {
+    patch.limitQty = limits.limitQty
+    patch.limitPer = limits.limitPer
+  }
   return patch
 }
 
-const detailsKey = (d: DetailsDraft): string =>
-  JSON.stringify([
+const detailsKey = (d: DetailsDraft): string => {
+  const limits = draftLimits(d)
+  return JSON.stringify([
     d.name.trim(),
     priceKey(d.priceText),
     d.description.trim(),
@@ -705,7 +705,14 @@ const detailsKey = (d: DetailsDraft): string =>
     intKey(d.maxPerOrderText),
     d.orderBy,
     d.availabilityNote.trim(),
+    d.gradesOn,
+    d.gradesOn ? gradesKey(d.grades) : '',
+    d.limitOn,
+    d.limitOn ? intKey(d.limitQtyText) : '',
+    d.limitOn ? d.limitPer : '',
+    limits.limitQty,
   ])
+}
 
 /** Whether the details differ from what's saved (an unreadable price counts as a change). */
 export const detailsDirty = (d: DetailsDraft, p: ShopProduct): boolean => detailsKey(d) !== detailsKey(detailsDraftFrom(p))
@@ -724,6 +731,10 @@ const FIELD_NAMES: Record<string, DetailsField | 'sizes'> = {
   orderBy: 'orderBy',
   availabilityNote: 'availabilityNote',
   variants: 'sizes',
+  options: 'sizes',
+  grades: 'grades',
+  limitQty: 'limitQtyText',
+  limitPer: 'limitQtyText',
 }
 
 /**
@@ -735,7 +746,9 @@ export function errorPlace(message: string, data?: unknown): ErrorPlace {
   const field = data && typeof data === 'object' ? (data as { field?: unknown }).field : undefined
   if (typeof field === 'string' && FIELD_NAMES[field]) return FIELD_NAMES[field]
   const m = message.toLowerCase()
-  if (/\bsizes?\b/.test(m)) return 'sizes'
+  if (/\bgrades?\b/.test(m)) return 'grades'
+  if (/per student|per family|how many|\blimit\b/.test(m)) return 'limitQtyText'
+  if (/\bsizes?\b|\boptions?\b|\bcombinations?\b|\bchoices?\b/.test(m)) return 'sizes'
   if (/\bpaid\b|stripe/.test(m)) return null
   if (/\bprice\b/.test(m)) return 'priceText'
   if (/\bdescription\b/.test(m)) return 'description'

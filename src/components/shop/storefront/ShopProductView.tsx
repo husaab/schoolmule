@@ -1,31 +1,49 @@
 'use client'
 
 // One product (/<school>/shop/<productId>, mockup 2): its photos, name and
-// price (which follows the size chosen), whether tax is added or included,
-// the description, the sizes (sold out can't be chosen; low says how many),
-// how many, and Add to cart, then "View cart". On a phone the quantity and
-// Add to cart stay at the bottom of the screen.
+// price (which follows the choice), whether tax is added or included, who can
+// buy it and how many ("For Grades 1 to 3 · 1 per student"), the
+// description, a row of choices per option (slice 6: a choice that leads to
+// nothing that can be ordered is greyed, "Sold out" when that is why; a
+// photo tied to a value shows when it is chosen), how many, and Add to cart,
+// then "View cart". Choosing is instant: everything it needs is already on
+// the page. On a phone the quantity and Add to cart stay at the bottom.
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, usePathname } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, CheckCircleIcon, ClockIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, CalendarDaysIcon, CheckCircleIcon, ClockIcon, LockClosedIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
+import { chooseLabel, normalizeOptions, optionWord } from '@/lib/shop'
+import { childrenFor, gradePhrase, isLimited, shownLimitLine } from '@/lib/shopLimits'
+import {
+  choiceState,
+  chosenVariant,
+  colourSwatch,
+  compatibleVariants,
+  firstUnchosen,
+  optionKind,
+  photoForValue,
+  pickChoice,
+  startingChoices,
+  type Choices,
+} from '@/lib/shopOptions'
 import {
   addItem,
+  canOrderVariant,
   cartIsFull,
   fromPriceLabel,
+  isSoldOutVariant,
   orderByLabel,
   quantityOf,
   roomFor,
   shopHref,
   signInHref,
-  startingVariant,
   stockNote,
   taxNoteLabel,
   CART_MAX_LINES,
 } from '@/lib/shopCart'
-import type { PublicProduct, PublicShop, PublicVariant } from '@/services/types/shop'
+import type { PublicProduct, PublicShop } from '@/services/types/shop'
 import { useShop } from './ShopShell'
 import { Notice, PhoneActionBar, Placeholder, ProductPhoto, QuantityStepper, card, primaryButton, secondaryButton, textLink } from './storefrontUi'
 
@@ -35,7 +53,7 @@ export default function ShopProductView() {
   if (!shop) return <ProductSkeleton />
   const product = shop.products.find((p) => p.productId === productId)
   if (!product) return <NotInShop slug={shop.schoolSlug} />
-  // A fresh page for each product: its own size, quantity and photo.
+  // A fresh page for each product: its own choices, quantity and photo.
   return <ProductDetail key={product.productId} shop={shop} product={product} />
 }
 
@@ -48,19 +66,40 @@ function BackLink({ slug }: { slug: string }) {
   )
 }
 
+/** The photo to show for some choices: the first tied to one of them, else the cover. */
+const photoForChoices = (images: PublicProduct['images'], choices: Choices): number => {
+  for (let i = choices.length - 1; i >= 0; i--) {
+    const value = choices[i]
+    if (value === null) continue
+    const at = photoForValue(images, i, value)
+    if (at >= 0) return at
+  }
+  return 0
+}
+
 function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicProduct }) {
   const { slug, cart, setCart, canShop } = useShop()
   const pathname = usePathname()
-  const [photo, setPhoto] = useState(0)
-  const [variantId, setVariantId] = useState<string | null>(() => startingVariant(product)?.variantId ?? null)
+  const { options, variants } = normalizeOptions(product)
+  const images = product.images
+  const [choices, setChoices] = useState<Choices>(() => startingChoices(options, variants, canOrderVariant))
+  const [photo, setPhoto] = useState(() => photoForChoices(images, choices))
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState<{ count: number; label: string } | null>(null)
   const [hint, setHint] = useState<string | null>(null)
 
-  const variant: PublicVariant | null = product.variants.find((v) => v.variantId === variantId) ?? null
+  // The photos tied to a choice are fetched now, so choosing shows one at once.
+  useEffect(() => {
+    for (const img of images) {
+      if (img.optionValue == null) continue
+      const pre = new window.Image()
+      pre.src = img.url
+    }
+  }, [images])
+
+  const variant = options.length === 0 ? variants[0] ?? null : chosenVariant(variants, choices)
   const category = shop.categories.find((c) => c.categoryId === product.categoryId)?.name
   const taxNote = taxNoteLabel(product.tax, shop.taxMode)
-  const images = product.images
   const shown = images[photo] ?? images[0]
   const room = variant ? roomFor(variant, cart) : 0
   const max = Math.max(1, room)
@@ -68,30 +107,44 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
   const full = variant ? cartIsFull(cart, variant.variantId) : false
   const blocked = product.blocked
   const canAdd = canShop && !blocked
+  const limitText = shownLimitLine(product)
+  const kids = shop.viewer.signedIn ? shop.viewer.children : []
+  const noChildFits = shop.viewer.signedIn && kids.length > 0 && (product.grades?.length ?? 0) > 0 && childrenFor(kids, product.grades).length === 0
+  const next = firstUnchosen(choices)
 
-  const pick = (v: PublicVariant) => {
-    if (v.stock === 'out') return
-    setVariantId(v.variantId)
+  const pick = (index: number, value: string) => {
+    const chosen = pickChoice(variants, choices, index, value, canOrderVariant)
+    setChoices(chosen)
     setQty(1)
     setHint(null)
     setAdded(null)
+    const tied = photoForValue(images, index, value)
+    if (tied >= 0) setPhoto(tied)
   }
 
   const add = () => {
     if (!variant) {
-      setHint('Choose a size first.')
-      document.getElementById('size-picker')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      const at = next >= 0 ? next : 0
+      setHint(`${chooseLabel(options[at]?.name ?? 'Size')} first.`)
+      document.getElementById(`option-${at}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       return
     }
     if (room < 1 || full) return
     setCart(addItem(cart, variant.variantId, count, variant.maxQuantity))
-    setAdded({ count, label: product.hasSizes ? variant.label : product.name })
+    setAdded({ count, label: options.length > 0 ? variant.label : product.name })
     setQty(1)
     setHint(null)
   }
 
-  const price = variant ? formatCents(variant.priceCents) : fromPriceLabel(product.priceRange)
+  // The price follows the choices: the combination's, or the range of those still possible.
+  const possible = compatibleVariants(variants, choices)
+  const price = variant
+    ? formatCents(variant.priceCents)
+    : possible.length > 0
+      ? fromPriceLabel({ minCents: Math.min(...possible.map((v) => v.priceCents)), maxCents: Math.max(...possible.map((v) => v.priceCents)) })
+      : fromPriceLabel(product.priceRange)
   const lineTotal = variant ? formatCents(variant.priceCents * count) : null
+  const where = options.length === 1 ? ` in this ${optionWord(options[0].name)}` : options.length > 1 ? ' of this one' : ''
 
   // What the family can do here: one main action (none when it can't be ordered).
   const action = (() => {
@@ -102,16 +155,19 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
           <Link href={signInHref(pathname || shopHref(slug))} className={`${primaryButton} w-full`}>
             <LockClosedIcon className="h-4 w-4" aria-hidden="true" />Sign in to order
           </Link>
-          <p className="text-center text-xs text-slate-500 lg:text-left">Only families signed in to SchoolMule can order this.</p>
+          <p className="text-center text-xs text-slate-500 lg:text-left">
+            {isLimited(product) ? 'Only families signed in to SchoolMule can order this, for their own children.' : 'Only families signed in to SchoolMule can order this.'}
+          </p>
         </div>
       )
     }
     const atLimit = variant && room < 1
+    const label = variant ? `Add to cart · ${lineTotal}` : next >= 0 ? chooseLabel(options[next].name) : options.length > 0 ? 'Not available' : 'Add to cart'
     return (
       <div className="flex items-center gap-3">
         <QuantityStepper value={count} max={max} onChange={(n) => { setQty(n); setAdded(null) }} name={variant ? `${product.name}, ${variant.label}` : product.name} disabled={!variant || Boolean(atLimit) || full} />
-        <button type="button" onClick={add} disabled={Boolean(atLimit) || full} className={`${primaryButton} flex-1`}>
-          {variant ? `Add to cart · ${lineTotal}` : product.hasSizes ? 'Choose a size' : 'Add to cart'}
+        <button type="button" onClick={add} disabled={Boolean(atLimit) || full || (!variant && next < 0)} className={`${primaryButton} flex-1`}>
+          {label}
         </button>
       </div>
     )
@@ -121,7 +177,7 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
   const atLimitNote = added
     ? null
     : variant && canAdd && room < 1
-      ? `Your cart has ${quantityOf(cart, variant.variantId)}, the most you can order${product.hasSizes ? ' in this size' : ''}.`
+      ? `Your cart has ${quantityOf(cart, variant.variantId)}, the most you can order${where}.`
       : full && canAdd
         ? `Your cart has ${CART_MAX_LINES} different items, the most one order can have.`
         : null
@@ -144,6 +200,8 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
       </p>
     ) : null
 
+  const note = variant && stockNote(variant)
+
   return (
     <div className={`space-y-5 ${action ? 'pb-28 lg:pb-0' : ''}`}>
       <BackLink slug={slug} />
@@ -161,7 +219,7 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
                   key={img.url}
                   type="button"
                   onClick={() => setPhoto(i)}
-                  aria-label={`Photo ${i + 1} of ${images.length}${img.alt ? `: ${img.alt}` : ''}`}
+                  aria-label={`Photo ${i + 1} of ${images.length}${img.alt ? `: ${img.alt}` : img.optionValue ? `: ${img.optionValue}` : ''}`}
                   aria-pressed={i === photo}
                   className={`aspect-square overflow-hidden rounded-xl border-2 bg-white transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${i === photo ? 'border-cyan-500' : 'border-transparent opacity-80 hover:opacity-100'}`}
                 >
@@ -181,50 +239,40 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
               <span className="text-2xl font-bold tabular-nums text-slate-900">{price}</span>
               {taxNote && <span className="text-sm text-slate-500">{taxNote}</span>}
             </p>
+            {limitText && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-sm font-medium text-teal-800 ring-1 ring-inset ring-teal-200">
+                <UserGroupIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {limitText}
+              </p>
+            )}
           </div>
 
           {product.description && <p className="whitespace-pre-line text-slate-700">{product.description}</p>}
 
-          {product.hasSizes && (
-            <fieldset id="size-picker" className="space-y-2">
-              <legend className="text-xs font-semibold uppercase tracking-wider text-slate-500">Size</legend>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Size">
-                {product.variants.map((v) => {
-                  const on = v.variantId === variantId
-                  const out = v.stock === 'out'
-                  return (
-                    <button
-                      key={v.variantId}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      aria-disabled={out || undefined}
-                      disabled={out}
-                      onClick={() => pick(v)}
-                      className={`min-h-11 min-w-14 rounded-xl border px-3.5 text-sm font-medium transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${
-                        out
-                          ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 line-through'
-                          : on
-                            ? 'border-cyan-600 bg-cyan-50 text-cyan-800 shadow-[inset_0_0_0_1px_#0891b2]'
-                            : 'border-slate-300 bg-white text-slate-800 hover:border-cyan-300'
-                      }`}
-                    >
-                      {v.label}
-                      {out && <span className="sr-only"> (sold out)</span>}
-                    </button>
-                  )
-                })}
-              </div>
-              <p className="min-h-5 text-sm" aria-live="polite">
-                {variant && stockNote(variant) ? (
-                  <span className="font-medium text-amber-700">{stockNote(variant)}{product.hasSizes ? ` in ${variant.label}` : ''}</span>
-                ) : hint ? (
-                  <span className="font-medium text-rose-600">{hint}</span>
-                ) : null}
-              </p>
-            </fieldset>
+          {options.map((o, i) => (
+            <OptionRow
+              key={`${o.name}-${i}`}
+              index={i}
+              name={o.name}
+              values={o.values}
+              chosen={choices[i] ?? null}
+              colours={optionKind(o.name) === 'colour'}
+              state={(value) => choiceState(variants, choices, i, value, canOrderVariant, isSoldOutVariant)}
+              onPick={(value) => pick(i, value)}
+            />
+          ))}
+          {(options.length > 0 || note) && (
+            <p className="-mt-2 min-h-5 text-sm" aria-live="polite">
+              {note ? (
+                <span className="font-medium text-amber-700">{note}{options.length > 0 && variant ? ` in ${variant.label}` : ''}</span>
+              ) : hint ? (
+                <span className="font-medium text-rose-600">{hint}</span>
+              ) : null}
+            </p>
           )}
-          {!product.hasSizes && variant && stockNote(variant) && <p className="text-sm font-medium text-amber-700">{stockNote(variant)}</p>}
+          {noChildFits && product.grades && (
+            <Notice tone="warn">This is for {gradePhrase(product.grades)}, and none of your children are in {product.grades.length === 1 ? 'it' : 'those grades'}.</Notice>
+          )}
 
           {/* The main action: inline on a big screen, at the bottom of a phone's. */}
           {action && <div className="hidden space-y-3 lg:block">{action}{addedRow}</div>}
@@ -255,6 +303,64 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
         </PhoneActionBar>
       )}
     </div>
+  )
+}
+
+/**
+ * One option's row of choices. Chosen: cyan. Open: plain. One that can only
+ * be ordered with other choices: greyed but tappable (the choices in the way
+ * are cleared). One that can't be ordered at all: greyed and off, struck
+ * through when sold out.
+ */
+function OptionRow({ index, name, values, chosen, colours, state, onPick }: {
+  index: number
+  name: string
+  values: string[]
+  chosen: string | null
+  colours: boolean
+  state: (value: string) => { open: boolean; reachable: boolean; soldOut: boolean }
+  onPick: (value: string) => void
+}) {
+  return (
+    <fieldset id={`option-${index}`} className="space-y-2">
+      <legend className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        {name}
+        {chosen && <span className="ml-1.5 font-medium normal-case tracking-normal text-slate-800">· {chosen}</span>}
+      </legend>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={name}>
+        {values.map((value) => {
+          const on = value === chosen
+          const st = state(value)
+          const off = !st.reachable
+          const dim = !on && !st.open
+          const swatch = colours ? colourSwatch(value) : null
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-disabled={off || undefined}
+              disabled={off}
+              onClick={() => onPick(value)}
+              className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${
+                on
+                  ? 'border-cyan-600 bg-cyan-50 text-cyan-800 shadow-[inset_0_0_0_1px_#0891b2]'
+                  : off
+                    ? `cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 ${st.soldOut ? 'line-through' : ''}`
+                    : dim
+                      ? `border-dashed border-slate-300 bg-white text-slate-400 hover:border-cyan-300 hover:text-slate-600 ${st.soldOut ? 'line-through' : ''}`
+                      : 'border-slate-300 bg-white text-slate-800 hover:border-cyan-300'
+              }`}
+            >
+              {swatch && <span aria-hidden="true" className={`h-4 w-4 shrink-0 rounded-full ring-1 ring-inset ring-slate-300 ${dim || off ? 'opacity-40' : ''}`} style={{ backgroundColor: swatch }} />}
+              {value}
+              {st.soldOut && !on ? <span className="sr-only"> (sold out)</span> : dim ? <span className="sr-only"> (not with your other choices)</span> : null}
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }
 

@@ -56,6 +56,24 @@ import {
   startingVariant,
   stockNote,
   taxNoteLabel,
+  applyFix,
+  assignChild,
+  assignEveryone,
+  canOrderVariant,
+  cartForViewer,
+  cartLineDetail,
+  childSplit,
+  itemKey,
+  lineFixes,
+  lineKey,
+  moveLine,
+  quoteItems,
+  quoteLineKey,
+  removeCartLine,
+  setChildQuantity,
+  setLineQuantity,
+  unassignedSizes,
+  withoutChooseChild,
   type CartItem,
   type CartStorage,
   type CheckoutDraft,
@@ -424,7 +442,7 @@ describe('checkout', () => {
   })
   const filled = (over: Partial<CheckoutDraft> = {}): CheckoutDraft => ({
     name: 'Omar Ali', email: 'Omar@Example.com ', phone: '', studentName: 'Sara Ali', studentGrade: '5', note: '',
-    fulfilment: 'pickup', method: 'card', childFor: {}, ...over,
+    fulfilment: 'pickup', method: 'card', ...over,
   })
 
   it('offers only what the school offers', () => {
@@ -439,8 +457,6 @@ describe('checkout', () => {
     expect(newCheckoutDraft(shop()).name).toBe('')
     const oneWay = shop({ fulfilment: { pickup: true, sendHome: false, pickupNote: null }, paying: { card: false, office: true, holdDays: 7, testMode: false } })
     expect(newCheckoutDraft(oneWay)).toMatchObject({ fulfilment: 'pickup', method: 'office' })
-    const oneChild = shop({ viewer: { signedIn: true, name: 'A', email: 'a@b.ca', children: [{ studentId: 's1', name: 'Noor', grade: '5' }] } })
-    expect(newCheckoutDraft(oneChild, [{ variantId: 'ys', quantity: 1 }]).childFor).toEqual({ ys: 's1' })
   })
 
   it('says what to fix, in the server’s words where it has them', () => {
@@ -453,8 +469,9 @@ describe('checkout', () => {
     expect(checkoutProblems(filled({ phone: '1'.repeat(31), studentGrade: 'x'.repeat(21), note: 'n'.repeat(501) }), { guest: true })).toMatchObject({
       phone: expect.any(String), studentGrade: expect.any(String), note: expect.any(String),
     })
-    // A signed-in parent names no student, but says who each item is for.
-    const forKids = checkoutProblems(filled({ studentName: '', childFor: { ys: 's-noor', al: null } }), { guest: false, childLines: ['ys', 'al', 'v1'] })
+    // A signed-in parent names no student, but says who each item is for (the sizes still to choose).
+    const cart: CartItem[] = [{ variantId: 'ys', quantity: 1, studentId: 's-noor' }, { variantId: 'al', quantity: 1, studentId: null }, { variantId: 'v1', quantity: 1 }]
+    const forKids = checkoutProblems(filled({ studentName: '' }), { guest: false, childLines: unassignedSizes(cart) })
     expect(forKids).toEqual({ 'child:v1': 'Choose who this is for.' })
   })
 
@@ -473,10 +490,14 @@ describe('checkout', () => {
       ui: 'embedded',
       website: '',
     })
-    const mine = placeOrderBody(filled({ method: 'office', childFor: { ys: 's-noor', v1: null } }), items, { clientKey: 'k', guest: false, expectedTotalCents: 100 })
-    expect(mine.items).toEqual([{ variantId: 'ys', quantity: 2, studentId: 's-noor' }, { variantId: 'v1', quantity: 1 }])
+    // Who each line is for is on the cart's lines; the same size can be sent twice, for two children.
+    const theirs: CartItem[] = [{ variantId: 'ys', quantity: 1, studentId: 's-noor' }, { variantId: 'ys', quantity: 1, studentId: 's-zayd' }, { variantId: 'v1', quantity: 1, studentId: null }]
+    const mine = placeOrderBody(filled({ method: 'office' }), theirs, { clientKey: 'k', guest: false, expectedTotalCents: 100 })
+    expect(mine.items).toEqual([{ variantId: 'ys', quantity: 1, studentId: 's-noor' }, { variantId: 'ys', quantity: 1, studentId: 's-zayd' }, { variantId: 'v1', quantity: 1 }])
     expect(mine.student).toBeUndefined()
     expect(mine.ui).toBeUndefined()
+    // A guest never names a child.
+    expect(placeOrderBody(filled(), theirs, { clientKey: 'k', guest: true, expectedTotalCents: 100 }).items).toEqual([{ variantId: 'ys', quantity: 1 }, { variantId: 'ys', quantity: 1 }, { variantId: 'v1', quantity: 1 }])
   })
 
   it('puts a refused order’s sentence beside its field', () => {
@@ -579,5 +600,202 @@ describe('the order page once the office has it', () => {
     expect(itemHandedOverLabel({ quantity: 1, handedOver: 0 }, { handedOverAt: null })).toBeNull()
     // An answer from before slice 3 has no count.
     expect(itemHandedOverLabel({ quantity: 1 }, { handedOverAt: null })).toBeNull()
+  })
+})
+
+// ─── Slice 6: lines for children, combinations, the new problems ─────
+
+describe('lines for children', () => {
+  it('still reads a cart saved before slice 6, and reads who a line is for', () => {
+    expect(parseCart('[{"variantId":"a","quantity":2}]')).toEqual([{ variantId: 'a', quantity: 2 }])
+    expect(normalizeCart([
+      { variantId: 'a', quantity: 1, studentId: 's-noor' },
+      { variantId: 'a', quantity: 1, studentId: 's-zayd' },
+      { variantId: 'a', quantity: 2, studentId: 's-noor' },
+      { variantId: 'b', quantity: 1, studentId: null },
+      { variantId: 'c', quantity: 1, studentId: 'not an id!' },
+    ])).toEqual([
+      { variantId: 'a', quantity: 3, studentId: 's-noor' },
+      { variantId: 'a', quantity: 1, studentId: 's-zayd' },
+      { variantId: 'b', quantity: 1, studentId: null },
+      { variantId: 'c', quantity: 1 },
+    ])
+  })
+
+  it('keeps the same size for two children as two lines, counting both against the size', () => {
+    let cart: CartItem[] = addItem([], 'ym', 1, 2, 's-noor')
+    cart = addItem(cart, 'b', 1)
+    cart = addItem(cart, 'ym', 5, 2, 's-zayd')
+    // The new line goes beside the size's other line; the size's limit counts both.
+    expect(cart).toEqual([{ variantId: 'ym', quantity: 1, studentId: 's-noor' }, { variantId: 'ym', quantity: 1, studentId: 's-zayd' }, { variantId: 'b', quantity: 1 }])
+    expect(quantityOf(cart, 'ym')).toBe(2)
+    expect(addItem(cart, 'ym', 1, 2)).toEqual(cart)
+    expect(roomFor({ variantId: 'ym', maxQuantity: 2 }, cart)).toBe(0)
+    expect(cartSignature(cart)).toBe('ym@s-noor:1|ym@s-zayd:1|b:1')
+    expect(lineKey('ym', null)).toBe(lineKey('ym'))
+    expect(itemKey(cart[0])).toBe('ym|s-noor')
+    expect(quoteItems(cart)).toEqual([{ variantId: 'ym', quantity: 1, studentId: 's-noor' }, { variantId: 'ym', quantity: 1, studentId: 's-zayd' }, { variantId: 'b', quantity: 1 }])
+    expect(setLineQuantity(cart, 'ym|s-zayd', 0)).toEqual([cart[0], cart[2]])
+    expect(removeCartLine(cart, 'ym|s-noor')).toEqual([cart[1], cart[2]])
+    expect(setItemQuantity(cart, 'ym', 2, 's-noor')[0].quantity).toBe(2)
+    expect(removeItem(cart, 'ym')).toEqual([cart[2]])
+  })
+
+  it('more of a line for someone else makes it not chosen again', () => {
+    const cart = addItem([{ variantId: 'a', quantity: 1, studentId: null }], 'a', 1)
+    expect(cart).toEqual([{ variantId: 'a', quantity: 2 }])
+    expect(cartIsFull(Array.from({ length: CART_MAX_LINES }, (_, i) => ({ variantId: `v${i}`, quantity: 1 })), 'v1', 's-noor')).toBe(true)
+  })
+
+  it('sends only what the viewer can: a guest names no child, a parent only theirs, one child gets everything', () => {
+    const cart: CartItem[] = [{ variantId: 'a', quantity: 1, studentId: 's-noor' }, { variantId: 'a', quantity: 1 }, { variantId: 'b', quantity: 2, studentId: 'someone-elses' }]
+    expect(cartForViewer(cart, { signedIn: false, children: [] })).toEqual([{ variantId: 'a', quantity: 2 }, { variantId: 'b', quantity: 2 }])
+    expect(cartForViewer(cart, { signedIn: true, children: [{ studentId: 's-noor', name: 'Noor', grade: '5' }] })).toEqual([
+      { variantId: 'a', quantity: 2, studentId: 's-noor' },
+      { variantId: 'b', quantity: 2, studentId: 's-noor' },
+    ])
+    const kids = { signedIn: true, children: [{ studentId: 's-noor', name: 'Noor', grade: '5' }, { studentId: 's-zayd', name: 'Zayd', grade: '2' }] }
+    expect(cartForViewer(cart, kids)).toEqual([{ variantId: 'a', quantity: 1, studentId: 's-noor' }, { variantId: 'a', quantity: 1 }, { variantId: 'b', quantity: 2 }])
+    // Nothing to change: the very same array.
+    const clean: CartItem[] = [{ variantId: 'a', quantity: 1, studentId: 's-noor' }]
+    expect(cartForViewer(clean, kids)).toBe(clean)
+    expect(cartForViewer(clean, null)).toEqual(clean)
+  })
+
+  it('gives a whole size to one child, or everything ("Everything for Noor")', () => {
+    const cart: CartItem[] = [{ variantId: 'a', quantity: 1, studentId: 's-noor' }, { variantId: 'b', quantity: 1 }, { variantId: 'a', quantity: 2, studentId: 's-zayd' }]
+    expect(assignChild(cart, 'a', 's-zayd')).toEqual([{ variantId: 'a', quantity: 3, studentId: 's-zayd' }, { variantId: 'b', quantity: 1 }])
+    expect(assignChild(cart, 'b', null)).toEqual([cart[0], { variantId: 'b', quantity: 1, studentId: null }, cart[2]])
+    expect(assignEveryone(cart, 's-noor')).toEqual([{ variantId: 'a', quantity: 3, studentId: 's-noor' }, { variantId: 'b', quantity: 1, studentId: 's-noor' }])
+  })
+
+  it('splits a size between children: "2 polos: 1 for Noor, 1 for Zayd"', () => {
+    // One polo in the cart, not said who for. Tap + on Noor, then + on Zayd.
+    let cart: CartItem[] = [{ variantId: 'polo', quantity: 1 }]
+    expect(childSplit(cart, 'polo')).toEqual({ total: 1, byChild: {}, someoneElse: 0, unassigned: 1 })
+    cart = setChildQuantity(cart, 'polo', 's-noor', 1, 5)
+    expect(cart).toEqual([{ variantId: 'polo', quantity: 1, studentId: 's-noor' }])
+    cart = setChildQuantity(cart, 'polo', 's-zayd', 1, 5)
+    expect(cart).toEqual([{ variantId: 'polo', quantity: 1, studentId: 's-noor' }, { variantId: 'polo', quantity: 1, studentId: 's-zayd' }])
+    expect(childSplit(cart, 'polo')).toEqual({ total: 2, byChild: { 's-noor': 1, 's-zayd': 1 }, someoneElse: 0, unassigned: 0 })
+    // Never past the most for the size, across its lines.
+    expect(setChildQuantity(cart, 'polo', 's-zayd', 9, 3)).toEqual([cart[0], { variantId: 'polo', quantity: 2, studentId: 's-zayd' }])
+    // Fewer takes that child's away.
+    expect(setChildQuantity(cart, 'polo', 's-noor', 0, 5)).toEqual([cart[1]])
+    // Someone else's line.
+    expect(setChildQuantity(cart, 'polo', null, 1, 5)).toEqual([...cart, { variantId: 'polo', quantity: 1, studentId: null }])
+  })
+
+  it('a child’s + takes from what’s still to choose before adding more', () => {
+    const cart: CartItem[] = [{ variantId: 'polo', quantity: 3 }]
+    const next = setChildQuantity(cart, 'polo', 's-noor', 2, 10)
+    expect(next).toEqual([{ variantId: 'polo', quantity: 1 }, { variantId: 'polo', quantity: 2, studentId: 's-noor' }])
+    expect(unassignedSizes(next)).toEqual(['polo'])
+    expect(unassignedSizes(setChildQuantity(next, 'polo', 's-zayd', 1, 10))).toEqual([])
+  })
+
+  it('moves a line to another child, adding to theirs', () => {
+    const cart: CartItem[] = [{ variantId: 'a', quantity: 1, studentId: 's-noor' }, { variantId: 'a', quantity: 2, studentId: 's-zayd' }]
+    expect(moveLine(cart, 'a|s-noor', 's-zayd')).toEqual([{ variantId: 'a', quantity: 3, studentId: 's-zayd' }])
+    expect(moveLine(cart, 'a|s-noor', 's-sami')).toEqual([{ variantId: 'a', quantity: 1, studentId: 's-sami' }, cart[1]])
+    expect(moveLine(cart, 'missing|', 's-zayd')).toEqual(cart)
+  })
+})
+
+describe('the new problems and their fixes', () => {
+  const kids = [{ studentId: 's-noor', name: 'Noor', grade: '5' }, { studentId: 's-zayd', name: 'Zayd', grade: '2' }]
+  const gradeLimited = { grades: ['1', '2', '3'], limitLine: 'For Grades 1 to 3 · 1 per student' }
+  const wrongGrade = line({ studentId: 's-noor', studentName: 'Noor', problem: { code: 'NOT_FOR_GRADE', message: 'This is for Grades 1 to 3. Noor is in Grade 5.' } })
+
+  it('for the wrong grade: the child it is for instead, or remove', () => {
+    expect(lineFixes(wrongGrade, { children: kids, product: gradeLimited })).toEqual([
+      { kind: 'child', studentId: 's-zayd', label: 'For Zayd instead' },
+      { kind: 'remove', label: 'Remove' },
+    ])
+    expect(lineFixes(wrongGrade, { children: [kids[0]], product: gradeLimited })).toEqual([{ kind: 'remove', label: 'Remove' }])
+    const cart: CartItem[] = [{ variantId: 'ys', quantity: 1, studentId: 's-noor' }]
+    expect(applyFix(cart, wrongGrade, { kind: 'child', studentId: 's-zayd', label: '' })).toEqual([{ variantId: 'ys', quantity: 1, studentId: 's-zayd' }])
+    expect(applyFix(cart, wrongGrade, { kind: 'remove', label: '' })).toEqual([])
+  })
+
+  it('for a limit reached: lower to what is left ("Only 1 more for Noor."), else another child for a per-student limit, else remove', () => {
+    const partLeft = line({ studentId: 's-zayd', quantity: 2, problem: { code: 'LIMIT_REACHED', message: 'Only 1 more for Zayd.', availableQuantity: 1 } })
+    expect(lineFixes(partLeft, { children: kids, product: gradeLimited })).toEqual([{ kind: 'lower', quantity: 1, label: 'Change to 1' }])
+    expect(applyFix([{ variantId: 'ys', quantity: 2, studentId: 's-zayd' }], partLeft, { kind: 'lower', quantity: 1, label: '' })).toEqual([{ variantId: 'ys', quantity: 1, studentId: 's-zayd' }])
+    const reached = line({ studentId: 's-noor', problem: { code: 'LIMIT_REACHED', message: 'You can order 1 per student. Noor already has one.' } })
+    expect(lineFixes(reached, { children: kids, product: { grades: [], limitLine: '1 per student' } })).toEqual([
+      { kind: 'child', studentId: 's-zayd', label: 'For Zayd instead' },
+      { kind: 'remove', label: 'Remove' },
+    ])
+    const family = line({ problem: { code: 'LIMIT_REACHED', message: 'Your family can order 2 of these. You already have 2.' } })
+    expect(lineFixes(family, { children: kids, product: { grades: [], limitLine: '2 per family' } })).toEqual([{ kind: 'remove', label: 'Remove' }])
+  })
+
+  it('for no child said: each child it is for', () => {
+    const choose = line({ studentId: null, problem: { code: 'CHOOSE_CHILD', message: 'Say who this is for.' } })
+    expect(lineFixes(choose, { children: kids, product: gradeLimited }).map((f) => f.label)).toEqual(['For Zayd', 'Remove'])
+    expect(lineFixes(choose, { children: kids, product: { grades: [], limitLine: '1 per student' } }).map((f) => f.label)).toEqual(['For Noor', 'For Zayd', 'Remove'])
+    expect(applyFix([{ variantId: 'ys', quantity: 1 }], choose, { kind: 'child', studentId: 's-noor', label: '' })).toEqual([{ variantId: 'ys', quantity: 1, studentId: 's-noor' }])
+    expect(lineFixes(line())).toEqual([])
+  })
+
+  it('the cart leaves "Say who this is for" to checkout, counting the line in the totals', () => {
+    const quote: ShopQuote = {
+      lines: [
+        line({ variantId: 'ys', quantity: 1, amountCents: 2400, problem: { code: 'CHOOSE_CHILD', message: 'Say who this is for.' } }),
+        line({ variantId: 'v1', productId: 'p1', name: 'Agenda', sizeLabel: null, unitPriceCents: 1200, amountCents: 1200 }),
+      ],
+      subtotalCents: 1200, taxCents: 0, taxSummary: [], totalCents: 1200, canOrder: false,
+    }
+    const shown = withoutChooseChild(quote, shop())
+    expect(shown.lines.map((l) => l.problem)).toEqual([null, null])
+    expect(shown.subtotalCents).toBe(3600)
+    expect(shown.taxCents).toBe(312)
+    expect(shown.canOrder).toBe(true)
+    // Another problem still stops checkout.
+    const both = { ...quote, lines: [...quote.lines, line({ variantId: 'yl', problem: { code: 'SOLD_OUT', message: 'Sold out.' } })] }
+    expect(withoutChooseChild(both, shop()).canOrder).toBe(false)
+    const plain = { ...quote, lines: [quote.lines[1]] }
+    expect(withoutChooseChild(plain, shop())).toBe(plain)
+  })
+
+  it('estimates each child’s line, naming the child, and keeps a line’s problem by its child', () => {
+    const parent = shop({ viewer: { signedIn: true, name: 'Layla', email: 'l@x.ca', children: kids } })
+    const last: ShopQuote = {
+      lines: [line({ variantId: 'ys', studentId: 's-noor', quantity: 1, problem: { code: 'LIMIT_REACHED', message: 'You can order 1 per student. Noor already has one.' } })],
+      subtotalCents: 0, taxCents: 0, taxSummary: [], totalCents: 0, canOrder: false,
+    }
+    const est = estimateQuote([{ variantId: 'ys', quantity: 1, studentId: 's-noor' }, { variantId: 'ys', quantity: 1, studentId: 's-zayd' }], parent, last)
+    expect(est.lines.map((l) => [l.studentId, l.studentName, l.problem?.code ?? null])).toEqual([['s-noor', 'Noor', 'LIMIT_REACHED'], ['s-zayd', 'Zayd', null]])
+    expect(est.lines.map(quoteLineKey)).toEqual(['ys|s-noor', 'ys|s-zayd'])
+    // Each line's most is its own, beside the size's other lines (as the server says it): 10 for the size, 1 in the other line.
+    expect(est.lines.map((l) => l.maxQuantity)).toEqual([9, 9])
+    expect(cartLineDetail({ ...est.lines[1], quantity: 2 })).toBe('Youth S · for Zayd · $24.00 each')
+  })
+})
+
+describe('products with options on the shop’s pages', () => {
+  const tee = product({
+    productId: 'tee',
+    hasSizes: true,
+    options: [{ name: 'Size', values: ['S', 'M', 'L'] }, { name: 'Colour', values: ['Navy', 'White'] }],
+    variants: [
+      variant({ variantId: 'sn', label: 'S / Navy', optionValues: ['S', 'Navy'], stock: 'low', left: 1 }),
+      variant({ variantId: 'mw', label: 'M / White', optionValues: ['M', 'White'], stock: 'low', left: 2 }),
+      variant({ variantId: 'ln', label: 'L / Navy', optionValues: ['L', 'Navy'], stock: 'out', maxQuantity: 0 }),
+    ],
+  })
+
+  it('says what the product comes in, and which choices are almost gone', () => {
+    expect(cardSubtitle(tee)).toBe('3 sizes · 2 colours')
+    expect(productBadge(tee)?.label).toBe('Some choices almost gone')
+    const colours = product({ hasSizes: true, options: [{ name: 'Colour', values: ['Navy', 'Red'] }], variants: [variant({ variantId: 'a', label: 'Navy', stock: 'low', left: 1 }), variant({ variantId: 'b', label: 'Red', stock: 'low', left: 2 })] })
+    expect(cardSubtitle(colours)).toBe('Navy to Red')
+    expect(productBadge(colours)?.label).toBe('Some colours almost gone')
+  })
+
+  it('knows a combination that can go in the cart', () => {
+    expect(canOrderVariant(tee.variants[0])).toBe(true)
+    expect(canOrderVariant(tee.variants[2])).toBe(false)
   })
 })
