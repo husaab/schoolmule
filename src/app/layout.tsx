@@ -1,24 +1,14 @@
 import type { Metadata } from "next";
-import { Roboto, Outfit } from "next/font/google";
 import "./globals.css";
 import { WEBSITE_REDIRECT_SCRIPT } from "@/lib/websiteVisit";
 
-const roboto = Roboto({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "700"],
-  variable: "--font-roboto",
-  display: "swap",
-  // The app's body face. Not preloaded: the website (Outfit) never uses it,
-  // and preloading it there competed with each page's largest paint.
-  preload: false,
-})
+// Roboto (the app's body face, not preloaded) and Outfit (the website and
+// headings) are served from src/app/fonts, never fetched at build time: see
+// scripts/sync-fonts.mjs.
+import { robotoVariables } from "./fonts/roboto";
+import { outfitVariables } from "./fonts/outfit";
 
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-outfit",
-  display: "swap",
-})
+const fontVariables = { ...robotoVariables, ...outfitVariables };
 
 export const metadata: Metadata = {
   title: {
@@ -61,9 +51,7 @@ export default function RootLayout({
         {/* Before anything paints: a signed-in user arriving at the website goes to their home page (lib/websiteVisit). */}
         <script dangerouslySetInnerHTML={{ __html: WEBSITE_REDIRECT_SCRIPT }} />
       </head>
-      <body
-        className={`${roboto.variable} ${outfit.variable} antialiased`}
-      >
+      <body className="antialiased" style={fontVariables}>
           {children}
       </body>
     </html>
