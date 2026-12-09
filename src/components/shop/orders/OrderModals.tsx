@@ -5,6 +5,8 @@
 // a row of chips per option instead), Record a payment (cash, a cheque or other,
 // up to what is still owed), and Cancel order (an optional note for the
 // family, with "Put the items back in stock" and "Email the family" ticked).
+// Swapping a bundle's item (slice 7) offers its product's other combinations
+// in stock; price doesn't come into it.
 // Each sends once, shows its button busy, keeps the dialog open on a refusal
 // with the server's sentence, and hands the whole order back when it worked.
 
@@ -31,6 +33,7 @@ import {
   swapValues,
 } from '@/lib/shopOrders'
 import { choiceState, chosenVariant, pickChoice, type Choices } from '@/lib/shopOptions'
+import { isPartLine } from '@/lib/shopBundles'
 import { isApiError } from '@/services/apiClient'
 import { cancelShopOrder, getShopOrderSwapOptions, recordShopOrderPayment, swapShopOrderLine } from '@/services/shopOrdersService'
 import type { OfficePaymentKind, ShopOrderDetail, ShopOrderLine, SwapOption } from '@/services/types/shop'
@@ -89,10 +92,14 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
 
   const choosable = (options ?? []).filter((o) => !swapOptionState(o, line.sizeLabel).disabled)
   const combination = isCombination(line.sizeLabel) || Boolean(byOptions)
+  // A bundle's item: its price is the bundle's, so only the stock moves.
+  const part = isPartLine(line)
+  const bundleName = part ? order.lines.find((l) => l.lineId === line.parentLineId)?.name ?? null : null
+  const sameNote = part ? 'The stock of both is updated. The bundle’s price stays as it is.' : null
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void swap() }}>
-      <ModalHeader title={combination ? 'Swap' : 'Swap size'} subtitle={`${line.name}${line.sizeLabel ? ` · ${line.sizeLabel} now` : ''}${line.quantity > 1 ? ` · ${line.quantity} of them` : ''}`} icon={ArrowsRightLeftIcon} />
+      <ModalHeader title={combination ? 'Swap' : 'Swap size'} subtitle={`${line.name}${line.sizeLabel ? ` · ${line.sizeLabel} now` : ''}${line.quantity > 1 ? ` · ${line.quantity} of them` : ''}${bundleName ? ` · in ${bundleName}` : ''}`} icon={ArrowsRightLeftIcon} />
       <ModalBody>
         {loadError ? (
           <ErrorBanner message={loadError} />
@@ -102,7 +109,7 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
           <p className="text-sm text-slate-600">{combination ? 'This product has nothing else to swap to.' : 'This product has no other sizes.'}</p>
         ) : byOptions && chosen ? (
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm text-slate-600">Same price only. The stock of both is updated, and the payment’s line takes the new one.</legend>
+            <legend className="mb-1 text-sm text-slate-600">{sameNote ?? 'Same price only. The stock of both is updated, and the payment’s line takes the new one.'}</legend>
             <OptionChips
               idPrefix={`swap-${line.lineId}`}
               options={byOptions.rows.map((values) => ({ name: '', values }))}
@@ -112,7 +119,7 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
             />
             <p className={`rounded-xl px-3 py-2 text-sm ${picked ? 'bg-cyan-50 text-cyan-900' : 'bg-slate-50 text-slate-600'}`} aria-live="polite">
               {picked
-                ? `${picked.label}${comboState?.note ? ` · ${comboState.note}` : ' · same price'}`
+                ? `${picked.label}${comboState?.note ? ` · ${comboState.note}` : part ? '' : ' · same price'}`
                 : combo && comboState
                   ? `${combo.label} · ${comboState.note ?? 'Can’t be swapped to'}`
                   : chosen.some((c) => c === null)
@@ -126,7 +133,7 @@ function SwapForm({ order, line, onClose, onSwapped }: { order: ShopOrderDetail;
           </fieldset>
         ) : (
           <fieldset>
-            <legend className="mb-2 text-sm text-slate-600">Same price only. The stock of both sizes is updated, and the payment’s line takes the new size.</legend>
+            <legend className="mb-2 text-sm text-slate-600">{sameNote ?? 'Same price only. The stock of both sizes is updated, and the payment’s line takes the new size.'}</legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {options.map((o) => {
                 const state = swapOptionState(o, line.sizeLabel)

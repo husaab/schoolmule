@@ -9,6 +9,11 @@
 //
 // The whole list is loaded once and the tab and search narrow it here, so a
 // move sends the full order with just two products swapped.
+//
+// Slice 7: a bundle has a "Bundle" chip and "3 items" where a product shows
+// its sizes, its stock is its items', and the Bundles chip beside the tabs
+// shows only bundles. Archiving a product that is in bundles on sale says
+// which go back to drafts, before and after.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -19,6 +24,7 @@ import {
   ArrowUturnLeftIcon,
   CheckCircleIcon,
   DocumentDuplicateIcon,
+  GiftIcon,
   LinkIcon,
   MagnifyingGlassIcon,
   PauseCircleIcon,
@@ -40,8 +46,6 @@ import {
   isProductStatus,
   moveWithinGroup,
   productShopPath,
-  productFacts,
-  productMatches,
   productPriceLabel,
   lowMark,
   productStockSummary,
@@ -51,6 +55,17 @@ import {
   type StatusMove,
 } from '@/lib/shop'
 import { shownLimitLine } from '@/lib/shopLimits'
+import {
+  BUNDLES_FILTER,
+  archiveMessage,
+  archivedMessage,
+  bundleStockSummary,
+  bundlesOffSaleOf,
+  isBundle,
+  productFactsOf,
+  productOf,
+  productSearchMatches,
+} from '@/lib/shopBundles'
 import { isApiError } from '@/services/apiClient'
 import { duplicateShopProduct, deleteShopProduct, listShopProducts, reorderShopProducts, setShopProductStatus } from '@/services/shopService'
 import type { ShopProduct, ShopProductList, ShopProductStatus } from '@/services/types/shop'
@@ -59,7 +74,7 @@ import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import NewProductModal from './NewProductModal'
 import { CopyButton, CopyFallbackModal, ViewLink, absoluteUrl, copyText } from './CopyLink'
-import { MoveButtons, ProductThumb, ShopPage, SmallSpinner, StatusChip, StockSummaryCell, shopCard } from './shopUi'
+import { BundleChip, MoveButtons, ProductThumb, ShopPage, SmallSpinner, StatusChip, StockSummaryCell, shopCard } from './shopUi'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 const editorHref = (productId: string) => `/admin-panel/shop/products/${encodeURIComponent(productId)}`
@@ -88,6 +103,8 @@ export default function ShopProducts() {
   const { get, setParams } = useFilterParams()
   const tabParam = get('tab', 'active')
   const tab: ShopProductStatus = isProductStatus(tabParam) ? tabParam : 'active'
+  // The Bundles chip beside the tabs (slice 7), kept in the URL with the tab.
+  const onlyBundles = get('kind', '') === BUNDLES_FILTER
   const [query, setQuery] = useState('')
 
   const [list, setList] = useState<ShopProductList | null>(null)
@@ -112,13 +129,19 @@ export default function ShopProducts() {
   }, [ready, tick])
 
   const searching = query.trim().length > 0
-  const inTab = (list?.products ?? []).filter((p) => p.status === tab)
-  const rows = inTab.filter((p) => productMatches(p, query))
+  const inGroup = (p: ShopProduct) => p.status === tab && (!onlyBundles || isBundle(p))
+  const inTab = (list?.products ?? []).filter(inGroup)
+  const rows = inTab.filter((p) => productSearchMatches(p, query))
+  const anyBundle = (list?.products ?? []).some(isBundle)
+  // With the Bundles chip on, the tabs count bundles (the server's counts are every product's).
+  const tabCounts = list && onlyBundles
+    ? { active: 0, draft: 0, archived: 0, ...Object.fromEntries((['active', 'draft', 'archived'] as const).map((st) => [st, list.products.filter((p) => isBundle(p) && p.status === st).length])) }
+    : list?.counts
   const showSold = (list?.products ?? []).some((p) => p.soldCount > 0)
 
   const move = (p: ShopProduct, delta: -1 | 1) => {
     if (!list) return
-    const next = moveWithinGroup(list.products, (x) => x.productId, p.productId, delta, (x) => x.status === tab)
+    const next = moveWithinGroup(list.products, (x) => x.productId, p.productId, delta, inGroup)
     if (!next) return
     const before = list
     const seq = ++moveSeq.current
@@ -147,7 +170,10 @@ export default function ShopProducts() {
   const setStatus = async (p: ShopProduct, to: ShopProductStatus) => {
     const res = await setShopProductStatus(p.productId, to)
     reload()
-    notify(statusChangedMessage(res.data.name, p.status, to), 'success')
+    const name = productOf(res.data).name
+    // Archiving a product in bundles on sale takes them back to drafts: say which.
+    const offSale = to === 'archived' ? bundlesOffSaleOf(res.data) : []
+    notify(offSale.length ? archivedMessage(name, offSale) : statusChangedMessage(name, p.status, to), 'success')
   }
 
   const runMove = async (p: ShopProduct, m: StatusMove) => {
@@ -158,9 +184,7 @@ export default function ShopProducts() {
         title: archiving ? `Archive ${p.name}?` : `Take ${p.name} off sale?`,
         tone: 'warning',
         icon: archiving ? ArchiveBoxIcon : PauseCircleIcon,
-        message: archiving
-          ? `${p.status === 'active' ? 'It comes off sale and ' : 'It '}moves to Archived. Past orders keep it, and you can restore it to drafts later.`
-          : 'It goes back to drafts, so families can’t order it until you put it on sale again.',
+        message: archiving ? archiveMessage(p) : 'It goes back to drafts, so families can’t order it until you put it on sale again.',
         confirmLabel: archiving ? 'Archive' : 'Take off sale',
         onConfirm: () => setStatus(p, m.to),
       })
@@ -185,7 +209,7 @@ export default function ShopProducts() {
     setBusyId(p.productId)
     try {
       const res = await duplicateShopProduct(p.productId)
-      notify('Copy made as a draft. Photos aren’t copied, so add them to the copy.', 'success')
+      notify(isBundle(p) ? 'Copy made as a draft, with its items. Photos aren’t copied, so add them to the copy.' : 'Copy made as a draft. Photos aren’t copied, so add them to the copy.', 'success')
       router.push(editorHref(res.data.productId))
     } catch (err) {
       notify(errorMessage(err, 'Could not copy it'), 'error')
@@ -199,7 +223,7 @@ export default function ShopProducts() {
       icon: TrashIcon,
       tone: 'danger',
       message: 'Nobody has ordered it, so it can be deleted. This can’t be undone.',
-      consequences: { title: 'What happens', items: ['It is removed from your shop, with its options and stock', 'Its photos are deleted too'] },
+      consequences: { title: 'What happens', items: [isBundle(p) ? 'It is removed from your shop, with its list of items (the items themselves stay)' : 'It is removed from your shop, with its options and stock', 'Its photos are deleted too'] },
       confirmLabel: 'Delete product',
       onConfirm: async () => {
         await deleteShopProduct(p.productId)
@@ -240,6 +264,9 @@ export default function ShopProducts() {
     ...(p.canDelete ? [{ key: 'delete', label: 'Delete', icon: TrashIcon, tone: 'danger' as const, separatorBefore: true, onSelect: () => askDelete(p) }] : []),
   ]
 
+  // A bundle has no stock of its own: its items' sold-out and low ones, or "From its items".
+  const stockSummaryOf = (p: ShopProduct, chips: number) => (isBundle(p) ? bundleStockSummary(p.items ?? [], chips) : productStockSummary(p, chips, lowAt))
+
   const actions = (p: ShopProduct, i: number) => (
     <div className="flex items-center justify-end gap-0.5">
       <MoveButtons
@@ -256,12 +283,15 @@ export default function ShopProducts() {
 
   const nameCell = (p: ShopProduct) => (
     <div className="flex min-w-0 items-center gap-3">
-      <ProductThumb url={p.images[0]?.thumbUrl} alt="" />
+      <ProductThumb url={p.images[0]?.thumbUrl ?? (isBundle(p) ? p.items?.find((i) => i.thumbUrl)?.thumbUrl : null)} alt="" />
       <div className="min-w-0">
         <Link href={editorHref(p.productId)} className="line-clamp-2 break-words font-medium text-slate-900 hover:text-cyan-700" title={p.name}>
           {p.name}
         </Link>
-        <p className="truncate text-xs text-slate-500">{productFacts(p)}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+          {isBundle(p) && <BundleChip />}
+          <span className="truncate">{productFactsOf(p)}</span>
+        </p>
         {shownLimitLine(p) && <p className="truncate text-xs font-medium text-teal-700" title={shownLimitLine(p) ?? undefined}>{shownLimitLine(p)}</p>}
       </div>
     </div>
@@ -296,6 +326,14 @@ export default function ShopProducts() {
         {rows.length === 0 ? (
           searching ? (
             <EmptyState icon={MagnifyingGlassIcon} title={`No products match “${query.trim()}”`} description="Try another word, or another tab." />
+          ) : onlyBundles ? (
+            <EmptyState
+              icon={GiftIcon}
+              iconClassName="text-amber-300"
+              title={tab === 'active' ? 'No bundles on sale' : tab === 'draft' ? 'No bundles in drafts' : 'No archived bundles'}
+              description="A bundle sells several of your products at one price, each in the family’s own size: a starter kit, a spirit pack."
+              action={tab !== 'archived' && <Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />New bundle</Button>}
+            />
           ) : (
             <EmptyState icon={TagIcon} title={EMPTY_TAB[tab].title} description={EMPTY_TAB[tab].description} />
           )
@@ -322,7 +360,7 @@ export default function ShopProducts() {
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                       {p.priceRange || p.priceCents != null ? productPriceLabel(p) : <span className="text-slate-400">No price</span>}
                     </td>
-                    <td className="max-w-[260px] px-4 py-3"><StockSummaryCell summary={productStockSummary(p, 3, lowAt)} /></td>
+                    <td className="max-w-[260px] px-4 py-3"><StockSummaryCell summary={stockSummaryOf(p, 3)} /></td>
                     {showSold && <td className="px-4 py-3 text-right tabular-nums">{p.soldCount}</td>}
                     <td className="px-4 py-3"><StatusChip product={p} /></td>
                     <td className="px-3 py-2">{actions(p, i)}</td>
@@ -343,7 +381,7 @@ export default function ShopProducts() {
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5 pl-14 text-xs">
                       <StatusChip product={p} />
-                      <StockSummaryCell summary={productStockSummary(p, 2, lowAt)} />
+                      <StockSummaryCell summary={stockSummaryOf(p, 2)} />
                     </div>
                   </div>
                   {actions(p, i)}
@@ -377,25 +415,40 @@ export default function ShopProducts() {
               <CopyButton text={absoluteUrl(shopPath)} label="Copy shop link" />
             </>
           )}
-          <Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />New product</Button>
+          <Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />{onlyBundles ? 'New bundle' : 'New product'}</Button>
         </div>
       </div>
 
       {list && list.products.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex gap-5 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Products by status">
-            {PRODUCT_TABS.map((t) => (
+          <div className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-2">
+            <div className="flex max-w-full gap-5 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="Products by status">
+              {PRODUCT_TABS.map((t) => (
+                <button
+                  key={t.status}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.status}
+                  onClick={() => setParams({ tab: t.status === 'active' ? null : t.status })}
+                  className={`-mb-px shrink-0 border-b-2 px-0.5 pb-2 text-sm font-medium transition-colors ${tab === t.status ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+                >
+                  {tabLabel(t.status, tabCounts)}
+                </button>
+              ))}
+            </div>
+            {(anyBundle || onlyBundles) && (
               <button
-                key={t.status}
                 type="button"
-                role="tab"
-                aria-selected={tab === t.status}
-                onClick={() => setParams({ tab: t.status === 'active' ? null : t.status })}
-                className={`-mb-px shrink-0 border-b-2 px-0.5 pb-2 text-sm font-medium transition-colors ${tab === t.status ? 'border-cyan-600 text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+                aria-pressed={onlyBundles}
+                onClick={() => setParams({ kind: onlyBundles ? null : BUNDLES_FILTER })}
+                className={`mb-1 inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${
+                  onlyBundles ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-600 hover:border-amber-200 hover:text-amber-900'
+                }`}
               >
-                {tabLabel(t.status, list.counts)}
+                <GiftIcon className="h-4 w-4" aria-hidden="true" />
+                Bundles
               </button>
-            ))}
+            )}
           </div>
           <div className="relative sm:w-64">
             <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -414,6 +467,7 @@ export default function ShopProducts() {
 
       <NewProductModal
         isOpen={creating}
+        startKind={onlyBundles ? 'bundle' : 'product'}
         onClose={() => setCreating(false)}
         onCreated={(p) => {
           setCreating(false)

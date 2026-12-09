@@ -8,18 +8,18 @@
 // photo tied to a value shows when it is chosen), how many, and Add to cart,
 // then "View cart". Choosing is instant: everything it needs is already on
 // the page. On a phone the quantity and Add to cart stay at the bottom.
+// A bundle (slice 7) has its own page, ShopBundleView, with the same chips.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, usePathname } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, CheckCircleIcon, ClockIcon, LockClosedIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, CheckCircleIcon, ClockIcon, LockClosedIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import { chooseLabel, normalizeOptions, optionWord } from '@/lib/shop'
 import { childrenFor, gradePhrase, isLimited, shownLimitLine } from '@/lib/shopLimits'
 import {
   choiceState,
   chosenVariant,
-  colourSwatch,
   compatibleVariants,
   firstUnchosen,
   optionKind,
@@ -43,7 +43,10 @@ import {
   taxNoteLabel,
   CART_MAX_LINES,
 } from '@/lib/shopCart'
+import { isBundle } from '@/lib/shopBundles'
 import type { PublicProduct, PublicShop } from '@/services/types/shop'
+import { BackLink, GetIt, OptionRow } from './productParts'
+import BundleDetail from './ShopBundleView'
 import { useShop } from './ShopShell'
 import { Notice, PhoneActionBar, Placeholder, ProductPhoto, QuantityStepper, card, primaryButton, secondaryButton, textLink } from './storefrontUi'
 
@@ -54,16 +57,8 @@ export default function ShopProductView() {
   const product = shop.products.find((p) => p.productId === productId)
   if (!product) return <NotInShop slug={shop.schoolSlug} />
   // A fresh page for each product: its own choices, quantity and photo.
+  if (isBundle(product)) return <BundleDetail key={product.productId} shop={shop} product={product} />
   return <ProductDetail key={product.productId} shop={shop} product={product} />
-}
-
-function BackLink({ slug }: { slug: string }) {
-  return (
-    <Link href={shopHref(slug)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-slate-600 transition-colors hover:text-cyan-700 sm:min-h-0">
-      <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-      Back to the shop
-    </Link>
-  )
 }
 
 /** The photo to show for some choices: the first tied to one of them, else the cover. */
@@ -252,7 +247,7 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
           {options.map((o, i) => (
             <OptionRow
               key={`${o.name}-${i}`}
-              index={i}
+              id={`option-${i}`}
               name={o.name}
               values={o.values}
               chosen={choices[i] ?? null}
@@ -304,71 +299,6 @@ function ProductDetail({ shop, product }: { shop: PublicShop; product: PublicPro
       )}
     </div>
   )
-}
-
-/**
- * One option's row of choices. Chosen: cyan. Open: plain. One that can only
- * be ordered with other choices: greyed but tappable (the choices in the way
- * are cleared). One that can't be ordered at all: greyed and off, struck
- * through when sold out.
- */
-function OptionRow({ index, name, values, chosen, colours, state, onPick }: {
-  index: number
-  name: string
-  values: string[]
-  chosen: string | null
-  colours: boolean
-  state: (value: string) => { open: boolean; reachable: boolean; soldOut: boolean }
-  onPick: (value: string) => void
-}) {
-  return (
-    <fieldset id={`option-${index}`} className="space-y-2">
-      <legend className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-        {name}
-        {chosen && <span className="ml-1.5 font-medium normal-case tracking-normal text-slate-800">· {chosen}</span>}
-      </legend>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={name}>
-        {values.map((value) => {
-          const on = value === chosen
-          const st = state(value)
-          const off = !st.reachable
-          const dim = !on && !st.open
-          const swatch = colours ? colourSwatch(value) : null
-          return (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-disabled={off || undefined}
-              disabled={off}
-              onClick={() => onPick(value)}
-              className={`inline-flex min-h-11 min-w-14 items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${
-                on
-                  ? 'border-cyan-600 bg-cyan-50 text-cyan-800 shadow-[inset_0_0_0_1px_#0891b2]'
-                  : off
-                    ? `cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 ${st.soldOut ? 'line-through' : ''}`
-                    : dim
-                      ? `border-dashed border-slate-300 bg-white text-slate-400 hover:border-cyan-300 hover:text-slate-600 ${st.soldOut ? 'line-through' : ''}`
-                      : 'border-slate-300 bg-white text-slate-800 hover:border-cyan-300'
-              }`}
-            >
-              {swatch && <span aria-hidden="true" className={`h-4 w-4 shrink-0 rounded-full ring-1 ring-inset ring-slate-300 ${dim || off ? 'opacity-40' : ''}`} style={{ backgroundColor: swatch }} />}
-              {value}
-              {st.soldOut && !on ? <span className="sr-only"> (sold out)</span> : dim ? <span className="sr-only"> (not with your other choices)</span> : null}
-            </button>
-          )
-        })}
-      </div>
-    </fieldset>
-  )
-}
-
-function GetIt({ shop }: { shop: PublicShop }) {
-  const { pickup, sendHome } = shop.fulfilment
-  const text = pickup && sendHome ? 'Pick it up at the office, or have it sent home with your child.' : pickup ? 'Pick it up at the office.' : sendHome ? 'Sent home with your child.' : null
-  if (!text) return null
-  return <p className="border-t border-slate-100 pt-4 text-sm text-slate-500">{text}</p>
 }
 
 function NotInShop({ slug }: { slug: string }) {

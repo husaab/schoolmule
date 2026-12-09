@@ -2,6 +2,7 @@ import apiClient, { ApiError, handleSessionFailure } from "./apiClient";
 import { useSchoolYearStore } from "@/store/useSchoolYearStore";
 import type { ApiEnvelope } from "./types/finance";
 import type {
+  BundleChoice,
   CancelOrderInput,
   CounterOrder,
   CounterPeople,
@@ -101,10 +102,11 @@ export const resendShopOrderEmail = (orderId: string, kind: ResendKind) =>
  * date, no grades or limits): GONE, SOLD_OUT, LIMITED only, never
  * NOT_FOR_GRADE, LIMIT_REACHED or CHOOSE_CHILD.
  */
-export const quoteCounterOrder = (items: readonly { variantId: string; quantity: number }[]) =>
+export const quoteCounterOrder = (items: readonly { variantId: string; quantity: number; choices?: BundleChoice[] }[]) =>
   apiClient<ApiEnvelope<ShopQuote>>(`${BASE}/orders/quote`, {
     method: "POST",
-    body: { items: items.map(({ variantId, quantity }) => ({ variantId, quantity })) },
+    // Slice 7: a bundle's line carries the combination chosen for each item.
+    body: { items: items.map(({ variantId, quantity, choices }) => (choices && choices.length > 0 ? { variantId, quantity, choices } : { variantId, quantity })) },
   });
 
 /**

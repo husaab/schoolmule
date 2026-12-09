@@ -6,6 +6,8 @@
 // with its size and quantity and a box to tick, paid or how much to collect,
 // and the family's note. ?ids=a,b (the ticked orders, or one order) or
 // ?status=new / ready. Print opens the browser's dialog; only the slips print.
+// A bundle (slice 7) is its name with its items indented under it; the boxes
+// to tick are on the items.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -17,7 +19,8 @@ import { useRememberedHref } from '@/hooks/useFilterParams'
 import { can } from '@/lib/permissions'
 import { BULK_MAX, ORDERS_PATH, fulfilmentLong, orderDay, slipGrade, slipPaymentLine, slipsHref, sortSlips } from '@/lib/shopOrders'
 import { getPackingSlips } from '@/services/shopOrdersService'
-import type { OrderStatus, PackingSlip, PackingSlips } from '@/services/types/shop'
+import { groupSlipLines, isBundleLine } from '@/lib/shopBundles'
+import type { OrderStatus, PackingSlip, PackingSlipLine, PackingSlips } from '@/services/types/shop'
 import { useUserStore } from '@/store/useUserStore'
 import { shopCard } from '../shopUi'
 import PrintShell from './PrintShell'
@@ -61,25 +64,24 @@ function Slip({ slip, shopName, schoolName }: { slip: PackingSlip; shopName: str
           </tr>
         </thead>
         <tbody>
-          {slip.lines.map((l, i) => {
-            const done = l.handedOver >= l.quantity
-            return (
-              <tr key={`${l.name}-${l.sizeLabel}-${i}`} className="border-b border-slate-200">
-                <td className="py-2.5">
-                  <span className={`flex h-5 w-5 items-center justify-center rounded border-2 ${done ? 'border-slate-500 bg-slate-100' : 'border-slate-700'}`} role="img" aria-label={done ? 'Already handed over' : 'To pack'}>
-                    {done && <CheckIcon className="h-3.5 w-3.5 text-slate-600" strokeWidth={3} />}
-                  </span>
-                </td>
-                <td className="py-2.5">
-                  <span className="font-medium text-slate-900">{l.name}</span>
-                  {l.studentName && <span className="text-slate-500"> · for {l.studentName}</span>}
-                  {l.handedOver > 0 && <span className="block text-xs text-slate-500">{done ? 'Already handed over' : `${l.handedOver} of ${l.quantity} already handed over`}</span>}
-                </td>
-                <td className="py-2.5 text-slate-800">{l.sizeLabel ?? '—'}</td>
-                <td className="py-2.5 text-right text-base font-semibold tabular-nums text-slate-900">{l.quantity}</td>
-              </tr>
-            )
-          })}
+          {groupSlipLines(slip.lines).map(({ line: l, parts }, i) =>
+            isBundleLine(l) ? (
+              <React.Fragment key={`${l.name}-bundle-${i}`}>
+                <tr className="border-b border-slate-200 bg-amber-50/40 print:bg-white">
+                  <td className="py-2.5" />
+                  <td className="py-2.5" colSpan={2}>
+                    <span className="font-semibold text-slate-900">{l.name}</span>
+                    <span className="ml-1.5 rounded border border-slate-300 px-1.5 py-px text-[11px] font-medium uppercase tracking-wider text-slate-600">Bundle</span>
+                    {l.studentName && <span className="text-slate-500"> · for {l.studentName}</span>}
+                  </td>
+                  <td className="py-2.5 text-right text-base font-semibold tabular-nums text-slate-900">{l.quantity}</td>
+                </tr>
+                {parts.map((part, j) => <SlipRow key={`${part.name}-${part.sizeLabel}-${j}`} line={part} indented />)}
+              </React.Fragment>
+            ) : (
+              <SlipRow key={`${l.name}-${l.sizeLabel}-${i}`} line={l} />
+            ),
+          )}
         </tbody>
       </table>
 
@@ -95,6 +97,29 @@ function Slip({ slip, shopName, schoolName }: { slip: PackingSlip; shopName: str
         )}
       </div>
     </section>
+  )
+}
+
+/** One thing to pack, with its box to tick; a bundle's item sits indented under the bundle. */
+function SlipRow({ line: l, indented = false }: { line: PackingSlipLine; indented?: boolean }) {
+  const done = l.handedOver >= l.quantity
+  return (
+    <tr className="border-b border-slate-200">
+      <td className={`py-2.5 ${indented ? 'pl-4' : ''}`}>
+        <span className={`flex h-5 w-5 items-center justify-center rounded border-2 ${done ? 'border-slate-500 bg-slate-100' : 'border-slate-700'}`} role="img" aria-label={done ? 'Already handed over' : 'To pack'}>
+          {done && <CheckIcon className="h-3.5 w-3.5 text-slate-600" strokeWidth={3} />}
+        </span>
+      </td>
+      <td className="py-2.5">
+        <span className={indented ? 'block border-l-2 border-slate-300 pl-3' : ''}>
+          <span className="font-medium text-slate-900">{l.name}</span>
+          {!indented && l.studentName && <span className="text-slate-500"> · for {l.studentName}</span>}
+          {l.handedOver > 0 && <span className="block text-xs text-slate-500">{done ? 'Already handed over' : `${l.handedOver} of ${l.quantity} already handed over`}</span>}
+        </span>
+      </td>
+      <td className="py-2.5 text-slate-800">{l.sizeLabel ?? '—'}</td>
+      <td className="py-2.5 text-right text-base font-semibold tabular-nums text-slate-900">{l.quantity}</td>
+    </tr>
   )
 }
 

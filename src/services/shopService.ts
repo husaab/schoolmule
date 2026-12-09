@@ -3,13 +3,16 @@ import { useSchoolYearStore } from "@/store/useSchoolYearStore";
 import { BANNER_UPLOAD_FAILED, PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/shop";
 import type { ApiEnvelope } from "./types/finance";
 import type {
+  BundleItemsInput,
   ShopCategory,
   ShopImageTie,
   ShopProduct,
   ShopProductFilters,
+  ShopProductKind,
   ShopProductList,
   ShopProductPatch,
   ShopProductStatus,
+  ShopProductStatusResult,
   ShopSettings,
   ShopSettingsInput,
   ShopSummary,
@@ -66,13 +69,17 @@ export const listShopProducts = (filters: ShopProductFilters = {}) => {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.q) params.set("q", filters.q);
+  if (filters.kind) params.set("kind", filters.kind);
   const qs = params.toString();
   return apiClient<ApiEnvelope<ShopProductList>>(`${BASE}/products${qs ? `?${qs}` : ""}`);
 };
 
-/** A draft with one "One size" variant, placed last. */
-export const createShopProduct = (name: string) =>
-  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products`, { method: "POST", body: { name } });
+/**
+ * A draft with one "One size" variant, placed last. Slice 7: `kind: 'bundle'`
+ * makes a bundle (no items yet); a product's kind never changes afterwards.
+ */
+export const createShopProduct = (name: string, kind: ShopProductKind = "product") =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products`, { method: "POST", body: kind === "bundle" ? { name, kind } : { name } });
 
 export const getShopProduct = (productId: string) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}`);
@@ -89,15 +96,27 @@ export const updateShopProduct = (productId: string, body: ShopProductPatch) =>
 export const saveShopVariants = (productId: string, body: ShopVariantsInput) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/variants`, { method: "PUT", body });
 
-/** Put on sale (400 NOT_READY with data.problems when it can't), take off sale, archive, restore. */
-export const setShopProductStatus = (productId: string, status: ShopProductStatus) =>
-  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/status`, { method: "POST", body: { status } });
+/**
+ * Replaces a bundle's items (slice 7): 1 to 12, a product at most once, no
+ * bundles, nothing archived. 409 NOT_A_BUNDLE for an ordinary product; 400
+ * with the sentence ("A bundle can't contain another bundle.").
+ */
+export const saveBundleItems = (productId: string, body: BundleItemsInput) =>
+  apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/items`, { method: "PUT", body });
 
-/** A new draft, "Copy of …", with the same details and sizes. Photos and stock are not copied. */
+/**
+ * Put on sale (400 NOT_READY with data.problems when it can't), take off sale,
+ * archive, restore. Archiving a product in bundles on sale takes them back to
+ * drafts; the answer names them (`bundlesOffSale`, slice 7).
+ */
+export const setShopProductStatus = (productId: string, status: ShopProductStatus) =>
+  apiClient<ApiEnvelope<ShopProductStatusResult>>(`${BASE}/products/${id(productId)}/status`, { method: "POST", body: { status } });
+
+/** A new draft, "Copy of …", with the same details and sizes (a bundle's items too). Photos and stock are not copied. */
 export const duplicateShopProduct = (productId: string) =>
   apiClient<ApiEnvelope<ShopProduct>>(`${BASE}/products/${id(productId)}/duplicate`, { method: "POST" });
 
-/** Refused with 409 HAS_ORDERS for a product that has been ordered. */
+/** Refused with 409 HAS_ORDERS for a product that has been ordered, and 409 IN_A_BUNDLE for one in a bundle. */
 export const deleteShopProduct = (productId: string) =>
   apiClient<ApiEnvelope<{ deleted: true }>>(`${BASE}/products/${id(productId)}`, { method: "DELETE" });
 

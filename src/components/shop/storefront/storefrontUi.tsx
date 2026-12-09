@@ -39,6 +39,21 @@ export function ProductPhoto({ src, alt = '', className = '', dim = false }: { s
   )
 }
 
+/** A bundle without a photo of its own: its items' photos, together. */
+export function ItemsCollage({ thumbs, dim = false }: { thumbs: string[]; dim?: boolean }) {
+  if (thumbs.length === 0) return <ProductPhoto src={null} dim={dim} />
+  const grid = thumbs.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+  return (
+    <span className={`grid h-full w-full ${grid} gap-1 bg-gradient-to-br from-amber-50 via-white to-cyan-50 p-1 ${dim ? 'opacity-70' : ''}`} aria-hidden="true">
+      {thumbs.slice(0, 4).map((src, i) => (
+        <span key={`${src}-${i}`} className={`overflow-hidden rounded-lg bg-white ${thumbs.length === 3 && i === 0 ? 'row-span-2' : ''}`}>
+          <ProductPhoto src={src} />
+        </span>
+      ))}
+    </span>
+  )
+}
+
 /** A small square photo for a cart or order line. */
 export function LineThumb({ src, size = 'md' }: { src: string | null | undefined; size?: 'sm' | 'md' }) {
   const box = size === 'sm' ? 'h-12 w-12 rounded-lg' : 'h-16 w-16 rounded-xl'

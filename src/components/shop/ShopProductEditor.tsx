@@ -11,6 +11,12 @@
 // unsaved edits, or with photos still going up, asks first. A product on
 // sale has View in shop and Copy link in the header; a draft says when it
 // will be in the shop instead.
+//
+// Slice 7: a bundle is this same editor with its options section swapped for
+// "What's in it" (BundleItems), saved with PUT …/items; its price says what
+// the items cost on their own and the saving, and its checklist is its own.
+// An ordinary product in bundles says so under its name, and archiving it
+// says which bundles go back to drafts, before and after.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -22,6 +28,7 @@ import {
   CheckIcon,
   DocumentDuplicateIcon,
   ExclamationTriangleIcon,
+  GiftIcon,
   PauseCircleIcon,
   PlusIcon,
   TrashIcon,
@@ -60,6 +67,25 @@ import {
   type DetailsField,
 } from '@/lib/shop'
 import { optionsDirty, optionsDraftFrom, optionsPayload, optionsProblems, type OptionsDraft } from '@/lib/shopOptions'
+import { parseDollars } from '@/lib/paymentField'
+import {
+  archiveMessage,
+  archivedMessage,
+  bundleChecklist,
+  bundleWorthAdding,
+  bundlesOffSaleOf,
+  inBundlesLabel,
+  isBundle,
+  itemsCost,
+  itemsDirty,
+  itemsDraftFrom,
+  itemsPayload,
+  itemsProblem,
+  priceLine,
+  productOf,
+  type ItemsDraft,
+} from '@/lib/shopBundles'
+import { productEditorHref } from '@/lib/shopOrders'
 import { isApiError } from '@/services/apiClient'
 import {
   createShopCategory,
@@ -68,6 +94,8 @@ import {
   getShopProduct,
   getShopSettings,
   listShopCategories,
+  listShopProducts,
+  saveBundleItems,
   saveShopVariants,
   setShopProductStatus,
   updateShopProduct,
@@ -76,10 +104,11 @@ import type { ShopCategory, ShopImage, ShopProduct, ShopProductStatus, ShopSetti
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { LeaveConfirmModal, useLeaveGuard } from './LeaveGuard'
+import BundleItems from './BundleItems'
 import ProductOptions from './ProductOptions'
 import ProductPhotos from './ProductPhotos'
 import WhoCanBuy from './WhoCanBuy'
-import { ErrorBanner, FieldError, ShopPage, SmallSpinner, StatusChip, invalidClass, shopCard } from './shopUi'
+import { BundleChip, ErrorBanner, FieldError, ShopPage, SmallSpinner, StatusChip, invalidClass, shopCard } from './shopUi'
 import { CopyButton, ViewLink, absoluteUrl } from './CopyLink'
 
 const LIST_HREF = '/admin-panel/shop/products'
@@ -91,9 +120,11 @@ const OFFLINE_SAVE = 'Couldn’t reach SchoolMule, so nothing was saved. Your ch
 interface SaveErrors {
   fields: Partial<Record<DetailsField, string>>
   sizes: string | null
+  /** A bundle's items (slice 7). */
+  items: string | null
   general: string | null
 }
-const NO_ERRORS: SaveErrors = { fields: {}, sizes: null, general: null }
+const NO_ERRORS: SaveErrors = { fields: {}, sizes: null, items: null, general: null }
 
 const sectionTitle = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400'
 
@@ -115,6 +146,9 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
 
   const [details, setDetails] = useState<DetailsDraft | null>(null)
   const [sizes, setSizes] = useState<OptionsDraft | null>(null)
+  // A bundle's items, and the school's products to add from and price them (slice 7).
+  const [items, setItems] = useState<ItemsDraft | null>(null)
+  const [allProducts, setAllProducts] = useState<ShopProduct[] | null>(null)
   // Problems show once Save has been tried.
   const [tried, setTried] = useState(false)
   const [errors, setErrors] = useState<SaveErrors>(NO_ERRORS)
@@ -133,6 +167,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
         setImages(res.data.images)
         setDetails(detailsDraftFrom(res.data))
         setSizes(optionsDraftFrom(res.data))
+        setItems(itemsDraftFrom(res.data))
         setLoadError(null)
       })
       .catch((err) => {
@@ -156,10 +191,22 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     return () => { live = false }
   }, [ready])
 
-  const dirty = Boolean(product && details && sizes && (detailsDirty(details, product) || optionsDirty(sizes, product)))
+  // A bundle adds from the school's products, and prices its items from them.
+  const bundle = isBundle(product)
+  useEffect(() => {
+    if (!ready || !bundle) return
+    let live = true
+    listShopProducts()
+      .then((res) => { if (live) setAllProducts(res.data.products) })
+      .catch(() => { if (live) setAllProducts([]) })
+    return () => { live = false }
+  }, [ready, bundle])
+
+  const partsDirty = Boolean(product && (bundle ? items && itemsDirty(items, product) : sizes && optionsDirty(sizes, product)))
+  const dirty = Boolean(product && details && sizes && items && (detailsDirty(details, product) || partsDirty))
   const guard = useLeaveGuard(dirty || uploadsPending > 0)
 
-  if (!product || !details || !sizes) {
+  if (!product || !details || !sizes || !items) {
     return (
       <ShopPage width="max-w-6xl">
         <Link href={LIST_HREF} className="inline-flex items-center gap-1.5 self-start text-sm text-slate-500 hover:text-cyan-600">
@@ -184,7 +231,8 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   }
 
   const shownProblems = tried ? detailsProblems(details) : {}
-  const sizeProblems = tried ? optionsProblems(sizes) : null
+  const sizeProblems = tried && !bundle ? optionsProblems(sizes) : null
+  const itemProblem = tried && bundle && itemsDirty(items, product) ? itemsProblem(items) : null
   const fieldError = (f: DetailsField) => shownProblems[f] ?? errors.fields[f] ?? null
 
   const edit = <K extends DetailsField>(field: K, value: DetailsDraft[K]) => {
@@ -197,6 +245,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     if (errors.sizes) setErrors((e) => ({ ...e, sizes: null }))
   }
 
+  const editItems = (next: ItemsDraft) => {
+    setItems(next)
+    if (errors.items) setErrors((e) => ({ ...e, items: null }))
+  }
+
   const revealProblem = () =>
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>('[data-shop-editor] [aria-invalid="true"], [data-shop-editor] [role="alert"]')
@@ -204,10 +257,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) el.focus({ preventScroll: true })
     })
 
-  const refused = (err: unknown, part: 'details' | 'sizes'): SaveErrors => {
+  const refused = (err: unknown, part: 'details' | 'sizes' | 'items'): SaveErrors => {
     if (!isApiError(err)) return { ...NO_ERRORS, general: OFFLINE_SAVE }
     const message = err.message
     const breaks = err.code === 'WOULD_BREAK_SALE'
+    if (part === 'items') return { ...NO_ERRORS, items: message, general: breaks ? BREAKS_SALE : null }
     const place = part === 'sizes' ? 'sizes' : errorPlace(message, err.data)
     if (place === 'sizes') return { ...NO_ERRORS, sizes: message, general: breaks ? BREAKS_SALE : null }
     if (place) return { ...NO_ERRORS, fields: { [place]: message }, general: breaks ? BREAKS_SALE : null }
@@ -217,7 +271,8 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   /** Saves what changed. The saved product, or null when something was refused (every edit is kept). */
   const save = async (): Promise<ShopProduct | null> => {
     setTried(true)
-    if (Object.keys(detailsProblems(details)).length > 0 || optionsProblems(sizes).first) {
+    const partsProblem = bundle ? (itemsDirty(items, product) ? itemsProblem(items) : null) : optionsProblems(sizes).first
+    if (Object.keys(detailsProblems(details)).length > 0 || partsProblem) {
       setErrors(NO_ERRORS)
       revealProblem()
       return null
@@ -241,7 +296,19 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
           return null
         }
       }
-      if (optionsDirty(sizes, current)) {
+      if (bundle && itemsDirty(items, current)) {
+        try {
+          const res = await saveBundleItems(product.productId, itemsPayload(items))
+          current = res.data
+          setProduct(current)
+          setItems(itemsDraftFrom(current))
+        } catch (err) {
+          setErrors(refused(err, 'items'))
+          revealProblem()
+          return null
+        }
+      }
+      if (!bundle && optionsDirty(sizes, current)) {
         try {
           const res = await saveShopVariants(product.productId, optionsPayload(sizes))
           current = res.data
@@ -266,8 +333,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   const applyStatus = async (to: ShopProductStatus) => {
     const from = product.status
     const res = await setShopProductStatus(product.productId, to)
-    setProduct(res.data)
-    notify(statusChangedMessage(res.data.name, from, to), 'success')
+    const next = productOf(res.data)
+    setProduct(next)
+    // Archiving a product in bundles on sale takes them back to drafts: say which.
+    const offSale = to === 'archived' ? bundlesOffSaleOf(res.data) : []
+    notify(offSale.length ? archivedMessage(next.name, offSale) : statusChangedMessage(next.name, from, to), 'success')
   }
 
   const putOnSale = async () => {
@@ -318,7 +388,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
       title: `Archive ${product.name}?`,
       icon: ArchiveBoxIcon,
       tone: 'warning',
-      message: `${product.status === 'active' ? 'It comes off sale and ' : 'It '}moves to Archived. Past orders keep it, and you can restore it to drafts later.`,
+      message: archiveMessage(product),
       confirmLabel: 'Archive',
       onConfirm: () => applyStatus('archived'),
     })
@@ -331,7 +401,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
       message: 'Nobody has ordered it, so it can be deleted. This can’t be undone.',
       consequences: {
         title: 'What happens',
-        items: ['It is removed from your shop, with its options and stock', 'Its photos are deleted too', ...(dirty ? ['Your unsaved changes go with it'] : [])],
+        items: [
+          bundle ? 'It is removed from your shop, with its list of items (the items themselves stay)' : 'It is removed from your shop, with its options and stock',
+          'Its photos are deleted too',
+          ...(dirty ? ['Your unsaved changes go with it'] : []),
+        ],
       },
       confirmLabel: 'Delete product',
       onConfirm: async () => {
@@ -345,7 +419,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     setStatusBusy(true)
     try {
       const res = await duplicateShopProduct(product.productId)
-      notify('Copy made as a draft. Photos aren’t copied, so add them to the copy.', 'success')
+      notify(bundle ? 'Copy made as a draft, with its items. Photos aren’t copied, so add them to the copy.' : 'Copy made as a draft. Photos aren’t copied, so add them to the copy.', 'success')
       router.push(`${LIST_HREF}/${encodeURIComponent(res.data.productId)}`)
     } catch (err) {
       notify(errorMessage(err, 'Could not copy it'), 'error')
@@ -359,9 +433,13 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     : []
 
   const shopPath = settings?.shopPath ?? null
-  const checklist = saleChecklist(product.saleProblems)
+  const checklist = bundle ? bundleChecklist(product.saleProblems) : saleChecklist(product.saleProblems)
   const ready4sale = product.saleProblems.length === 0
-  const nudges = worthAdding(images.length, details.description)
+  const nudges = bundle ? bundleWorthAdding(images.length, details.description) : worthAdding(images.length, details.description)
+  // A bundle's price: what its items cost on their own, and the saving, as typed.
+  const typedPrice = parseDollars(details.priceText)
+  const costLine = bundle && allProducts ? priceLine(typedPrice, itemsCost(items.items, allProducts)) : null
+  const inBundles = !bundle ? product.inBundles ?? [] : []
   // Until the shop's rates arrive (or if they don't), the product's own rate only.
   const taxChoices = productTaxChoices(settings ? settings.taxRates : null, details.taxRateId || null, product.taxRateId === (details.taxRateId || null) ? product.tax : null)
   const whoChoices = productWhoChoices(settings?.whoCanOrder ?? null)
@@ -392,9 +470,22 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
           <div className="min-w-0 max-w-full">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className="min-w-0 break-words text-2xl font-bold text-slate-900">{product.name}</h1>
+              {bundle && <BundleChip />}
               <StatusChip product={product} />
             </div>
             {product.status === 'draft' && <p className="mt-1 text-sm text-slate-500">{NOT_IN_SHOP_YET}</p>}
+            {inBundles.length > 0 && (
+              <p className="mt-1 text-sm text-slate-500">
+                <GiftIcon className="mr-1 inline h-4 w-4 align-[-3px] text-amber-500" aria-hidden="true" />
+                {inBundlesLabel(inBundles)}:{' '}
+                {inBundles.map((b, i) => (
+                  <React.Fragment key={b.productId}>
+                    {i > 0 && ', '}
+                    <Link href={productEditorHref(b.productId)} className="font-medium text-cyan-700 hover:underline">{b.name}</Link>
+                  </React.Fragment>
+                ))}
+              </p>
+            )}
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             {product.status === 'active' && shopPath && (
@@ -438,7 +529,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   />
                   <FieldError message={fieldError('name')} />
                 </Field>
-                <Field label="Price" htmlFor="product-price" hint={`From $0.50 to $10,000. ${sizes.options.length >= 2 ? 'Each combination' : 'A size'} can have its own.`}>
+                <Field
+                  label="Price"
+                  htmlFor="product-price"
+                  hint={bundle ? 'The bundle’s own price, from $0.50 to $10,000. What its items cost doesn’t count inside it.' : `From $0.50 to $10,000. ${sizes.options.length >= 2 ? 'Each combination' : 'A size'} can have its own.`}
+                >
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">$</span>
                     <input
@@ -452,6 +547,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                     />
                   </div>
                   <FieldError message={fieldError('priceText')} />
+                  {costLine && (
+                    <p className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-xs ${/Families save/.test(costLine) ? 'bg-amber-50 font-medium text-amber-900' : 'bg-slate-50 text-slate-600'}`} aria-live="polite">
+                      {costLine}
+                    </p>
+                  )}
                 </Field>
               </div>
               <Field label="Description · optional" htmlFor="product-description">
@@ -461,7 +561,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                   value={details.description}
                   onChange={(e) => edit('description', e.target.value)}
                   maxLength={DESCRIPTION_MAX}
-                  placeholder="What it is, when it’s worn, how the sizes run"
+                  placeholder={bundle ? 'Who it’s for and what’s in it' : 'What it is, when it’s worn, how the sizes run'}
                   aria-invalid={Boolean(fieldError('description'))}
                   className={`${textareaClass} ${invalidClass(Boolean(fieldError('description')))}`}
                 />
@@ -522,19 +622,36 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
               <ProductPhotos productId={product.productId} images={images} options={savedOptions} onImages={setImages} onPendingChange={setUploadsPending} />
             </section>
 
-            {/* 3. Options and stock */}
-            <section className={`${shopCard} space-y-3 p-5`} aria-labelledby="sec-sizes">
-              <h2 id="sec-sizes" className={sectionTitle}>3 · Options and stock</h2>
-              <ProductOptions
-                draft={sizes}
-                onChange={editSizes}
-                problems={sizeProblems}
-                serverError={errors.sizes}
-                productPriceText={details.priceText}
-                disabled={saving}
-                lowAt={lowMark(settings?.lowStockAt)}
-              />
-            </section>
+            {bundle ? (
+              /* 3. What's in it (a bundle has no options or stock of its own) */
+              <section className={`${shopCard} space-y-3 border-amber-200 p-5`} aria-labelledby="sec-items">
+                <h2 id="sec-items" className={sectionTitle}>3 · What’s in it</h2>
+                <BundleItems
+                  draft={items}
+                  onChange={editItems}
+                  bundleId={product.productId}
+                  products={allProducts}
+                  problem={itemProblem}
+                  serverError={errors.items}
+                  disabled={saving}
+                  lowAt={lowMark(settings?.lowStockAt)}
+                />
+              </section>
+            ) : (
+              /* 3. Options and stock */
+              <section className={`${shopCard} space-y-3 p-5`} aria-labelledby="sec-sizes">
+                <h2 id="sec-sizes" className={sectionTitle}>3 · Options and stock</h2>
+                <ProductOptions
+                  draft={sizes}
+                  onChange={editSizes}
+                  problems={sizeProblems}
+                  serverError={errors.sizes}
+                  productPriceText={details.priceText}
+                  disabled={saving}
+                  lowAt={lowMark(settings?.lowStockAt)}
+                />
+              </section>
+            )}
 
             {/* 4. When it can be ordered */}
             <section className={`${shopCard} space-y-4 p-5`} aria-labelledby="sec-window">
