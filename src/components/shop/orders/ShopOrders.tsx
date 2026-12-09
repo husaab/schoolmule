@@ -10,6 +10,10 @@
 //
 // A tab change or a search keeps the last rows on screen, dimmed, until the
 // new ones arrive; nothing blanks the page.
+//
+// Slice 5: New order (selling at the counter) is the header's main button,
+// with Hand out beside the other links; counter orders carry a Counter chip
+// and who made them, and the Counter chip by the search shows only those.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -18,8 +22,10 @@ import {
   ArrowDownTrayIcon,
   ChartBarIcon,
   CheckCircleIcon,
+  GiftIcon,
   InboxStackIcon,
   MagnifyingGlassIcon,
+  PlusIcon,
   PrinterIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
@@ -32,7 +38,11 @@ import { formatCents } from '@/lib/paymentField'
 import { can } from '@/lib/permissions'
 import {
   BULK_MAX,
+  COUNTER_CHIP,
+  COUNTER_FILTER,
   EMPTY_ORDER_TAB,
+  HANDOUT_PATH,
+  NEW_ORDER_PATH,
   ORDER_TABS,
   TOTALS_PATH,
   bulkReadyMessage,
@@ -54,8 +64,11 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { LinkField } from '../CopyLink'
-import { ShopPage, shopCard } from '../shopUi'
+import { Chip, ShopPage, shopCard } from '../shopUi'
 import { HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder, headerButtonClass } from './ordersUi'
+
+const newOrderClass =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 motion-reduce:active:scale-100 sm:min-h-0'
 
 const TILE_VALUE: Record<OrderTile['tone'], string> = {
   cyan: 'text-cyan-700',
@@ -82,7 +95,9 @@ export default function ShopOrders() {
   const tab: OrderTab = isOrderTab(tabParam) ? tabParam : 'new'
   const urlQuery = filters.get('q')
   const [query, setQuery] = useDebouncedParam(filters, 'q')
-  const key = `${tab}|${urlQuery.trim()}`
+  const counterOnly = filters.get('channel') === COUNTER_FILTER
+  const channel = counterOnly ? ('counter' as const) : null
+  const key = `${tab}|${urlQuery.trim()}|${channel ?? ''}`
 
   const [list, setList] = useState<ShopOrderList | null>(null)
   // Which tab and search the rows on screen are for.
@@ -99,7 +114,7 @@ export default function ShopOrders() {
   useEffect(() => {
     if (!ready) return
     let live = true
-    listShopOrders({ status: tabStatus(tab), q: urlQuery })
+    listShopOrders({ status: tabStatus(tab), q: urlQuery, channel })
       .then((res) => {
         if (!live) return
         setList(res.data)
@@ -109,7 +124,7 @@ export default function ShopOrders() {
       })
       .catch((err) => { if (live) setError(errorMessage(err, 'Could not load the orders')) })
     return () => { live = false }
-  }, [ready, tab, urlQuery, key, tick, setNewOrders])
+  }, [ready, tab, urlQuery, channel, key, tick, setNewOrders])
 
   // The tab and search on screen now, for answers that arrive after a change (older orders).
   const keyRef = useRef(key)
@@ -145,7 +160,7 @@ export default function ShopOrders() {
     setLoadingMore(true)
     const asked = key
     try {
-      const res = await listShopOrders({ status: tabStatus(tab), q: urlQuery, before: list.next })
+      const res = await listShopOrders({ status: tabStatus(tab), q: urlQuery, channel, before: list.next })
       if (keyRef.current !== asked) return
       setList((l) => (l ? { ...res.data, orders: [...l.orders, ...res.data.orders.filter((o) => !l.orders.some((x) => x.orderId === o.orderId))] } : res.data))
     } catch (err) {
@@ -188,14 +203,18 @@ export default function ShopOrders() {
     <>
       <AdminBackLink className="-mb-2 self-start" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
             <InboxStackIcon className="h-7 w-7 text-cyan-500" />
             Orders
           </h1>
           <p className="mt-1 text-slate-500">Hand out what families ordered. Marking an order ready emails the family.</p>
         </div>
-        <div className="grid grid-cols-3 gap-2 self-stretch sm:flex sm:flex-wrap sm:items-center sm:self-start">
+        <div className="grid grid-cols-2 gap-2 self-stretch sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:self-start xl:shrink-0 xl:flex-nowrap">
+          <Link href={NEW_ORDER_PATH} className={`${newOrderClass} col-span-2 sm:order-last`}>
+            <PlusIcon className="h-4 w-4" aria-hidden="true" />New order
+          </Link>
+          <HeaderLink href={HANDOUT_PATH} icon={GiftIcon} className="px-2 text-xs sm:px-3.5 sm:text-sm">Hand out</HeaderLink>
           <HeaderLink href={TOTALS_PATH} icon={ChartBarIcon} className="px-2 text-xs sm:px-3.5 sm:text-sm">Totals by item</HeaderLink>
           <HeaderLink href={slipsForTab} icon={PrinterIcon} className="px-2 text-xs sm:px-3.5 sm:text-sm">Packing slips</HeaderLink>
           <button type="button" onClick={() => void exportCsv()} disabled={exporting || !list || list.counts.all === 0} className={`${headerButtonClass} px-2 text-xs sm:px-3.5 sm:text-sm`}>
@@ -275,9 +294,13 @@ export default function ShopOrders() {
     const s = rowSummary(r)
     return (
       <div className="min-w-0">
-        <Link href={orderHref(r.orderId)} className="font-semibold text-slate-900 hover:text-cyan-700" onClick={(e) => e.stopPropagation()}>
-          {s.number}
-        </Link>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Link href={orderHref(r.orderId)} className="shrink-0 font-semibold text-slate-900 hover:text-cyan-700" onClick={(e) => e.stopPropagation()}>
+            {s.number}
+          </Link>
+          {s.counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
+          {s.counterBy && <span className="min-w-0 truncate text-[11px] text-slate-500" title={`Made at the counter ${s.counterBy}`}>{s.counterBy}</span>}
+        </span>
         <p className="truncate text-xs text-slate-500" title={s.buyer}>{s.placed} · {s.buyer}</p>
       </div>
     )
@@ -295,6 +318,17 @@ export default function ShopOrders() {
 
   const renderRows = () => {
     if (rows.length === 0) {
+      if (counterOnly && !searching) {
+        return (
+          <EmptyState
+            icon={InboxStackIcon}
+            iconClassName="text-cyan-300"
+            title={tab === 'all' ? 'No counter orders yet' : `No ${ORDER_TABS.find((t) => t.tab === tab)?.label.toLowerCase()} counter orders`}
+            description="Orders the office makes with New order show here."
+            action={<Button variant="secondary" onClick={() => filters.setParams({ channel: null })} className="min-h-11 sm:min-h-0">Show every order</Button>}
+          />
+        )
+      }
       if (searching) {
         return (
           <EmptyState
@@ -374,6 +408,8 @@ export default function ShopOrders() {
                   <span className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-slate-600">
                     {tab === 'all' && <OrderStatusChip status={r.status} />}
                     <OrderPaymentChip payment={r.payment} status={r.status} />
+                    {s.counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
+                    {s.counterBy && <span className="text-slate-500">{s.counterBy} ·</span>}
                     <span>{s.getBy}</span>
                     {s.progress && <span className="font-medium text-teal-700">· {s.progress}</span>}
                     {s.hold && <span className="text-slate-500">· {s.hold}</span>}
@@ -436,16 +472,30 @@ export default function ShopOrders() {
               </button>
             ))}
           </div>
-          <div className="relative pb-3 md:w-72">
-            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-[calc(50%-0.375rem)] h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search number, name or student"
-              aria-label="Search orders"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 md:py-2"
-            />
+          <div className="flex items-center gap-2 pb-3">
+            <button
+              type="button"
+              aria-pressed={counterOnly}
+              onClick={() => filters.setParams({ channel: counterOnly ? null : COUNTER_FILTER })}
+              title="Only orders made at the counter"
+              className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none md:min-h-9 ${
+                counterOnly ? 'border-cyan-300 bg-cyan-50 text-cyan-800' : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-800'
+              }`}
+            >
+              {counterOnly && <CheckCircleIcon className="h-4 w-4" aria-hidden="true" />}
+              {COUNTER_CHIP}
+            </button>
+            <div className="relative min-w-0 flex-1 md:w-72 md:flex-none">
+              <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search number, name or student"
+                aria-label="Search orders"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 md:py-2"
+              />
+            </div>
           </div>
         </div>
 

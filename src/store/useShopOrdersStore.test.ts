@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The shop summary, answered with whatever the test says; the call counts matter too.
-let answer = { newOrders: 3, shop: { path: '/maple-grove/shop', open: true } }
+let answer: { newOrders: number; shop: { path: string; open: boolean }; lowStockAt?: number } = { newOrders: 3, shop: { path: '/maple-grove/shop', open: true } }
 vi.mock('@/services/shopService', () => ({
   getShopSummary: vi.fn(async () => ({ data: answer })),
 }))
@@ -14,7 +14,7 @@ const signIn = (id: string, school = 'MAPLE') => useUserStore.setState({ user: {
 
 beforeEach(() => {
   vi.mocked(service.getShopSummary).mockClear()
-  useShopOrdersStore.setState({ newOrders: null, shopPath: null, loadedAt: 0, owner: null })
+  useShopOrdersStore.setState({ newOrders: null, shopPath: null, lowStockAt: null, loadedAt: 0, owner: null })
   answer = { newOrders: 3, shop: { path: '/maple-grove/shop', open: true } }
   signIn('u1')
   vi.useRealTimers()
@@ -58,6 +58,14 @@ describe('the shop orders count', () => {
     await loading
     expect(service.getShopSummary).toHaveBeenCalledTimes(2)
     expect(useShopOrdersStore.getState()).toMatchObject({ newOrders: 0, shopPath: '/other/shop' })
+  })
+
+  it('keeps the school’s low mark from the summary (none from an older answer)', async () => {
+    await useShopOrdersStore.getState().load()
+    expect(useShopOrdersStore.getState().lowStockAt).toBeNull()
+    answer = { ...answer, lowStockAt: 6 }
+    await useShopOrdersStore.getState().load(true)
+    expect(useShopOrdersStore.getState().lowStockAt).toBe(6)
   })
 
   it('drops an answer that arrives after the account has changed', async () => {

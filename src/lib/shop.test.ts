@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ShopProduct, ShopSettings, ShopVariant, StockRow } from '@/services/types/shop'
 import {
+  BANNER_HINT,
   GET_ORDER_PROBLEM,
+  LOW_STOCK_AT_PROBLEM,
   MAX_SIZES,
   ONE_SIZE_LABEL,
   PHOTO_LIMIT,
@@ -56,7 +58,10 @@ import {
   OPEN_PROBLEMS,
   cantOpenProblems,
   linkLabel,
+  lowMark,
+  lowStockSettings,
   openProblems,
+  planBannerUpload,
   productShopPath,
   settingsDirty,
   settingsDraftFrom,
@@ -77,6 +82,7 @@ import {
   stockNeedsAttention,
   stockRowName,
   stockTone,
+  stockToneAt,
   switchToOneSize,
   switchToSizes,
   tabLabel,
@@ -710,5 +716,98 @@ describe('opening the shop, and its links', () => {
     expect(productShopPath('/maple-grove/shop', 'p-1')).toBe('/maple-grove/shop/p-1')
     expect(productShopPath('/maple-grove/shop/', 'a b')).toBe('/maple-grove/shop/a%20b')
     expect(NOT_IN_SHOP_YET).toBe('It appears in your shop once it’s on sale.')
+  })
+})
+
+// ─── Slice 5: the low mark and the banner ────────────────────────────
+
+const stockRow = (over: Partial<StockRow> = {}): StockRow => ({
+  variantId: 'v',
+  productId: 'p1',
+  productName: 'Polo shirt',
+  productStatus: 'active',
+  hasSizes: true,
+  label: 'Youth M',
+  stockQty: null,
+  hidden: false,
+  thumbUrl: null,
+  ...over,
+})
+
+describe('the school’s low mark', () => {
+  it('reads the mark the server sends, or 3', () => {
+    expect(lowMark(5)).toBe(5)
+    expect(lowMark(1)).toBe(1)
+    expect(lowMark(50)).toBe(50)
+    for (const bad of [undefined, null, 0, 51, 2.5, Number.NaN]) expect(lowMark(bad as number), String(bad)).toBe(3)
+  })
+
+  it('calls a size low from 1 to the mark', () => {
+    expect(stockTone(5)).toBe('ok')
+    expect(stockToneAt(5, 5)).toBe('low')
+    expect(stockToneAt(6, 5)).toBe('ok')
+    expect(stockToneAt(0, 5)).toBe('out')
+    expect(stockToneAt(null, 5)).toBe('none')
+    // One argument: safe to map over.
+    expect([4, 5].map(stockTone)).toEqual(['ok', 'ok'])
+  })
+
+  it('uses the mark in Products, Stock and the counts', () => {
+    const p = sized(['Youth S', 'Youth M'], [{ stockQty: 5 }, { stockQty: 12 }])
+    expect(productStockSummary(p).chips).toEqual([])
+    expect(productStockSummary(p, 3, 5).chips).toEqual([{ label: 'Youth S · 5', tone: 'low' }])
+    expect(productStockSummary(p, 3, 12).chips.map((c) => c.label)).toEqual(['Youth S · 5', 'Youth M · 12'])
+    const rows = [stockRow({ variantId: 'a', stockQty: 4 }), stockRow({ variantId: 'b', stockQty: 9 })]
+    expect(stockCounts(rows)).toEqual({ low: 0, soldOut: 0 })
+    expect(stockCounts(rows, 4)).toEqual({ low: 1, soldOut: 0 })
+    expect(stockNeedsAttention(rows[0], 4)).toBe(true)
+    expect(filterStockRows(rows, { attention: true, lowAt: 10 }).map((r) => r.variantId)).toEqual(['a', 'b'])
+    expect(filterStockRows(rows, { attention: true }).map((r) => r.variantId)).toEqual([])
+  })
+})
+
+describe('shop settings: the low-stock email', () => {
+  it('starts on, at 3, for an answer from before slice 5', () => {
+    const d = settingsDraftFrom(settings())
+    expect(d.lowStockAlerts).toBe(true)
+    expect(d.lowStockAtText).toBe('3')
+    expect(lowStockSettings(settings())).toEqual({ alerts: true, at: 3 })
+    expect(settingsPatch(d, settings())).toEqual({})
+  })
+
+  it('edits the tick and the mark with the rest', () => {
+    const s = settings({ lowStockAlerts: true, lowStockAt: 3 })
+    const d = settingsDraftFrom(s)
+    expect(settingsDirty(d, s)).toBe(false)
+    expect(settingsPatch({ ...d, lowStockAlerts: false }, s)).toEqual({ lowStockAlerts: false })
+    expect(settingsPatch({ ...d, lowStockAtText: ' 10 ' }, s)).toEqual({ lowStockAt: 10 })
+    expect(settingsDirty({ ...d, lowStockAtText: '03' }, s)).toBe(false)
+    expect(settingsDirty({ ...d, lowStockAtText: '4' }, s)).toBe(true)
+    const off = settings({ lowStockAlerts: false, lowStockAt: 12 })
+    expect(settingsDraftFrom(off)).toMatchObject({ lowStockAlerts: false, lowStockAtText: '12' })
+  })
+
+  it('takes a mark from 1 to 50, in the server’s words', () => {
+    const d = settingsDraftFrom(settings())
+    for (const ok of ['1', '50', ' 7 ']) expect(settingsProblems({ ...d, lowStockAtText: ok }).lowStockAtText, ok).toBeUndefined()
+    for (const bad of ['0', '51', '', '2.5', 'a few']) expect(settingsProblems({ ...d, lowStockAtText: bad }).lowStockAtText, bad).toBe(LOW_STOCK_AT_PROBLEM)
+    expect(LOW_STOCK_AT_PROBLEM).toBe('Choose a number from 1 to 50.')
+    expect(settingsErrorPlace(LOW_STOCK_AT_PROBLEM)).toBe('lowStockAtText')
+    // The hold days' own sentence still goes to the hold days.
+    expect(settingsErrorPlace('Hold days must be from 1 to 60')).toBe('holdDaysText')
+  })
+})
+
+describe('the banner', () => {
+  it('says the shape that works best', () => {
+    expect(BANNER_HINT).toBe('A wide picture works best, about 1800 by 600.')
+  })
+
+  it('takes the first file chosen, with a photo’s checks', () => {
+    const jpeg = { name: 'front.jpg', type: 'image/jpeg', size: 2_000_000 }
+    expect(planBannerUpload([jpeg, { name: 'b.png', type: 'image/png', size: 10 }])).toEqual({ file: jpeg, problem: null })
+    expect(planBannerUpload([{ name: 'plan.pdf', type: 'application/pdf', size: 10 }])).toEqual({ file: null, problem: PHOTO_TYPE })
+    expect(planBannerUpload([{ name: 'big.png', type: 'image/png', size: 9 * 1024 * 1024 }])).toEqual({ file: null, problem: PHOTO_TOO_BIG })
+    expect(planBannerUpload([])).toEqual({ file: null, problem: null })
   })
 })

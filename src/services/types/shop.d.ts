@@ -52,6 +52,15 @@ export interface ShopSettings {
   shopPath: string | null;
   /** Products on sale now (opening needs at least one). */
   productsOnSale: number;
+  // Slice 5. Optional so an answer from before it still reads.
+  /** The banner across the top of the shop's home page (at most 2000px wide), or null. */
+  bannerUrl?: string | null;
+  /** The 800px copy, for phones. */
+  bannerSmallUrl?: string | null;
+  /** Email the office when an order takes a size to the low mark or below (default true). */
+  lowStockAlerts?: boolean;
+  /** The low mark, 1 to 50 (default 3): the office's "low" call-outs use it too. */
+  lowStockAt?: number;
 }
 
 /**
@@ -75,6 +84,8 @@ export type ShopSettingsInput = Partial<
     | 'notifyMode'
     | 'notifyExtraEmails'
     | 'taxMode'
+    | 'lowStockAlerts'
+    | 'lowStockAt'
   >
 >;
 
@@ -266,15 +277,17 @@ export interface StockAdjustResult {
   movement: StockMovement;
 }
 
-/** GET /shop/summary */
+/** GET /shop/summary (refused to someone holding only shop.handout). */
 export interface ShopSummary {
   products: ShopProductCounts;
-  /** Visible sizes of products on sale with 1 to 3 left. */
+  /** Visible sizes of products on sale with 1 to `lowStockAt` left. */
   lowStock: number;
   soldOut: number;
   shop?: ShopLinkInfo;
   /** Orders the office hasn't started on (slice 3); optional so an older answer still reads. */
   newOrders?: number;
+  /** The school's low mark (slice 5; 3 when absent). */
+  lowStockAt?: number;
 }
 
 // ─── The storefront (slice 2): /api/shop/public, no sign-in needed ──
@@ -354,6 +367,9 @@ export interface PublicShop {
   intro: string | null;
   /** Shown when !open. */
   closedMessage: string | null;
+  /** Slice 5: the banner above the name on the home page, and its 800px copy for phones. Optional so an older answer still reads. */
+  bannerUrl?: string | null;
+  bannerSmallUrl?: string | null;
   viewer: PublicShopViewer;
   whoCanOrder: ShopWhoCanOrder;
   fulfilment: { pickup: boolean; sendHome: boolean; pickupNote: string | null };
@@ -523,7 +539,14 @@ export interface ShopOrderRow {
   balanceCents: number;
   /** Office, unpaid. */
   holdUntil: string | null;
+  /** Slice 5: made at the counter by the office, or placed online. Optional so an older answer still reads (online). */
+  channel?: OrderChannel;
+  /** The staff name of whoever made a counter order. */
+  placedBy?: string | null;
 }
+
+/** Where an order was made: by a family online, or by the office at the counter (slice 5). */
+export type OrderChannel = 'online' | 'counter';
 
 export interface OrderCounts {
   new: number;
@@ -557,6 +580,8 @@ export interface ShopOrderFilters {
   status?: OrderStatus | null;
   q?: string | null;
   before?: string | null;
+  /** Slice 5: only counter orders (or only online ones). */
+  channel?: OrderChannel | null;
 }
 
 export interface ShopOrderLine {
@@ -596,11 +621,14 @@ export interface OrderAbilities {
   recordPayment: boolean;
   resendReceived: boolean;
   resendReady: boolean;
+  /** Whether the family can pay what is owed by card now (the school takes cards). Missing from an older server. */
+  payByCard?: boolean;
 }
 
 /** GET /shop/orders/:id, and the answer to every change. */
 export interface ShopOrderDetail extends ShopOrderRow {
-  buyerEmail: string;
+  /** Empty (or null) for a counter order made without one: nothing is emailed to the family then. */
+  buyerEmail: string | null;
   buyerPhone: string | null;
   /** The guest's student. */
   studentName: string | null;
@@ -703,6 +731,103 @@ export interface ItemTotals {
 export interface ShopQr {
   svg: string;
   url: string;
+}
+
+// ─── Office extras (slice 5) ────────────────────────────────────────
+// Shapes from planning/storefront/shop-slice-5-spec.md section 4.
+
+/** One item of an order waiting to be handed out. No prices: a hand-out person never sees them. */
+export interface HandoutLine {
+  lineId: string;
+  name: string;
+  sizeLabel: string | null;
+  thumbUrl: string | null;
+  quantity: number;
+  handedOver: number;
+  studentName: string | null;
+  studentGrade: string | null;
+}
+
+/**
+ * An order as the Hand out screen sees it (shop.handout or shop): who it's
+ * for, how they get it and its items. Never the buyer's email or phone,
+ * prices, totals or notes.
+ */
+export interface HandoutOrder {
+  orderId: string;
+  orderNumber: number;
+  placedAt: string;
+  status: 'new' | 'ready' | 'handed_over';
+  fulfilment: ShopFulfilment;
+  /** "Noor Haddad" or "Noor · Zayd", or the typed student's name. */
+  forWhom: string;
+  /** Every grade on the order, for the filter and the label. */
+  grades: string[];
+  /** False: nothing may be ticked on this screen (409 NOT_PAID). */
+  paid: boolean;
+  itemCount: number;
+  handedOverCount: number;
+  lines: HandoutLine[];
+}
+
+/** GET /shop/handout/orders: New and Ready orders not fully handed over, newest first, up to 200. */
+export interface HandoutList {
+  orders: HandoutOrder[];
+  /** The grades that have an order waiting. */
+  grades: string[];
+}
+
+export interface HandoutFilters {
+  grade?: string | null;
+  fulfilment?: ShopFulfilment | null;
+  q?: string | null;
+}
+
+/** GET /shop/orders/:id/pay-link: the family's order page, to pay by card on their own phone. */
+export interface OrderPayLink {
+  url: string;
+  svg: string;
+}
+
+/** A guardian offered as the buyer when the office picks a student. */
+export interface CounterGuardian {
+  name: string;
+  email: string | null;
+}
+
+/** GET /shop/counter/people?q: this year's students matching a name, with their guardians. */
+export interface CounterStudent {
+  studentId: string;
+  name: string;
+  grade: string | null;
+  guardians: CounterGuardian[];
+}
+
+export interface CounterPeople {
+  /** Up to 10. */
+  students: CounterStudent[];
+}
+
+export type CounterHandover = 'now' | 'pickup' | 'send_home';
+
+export type CounterPayment =
+  | { method: OfficePaymentKind; amountCents?: number; note?: string | null }
+  | { method: 'card_link' }
+  | { method: 'later' };
+
+/** POST /shop/orders: an order the office makes at the counter (201 ShopOrderDetail, 200 for a clientKey used already). */
+export interface CounterOrder {
+  /** A UUID per attempt. */
+  clientKey: string;
+  items: { variantId: string; quantity: number; studentId?: string | null }[];
+  buyer: { name: string; email?: string | null; phone?: string | null };
+  /** Typed, when no studentId is given on the lines. */
+  student?: { name: string; grade?: string | null } | null;
+  handover: CounterHandover;
+  payment: CounterPayment;
+  /** The office's note on the order. */
+  note?: string | null;
+  expectedTotalCents: number;
 }
 
 // ─── The families' side (slice 4): /api/parent-portal/shop ──────────

@@ -55,7 +55,8 @@ export const Saving = ({ label = 'Saving' }: { label?: string }) => (
 /**
  * Handing an item over: a tick box for one of something, a stepper ("2 of
  * 3") for more. Each tap is one item, shown at once; `saving` while the
- * server hasn't answered.
+ * server hasn't answered. `lg` is the Hand out screen's, for a thumb at a
+ * classroom door.
  */
 export function HandOverControl({
   name,
@@ -64,6 +65,7 @@ export function HandOverControl({
   disabled,
   saving,
   onChange,
+  size = 'md',
 }: {
   /** What it is, for screen readers: "Polo shirt, navy, Youth M". */
   name: string
@@ -72,11 +74,14 @@ export function HandOverControl({
   disabled: boolean
   saving: boolean
   onChange: (handedOver: number) => void
+  size?: 'md' | 'lg'
 }) {
   const done = handedOver >= quantity
+  const lg = size === 'lg'
   if (quantity <= 1) {
     return (
       <span className="inline-flex items-center gap-2">
+        {saving && lg && <Saving />}
         <button
           type="button"
           role="checkbox"
@@ -84,39 +89,42 @@ export function HandOverControl({
           aria-label={`Handed over: ${name}`}
           disabled={disabled}
           onClick={() => onChange(done ? 0 : 1)}
-          className="group -m-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed"
+          className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed ${lg ? 'h-14 w-14' : '-m-2 h-11 w-11'}`}
         >
           <span
-            className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-colors duration-150 motion-reduce:transition-none ${
+            className={`flex items-center justify-center border-2 transition-colors duration-150 motion-reduce:transition-none ${lg ? 'h-9 w-9 rounded-lg' : 'h-6 w-6 rounded-md'} ${
               done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white group-hover:border-cyan-500 group-disabled:group-hover:border-slate-300'
             } ${disabled ? 'opacity-50' : ''}`}
           >
-            {done && <CheckIcon className="h-4 w-4" strokeWidth={3} />}
+            {done && <CheckIcon className={lg ? 'h-6 w-6' : 'h-4 w-4'} strokeWidth={3} />}
           </span>
         </button>
-        {saving && <Saving />}
+        {saving && !lg && <Saving />}
       </span>
     )
   }
-  const step = 'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-cyan-50 hover:text-cyan-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent sm:h-9 sm:w-9'
+  const step = lg
+    ? 'inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-cyan-50 hover:text-cyan-700 active:bg-cyan-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent'
+    : 'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-cyan-50 hover:text-cyan-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent sm:h-9 sm:w-9'
   return (
     <span className="inline-flex items-center gap-1.5">
+      {saving && lg && <Saving />}
       <span
-        className={`inline-flex items-center rounded-xl border ${done ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}
+        className={`inline-flex items-center rounded-xl border ${done ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'} ${lg && disabled ? 'opacity-60' : ''}`}
         role="group"
         aria-label={`Handed over: ${name}`}
       >
         <button type="button" className={step} disabled={disabled || handedOver <= 0} onClick={() => onChange(handedOver - 1)} aria-label={`One fewer handed over: ${name}`}>
-          <MinusIcon className="h-4 w-4" />
+          <MinusIcon className={lg ? 'h-5 w-5' : 'h-4 w-4'} />
         </button>
-        <span className={`min-w-[3.5rem] text-center text-sm tabular-nums ${done ? 'font-semibold text-emerald-700' : 'text-slate-800'}`} aria-live="polite">
+        <span className={`${lg ? 'min-w-[4.5rem] text-base' : 'min-w-[3.5rem] text-sm'} text-center tabular-nums ${done ? 'font-semibold text-emerald-700' : 'text-slate-800'}`} aria-live="polite">
           {handedOver} of {quantity}
         </span>
         <button type="button" className={step} disabled={disabled || done} onClick={() => onChange(handedOver + 1)} aria-label={`One more handed over: ${name}`}>
-          <PlusIcon className="h-4 w-4" />
+          <PlusIcon className={lg ? 'h-5 w-5' : 'h-4 w-4'} />
         </button>
       </span>
-      {saving && <Saving />}
+      {saving && !lg && <Saving />}
     </span>
   )
 }

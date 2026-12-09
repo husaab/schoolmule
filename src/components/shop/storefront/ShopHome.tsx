@@ -1,9 +1,11 @@
 'use client'
 
-// A school's shop (/<school>/shop, mockup 1): its name and a few words, the
-// categories as chips, and a card per product with its photo, price and the
-// one thing worth knowing before opening it (sold out, only 2 left, ordering
-// closed, sign in to order, order by a date). Two columns on a phone.
+// A school's shop (/<school>/shop, mockup 1): its banner when it has one
+// (slice 5: wide and short, the small copy on a phone), its name and a few
+// words, the categories as chips, and a card per product with its photo,
+// price and the one thing worth knowing before opening it (sold out, only 2
+// left, ordering closed, sign in to order, order by a date). Two columns on a
+// phone.
 
 import React, { useState } from 'react'
 import Link from 'next/link'
@@ -73,25 +75,34 @@ function Intro({ shop }: { shop: PublicShop }) {
     shop.fulfilment.pickup ? { icon: HomeIcon, label: 'Pick up at the office' } : null,
     shop.fulfilment.sendHome ? { icon: TruckIcon, label: 'Sent home with your child' } : null,
   ].filter(Boolean) as { icon: typeof HomeIcon; label: string }[]
+  const banner = shop.bannerUrl || null
   return (
-    <section className={`${card} border-t-4 border-t-cyan-500 px-5 py-5 sm:px-7 sm:py-6`}>
-      <h1 className="font-display text-2xl font-bold text-slate-900 sm:text-3xl">{shop.name}</h1>
-      {shop.name !== shop.schoolName && <p className="text-sm text-slate-500">{shop.schoolName}</p>}
-      {/* On a phone the header has no room for it. */}
-      {shop.paying.testMode && (
-        <p className="mt-2 inline-block rounded-full border border-dashed border-slate-400 px-2.5 py-0.5 text-xs font-medium text-slate-600 sm:hidden">Test mode: no real money changes hands.</p>
+    <section className={`${card} overflow-hidden ${banner ? '' : 'border-t-4 border-t-cyan-500'}`}>
+      {banner && (
+        <picture className="block aspect-[2/1] w-full overflow-hidden bg-gradient-to-br from-cyan-50 via-white to-teal-50 sm:aspect-[3/1]">
+          {shop.bannerSmallUrl && <source media="(min-width: 640px)" srcSet={banner} />}
+          <img src={shop.bannerSmallUrl || banner} alt="" decoding="async" className="h-full w-full object-cover object-center" />
+        </picture>
       )}
-      {shop.intro && <p className="mt-3 max-w-3xl whitespace-pre-line text-slate-700">{shop.intro}</p>}
-      {ways.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
-          {ways.map(({ icon: Icon, label }) => (
-            <li key={label} className="flex items-center gap-1.5">
-              <Icon className="h-4 w-4 text-teal-600" aria-hidden="true" />
-              {label}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="px-5 py-5 sm:px-7 sm:py-6">
+        <h1 className="font-display text-2xl font-bold text-slate-900 sm:text-3xl">{shop.name}</h1>
+        {shop.name !== shop.schoolName && <p className="text-sm text-slate-500">{shop.schoolName}</p>}
+        {/* On a phone the header has no room for it. */}
+        {shop.paying.testMode && (
+          <p className="mt-2 inline-block rounded-full border border-dashed border-slate-400 px-2.5 py-0.5 text-xs font-medium text-slate-600 sm:hidden">Test mode: no real money changes hands.</p>
+        )}
+        {shop.intro && <p className="mt-3 max-w-3xl whitespace-pre-line text-slate-700">{shop.intro}</p>}
+        {ways.length > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
+            {ways.map(({ icon: Icon, label }) => (
+              <li key={label} className="flex items-center gap-1.5">
+                <Icon className="h-4 w-4 text-teal-600" aria-hidden="true" />
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }

@@ -43,6 +43,7 @@ import {
   productFacts,
   productMatches,
   productPriceLabel,
+  lowMark,
   productStockSummary,
   statusChangedMessage,
   statusMoves,
@@ -53,6 +54,7 @@ import { isApiError } from '@/services/apiClient'
 import { duplicateShopProduct, deleteShopProduct, listShopProducts, reorderShopProducts, setShopProductStatus } from '@/services/shopService'
 import type { ShopProduct, ShopProductList, ShopProductStatus } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import NewProductModal from './NewProductModal'
 import { CopyButton, CopyFallbackModal, ViewLink, absoluteUrl, copyText } from './CopyLink'
@@ -79,6 +81,8 @@ export default function ShopProducts() {
   const notify = useNotificationStore((s) => s.showNotification)
   // AuthGuard sends away anyone without the shop, but not before the first render.
   const ready = !!user.id && can(user, 'shop')
+  // The school's low mark (Shop settings), from the shop's summary the sidebar reads.
+  const lowAt = lowMark(useShopOrdersStore((s) => s.lowStockAt))
 
   const { get, setParams } = useFilterParams()
   const tabParam = get('tab', 'active')
@@ -316,7 +320,7 @@ export default function ShopProducts() {
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                       {p.priceRange || p.priceCents != null ? productPriceLabel(p) : <span className="text-slate-400">No price</span>}
                     </td>
-                    <td className="max-w-[260px] px-4 py-3"><StockSummaryCell summary={productStockSummary(p)} /></td>
+                    <td className="max-w-[260px] px-4 py-3"><StockSummaryCell summary={productStockSummary(p, 3, lowAt)} /></td>
                     {showSold && <td className="px-4 py-3 text-right tabular-nums">{p.soldCount}</td>}
                     <td className="px-4 py-3"><StatusChip product={p} /></td>
                     <td className="px-3 py-2">{actions(p, i)}</td>
@@ -337,7 +341,7 @@ export default function ShopProducts() {
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5 pl-14 text-xs">
                       <StatusChip product={p} />
-                      <StockSummaryCell summary={productStockSummary(p, 2)} />
+                      <StockSummaryCell summary={productStockSummary(p, 2, lowAt)} />
                     </div>
                   </div>
                   {actions(p, i)}

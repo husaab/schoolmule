@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import type { OrderAbilities, PackingSlip, ShopOrderLine, ShopOrderRow, SwapOption } from '@/services/types/shop'
+import type { HandoutOrder, OrderAbilities, PackingSlip, ShopOrderLine, ShopOrderRow, SwapOption } from '@/services/types/shop'
 import {
+  COUNTER_CHIP,
   DIFFERENT_PRICE,
+  HANDOUT_FULFILMENT,
+  HANDOUT_PATH,
+  NEW_ORDER_PATH,
+  NOT_PAID_HANDOUT,
   PAID_REFUSAL,
+  PAYMENTS_UNAVAILABLE,
+  counterByLine,
+  gradeName,
+  handoutEmpty,
+  handoutGrades,
+  handoutLineStudent,
+  isCounterOrder,
+  isFulfilment,
+  orderEmail,
+  orderPayHref,
+  payLinkWanted,
+  receiptLine,
+  replaceHandoutOrder,
+  sortGrades,
+  waitingLine,
   actionLabel,
   addDays,
   allHandedOver,
@@ -157,6 +177,7 @@ describe('the list', () => {
       getBy: 'Sent home',
       progress: null,
       hold: null,
+      counterBy: null,
     })
     expect(rowSummary(row({ guest: true, buyerName: 'Omar Ali', forWhom: 'Omar Ali, Grade 5', fulfilment: 'pickup' }), NOW)).toMatchObject({ buyer: 'Omar Ali (guest)', getBy: 'Pickup' })
     expect(rowSummary(row({ handedOverCount: 2 }), NOW).progress).toBe('2 of 3 handed over')
@@ -427,5 +448,126 @@ describe('file names', () => {
     expect(itemTotalsCsvName('2026-12-01', '2026-12-01')).toBe('Shop totals by item 2026-12-01.csv')
     expect(qrFileName('Maple Grove Shop')).toBe('Maple Grove Shop QR code.svg')
     expect(qrFileName('A/B: "Shop"')).toBe('A B Shop QR code.svg')
+  })
+})
+
+// ─── Slice 5 ─────────────────────────────────────────────────────────
+
+describe('counter orders', () => {
+  it('has its paths, the counter’s static one never read as an order', () => {
+    expect(NEW_ORDER_PATH).toBe('/admin-panel/shop/orders/new')
+    expect(HANDOUT_PATH).toBe('/admin-panel/shop/hand-out')
+    expect(orderPayHref('o 1')).toBe('/admin-panel/shop/orders/o%201?pay=1')
+  })
+
+  it('says a counter order is one, and who made it', () => {
+    const counter = row({ channel: 'counter', placedBy: 'Sara Ahmed', guest: true })
+    expect(isCounterOrder(counter)).toBe(true)
+    expect(counterByLine(counter)).toBe('by Sara Ahmed')
+    expect(counterByLine({ channel: 'counter', placedBy: null })).toBe('')
+    expect(counterByLine(row())).toBeNull()
+    expect(counterByLine(row({ channel: 'online' }))).toBeNull()
+    expect(COUNTER_CHIP).toBe('Counter')
+  })
+
+  it('puts the counter in the row summary, and never calls its buyer a guest', () => {
+    const s = rowSummary(row({ channel: 'counter', placedBy: 'Sara Ahmed', guest: true, buyerName: 'Omar Ali' }), NOW)
+    expect(s.counterBy).toBe('by Sara Ahmed')
+    expect(s.buyer).toBe('Omar Ali')
+    expect(rowSummary(row({ guest: true, buyerName: 'Omar Ali' }), NOW).buyer).toBe('Omar Ali (guest)')
+  })
+
+  it('knows an order without an email', () => {
+    expect(orderEmail({ buyerEmail: 'layla@example.com' })).toBe('layla@example.com')
+    expect(orderEmail({ buyerEmail: '' })).toBeNull()
+    expect(orderEmail({ buyerEmail: null })).toBeNull()
+    expect(receiptLine({ buyerEmail: 'layla@example.com' })).toBe('A receipt is emailed to layla@example.com.')
+    expect(receiptLine({ buyerEmail: null })).toBe('There’s no email on this order, so no receipt is sent.')
+  })
+
+  it('asks for the pay link only while something is owed', () => {
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000 })).toBe(true)
+    expect(payLinkWanted({ status: 'handed_over', balanceCents: 1100 })).toBe(true)
+    expect(payLinkWanted({ status: 'new', balanceCents: 0 })).toBe(false)
+    expect(payLinkWanted({ status: 'cancelled', balanceCents: 3000 })).toBe(false)
+    // The server says when cards can't be taken: no link is asked for. Saying nothing means ask.
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000, can: { payByCard: false } })).toBe(false)
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000, can: { payByCard: true } })).toBe(true)
+    expect(payLinkWanted({ status: 'new', balanceCents: 3000, can: {} })).toBe(true)
+    expect(PAYMENTS_UNAVAILABLE).toBe('Your school isn’t taking card payments right now.')
+  })
+})
+
+const handout = (over: Partial<HandoutOrder> = {}): HandoutOrder => ({
+  orderId: 'o1',
+  orderNumber: 1042,
+  placedAt: '2026-11-27T15:32:00Z',
+  status: 'new',
+  fulfilment: 'pickup',
+  forWhom: 'Noor Haddad',
+  grades: ['5'],
+  paid: true,
+  itemCount: 2,
+  handedOverCount: 0,
+  lines: [
+    { lineId: 'l1', name: 'Polo shirt, navy', sizeLabel: 'Youth M', thumbUrl: null, quantity: 1, handedOver: 0, studentName: 'Noor', studentGrade: '5' },
+    { lineId: 'l2', name: 'Spirit hoodie', sizeLabel: 'Youth L', thumbUrl: null, quantity: 1, handedOver: 0, studentName: 'Noor', studentGrade: '5' },
+  ],
+  ...over,
+})
+
+describe('hand out', () => {
+  it('says an unpaid order in the spec’s words', () => {
+    expect(NOT_PAID_HANDOUT).toBe('Not paid yet. The office takes payment.')
+  })
+
+  it('offers pickup and sent home, and reads them from the URL', () => {
+    expect(HANDOUT_FULFILMENT.map((f) => f.label)).toEqual(['All', 'Pickup', 'Sent home'])
+    expect(isFulfilment('pickup')).toBe(true)
+    expect(isFulfilment('send_home')).toBe(true)
+    expect(isFulfilment('ship')).toBe(false)
+    expect(isFulfilment(null)).toBe(false)
+  })
+
+  it('names and sorts the grades in school order, once each', () => {
+    expect(gradeName('5')).toBe('Grade 5')
+    expect(gradeName('SK')).toBe('SK')
+    expect(gradeName(null)).toBe('')
+    expect(sortGrades(['5', 'SK', '12', 'JK', '2', '5', null, '', 'Staff'])).toEqual(['JK', 'SK', '2', '5', '12', 'Staff'])
+    expect(handoutGrades(handout({ grades: ['5', '2'] }))).toBe('Grade 2 · Grade 5')
+    expect(handoutGrades(handout({ grades: [] }))).toBe('')
+  })
+
+  it('names a line’s student only when the order is for more than one', () => {
+    const one = handout()
+    expect(handoutLineStudent(one, one.lines[0])).toBeNull()
+    const two = handout({ lines: [one.lines[0], { ...one.lines[1], studentName: 'Zayd', studentGrade: '2' }] })
+    expect(handoutLineStudent(two, two.lines[1])).toBe('Zayd')
+  })
+
+  it('counts what is waiting and says why the list is empty', () => {
+    expect(waitingLine(0)).toBe('Nothing waiting')
+    expect(waitingLine(1)).toBe('1 order waiting')
+    expect(waitingLine(12)).toBe('12 orders waiting')
+    expect(handoutEmpty({})).toMatchObject({ title: 'All handed over', filtered: false })
+    expect(handoutEmpty({ grade: '5' })).toMatchObject({ title: 'Nothing waiting for Grade 5', filtered: true })
+    expect(handoutEmpty({ grade: 'SK', fulfilment: 'send_home' }).title).toBe('Nothing waiting for SK, sent home')
+    expect(handoutEmpty({ q: ' noor ' })).toMatchObject({ title: 'Nothing waiting matches “noor”', filtered: true })
+  })
+
+  it('puts the server’s answer in place of the order on screen', () => {
+    const a = handout()
+    const b = handout({ orderId: 'o2', orderNumber: 1043 })
+    const answered = { ...a, handedOverCount: 2, status: 'handed_over' as const }
+    expect(replaceHandoutOrder([a, b], answered)).toEqual([answered, b])
+    expect(replaceHandoutOrder([b], answered)).toEqual([b])
+  })
+
+  it('works the hand-out counts with the office’s maths', () => {
+    const o = handout()
+    const lines = withPending(o.lines, { l1: 1 })
+    expect(statusAfterHandOver(o.status, lines)).toBe('new')
+    expect(statusAfterHandOver(o.status, withPending(o.lines, { l1: 1, l2: 1 }))).toBe('handed_over')
+    expect(handOverBody({ l1: 1, l2: 1 })).toEqual({ lines: [{ lineId: 'l1', handedOver: 1 }, { lineId: 'l2', handedOver: 1 }] })
   })
 })

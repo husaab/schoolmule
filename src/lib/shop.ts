@@ -55,8 +55,11 @@ export const HOLD_DAYS_MAX = 60
 export const MAX_EXTRA_EMAILS = 10
 export const STOCK_NOTE_MAX = 200
 export const STOCK_QTY_MAX = 100000
-/** 1 to 3 left is low. */
+/** 1 to 3 left is low, until the school sets its own mark (and always for what families see). */
 export const LOW_STOCK_MAX = 3
+/** The school's own low mark (Shop settings, slice 5). */
+export const LOW_STOCK_AT_MIN = 1
+export const LOW_STOCK_AT_MAX = 50
 /** The label of the one variant a product without sizes has. */
 export const ONE_SIZE_LABEL = 'One size'
 
@@ -199,8 +202,18 @@ export function productFacts(p: Pick<ShopProduct, 'hasSizes' | 'variants' | 'ima
 
 export type StockTone = 'none' | 'out' | 'low' | 'ok'
 
-export const stockTone = (qty: number | null | undefined): StockTone =>
-  qty == null ? 'none' : qty <= 0 ? 'out' : qty <= LOW_STOCK_MAX ? 'low' : 'ok'
+/** The school's low mark as sent (`lowStockAt`), or 3 when it isn't one. */
+export const lowMark = (lowStockAt: number | null | undefined): number =>
+  typeof lowStockAt === 'number' && Number.isInteger(lowStockAt) && lowStockAt >= LOW_STOCK_AT_MIN && lowStockAt <= LOW_STOCK_AT_MAX
+    ? lowStockAt
+    : LOW_STOCK_MAX
+
+/** Sold out, low (from 1 to the school's mark), fine, or not counted. */
+export const stockToneAt = (qty: number | null | undefined, lowAt: number): StockTone =>
+  qty == null ? 'none' : qty <= 0 ? 'out' : qty <= lowAt ? 'low' : 'ok'
+
+/** The same, at the fixed mark of 3 (one argument, so `.map(stockTone)` stays safe). */
+export const stockTone = (qty: number | null | undefined): StockTone => stockToneAt(qty, LOW_STOCK_MAX)
 
 /** "Not counted", "Sold out", "3 left". */
 export const stockLabel = (qty: number | null | undefined): string =>
@@ -220,19 +233,19 @@ export interface StockSummary {
  * ("Youth L sold out", "Youth M · 3"), otherwise how many are in stock, or
  * "Not counted". Hidden sizes don't count.
  */
-export function productStockSummary(p: Pick<ShopProduct, 'hasSizes' | 'variants'>, maxChips = 3): StockSummary {
+export function productStockSummary(p: Pick<ShopProduct, 'hasSizes' | 'variants'>, maxChips = 3, lowAt: number = LOW_STOCK_MAX): StockSummary {
   const visible = p.variants.filter((v) => !v.hidden)
   if (visible.length === 0) return { chips: [], more: 0, text: '—' }
   const counted = visible.filter((v) => v.stockQty !== null)
   if (counted.length === 0) return { chips: [], more: 0, text: 'Not counted' }
   if (!p.hasSizes) {
     const qty = counted[0].stockQty as number
-    const tone = stockTone(qty)
+    const tone = stockToneAt(qty, lowAt)
     if (tone === 'out' || tone === 'low') return { chips: [{ label: stockLabel(qty), tone }], more: 0, text: null }
     return { chips: [], more: 0, text: `${qty} in stock` }
   }
-  const out = counted.filter((v) => stockTone(v.stockQty) === 'out').map((v) => ({ label: `${v.label} sold out`, tone: 'out' as const }))
-  const low = counted.filter((v) => stockTone(v.stockQty) === 'low').map((v) => ({ label: `${v.label} · ${v.stockQty}`, tone: 'low' as const }))
+  const out = counted.filter((v) => stockToneAt(v.stockQty, lowAt) === 'out').map((v) => ({ label: `${v.label} sold out`, tone: 'out' as const }))
+  const low = counted.filter((v) => stockToneAt(v.stockQty, lowAt) === 'low').map((v) => ({ label: `${v.label} · ${v.stockQty}`, tone: 'low' as const }))
   const all = [...out, ...low]
   if (all.length > 0) return { chips: all.slice(0, maxChips), more: Math.max(0, all.length - maxChips), text: null }
   const total = counted.reduce((sum, v) => sum + (v.stockQty as number), 0)
@@ -245,18 +258,18 @@ export const stockRowName = (row: Pick<StockRow, 'hasSizes' | 'productName' | 'l
   row.hasSizes ? `${row.productName} · ${row.label}` : row.productName
 
 /** Whether a stock row needs looking at: a visible size that is low or sold out. */
-export const stockNeedsAttention = (row: Pick<StockRow, 'stockQty' | 'hidden'>): boolean => {
-  const tone = stockTone(row.stockQty)
+export const stockNeedsAttention = (row: Pick<StockRow, 'stockQty' | 'hidden'>, lowAt: number = LOW_STOCK_MAX): boolean => {
+  const tone = stockToneAt(row.stockQty, lowAt)
   return !row.hidden && (tone === 'out' || tone === 'low')
 }
 
 /** Low and sold-out sizes, as the shop's summary counts them: visible sizes of products on sale. */
-export function stockCounts(rows: readonly StockRow[]): { low: number; soldOut: number } {
+export function stockCounts(rows: readonly StockRow[], lowAt: number = LOW_STOCK_MAX): { low: number; soldOut: number } {
   let low = 0
   let soldOut = 0
   for (const r of rows) {
     if (r.hidden || r.productStatus !== 'active') continue
-    const tone = stockTone(r.stockQty)
+    const tone = stockToneAt(r.stockQty, lowAt)
     if (tone === 'low') low++
     else if (tone === 'out') soldOut++
   }
@@ -264,10 +277,13 @@ export function stockCounts(rows: readonly StockRow[]): { low: number; soldOut: 
 }
 
 /** The Stock page's search and its "Low and sold out" filter. */
-export function filterStockRows(rows: readonly StockRow[], { q = '', attention = false }: { q?: string; attention?: boolean } = {}): StockRow[] {
+export function filterStockRows(
+  rows: readonly StockRow[],
+  { q = '', attention = false, lowAt = LOW_STOCK_MAX }: { q?: string; attention?: boolean; lowAt?: number } = {},
+): StockRow[] {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return rows.filter((r) => {
-    if (attention && !stockNeedsAttention(r)) return false
+    if (attention && !stockNeedsAttention(r, lowAt)) return false
     const text = `${r.productName} ${r.label}`.toLowerCase()
     return words.every((w) => text.includes(w))
   })
@@ -861,6 +877,25 @@ export function fileSizeLabel(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
+// ─── The shop's banner (slice 5) ─────────────────────────────────────
+
+/** What the office is told about the banner's shape. */
+export const BANNER_HINT = 'A wide picture works best, about 1800 by 600.'
+/** Ours: the upload never got an answer. */
+export const BANNER_UPLOAD_FAILED = 'The picture didn’t upload. Check your connection and try again.'
+
+/**
+ * The one file to upload as the banner from what was chosen or dropped (the
+ * first), or why it can't be. The same checks as a product photo; the server
+ * reads the file itself and decides.
+ */
+export function planBannerUpload<T extends { type: string; size: number; name?: string }>(files: readonly T[]): { file: T | null; problem: string | null } {
+  const file = files[0]
+  if (!file) return { file: null, problem: null }
+  const problem = photoFileProblem(file)
+  return problem ? { file: null, problem } : { file, problem: null }
+}
+
 // ─── Reordering lists that are shown in part ─────────────────────────
 
 /**
@@ -925,9 +960,21 @@ export interface SettingsDraft {
   /** The extra addresses as typed, separated by commas, spaces or new lines. */
   emailsText: string
   taxMode: TaxMode
+  /** "Email us when a size is running low". */
+  lowStockAlerts: boolean
+  /** "when it has [3] or fewer left", as typed. */
+  lowStockAtText: string
 }
 
 export type SettingsField = keyof SettingsDraft
+
+/** A school's low-stock settings, with the defaults an older answer leaves out. */
+export const lowStockSettings = (s: Pick<ShopSettings, 'lowStockAlerts' | 'lowStockAt'>): { alerts: boolean; at: number } => ({
+  alerts: s.lowStockAlerts ?? true,
+  at: lowMark(s.lowStockAt),
+})
+
+export const LOW_STOCK_AT_PROBLEM = 'Choose a number from 1 to 50.'
 
 export const settingsDraftFrom = (s: ShopSettings): SettingsDraft => ({
   name: s.name ?? '',
@@ -942,6 +989,8 @@ export const settingsDraftFrom = (s: ShopSettings): SettingsDraft => ({
   notifyMode: s.notifyMode,
   emailsText: s.notifyExtraEmails.join(', '),
   taxMode: s.taxMode,
+  lowStockAlerts: lowStockSettings(s).alerts,
+  lowStockAtText: String(lowStockSettings(s).at),
 })
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
@@ -977,6 +1026,10 @@ export function settingsProblems(d: SettingsDraft): Partial<Record<SettingsField
   const { emails, bad } = parseEmailList(d.emailsText)
   if (bad) problems.emailsText = `“${bad}” isn’t an email address.`
   else if (emails.length > MAX_EXTRA_EMAILS) problems.emailsText = `Add up to ${MAX_EXTRA_EMAILS} addresses.`
+  const mark = intKey(d.lowStockAtText)
+  if (!mark || mark.startsWith('?') || Number(mark) < LOW_STOCK_AT_MIN || Number(mark) > LOW_STOCK_AT_MAX) {
+    problems.lowStockAtText = LOW_STOCK_AT_PROBLEM
+  }
   return problems
 }
 
@@ -997,6 +1050,10 @@ export function settingsPatch(d: SettingsDraft, s: ShopSettings): ShopSettingsIn
   const { emails } = parseEmailList(d.emailsText)
   if (emails.join(',') !== s.notifyExtraEmails.join(',')) patch.notifyExtraEmails = emails
   if (d.taxMode !== s.taxMode) patch.taxMode = d.taxMode
+  const low = lowStockSettings(s)
+  if (d.lowStockAlerts !== low.alerts) patch.lowStockAlerts = d.lowStockAlerts
+  const mark = Number(intKey(d.lowStockAtText))
+  if (Number.isInteger(mark) && mark !== low.at) patch.lowStockAt = mark
   return patch
 }
 
@@ -1008,6 +1065,7 @@ export function settingsDirty(d: SettingsDraft, s: ShopSettings): boolean {
     return JSON.stringify([
       x.name.trim(), x.intro.trim(), x.closedMessage.trim(), x.whoCanOrder, x.offerPickup, x.offerSendHome, x.pickupNote.trim(),
       x.allowOffline, intKey(x.holdDaysText), x.notifyMode, bad ? `?${x.emailsText}` : emails, x.taxMode,
+      x.lowStockAlerts, intKey(x.lowStockAtText),
     ])
   }
   return key(d) !== key(base)
@@ -1017,6 +1075,7 @@ export function settingsDirty(d: SettingsDraft, s: ShopSettings): boolean {
 export function settingsErrorPlace(message: string, code?: string | null): SettingsField | null {
   const m = message.toLowerCase()
   if (code === 'NO_WAY_TO_PAY' || sameSentence(message, NO_WAY_TO_PAY)) return 'allowOffline'
+  if (sameSentence(message, LOW_STOCK_AT_PROBLEM) || /1 to 50|running low|low stock|lowstock/.test(m)) return 'lowStockAtText'
   if (sameSentence(message, GET_ORDER_PROBLEM) || /get their order/.test(m)) return 'offerPickup'
   if (/closed message/.test(m)) return 'closedMessage'
   if (/e-?mail|address/.test(m)) return 'emailsText'

@@ -41,6 +41,7 @@ import {
   TagIcon,
   ArchiveBoxIcon,
   AdjustmentsHorizontalIcon,
+  GiftIcon,
   InboxStackIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
@@ -52,6 +53,8 @@ import { usePatchNotesStore } from '@/store/usePatchNotesStore'
 import { useRegistrationStore } from '@/store/useRegistrationStore'
 import { useMessagingStore } from '@/store/useMessagingStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
+import { useShopHandoutStore } from '@/store/useShopHandoutStore'
+import { HANDOUT_PATH } from '@/lib/shopOrders'
 import { currentOfficeEvents, officeMeetingsHref, useMeetingsStore, upcomingMeetingCount } from '@/store/useMeetingsStore'
 import { inboxBadgeCount, inboxBadgeLabel } from '@/components/messaging/formatters'
 import { getNewSubmissionCount } from '@/services/registrationService'
@@ -135,6 +138,12 @@ const Sidebar = () => {
   // New shop orders: the count beside Shop (lib/shopOrders, GET /shop/summary).
   const newShopOrders = useShopOrdersStore((s) => s.newOrders);
   const loadShopOrders = useShopOrdersStore((s) => s.load);
+  // Someone who may only hand out (shop.handout): Shop → Hand out and nothing else of the shop, with
+  // the count of orders waiting from the Hand out list (they can't read the shop's summary).
+  const handOutOnly = !canShop && allowed(HANDOUT_PATH);
+  const handoutOwner = user?.id ? `${user.id}:${user.role}:${user.school}` : null;
+  const handoutWaiting = useShopHandoutStore((s) => (s.owner === handoutOwner ? s.waiting : null));
+  const loadHandout = useShopHandoutStore((s) => s.load);
   const canFinance = allowed('/finance/tuition');
   const canGeneralAttendance = allowed('/attendance/general');
   const canClassAttendance = allowed('/attendance/class');
@@ -222,6 +231,11 @@ const Sidebar = () => {
   useEffect(() => {
     if (canShop) void loadShopOrders();
   }, [canShop, loadShopOrders]);
+
+  // The hand-out count, for someone with only Hand out (at most once a minute).
+  useEffect(() => {
+    if (handOutOnly) void loadHandout();
+  }, [handOutOnly, loadHandout]);
 
   // Close sidebar when clicking outside (mobile)
   useEffect(() => {
@@ -525,6 +539,20 @@ const Sidebar = () => {
                 <SubNavItem href="/admin-panel/shop/products" label="Products" icon={TagIcon} />
                 <SubNavItem href="/admin-panel/shop/stock" label="Stock" icon={ArchiveBoxIcon} />
                 <SubNavItem href="/admin-panel/shop/settings" label="Settings" icon={AdjustmentsHorizontalIcon} />
+              </DropdownSection>
+            )}
+
+            {handOutOnly && (
+              <DropdownSection
+                label="Shop"
+                icon={ShoppingBagIcon}
+                isOpen={shopOpen}
+                onToggle={() => setShopOpen(!shopOpen)}
+                isActive={isShopPath}
+                badge={handoutWaiting}
+                badgeTitle={handoutWaiting === 1 ? 'order waiting to be handed out' : 'orders waiting to be handed out'}
+              >
+                <SubNavItem href={HANDOUT_PATH} label="Hand out" icon={GiftIcon} />
               </DropdownSection>
             )}
 

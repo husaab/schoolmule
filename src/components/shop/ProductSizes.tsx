@@ -12,6 +12,7 @@ import { centsToInput, parseDollars } from '@/lib/paymentField'
 import {
   MAX_SIZES,
   isValidPrice,
+  LOW_STOCK_MAX,
   SIZE_LABEL_MAX,
   SIZE_PRESETS,
   addPresetSizes,
@@ -20,7 +21,7 @@ import {
   presetAdded,
   removeSize,
   sizeRemoveBlock,
-  stockTone,
+  stockToneAt,
   switchToOneSize,
   switchToSizes,
   updateSize,
@@ -40,6 +41,8 @@ interface Props {
   productPriceText: string
   /** While the sizes are being saved. */
   disabled: boolean
+  /** The school's low mark, for colouring a stock box (3 when not known). */
+  lowAt?: number
 }
 
 const STOCK_TONE: Record<string, string> = {
@@ -47,16 +50,16 @@ const STOCK_TONE: Record<string, string> = {
   out: '!border-rose-200 !bg-rose-50',
 }
 
-const stockBox = (text: string) => {
+const stockBox = (text: string, lowAt: number) => {
   const t = text.trim()
   if (!/^\d+$/.test(t)) return ''
-  return STOCK_TONE[stockTone(Number(t))] ?? ''
+  return STOCK_TONE[stockToneAt(Number(t), lowAt)] ?? ''
 }
 
 const chipButton =
   'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40'
 
-export default function ProductSizes({ draft, onChange, problems, serverError, productPriceText, disabled }: Props) {
+export default function ProductSizes({ draft, onChange, problems, serverError, productPriceText, disabled, lowAt = LOW_STOCK_MAX }: Props) {
   // A size just added gets the cursor once its box exists.
   const focusNext = useRef<string | null>(null)
   const focusLast = (next: SizesDraft) => {
@@ -111,7 +114,7 @@ export default function ProductSizes({ draft, onChange, problems, serverError, p
             inputMode="numeric"
             placeholder="Not counted"
             aria-invalid={Boolean(problems?.rows[one.key]?.stock)}
-            className={`${inputClass} !w-40 tabular-nums ${stockBox(one.stockText)} ${invalidClass(Boolean(problems?.rows[one.key]?.stock))}`}
+            className={`${inputClass} !w-40 tabular-nums ${stockBox(one.stockText, lowAt)} ${invalidClass(Boolean(problems?.rows[one.key]?.stock))}`}
           />
           <FieldError message={problems?.rows[one.key]?.stock} />
           <p className="mt-1 text-xs text-slate-500">Leave it empty for something that’s always available. A number counts down as it sells.</p>
@@ -215,7 +218,7 @@ export default function ProductSizes({ draft, onChange, problems, serverError, p
                         inputMode="numeric"
                         placeholder="Not counted"
                         aria-invalid={Boolean(rp?.stock)}
-                        className={`${inputClass} tabular-nums ${stockBox(r.stockText)} ${invalidClass(Boolean(rp?.stock))}`}
+                        className={`${inputClass} tabular-nums ${stockBox(r.stockText, lowAt)} ${invalidClass(Boolean(rp?.stock))}`}
                       />
                       <FieldError message={rp?.stock} />
                     </div>
