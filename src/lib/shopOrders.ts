@@ -1,7 +1,9 @@
 // The office's shop orders (slice 3): how an order's status and payment are
 // worded, the list's summary lines and tiles, what the order panel offers
 // next, the handed-over maths behind the tick boxes and steppers, date ranges
-// for Totals by item, packing-slip order and the CSVs' file names. Pure, so
+// for Totals by item, packing-slip order and the CSVs' file names; and from
+// slice 5, counter orders' words, when the order screen offers paying by card
+// on their phone, and the Hand out screen's filters and empty states. Pure, so
 // the web and the app share it (shopOrders.test.ts). The server decides every
 // change and answers with the whole order; these only say what to show and
 // what to offer until it does.
@@ -10,6 +12,8 @@ import { formatCents, parseDollars } from './paymentField'
 import type { ChipTone } from './shop'
 import type {
   HandOverInput,
+  HandoutLine,
+  HandoutOrder,
   ItemTotal,
   OrderCounts,
   OrderPayment,
@@ -27,8 +31,15 @@ import type {
 
 export const SCHOOL_TIME_ZONE = 'America/Toronto'
 export const ORDERS_PATH = '/admin-panel/shop/orders'
+/** Selling at the counter (slice 5). A static segment, so it never reads as an order id. */
+export const NEW_ORDER_PATH = `${ORDERS_PATH}/new`
+/** The Hand out screen (shop.handout or shop, slice 5). */
+export const HANDOUT_PATH = '/admin-panel/shop/hand-out'
 
 export const orderHref = (orderId: string): string => `${ORDERS_PATH}/${encodeURIComponent(orderId)}`
+
+/** The order just made at the counter for "card on their phone": its QR code and link come first. */
+export const orderPayHref = (orderId: string): string => `${orderHref(orderId)}?pay=1`
 
 /** The packing slips for these orders, or for every order with a status. */
 export const slipsHref = (which: { ids: readonly string[] } | { status: OrderStatus }): string =>
@@ -197,19 +208,36 @@ export interface RowSummary {
   progress: string | null
   /** "Held until Tue, Dec 8" while it waits to be paid at the office. */
   hold: string | null
+  /** A counter order: "by Sara Ahmed" (or "" when the person is gone); null for an online order. */
+  counterBy: string | null
 }
+
+// ─── Made at the counter (slice 5) ───────────────────────────────────
+
+export const COUNTER_CHIP = 'Counter'
+
+export const isCounterOrder = (row: Pick<ShopOrderRow, 'channel'>): boolean => row.channel === 'counter'
+
+/** "by Sara Ahmed" beside the Counter chip; "" when the staff member's name is gone; null for an online order. */
+export const counterByLine = (row: Pick<ShopOrderRow, 'channel' | 'placedBy'>): string | null =>
+  isCounterOrder(row) ? (row.placedBy?.trim() ? `by ${row.placedBy.trim()}` : '') : null
+
+/** The Orders list's Counter filter, as the URL keeps it. */
+export const COUNTER_FILTER = 'counter'
 
 export function rowSummary(row: ShopOrderRow, now: Date = new Date()): RowSummary {
   const partly = row.status !== 'cancelled' && row.status !== 'handed_over'
   return {
     number: `#${row.orderNumber}`,
     placed: orderDay(row.placedAt, now),
-    buyer: row.guest ? `${row.buyerName} (guest)` : row.buyerName,
+    // A counter order has no family account behind it either, but it isn't a guest's.
+    buyer: row.guest && !isCounterOrder(row) ? `${row.buyerName} (guest)` : row.buyerName,
     forWhom: row.forWhom || '—',
     items: row.itemsSummary,
     getBy: fulfilmentShort(row.fulfilment),
     progress: partly ? handedOverProgress(row.handedOverCount, row.itemCount) : null,
     hold: row.status !== 'cancelled' && row.balanceCents > 0 && row.method === 'office' ? holdLabel(row.holdUntil) : null,
+    counterBy: counterByLine(row),
   }
 }
 
@@ -429,6 +457,97 @@ export function paymentAmountProblem(text: string, balanceCents: number): string
   if (cents > balanceCents) return `That’s more than is still owed. They owe ${formatCents(balanceCents)}.`
   return null
 }
+
+/** The email on an order, or null for a counter order made without one ('' counts as none). */
+export const orderEmail = (o: { buyerEmail?: string | null }): string | null => o.buyerEmail?.trim() || null
+
+/** The receipt line under Record a payment. */
+export const receiptLine = (o: { buyerEmail?: string | null }): string => {
+  const email = orderEmail(o)
+  return email ? `A receipt is emailed to ${email}.` : 'There’s no email on this order, so no receipt is sent.'
+}
+
+// ─── Paying by card on their own phone (slice 5) ─────────────────────
+
+/** 409 PAYMENTS_UNAVAILABLE, for the pay link and a counter order's "card on their phone". */
+export const PAYMENTS_UNAVAILABLE = 'Your school isn’t taking card payments right now.'
+
+/**
+ * Whether the order screen asks for the pay link ("Pay by card on their
+ * phone"): something is still owed and it isn't cancelled. The server
+ * decides whether the family can pay by card now (409 NOTHING_OWED or
+ * PAYMENTS_UNAVAILABLE: then the block stays hidden).
+ */
+export const payLinkWanted = (o: Pick<ShopOrderRow, 'status' | 'balanceCents'>): boolean =>
+  o.status !== 'cancelled' && o.balanceCents > 0
+
+/** While the office waits at the counter for a family to pay on their phone: how often, and for how long, the order is read again. */
+export const PAY_WATCH_EVERY_MS = 4000
+export const PAY_WATCH_FOR_MS = 15 * 60 * 1000
+
+// ─── Hand out (slice 5) ──────────────────────────────────────────────
+
+/** 409 NOT_PAID, and the state of an unpaid order on the Hand out screen. */
+export const NOT_PAID_HANDOUT = 'Not paid yet. The office takes payment.'
+
+export const HANDOUT_FULFILMENT: readonly { value: ShopFulfilment | null; label: string }[] = [
+  { value: null, label: 'All' },
+  { value: 'pickup', label: 'Pickup' },
+  { value: 'send_home', label: 'Sent home' },
+]
+
+export const isFulfilment = (value: string | null | undefined): value is ShopFulfilment => value === 'pickup' || value === 'send_home'
+
+/** "Grade 5", "JK". */
+export const gradeName = (grade: string | null | undefined): string => {
+  const g = (grade ?? '').trim()
+  return /^\d+$/.test(g) ? `Grade ${g}` : g
+}
+
+/** The grade chips, in school order (JK, SK, 1 … 12, then the rest), once each. */
+export function sortGrades(grades: readonly (string | null | undefined)[]): string[] {
+  const seen = new Set<string>()
+  const list: string[] = []
+  for (const g of grades) {
+    const t = (g ?? '').trim()
+    if (t && !seen.has(t)) {
+      seen.add(t)
+      list.push(t)
+    }
+  }
+  return list.sort((a, b) => {
+    const [ra, rb] = [gradeRank(a), gradeRank(b)]
+    if (ra[0] !== rb[0]) return ra[0] - rb[0]
+    return ra[1] < rb[1] ? -1 : ra[1] > rb[1] ? 1 : 0
+  })
+}
+
+/** "Grade 5", or "Grade 5 · Grade 2" for an order for two children. */
+export const handoutGrades = (o: Pick<HandoutOrder, 'grades'>): string => sortGrades(o.grades).map(gradeName).join(' · ')
+
+/** Lines name their student only when the order is for more than one. */
+export function handoutLineStudent(o: Pick<HandoutOrder, 'lines'>, line: Pick<HandoutLine, 'studentName'>): string | null {
+  const names = new Set(o.lines.map((l) => l.studentName).filter(Boolean))
+  return names.size > 1 && line.studentName ? line.studentName : null
+}
+
+/** "12 orders waiting", "1 order waiting", "Nothing waiting". */
+export const waitingLine = (n: number): string => (n > 0 ? `${plural(n, 'order')} waiting` : 'Nothing waiting')
+
+/** What an empty Hand out list says: quiet when nothing at all is waiting, and how to widen a filter. */
+export function handoutEmpty(f: { grade?: string | null; fulfilment?: ShopFulfilment | null; q?: string | null }): { title: string; description: string; filtered: boolean } {
+  const q = f.q?.trim()
+  if (q) return { title: `Nothing waiting matches “${q}”`, description: 'Search by a student’s name or an order number.', filtered: true }
+  if (f.grade || f.fulfilment) {
+    const what = [f.grade ? gradeName(f.grade) : null, f.fulfilment ? (f.fulfilment === 'pickup' ? 'pickup' : 'sent home') : null].filter(Boolean).join(', ')
+    return { title: `Nothing waiting for ${what}`, description: 'Everything there has been handed over.', filtered: true }
+  }
+  return { title: 'All handed over', description: 'Nothing is waiting to be handed over. New orders show here as they come in.', filtered: false }
+}
+
+/** The order with the server's answer in place of the one on screen (an answer for an order no longer listed changes nothing). */
+export const replaceHandoutOrder = <O extends { orderId: string }>(orders: readonly O[], next: O): O[] =>
+  orders.map((o) => (o.orderId === next.orderId ? next : o))
 
 // ─── Swapping a size ─────────────────────────────────────────────────
 

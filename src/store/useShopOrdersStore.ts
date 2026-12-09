@@ -3,7 +3,8 @@ import { getShopSummary } from '@/services/shopService';
 import { useUserStore } from '@/store/useUserStore';
 
 // The count of New shop orders, for the badge beside Shop in the sidebar and
-// on the Admin Panel's Shop tool, and the shop's link. Read from
+// on the Admin Panel's Shop tool, the shop's link, and the school's low-stock
+// mark (slice 5: Products and Stock call a size low at it). Read from
 // GET /shop/summary at most once a minute (the sidebar mounts with every
 // page); the Orders screen and the order panel set the count straight away
 // when they know better.
@@ -25,6 +26,8 @@ interface ShopOrdersStore {
   newOrders: number | null;
   /** The shop's public path, from the summary. */
   shopPath: string | null;
+  /** The school's low mark from the summary; null until known (read it with lib/shop lowMark). */
+  lowStockAt: number | null;
   /** When the summary was last read (a count set by a screen doesn't count as that). */
   loadedAt: number;
   /** The account the values are for. */
@@ -33,7 +36,7 @@ interface ShopOrdersStore {
   setNewOrders: (count: number) => void;
 }
 
-const EMPTY = { newOrders: null, shopPath: null, loadedAt: 0 };
+const EMPTY = { newOrders: null, shopPath: null, lowStockAt: null, loadedAt: 0 };
 
 let inFlight: { owner: string | null; promise: Promise<void> } | null = null;
 
@@ -52,6 +55,7 @@ export const useShopOrdersStore = create<ShopOrdersStore>((set, get) => ({
         set({
           newOrders: typeof res.data.newOrders === 'number' ? res.data.newOrders : null,
           shopPath: res.data.shop?.path ?? null,
+          lowStockAt: typeof res.data.lowStockAt === 'number' ? res.data.lowStockAt : null,
           loadedAt: Date.now(),
           owner,
         });

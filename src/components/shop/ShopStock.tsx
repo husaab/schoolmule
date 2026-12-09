@@ -12,17 +12,18 @@ import EmptyState from '@/components/ui/EmptyState'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { can } from '@/lib/permissions'
-import { filterStockRows, stockCounts, stockLabel, stockRowName, stockTone } from '@/lib/shop'
+import { filterStockRows, lowMark, stockCounts, stockLabel, stockRowName, stockToneAt } from '@/lib/shop'
 import { listShopStock } from '@/services/shopService'
 import type { StockRow } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { StockAdjustModal, StockHistoryModal } from './StockModals'
 import { Chip, ProductThumb, ShopPage, SmallSpinner, shopCard } from './shopUi'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
-function StockCell({ qty }: { qty: number | null }) {
-  const tone = stockTone(qty)
+function StockCell({ qty, lowAt }: { qty: number | null; lowAt: number }) {
+  const tone = stockToneAt(qty, lowAt)
   if (tone === 'none') return <span className="text-slate-400">Not counted</span>
   if (tone === 'out') return <Chip label="Sold out" tone="bad" />
   if (tone === 'low') return <Chip label={stockLabel(qty)} tone="warn" />
@@ -36,6 +37,10 @@ export default function ShopStock() {
   const user = useUserStore((s) => s.user)
   const notify = useNotificationStore((s) => s.showNotification)
   const ready = !!user.id && can(user, 'shop')
+  // The school's low mark (Shop settings), from the shop's summary.
+  const loadSummary = useShopOrdersStore((s) => s.load)
+  const lowAt = lowMark(useShopOrdersStore((s) => s.lowStockAt))
+  useEffect(() => { if (ready) void loadSummary() }, [ready, loadSummary])
 
   const [rows, setRows] = useState<StockRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -54,8 +59,8 @@ export default function ShopStock() {
     return () => { live = false }
   }, [ready, tick])
 
-  const counts = stockCounts(rows ?? [])
-  const shown = filterStockRows(rows ?? [], { q: query, attention })
+  const counts = stockCounts(rows ?? [], lowAt)
+  const shown = filterStockRows(rows ?? [], { q: query, attention, lowAt })
 
   const adjusted = (row: StockRow) => {
     setRows((list) => (list ? list.map((r) => (r.variantId === row.variantId ? row : r)) : list))
@@ -134,7 +139,7 @@ export default function ShopStock() {
                 {shown.map((r) => (
                   <tr key={r.variantId} className="border-b border-slate-50 last:border-0 hover:bg-cyan-50/20">
                     <td className="max-w-[420px] px-5 py-2.5">{itemCell(r)}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5"><StockCell qty={r.stockQty} /></td>
+                    <td className="whitespace-nowrap px-4 py-2.5"><StockCell qty={r.stockQty} lowAt={lowAt} /></td>
                     <td className="px-3 py-2">{actions(r)}</td>
                   </tr>
                 ))}
@@ -145,7 +150,7 @@ export default function ShopStock() {
                 <li key={r.variantId} className="space-y-2 px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
                     {itemCell(r)}
-                    <span className="shrink-0 pt-1 text-sm"><StockCell qty={r.stockQty} /></span>
+                    <span className="shrink-0 pt-1 text-sm"><StockCell qty={r.stockQty} lowAt={lowAt} /></span>
                   </div>
                   {actions(r)}
                 </li>

@@ -13,6 +13,11 @@
 // screen; the page is never blanked to reload. A tick shows at once and is
 // sent in the background, one request at a time per order, so fast taps on
 // several items all land.
+//
+// Slice 5: a counter order says so ("Counter", by whom). While something is
+// owed, "Pay by card on their phone" offers the order page's QR code and
+// link; an order just made at the counter for it (?pay=1) puts that first
+// and reads the order again every few seconds until it's paid.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -41,10 +46,17 @@ import { gradeLabel } from '@/lib/paymentRequests'
 import { taxBreakdown } from '@/lib/paymentTax'
 import { can } from '@/lib/permissions'
 import {
+  COUNTER_CHIP,
   OFFICE_NOTE_MAX,
   ORDERS_PATH,
+  PAY_WATCH_EVERY_MS,
+  PAY_WATCH_FOR_MS,
   actionLabel,
   cancelledLine,
+  counterByLine,
+  isCounterOrder,
+  orderEmail,
+  payLinkWanted,
   fulfilmentLong,
   handOverBody,
   handedOverProgress,
@@ -79,6 +91,7 @@ import { CopyButton, ViewLink, absoluteUrl } from '../CopyLink'
 import { Chip, ProductThumb, ShopPage, shopCard } from '../shopUi'
 import { CancelOrderModal, RecordPaymentModal, SwapSizeModal } from './OrderModals'
 import { HandOverControl, HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder } from './ordersUi'
+import PayByPhone from './PayByPhone'
 
 const ACTION_ICONS: Partial<Record<OrderAction, React.ComponentType<React.SVGProps<SVGSVGElement>>>> = {
   ready: CheckCircleIcon,
@@ -96,7 +109,7 @@ const DONE: Record<'ready' | 'readySilent' | 'backToNew' | 'handOverRest', strin
 
 type Dialog = null | { kind: 'swap'; line: ShopOrderLine } | { kind: 'payment' } | { kind: 'cancel' } | { kind: 'charge' }
 
-export default function ShopOrderPanel({ orderId }: { orderId: string }) {
+export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId: string; payFirst?: boolean }) {
   const user = useUserStore((s) => s.user)
   const notify = useNotificationStore((s) => s.showNotification)
   const refreshCount = useShopOrdersStore((s) => s.load)
@@ -109,6 +122,9 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<ShopOrderDetail | null>(null)
   const [loadError, setLoadError] = useState<{ message: string; notFound: boolean } | null>(null)
   const [tick, setTick] = useState(0)
+  const [loadedTick, setLoadedTick] = useState(0)
+  // What was owed when it was last read, to say so the moment a family pays on their phone.
+  const owed = useRef<number | null>(null)
   const [busy, setBusy] = useState<OrderAction | null>(null)
   const [notifyReady, setNotifyReady] = useState(true)
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -126,16 +142,40 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
     if (!ready) return
     let live = true
     getShopOrder(orderId)
-      .then((res) => { if (live) { setOrder(res.data); setLoadError(null) } })
+      .then((res) => {
+        if (!live) return
+        if (owed.current !== null && owed.current > 0 && res.data.balanceCents <= 0 && res.data.status !== 'cancelled') {
+          notify(`Paid. Order #${res.data.orderNumber} is paid.`, 'success')
+        }
+        owed.current = res.data.balanceCents
+        setOrder(res.data)
+        setLoadError(null)
+        setLoadedTick(tick)
+      })
       .catch((err) => {
         if (!live) return
         setLoadError({ message: errorMessage(err, 'Could not load this order'), notFound: isApiError(err) && err.status === 404 })
       })
     return () => { live = false }
-  }, [ready, orderId, tick])
+  }, [ready, orderId, tick, notify])
 
   /** Fetch it again in the background (after a refusal, or a change made elsewhere). */
   const refresh = () => setTick((t) => t + 1)
+
+  // What is owed on the order on screen, whichever answer put it there.
+  useEffect(() => { owed.current = order ? order.balanceCents : null }, [order])
+
+  // Just made at the counter for "card on their phone": read it again every few seconds until it's paid (for a while).
+  const watching = payFirst && Boolean(order && payLinkWanted(order))
+  useEffect(() => {
+    if (!watching) return
+    const until = Date.now() + PAY_WATCH_FOR_MS
+    const timer = setInterval(() => {
+      if (Date.now() > until || document.visibilityState === 'hidden') return
+      setTick((t) => t + 1)
+    }, PAY_WATCH_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [watching])
 
   // ── Handing over: one request at a time, carrying every count still to send ──
   const flush = async () => {
@@ -188,7 +228,7 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
     setBusy(action)
     try {
       await resendShopOrderEmail(order.orderId, kind)
-      notify(`Sent to ${order.buyerEmail}`, 'success')
+      notify(orderEmail(order) ? `Sent to ${orderEmail(order)}` : 'Sent', 'success')
       refresh()
     } catch (err) {
       notify(errorMessage(err, 'Could not send the email'), 'error')
@@ -200,8 +240,11 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
   const doAction = (action: OrderAction) => {
     if (!order) return
     switch (action) {
-      case 'ready':
-        return void run('ready', () => markShopOrderReady(order.orderId, notifyReady), notifyReady ? DONE.ready : DONE.readySilent)
+      case 'ready': {
+        // An order with no email has nobody to tell, whatever the tick says.
+        const tell = notifyReady && Boolean(orderEmail(order))
+        return void run('ready', () => markShopOrderReady(order.orderId, tell), tell ? DONE.ready : DONE.readySilent)
+      }
       case 'backToNew':
         return void run('backToNew', () => moveShopOrderBackToNew(order.orderId), DONE.backToNew)
       case 'handOverRest':
@@ -293,9 +336,11 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
     onSelect: () => doAction(a),
   }))
 
+  // A guest's student, or the person a counter order was typed in for.
+  const typedFor = order.guest || isCounterOrder(order)
   const forCell = (l: ShopOrderLine) => {
-    const name = l.studentName ?? (order.guest ? order.studentName : null)
-    const grade = l.studentName ? l.studentGrade : order.guest ? order.studentGrade : null
+    const name = l.studentName ?? (typedFor ? order.studentName : null)
+    const grade = l.studentName ? l.studentGrade : typedFor ? order.studentGrade : null
     if (!name) return <span className="text-slate-400">—</span>
     const gradeText = grade ? gradeLabel(grade) : ''
     return (
@@ -376,6 +421,22 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
   }
 
   const heldUntil = order.payment === 'to_pay' || order.payment === 'part_paid' ? holdLabel(order.holdUntil) : null
+  const email = orderEmail(order)
+  const counterBy = counterByLine(order)
+  const payBlock = payLinkWanted(order) ? (
+    <PayByPhone
+      key={order.orderId}
+      orderId={order.orderId}
+      orderNumber={order.orderNumber}
+      balanceCents={order.balanceCents}
+      email={email}
+      front={payFirst}
+      checking={loadedTick !== tick}
+      sending={busy === 'resendReceived'}
+      onCheck={refresh}
+      onEmail={order.can.resendReceived && email ? () => void resend('received') : null}
+    />
+  ) : null
 
   return (
     <ShopPage width="max-w-5xl">
@@ -390,18 +451,25 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
               <h1 id="order-title" className="text-2xl font-bold text-slate-900">Order #{order.orderNumber}</h1>
               <OrderStatusChip status={status} />
               <OrderPaymentChip payment={order.payment} status={order.status} />
+              {counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
               {progress && <Chip label={progress} tone="neutral" />}
             </div>
             <p className="text-sm text-slate-600">
               <span className="font-medium text-slate-900">{order.buyerName}</span>
-              {order.guest && <span className="text-slate-500"> (guest)</span>}
+              {order.guest && counterBy === null && <span className="text-slate-500"> (guest)</span>}
               <span className="text-slate-400"> · </span>
-              <span className="text-slate-500">placed {orderTime(order.placedAt)}</span>
+              <span className="text-slate-500">{counterBy !== null ? 'made at the counter' : 'placed'} {orderTime(order.placedAt)}{counterBy ? ` ${counterBy}` : ''}</span>
             </p>
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <a href={`mailto:${order.buyerEmail}`} className="inline-flex min-h-8 items-center gap-1.5 break-all text-cyan-700 hover:underline">
-                <EnvelopeIcon className="h-4 w-4 shrink-0" aria-hidden="true" />{order.buyerEmail}
-              </a>
+              {email ? (
+                <a href={`mailto:${email}`} className="inline-flex min-h-8 items-center gap-1.5 break-all text-cyan-700 hover:underline">
+                  <EnvelopeIcon className="h-4 w-4 shrink-0" aria-hidden="true" />{email}
+                </a>
+              ) : (
+                <span className="inline-flex min-h-8 items-center gap-1.5 text-slate-500">
+                  <EnvelopeIcon className="h-4 w-4 shrink-0" aria-hidden="true" />No email, so nothing is emailed to them
+                </span>
+              )}
               {order.buyerPhone && (
                 <a href={`tel:${order.buyerPhone.replace(/[^\d+]/g, '')}`} className="inline-flex min-h-8 items-center gap-1.5 text-cyan-700 hover:underline">
                   <PhoneIcon className="h-4 w-4 shrink-0" aria-hidden="true" />{order.buyerPhone}
@@ -414,6 +482,8 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
             <CopyButton text={absoluteUrl(order.orderPath)} className="min-h-11 md:min-h-0" />
           </div>
         </header>
+
+        {payFirst && payBlock && <div className="border-b border-cyan-100">{payBlock}</div>}
 
         {cancelled && (
           <div role="status" className="flex gap-3 border-b border-slate-100 bg-slate-50 px-5 py-3.5 text-sm text-slate-700 sm:px-6">
@@ -485,6 +555,8 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
           </dl>
         </section>
 
+        {!payFirst && payBlock && <div className="border-t border-slate-100">{payBlock}</div>}
+
         {/* The actions: the next step first on a phone, on the right from md up; More and Print slip after it */}
         {(moreItems.length > 0 || !cancelled) && (
           <footer className="z-10 flex flex-col gap-2 border-t border-slate-100 bg-white/95 px-5 py-3.5 md:sticky md:bottom-0 md:order-last md:flex-row md:items-center md:justify-between md:rounded-b-2xl md:px-6 md:backdrop-blur">
@@ -495,7 +567,8 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
               {!cancelled && <HeaderLink href={slipsHref({ ids: [order.orderId] })} icon={PrinterIcon} className="flex-1 md:flex-none">Print slip</HeaderLink>}
             </div>
             <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-end">
-              {actions.primary === 'ready' && (
+              {/* Nothing to tick when the order has no email: nobody would be told. */}
+              {actions.primary === 'ready' && email && (
                 <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700 md:mr-1 md:min-h-0">
                   <input type="checkbox" checked={notifyReady} onChange={(e) => setNotifyReady(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500" />
                   Email the family
@@ -593,7 +666,7 @@ export default function ShopOrderPanel({ orderId }: { orderId: string }) {
         order={order}
         open={dialog?.kind === 'payment'}
         onClose={() => setDialog(null)}
-        onRecorded={(next, kind) => { setOrder(next); setDialog(null); notify(`${kind === 'cash' ? 'Cash' : kind === 'cheque' ? 'Cheque' : 'Payment'} recorded. A receipt is on its way to the family.`, 'success') }}
+        onRecorded={(next, kind) => { setOrder(next); setDialog(null); notify(`${kind === 'cash' ? 'Cash' : kind === 'cheque' ? 'Cheque' : 'Payment'} recorded.${orderEmail(next) ? ' A receipt is on its way to the family.' : ''}`, 'success') }}
       />
       <CancelOrderModal
         order={order}

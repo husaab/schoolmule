@@ -12,6 +12,7 @@ import {
   hasTeachingBaseline,
   isAdminPanelFallback,
   isFullAdmin,
+  isPermission,
   isTeachingStaff,
   matchRoute,
   openableLinks,
@@ -248,6 +249,33 @@ describe('canOpenPath', () => {
       expect(canOpenPath(p, fullAdmin), p).toBe(true)
     }
     expect(TEACHER_DEFAULT).not.toContain('shop')
+  })
+
+  it('hand out opens the Hand out screen and nothing else of the shop', () => {
+    const handout = restrictedAdmin(['shop.handout'])
+    expect(canOpenPath('/admin-panel/shop/hand-out', handout)).toBe(true)
+    for (const p of [
+      '/admin-panel/shop/orders', '/admin-panel/shop/orders/new', '/admin-panel/shop/orders/x-orderId', '/admin-panel/shop/products',
+      '/admin-panel/shop/stock', '/admin-panel/shop/settings', '/admin-panel/shop/orders/slips', '/admin-panel/shop/orders/totals', '/admin-panel',
+    ]) {
+      expect(canOpenPath(p, handout), p).toBe(false)
+    }
+    // A teacher's own role can hold it too (it's a key like any other).
+    expect(canOpenPath('/admin-panel/shop/hand-out', { role: 'TEACHER', isFullAdmin: false, permissions: [...TEACHER_DEFAULT, 'shop.handout'] })).toBe(true)
+  })
+
+  it('the office (shop) and full admins open Hand out and New order; nobody else does', () => {
+    for (const p of ['/admin-panel/shop/hand-out', '/admin-panel/shop/orders/new']) {
+      expect(canOpenPath(p, restrictedAdmin(['shop'])), p).toBe(true)
+      expect(canOpenPath(p, fullAdmin), p).toBe(true)
+      expect(canOpenPath(p, legacyAdmin), p).toBe(true)
+      expect(canOpenPath(p, builtInTeacher), p).toBe(false)
+      expect(canOpenPath(p, restrictedAdmin(['forms', 'finance'])), p).toBe(false)
+    }
+    expect(canOpenPath('/admin-panel/shop/orders/new', restrictedAdmin(['shop.handout']))).toBe(false)
+    expect(isPermission('shop.handout')).toBe(true)
+    expect(can(fullAdmin, 'shop.handout')).toBe(true)
+    expect(TEACHER_DEFAULT).not.toContain('shop.handout')
   })
 
   it('any admin-panel key opens the overview', () => {

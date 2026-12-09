@@ -3,8 +3,11 @@ import { useSchoolYearStore } from "@/store/useSchoolYearStore";
 import type { ApiEnvelope } from "./types/finance";
 import type {
   CancelOrderInput,
+  CounterOrder,
+  CounterPeople,
   HandOverInput,
   ItemTotals,
+  OrderPayLink,
   OrderPaymentInput,
   OrderStatus,
   PackingSlips,
@@ -13,13 +16,15 @@ import type {
   ShopOrderFilters,
   ShopOrderList,
   ShopQr,
+  ShopQuote,
   SwapOption,
 } from "./types/shop";
 
 // The office's shop orders (shop permission, /api/shop): the list, one order
 // and every change to it (each answers with the whole order), packing slips,
-// totals by item, the two CSVs and the shop's QR code. Shapes from
-// planning/storefront/shop-slice-3-spec.md section 4. Plain fetch through
+// totals by item, the two CSVs and the shop's QR code; and from slice 5,
+// selling at the counter and the pay-by-phone link. Shapes from
+// planning/storefront/shop-slice-3-spec.md and shop-slice-5-spec.md section 4. Plain fetch through
 // apiClient, except the two CSV downloads at the bottom, which need the file
 // itself (the app replaces just those).
 const BASE = "/shop";
@@ -37,7 +42,7 @@ const query = (params: Record<string, string | null | undefined>): string => {
 /** Newest first, 50 a page. `counts` and `tiles` ignore the filters. */
 export const listShopOrders = (filters: ShopOrderFilters = {}) =>
   apiClient<ApiEnvelope<ShopOrderList>>(
-    `${BASE}/orders${query({ status: filters.status ?? null, q: filters.q?.trim() || null, before: filters.before ?? null })}`,
+    `${BASE}/orders${query({ status: filters.status ?? null, q: filters.q?.trim() || null, before: filters.before ?? null, channel: filters.channel ?? null })}`,
   );
 
 /** Marks every new order among these ready (up to 100); the others are skipped. */
@@ -88,6 +93,31 @@ export const cancelShopOrder = (orderId: string, body: CancelOrderInput) =>
 /** Sends the order's email again. 409 NOT_SENT_YET for "ready" before it was marked ready. */
 export const resendShopOrderEmail = (orderId: string, kind: ResendKind) =>
   apiClient<ApiEnvelope<{ sent: true }>>(`${BASE}/orders/${id(orderId)}/resend`, { method: "POST", body: { kind } });
+
+// ─── Selling at the counter (slice 5) ───────────────────────────────
+
+/** Prices the order by the counter's rules (open or closed, any order-by date): GONE, SOLD_OUT, LIMITED only. */
+export const quoteCounterOrder = (items: readonly { variantId: string; quantity: number }[]) =>
+  apiClient<ApiEnvelope<ShopQuote>>(`${BASE}/orders/quote`, {
+    method: "POST",
+    body: { items: items.map(({ variantId, quantity }) => ({ variantId, quantity })) },
+  });
+
+/**
+ * Makes the order (201; 200 with the first order when the clientKey was used
+ * already). 409 CART_CHANGED and OUT_OF_STOCK carry `data.quote`; 409
+ * TOO_MUCH, PAYMENTS_UNAVAILABLE; 400 with the field's own sentence.
+ */
+export const placeCounterOrder = (body: CounterOrder) =>
+  apiClient<ApiEnvelope<ShopOrderDetail>>(`${BASE}/orders`, { method: "POST", body });
+
+/** This year's students matching a name (2+ letters), up to 10, with their guardians to offer as the buyer. */
+export const searchCounterPeople = (q: string) =>
+  apiClient<ApiEnvelope<CounterPeople>>(`${BASE}/counter/people${query({ q: q.trim() })}`);
+
+/** The family's order page and its QR code, to pay by card on their own phone. 409 NOTHING_OWED, PAYMENTS_UNAVAILABLE. */
+export const getShopOrderPayLink = (orderId: string) =>
+  apiClient<ApiEnvelope<OrderPayLink>>(`${BASE}/orders/${id(orderId)}/pay-link`);
 
 // ─── Packing slips, totals and the QR code ──────────────────────────
 

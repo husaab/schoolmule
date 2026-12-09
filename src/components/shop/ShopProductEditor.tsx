@@ -45,6 +45,7 @@ import {
   detailsProblems,
   errorPlace,
   findCategoryByName,
+  lowMark,
   productShopPath,
   productTaxChoices,
   productWhoChoices,
@@ -531,6 +532,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
                 serverError={errors.sizes}
                 productPriceText={details.priceText}
                 disabled={saving}
+                lowAt={lowMark(settings?.lowStockAt)}
               />
             </section>
 

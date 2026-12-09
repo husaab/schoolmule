@@ -1,6 +1,6 @@
 import apiClient, { ApiError, handleSessionFailure } from "./apiClient";
 import { useSchoolYearStore } from "@/store/useSchoolYearStore";
-import { PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/shop";
+import { BANNER_UPLOAD_FAILED, PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/shop";
 import type { ApiEnvelope } from "./types/finance";
 import type {
   ShopCategory,
@@ -35,6 +35,10 @@ export const getShopSettings = () =>
 
 export const updateShopSettings = (body: ShopSettingsInput) =>
   apiClient<ApiEnvelope<ShopSettings>>(`${BASE}/settings`, { method: "PUT", body });
+
+/** Takes the banner away (its files are removed). Answers with the settings. */
+export const deleteShopBanner = () =>
+  apiClient<ApiEnvelope<ShopSettings>>(`${BASE}/settings/banner`, { method: "DELETE" });
 
 // ─── Categories (each change answers with the whole list, in order) ──
 
@@ -123,12 +127,12 @@ export const getShopStockHistory = (variantId: string) =>
 export const getShopSummary = () =>
   apiClient<ApiEnvelope<ShopSummary>>(`${BASE}/summary`);
 
-// ─── The one browser-only call: uploading a photo ───────────────────
+// ─── The browser-only calls: uploading a photo or the banner ────────
 //
-// One file per request, multipart field `image`, optional text field `alt`.
-// XMLHttpRequest rather than fetch, because only it reports how far the
-// upload has got. Same headers and the same ApiError as apiClient. The app
-// replaces this function (its files are RNFile descriptors, not File).
+// One file per request, multipart field `image` (a photo may add a text field
+// `alt`). XMLHttpRequest rather than fetch, because only it reports how far
+// the upload has got. Same headers and the same ApiError as apiClient. The app
+// replaces these two functions (its files are RNFile descriptors, not File).
 
 export interface PhotoUploadOptions {
   alt?: string;
@@ -136,21 +140,13 @@ export interface PhotoUploadOptions {
   onProgress?: (fraction: number) => void;
 }
 
-export function uploadShopProductImage(
-  productId: string,
-  file: File,
-  { alt, onProgress }: PhotoUploadOptions = {},
-): Promise<ApiEnvelope<ShopProduct>> {
-  const form = new FormData();
-  form.append("image", file);
-  if (alt && alt.trim()) form.append("alt", alt.trim());
-
+function uploadImage<T>(path: string, form: FormData, onProgress: ((fraction: number) => void) | undefined, failed: string): Promise<ApiEnvelope<T>> {
   const token = typeof window === "undefined" ? null : localStorage.getItem("auth_token");
   const yearId = typeof window === "undefined" ? null : useSchoolYearStore.getState().selectedYearId;
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${process.env.NEXT_PUBLIC_BASE_URL}${BASE}/products/${id(productId)}/images`);
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_BASE_URL}${path}`);
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     if (yearId) xhr.setRequestHeader("X-School-Year", yearId);
     xhr.upload.onprogress = (e) => {
@@ -164,15 +160,33 @@ export function uploadShopProductImage(
         // A proxy that refuses a large body answers with HTML, or nothing.
       }
       if (xhr.status >= 200 && xhr.status < 300 && body) {
-        resolve(body as ApiEnvelope<ShopProduct>);
+        resolve(body as ApiEnvelope<T>);
         return;
       }
-      const fallback = xhr.status === 413 ? PHOTO_TOO_BIG : PHOTO_UPLOAD_FAILED;
+      const fallback = xhr.status === 413 ? PHOTO_TOO_BIG : failed;
       void handleSessionFailure(xhr.status, body, token).finally(() =>
         reject(new ApiError(body?.message || fallback, { status: xhr.status, code: body?.code ?? null, data: body?.data ?? null })),
       );
     };
-    xhr.onerror = () => reject(new ApiError(PHOTO_UPLOAD_FAILED, { status: 0 }));
+    xhr.onerror = () => reject(new ApiError(failed, { status: 0 }));
     xhr.send(form);
   });
+}
+
+export function uploadShopProductImage(
+  productId: string,
+  file: File,
+  { alt, onProgress }: PhotoUploadOptions = {},
+): Promise<ApiEnvelope<ShopProduct>> {
+  const form = new FormData();
+  form.append("image", file);
+  if (alt && alt.trim()) form.append("alt", alt.trim());
+  return uploadImage<ShopProduct>(`${BASE}/products/${id(productId)}/images`, form, onProgress, PHOTO_UPLOAD_FAILED);
+}
+
+/** The shop's banner (slice 5): replaces the old one, whose files are removed. Answers with the settings. */
+export function uploadShopBanner(file: File, { onProgress }: Pick<PhotoUploadOptions, "onProgress"> = {}): Promise<ApiEnvelope<ShopSettings>> {
+  const form = new FormData();
+  form.append("image", file);
+  return uploadImage<ShopSettings>(`${BASE}/settings/banner`, form, onProgress, BANNER_UPLOAD_FAILED);
 }

@@ -9,7 +9,8 @@
 // it's flipped (and says why when the shop can't open yet), and the shop's
 // link with Copy link and View shop, and its QR code with Download and Print
 // poster. What families see while it's closed is with the shop's name and
-// intro.
+// intro. Under the switch, the banner (slice 5), which saves as it changes;
+// under "Who hears about new orders", the low-stock email and its mark.
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -21,6 +22,8 @@ import {
   DEFAULT_CLOSED_MESSAGE,
   HOLD_DAYS_MAX,
   HOLD_DAYS_MIN,
+  LOW_STOCK_AT_MAX,
+  LOW_STOCK_MAX,
   MAX_EXTRA_EMAILS,
   NO_WAY_TO_PAY,
   OPEN_PROBLEMS,
@@ -47,6 +50,7 @@ import ShopCategories from './ShopCategories'
 import { ErrorBanner, FieldError, ShopPage, SmallSpinner, invalidClass, shopCard } from './shopUi'
 import { LinkField } from './CopyLink'
 import { ShopQrCard } from './ShopQr'
+import ShopBannerCard from './ShopBanner'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 /** Open or closed, saved the moment it's flipped; why it can't open; and the shop's link. */
@@ -285,6 +289,8 @@ export default function ShopSettingsScreen() {
 
       <OpenCard settings={settings} canFinance={canFinance} busy={switching} refused={openRefused} onToggle={(open) => void toggleOpen(open)} />
 
+      <ShopBannerCard settings={settings} onSettings={setSettings} />
+
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <form
           onSubmit={(e) => { e.preventDefault(); void save() }}
@@ -430,6 +436,33 @@ export default function ShopSettingsScreen() {
               />
               <FieldError message={errorFor('emailsText')} />
             </Field>
+            <div className="space-y-1.5 border-t border-slate-100 pt-3">
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={draft.lowStockAlerts} onChange={(e) => set('lowStockAlerts', e.target.checked)} className={checkbox} />
+                <span>Email us when a size is running low</span>
+              </label>
+              <label htmlFor="shop-low-at" className={`flex flex-wrap items-center gap-2 pl-6 text-sm ${draft.lowStockAlerts ? 'text-slate-700' : 'text-slate-500'}`}>
+                when it has
+                <input
+                  id="shop-low-at"
+                  value={draft.lowStockAtText}
+                  onChange={(e) => set('lowStockAtText', e.target.value)}
+                  inputMode="numeric"
+                  aria-invalid={Boolean(errorFor('lowStockAtText'))}
+                  className={`${inputClass} !w-16 text-center tabular-nums ${invalidClass(Boolean(errorFor('lowStockAtText')))}`}
+                />
+                or fewer left
+              </label>
+              <div className="pl-6">
+                <FieldError message={errorFor('lowStockAtText')} />
+                <p className="text-xs text-slate-500">
+                  {draft.lowStockAlerts
+                    ? 'One email when an order takes a size that low, to the same people. '
+                    : 'No email. '}
+                  Products and Stock call a size low at this number (1 to {LOW_STOCK_AT_MAX}). Families still see “Only 2 left” from {LOW_STOCK_MAX}.
+                </p>
+              </div>
+            </div>
           </Setting>
 
           <Setting

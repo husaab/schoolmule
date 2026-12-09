@@ -32,6 +32,8 @@ export const PERMISSIONS = [
   'announcements.school',
   'forms',
   'shop',
+  // Hand out shop orders (slice 5): the Hand out screen only. `shop` already allows all of it.
+  'shop.handout',
   'scheduling',
   'school_setup',
   'finance',
@@ -230,6 +232,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/messages', rule: NEEDS('messages.all') },
   { path: '/admin-panel/forms', rule: NEEDS('forms') },
   { path: '/admin-panel/shop', rule: NEEDS('shop') },
+  // The one shop page a hand-out person opens; the office uses it at a classroom door too.
+  { path: '/admin-panel/shop/hand-out', rule: NEEDS('shop', 'shop.handout') },
   { path: '/admin-panel/school-settings', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-calendar', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-assets', rule: NEEDS('school_setup') },

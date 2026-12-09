@@ -21,7 +21,9 @@ import {
   PAYMENT_NOTE_MAX,
   cancelBlock,
   handedOverTotals,
+  orderEmail,
   paymentAmountProblem,
+  receiptLine,
   swapOptionState,
 } from '@/lib/shopOrders'
 import { isApiError } from '@/services/apiClient'
@@ -194,7 +196,7 @@ function PaymentForm({ order, onClose, onRecorded }: { order: ShopOrderDetail; o
         <Field label="Note · optional" htmlFor="pay-note" hint="Only staff see it, with the payment.">
           <input id="pay-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={PAYMENT_NOTE_MAX} placeholder={kind === 'cheque' ? 'e.g. Cheque 1043' : ''} className={inputClass} />
         </Field>
-        <p className="text-xs text-slate-500">{order.buyerEmail ? `A receipt is emailed to ${order.buyerEmail}.` : 'A receipt is emailed to the family.'}</p>
+        <p className="text-xs text-slate-500">{receiptLine(order)}</p>
         <ErrorBanner message={error} />
       </ModalBody>
       <ModalFooter>
@@ -232,7 +234,9 @@ export function CancelOrderModal({
 function CancelForm({ order, canFinance, onClose, onCancelled, onOpenPayment }: { order: ShopOrderDetail; canFinance: boolean; onClose: () => void; onCancelled: (order: ShopOrderDetail) => void; onOpenPayment: () => void }) {
   const [note, setNote] = useState('')
   const [restock, setRestock] = useState(true)
-  const [notify, setNotify] = useState(true)
+  const email = orderEmail(order)
+  // Without an email (a counter order made without one) there's nobody to email.
+  const [notify, setNotify] = useState(Boolean(email))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The server said it was paid after all (someone paid while this was open).
@@ -289,10 +293,12 @@ function CancelForm({ order, canFinance, onClose, onCancelled, onOpenPayment }: 
               {handed > 0 && <span className="block text-xs text-slate-500">Items already handed over stay with the family and aren’t put back.</span>}
             </span>
           </label>
-          <label className="flex items-start gap-2.5 text-sm text-slate-700">
-            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className={checkbox} />
-            <span>Email the family{order.buyerEmail ? <span className="text-slate-500"> ({order.buyerEmail})</span> : null}</span>
-          </label>
+          {email && (
+            <label className="flex items-start gap-2.5 text-sm text-slate-700">
+              <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className={checkbox} />
+              <span>Email the family <span className="text-slate-500">({email})</span></span>
+            </label>
+          )}
         </div>
         <ErrorBanner message={error} />
       </ModalBody>
