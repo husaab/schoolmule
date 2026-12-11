@@ -187,6 +187,7 @@ export const webBellPlatform = (): BellPlatform => ({
   kind: 'web',
   version: VERSION,
   now: () => Date.now(),
+  monotonic: () => performance.now(),
   every,
   store: webStore,
   sync: (body) => {

@@ -34,23 +34,29 @@ const useToken = (): string | null | undefined =>
     () => undefined,
   )
 
-/** Only one tab rings: the first to get this lock. */
+/** Only one tab rings: the one holding this lock. Another waits, and takes over when that tab closes. */
 function useOnlyTab(): boolean {
   const [second, setSecond] = useState(false)
   useEffect(() => {
     if (!('locks' in navigator)) return
     const leave = new AbortController()
     let release = () => {}
+    const hold = () =>
+      new Promise<void>((resolve) => {
+        release = resolve
+        if (leave.signal.aborted) resolve()
+      })
     navigator.locks
       .request('sm-bell', { ifAvailable: true }, (lock) => {
-        if (!lock) {
-          if (!leave.signal.aborted) setSecond(true)
-          return
-        }
-        return new Promise<void>((resolve) => {
-          release = resolve
-          if (leave.signal.aborted) resolve()
-        })
+        if (lock) return hold()
+        if (leave.signal.aborted) return
+        setSecond(true)
+        navigator.locks
+          .request('sm-bell', { signal: leave.signal }, () => {
+            setSecond(false)
+            return hold()
+          })
+          .catch(() => {}) // left before its turn
       })
       .catch(() => {})
     return () => {
@@ -257,6 +263,7 @@ function Connected({ token }: { token: string }) {
 
   const forget = () => {
     runner.stop()
+    runner.close() // an answer still on its way keeps nothing
     forgetBells(webStore)
     setToken(null)
   }
@@ -368,7 +375,7 @@ export default function BellScreen() {
     return (
       <Shell>
         <h1 className="max-w-xl font-display text-3xl font-semibold">The bell screen is already open in another tab on this device</h1>
-        <p className="mt-3 text-slate-300">Close this one. The other is ringing the bells.</p>
+        <p className="mt-3 text-slate-300">Close this one: the other rings the bells. If that one closes, this one takes over.</p>
       </Shell>
     )
   }

@@ -11,7 +11,10 @@
 //  - a bell up to a minute late still rings (the device was asleep); after
 //    that it's missed, and the office sees which;
 //  - Ring now never rings late: an answer that took over 5 seconds to come
-//    has its command thrown away, and the server drops it after 20.
+//    has its command thrown away, and the server drops it after 20;
+//  - no bell rings or is missed on a clock that hasn't been checked: after
+//    opening, and after the device's own clock jumps, it waits for the
+//    server's time (or 15 seconds, without internet).
 
 import { addSample, clockOffset, schoolNow, type ClockSample } from './clock'
 import { bellsForDate, dueBells, fireKey, nextBell, pruneFired, type DayBells, type NextBell } from './resolve'
@@ -23,6 +26,8 @@ export type BellPlatform = {
   kind: 'web' | 'ios' | 'android'
   version: string
   now(): number
+  /** A clock that never jumps (performance.now), to notice the device's own clock being changed. Optional. */
+  monotonic?(): number
   /** Calls `fn` every `ms`, also while the page is hidden if the platform can. */
   every(ms: number, fn: () => void): () => void
   store: { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void }
@@ -92,13 +97,18 @@ export type BellRunner = {
 }
 
 const TICK_MS = 250
-const SYNC_MS = { day: 5_000, night: 30_000, stopped: 60_000 }
+// Day and night under the 20 seconds a Ring now waits for the device.
+const SYNC_MS = { day: 5_000, night: 15_000, stopped: 60_000 }
 const DAY_FROM_SEC = 6 * 3600
 const DAY_TO_SEC = 18 * 3600
 const FULL_EVERY_MS = 15 * 60_000
 const SLOW_ANSWER_MS = 5_000
 const LONGEST_RING_MS = 61_000
 const MISSED_KEPT = 10
+/** How long bells wait for the server's time before trusting the saved one. */
+const UNSURE_MS = 15_000
+/** A jump in the device's clock bigger than this, between two ticks. */
+const CLOCK_JUMP_MS = 2_000
 
 export const BELL_KEYS = {
   schedule: 'sm.bell.schedule',
@@ -158,6 +168,9 @@ export function createBellRunner(p: BellPlatform): BellRunner {
   let fullAt = 0
   let stopTicks: (() => void) | null = null
   let warned = false
+  /** Since when the clock is unchecked (just opened, or the device's clock jumped); null once the server answered. */
+  let unsureSince: number | null = null
+  let lastTick: { at: number; mono: number } | null = null
 
   const serverNow = () => p.now() + (offset ?? 0)
   const clockNow = (): SchoolNow | null => {
@@ -200,7 +213,12 @@ export function createBellRunner(p: BellPlatform): BellRunner {
   // ── Ringing ───────────────────────────────────────────────────────────
 
   const ring = (what: Ringing, sound: string, ringSeconds: number | null): boolean => {
-    const played = p.audio.ok() ? p.audio.ring(sound, ringSeconds) : null
+    let played: { totalMs: number } | null = null
+    try {
+      played = p.audio.ok() ? p.audio.ring(sound, ringSeconds) : null
+    } catch {
+      // The speakers refused: a bell counts as missed, a command as failed.
+    }
     if (!played) return false
     ringing = { ...what, until: p.now() + played.totalMs }
     return true
@@ -301,11 +319,13 @@ export function createBellRunner(p: BellPlatform): BellRunner {
     nextSyncAt = sentAt + pollMs(clockNow())
     try {
       const answer = await p.sync({ rev: schedule?.rev ?? 0, full, status: status(clockNow()), ...(sending && { result: sending }) })
+      if (!stopTicks) return // closed meanwhile (disconnected, say): nothing of it is kept
       const receivedAt = p.now()
       samples = addSample(samples, { sentAt, receivedAt, serverNow: answer.serverNow })
       offset = clockOffset(samples) ?? offset
       save(BELL_KEYS.offset, offset)
       connected = true
+      unsureSince = null
       lastAnswerAt = answer.serverNow
       if (result === sending) result = null
       if (answer.name !== name) {
@@ -332,13 +352,28 @@ export function createBellRunner(p: BellPlatform): BellRunner {
   // ── The clock ─────────────────────────────────────────────────────────
 
   let shownSec = -1
+  /** Was the device's clock changed since the last tick? */
+  const clockJumped = (at: number): boolean => {
+    const mono = p.monotonic?.()
+    if (mono === undefined) return false
+    const last = lastTick
+    lastTick = { at, mono }
+    return last !== null && Math.abs(at - last.at - (mono - last.mono)) > CLOCK_JUMP_MS
+  }
+
   const tick = () => {
     const at = p.now()
+    if (clockJumped(at)) {
+      unsureSince = at
+      nextSyncAt = 0
+    }
+    // No answer in time (no internet): the saved time will do.
+    if (unsureSince !== null && (at - unsureSince >= UNSURE_MS || at < unsureSince)) unsureSince = null
     const now = clockNow()
     const wasRinging = ringing
     try {
       if (ringing && (at >= ringing.until || ringing.until - at > LONGEST_RING_MS)) ringing = null
-      if (running && now) ringDue(now)
+      if (running && now && unsureSince === null) ringDue(now)
     } catch (err) {
       // One bad tick must not stop the next.
       if (!warned) console.error('Bells: a tick failed', err)
@@ -376,6 +411,8 @@ export function createBellRunner(p: BellPlatform): BellRunner {
   return {
     open() {
       if (stopTicks) return
+      unsureSince = p.now()
+      lastTick = null
       stopTicks = p.every(TICK_MS, tick)
       const since = read<number | null>(BELL_KEYS.running, null)
       if (since !== null) {
@@ -384,6 +421,7 @@ export function createBellRunner(p: BellPlatform): BellRunner {
         const opened = stopTicks
         p.audio.start().then(
           (ok) => {
+            if (!stopTicks) p.audio.close() // closed meanwhile: let go of the speakers
             if (stopTicks !== opened || running) return // closed, or started by hand, meanwhile
             if (ok) begin(since)
             else p.audio.close()
@@ -402,6 +440,10 @@ export function createBellRunner(p: BellPlatform): BellRunner {
     },
     async start() {
       const ok = await p.audio.start()
+      if (!stopTicks) {
+        p.audio.close() // closed meanwhile
+        return false
+      }
       if (ok && !running) begin(serverNow())
       return ok
     },

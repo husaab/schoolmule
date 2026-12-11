@@ -11,9 +11,15 @@ const schedule = (rev: number, ...times: number[]): BellSchedule => ({
 })
 
 /** A device whose clock, server and speakers the test controls. */
-function device() {
+function device({ mono = false } = {}) {
   const d = {
     now: time('10:00:00'),
+    /** A clock that never jumps; it moves only as time passes in `until`. */
+    mono: 0,
+    /** The speakers throw instead of playing. */
+    broken: false,
+    /** While set, the server's answers wait for it. */
+    gate: null as Promise<void> | null,
     /** Server clock minus device clock. */
     ahead: 0,
     trip: 40,
@@ -33,10 +39,12 @@ function device() {
   }
   const platform: BellPlatform = {
     kind: 'android', version: 't', now: () => d.now,
+    ...(mono && { monotonic: () => d.mono }),
     every: (_ms, fn) => { d.tick = fn; return () => { d.tick = () => {} } },
     store: { get: (k) => d.store.get(k) ?? null, set: (k, v) => { d.store.set(k, v) }, remove: (k) => { d.store.delete(k) } },
     sync: async (body) => {
       d.asked.push(body as Record<string, unknown>)
+      if (d.gate) await d.gate
       if (d.revoked) throw new BellDeviceRevoked()
       if (!d.online) throw new Error('offline')
       const { rev, full } = body as { rev: number; full: boolean }
@@ -47,6 +55,7 @@ function device() {
     audio: {
       start: async () => d.speakers, ok: () => d.speakers, prepare: async () => {},
       ring: (sound) => {
+        if (d.broken) throw new Error('No audio output')
         d.rings.push({ sound, at: d.now })
         d.savedAtRing.push(d.store.get(BELL_KEYS.fired) ?? '')
         return { totalMs: 5000 }
@@ -74,7 +83,9 @@ describe('the bell runner', () => {
   /** Moves the clock on to `to`, ticking as a device would. */
   const until = async (to: number, step = 250) => {
     while (d.now < to) {
-      d.now = Math.min(to, d.now + step)
+      const next = Math.min(to, d.now + step)
+      d.mono += next - d.now
+      d.now = next
       d.tick()
       await settle()
     }
@@ -184,7 +195,7 @@ describe('the bell runner', () => {
     expect(runner.view().missed).toEqual([])
   })
 
-  it('asks every 5 seconds by day, 30 by night, 60 when stopped', async () => {
+  it('asks every 5 seconds by day, 15 by night (inside the 20 a Ring now waits), 60 when stopped', async () => {
     await begin()
     const count = async (from: string, ms: number) => {
       d.now = time(from)
@@ -195,7 +206,8 @@ describe('the bell runner', () => {
       return d.asked.length - before
     }
     expect(await count('11:00:00', 60_000)).toBeGreaterThanOrEqual(11)
-    expect(await count('20:00:00', 60_000)).toBeLessThanOrEqual(2)
+    expect(await count('20:00:00', 60_000)).toBeLessThanOrEqual(4)
+    expect(await count('20:10:00', 60_000)).toBeGreaterThanOrEqual(3)
     runner.stop()
     await settle()
     expect(await count('20:30:00', 120_000)).toBeLessThanOrEqual(2)
@@ -257,6 +269,60 @@ describe('the bell runner', () => {
     await until(time('10:15:02'))
     expect(d.rings).toEqual([])
     expect(runner.view().missed).toEqual([{ date: MONDAY, timeMin: 615 }])
+  })
+
+  it('counts a bell the speakers refused as missed', async () => {
+    await begin()
+    d.broken = true
+    await until(time('10:15:02'))
+    expect(runner.view().missed).toEqual([{ date: MONDAY, timeMin: 615 }])
+    expect(runner.view().ringing).toBeNull()
+  })
+
+  it("waits for the server's time when the device's clock jumps, rather than lose bells", async () => {
+    ;({ d, make } = device({ mono: true }))
+    d.ahead = 10 * 60_000 // the tablet is ten minutes slow
+    d.now = time('10:04:00')
+    runner = make()
+    await begin()
+    expect(runner.view().next?.bell.timeMin).toBe(615)
+    await until(d.now + 1000)
+    // The tablet sets its clock right, all at once: for a moment the saved offset puts it at 10:24.
+    d.now += 10 * 60_000
+    d.ahead = 0
+    await until(d.now + 250)
+    expect(runner.view().missed).toEqual([])
+    await until(time('10:15:02'))
+    expect(d.rings).toHaveLength(1)
+    expect(runner.view().missed).toEqual([])
+  })
+
+  it('after opening, rings only on a checked clock, or on the saved one after 15 seconds without internet', async () => {
+    await begin()
+    runner.close()
+    d.online = false
+    d.now = time('10:14:55')
+    runner = make()
+    runner.open()
+    await settle()
+    await until(time('10:15:05'))
+    expect(d.rings).toEqual([])
+    await until(time('10:15:12'))
+    expect(d.rings).toHaveLength(1)
+  })
+
+  it('keeps nothing from an answer that arrives after it was closed', async () => {
+    await begin()
+    await until(time('10:00:06'))
+    d.plan = schedule(2, 495, 616)
+    let answer = () => {}
+    d.gate = new Promise<void>((resolve) => (answer = resolve))
+    runner.refresh() // asks; the answer is held back
+    runner.close()
+    d.store.clear() // the screen forgets the device
+    answer()
+    await settle()
+    expect([...d.store.keys()]).toEqual([])
   })
 
   it('cannot start, or start again by itself, where sound needs a tap', async () => {
