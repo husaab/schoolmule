@@ -77,6 +77,11 @@ const signInFailureMessage = (err: unknown): string =>
     ? err.message
     : 'Login failed, invalid email or password'
 
+// An account with no password of its own (Google, Apple or an invite not taken
+// up) is told how to get in: two sentences, so they stay up long enough to read.
+const signInFailureDuration = (err: unknown): number | undefined =>
+  isApiError(err) && err.code === 'PASSWORD_NOT_SET' ? 10_000 : undefined
+
 const features = [
   { icon: AcademicCapIcon, text: 'Student Management' },
   { icon: ChartBarIcon, text: 'Grade Tracking' },
@@ -190,7 +195,7 @@ const LoginForm: FC = () => {
       const response = await login(data)
       if (response.success) finishSignIn(response.data)
     } catch (err) {
-      showNotification(signInFailureMessage(err), 'error')
+      showNotification(signInFailureMessage(err), 'error', signInFailureDuration(err))
     }
   }
 
