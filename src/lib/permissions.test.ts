@@ -29,7 +29,7 @@ const GUARDED_ROUTES = guardedRoutes()
 // preset is every key but those, so it took the Shop when the Shop came.
 const OFFICE_STAFF: Permission[] = [
   'students', 'report_cards', 'attendance.daily', 'attendance.classes', 'staff_attendance', 'users',
-  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms', 'shop',
+  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'bells', 'forms', 'shop',
 ]
 
 const legacyAdmin: AccessUser = { role: 'ADMIN' }
@@ -279,7 +279,7 @@ describe('canOpenPath', () => {
   })
 
   it('any admin-panel key opens the overview', () => {
-    for (const key of ['users', 'school_setup', 'scheduling', 'forms', 'shop', 'messages.all'] as Permission[]) {
+    for (const key of ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all'] as Permission[]) {
       expect(canOpenPath('/admin-panel', restrictedAdmin([key])), key).toBe(true)
     }
     for (const key of ['finance', 'staff_attendance', 'students', 'analytics'] as Permission[]) {
@@ -313,7 +313,7 @@ describe('Office Staff test user (spec section 7)', () => {
     '/reports', '/report-cards', '/staff-attendance', '/my-attendance', '/my-schedule', '/school-schedule',
     '/messages', '/admin-panel/messages', '/admin-panel/users', '/admin-panel/staff-directory', '/admin-panel/student-accounts',
     '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
-    '/admin-panel/school-calendar', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/schedule-planner',
+    '/admin-panel/school-calendar', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
     '/admin-panel/shop',
     // The old bookmark redirects to /school-schedule.

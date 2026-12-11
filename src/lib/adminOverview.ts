@@ -8,6 +8,7 @@
 // description. A block whose query failed says so, and never reads as zero,
 // so a broken query can't pass for "all clear". Pure; the app copies it.
 
+import { clock } from '@/lib/bells/format'
 import type { AdminOverview, OverviewBlock } from '@/services/types/adminOverview'
 
 export type StatusTone = 'neutral' | 'good' | 'warn' | 'bad'
@@ -150,6 +151,20 @@ const STATUS: Record<string, { block: keyof AdminOverview; line: (o: AdminOvervi
       return next
         ? { line: `Next closure: ${next.title}, ${dateRange(next.startDate, next.endDate)}`, tone: 'neutral' }
         : { line: 'No closures coming up', tone: 'neutral' }
+    },
+  },
+  '/admin-panel/bells': {
+    block: 'bells',
+    line: (o) => {
+      const b = o.bells as Facts<'bells'>
+      if (b.bellCount === 0) return { line: 'No bells set up', tone: 'neutral' }
+      if (b.paused) return { line: 'All bells are paused', tone: 'warn' }
+      if (b.devices === 0) return { line: 'No bell device yet, so nothing rings', tone: 'warn' }
+      const [bad] = b.unhealthy
+      if (bad) return { line: `${bad.name}: ${bad.line.charAt(0).toLowerCase()}${bad.line.slice(1)}`, tone: b.bellsToday > 0 ? 'warn' : 'neutral' }
+      if (b.bellsToday === 0) return { line: 'No bells today', tone: 'neutral' }
+      const today = `${plural(b.bellsToday, 'bell')} today`
+      return { line: b.nextBellMin === null ? `${today}, all rung` : `${today}, next at ${clock(b.nextBellMin)}`, tone: 'neutral' }
     },
   },
   '/admin-panel/school-assets': {
@@ -452,7 +467,7 @@ export const attentionCountFor = (items: readonly AttentionItem[], href: string)
 
 const BLOCK_KEYS = [
   'approvals', 'users', 'studentAccounts', 'relations', 'messages', 'schoolSettings', 'calendar', 'assets',
-  'reportTemplates', 'reportRuns', 'forms', 'planner', 'agendas', 'meetings', 'finance', 'roles', 'patchNotes',
+  'reportTemplates', 'reportRuns', 'forms', 'planner', 'agendas', 'meetings', 'finance', 'roles', 'patchNotes', 'bells',
 ] as const satisfies readonly (keyof AdminOverview)[]
 
 /** Blocks that arrived with facts, and blocks whose query failed. */

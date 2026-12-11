@@ -70,6 +70,18 @@ export interface AdminOverview {
   }>
   roles?: OverviewBlock<{ customRoles: number }>
   patchNotes?: OverviewBlock<{ lastPublishedAt: string | null; scheduled: number }>
+  bells?: OverviewBlock<{
+    /** Bells that are on. */
+    bellCount: number
+    bellsToday: number
+    /** Minutes from midnight; null when the last one has rung. */
+    nextBellMin: number | null
+    paused: boolean
+    /** Paired devices. */
+    devices: number
+    /** The ones that should be ringing and aren't. */
+    unhealthy: { name: string; state: string; line: string }[]
+  }>
 }
 
 export interface AdminOverviewResponse {

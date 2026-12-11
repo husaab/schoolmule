@@ -86,6 +86,9 @@ const QR_SIGN_IN_PATH = '/qr'
 // laptop or a classroom Chromebook someone else is often signed in, and the
 // page itself offers to sign them out first (never a bounce).
 export const STUDENT_INVITE_PATH = '/student-invite'
+// The bell screen on the tablet or computer by a school's speakers. It has its
+// own pairing code and no session, so whoever is signed in there stays so.
+export const BELL_SCREEN_PATH = '/bell'
 
 // Known top-level app route segments (to distinguish from public form slugs).
 // Every folder under src/app/(user) must be listed, or its two-segment pages
@@ -98,7 +101,7 @@ const KNOWN_APP_ROUTES = [
   'contact-us', 'verify-email', 'verify-email-token', 'school-approval',
   'staff-attendance', 'my-attendance', 'my-schedule', 'my-meetings', 'school-schedule', 'whats-new', 'parent',
   'finance', 'messages', 'observe', 'student-views', 'analytics',
-  'student', 'qr', 'student-invite', 'email-login',
+  'student', 'qr', 'student-invite', 'email-login', 'bell',
   'forbidden', 'api', '_next',
 ]
 
@@ -158,7 +161,7 @@ export const homeFor = (user: RouteUser): string => onboardingStep(user) ?? role
 export const resolveRedirect = (path: string, state: RouteState): string | null => {
   if (!state.hasToken) {
     return AUTH_ENTRY_PATHS.includes(path) || path === '/verify-email-token' || path === QR_SIGN_IN_PATH ||
-      path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || isOpenPath(path)
+      path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH || isOpenPath(path)
       ? null
       : '/'
   }
@@ -167,7 +170,7 @@ export const resolveRedirect = (path: string, state: RouteState): string | null 
   if (!state.user.id) return null
   // Whoever is signed in, the invite page stays (it asks before signing them
   // out), and so does the email sign-in page (it forwards on its own).
-  if (path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH) return null
+  if (path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH) return null
 
   const { user } = state
   const step = onboardingStep(user)

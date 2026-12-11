@@ -7,6 +7,7 @@ import {
   signInDetourFor,
   createLoopDetector,
   isAccessDenied,
+  isPublicFormPath,
   isPublicShopPath,
   type RouteState,
   type RouteUser,
@@ -635,5 +636,19 @@ describe('createLoopDetector', () => {
     d.record('/a', '/b', 0)
     d.record('/b', '/a', 50)
     expect(d.record('/a', '/b', 200)).toBe(false)
+  })
+})
+
+describe('the bell screen', () => {
+  const bellUser = (over: Partial<RouteUser>): RouteUser => ({ id: 'u1', role: 'TEACHER', isVerifiedEmail: true, isVerifiedSchool: true, ...over })
+  it('opens signed out and from any session, half-finished ones too', () => {
+    expect(resolveRedirect('/bell', { hasToken: false, user: { id: null, role: null, isVerifiedEmail: false, isVerifiedSchool: false } })).toBeNull()
+    for (const role of ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT']) {
+      expect(resolveRedirect('/bell', { hasToken: true, user: bellUser({ role }) }), role).toBeNull()
+    }
+    expect(resolveRedirect('/bell', { hasToken: true, user: bellUser({ isVerifiedSchool: false }) })).toBeNull()
+  })
+  it('is not a school’s form', () => {
+    expect(isPublicFormPath('/bell/setup')).toBe(false)
   })
 })

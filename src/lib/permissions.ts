@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   // Hand out shop orders (slice 5): the Hand out screen only. `shop` already allows all of it.
   'shop.handout',
   'scheduling',
+  'bells',
   'school_setup',
   'finance',
 ] as const
@@ -179,7 +180,7 @@ const NEEDS = (...anyOf: Permission[]): Rule => ({ kind: 'permission', anyOf })
 const TEACHING_OR = (...anyOf: Permission[]): Rule => ({ kind: 'permission', anyOf, orTeaching: true })
 
 /** Any one of these opens the Admin Panel overview, which then lists only the cards the user can open. */
-export const ADMIN_PANEL_KEYS: readonly Permission[] = ['users', 'school_setup', 'scheduling', 'forms', 'shop', 'messages.all']
+export const ADMIN_PANEL_KEYS: readonly Permission[] = ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all']
 
 export type RouteRule = {
   path: string
@@ -237,6 +238,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/school-settings', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-calendar', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-assets', rule: NEEDS('school_setup') },
+  { path: '/admin-panel/bells', rule: NEEDS('bells') },
   { path: '/admin-panel/report-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/schedule-planner', rule: NEEDS('scheduling') },
   { path: '/admin-panel/agendas', rule: NEEDS('scheduling') },

@@ -3,6 +3,6 @@
 // /about/shop would render a school's page with a 200; they answer a real
 // 404 instead. Lowercased in case.
 
-const WEBSITE_SECTIONS = new Set(['for', 'about', 'product', 'demo', 'contact', 'privacy', 'terms', 'delete-account'])
+const WEBSITE_SECTIONS = new Set(['for', 'about', 'product', 'demo', 'contact', 'privacy', 'terms', 'delete-account', 'bell'])
 
 export const isWebsiteSection = (segment: string): boolean => WEBSITE_SECTIONS.has(segment.toLowerCase())

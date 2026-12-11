@@ -5,7 +5,7 @@ import { PERMISSIONS, TEACHER_DEFAULT, canOpenPath, type AccessUser } from './pe
 
 const OFFICE_STAFF = [
   'students', 'report_cards', 'attendance.daily', 'attendance.classes', 'staff_attendance', 'users',
-  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'forms', 'shop',
+  'messages.all', 'announcements.school', 'school_setup', 'scheduling', 'bells', 'forms', 'shop',
 ]
 
 const fullAdmin: AccessUser = { role: 'ADMIN', isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null, teachesClasses: false }
@@ -53,7 +53,7 @@ describe('adminToolsFor', () => {
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {
     expect(labels(officeStaff)).toEqual([
       ['People', ['Users', 'Staff Directory', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
-      ['School setup', ['School Settings', 'School Calendar', 'School Assets', 'Report Templates']],
+      ['School setup', ['School Settings', 'School Calendar', 'School Bells', 'School Assets', 'Report Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
       ['Forms & finance', ['Forms', 'Shop']],
     ])

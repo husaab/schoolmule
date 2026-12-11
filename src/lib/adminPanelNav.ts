@@ -8,6 +8,7 @@
 
 import type React from 'react'
 import {
+  BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
   ClockIcon,
@@ -57,6 +58,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
     items: [
       { href: '/admin-panel/school-settings', label: 'School Settings', icon: CogIcon },
       { href: '/admin-panel/school-calendar', label: 'School Calendar', icon: CalendarDaysIcon },
+      { href: '/admin-panel/bells', label: 'School Bells', icon: BellAlertIcon },
       { href: '/admin-panel/school-assets', label: 'School Assets', icon: PhotoIcon },
       { href: '/admin-panel/report-templates', label: 'Report Templates', icon: DocumentTextIcon },
       { href: '/admin-panel/muley', label: 'Muley activity', icon: SparklesIcon },

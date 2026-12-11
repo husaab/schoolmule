@@ -4,6 +4,7 @@
 
 import type React from 'react'
 import {
+  BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
   ChatBubbleOvalLeftEllipsisIcon,
@@ -45,6 +46,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   finance: CurrencyDollarIcon,
   sparkles: SparklesIcon,
   contacts: IdentificationIcon,
+  bell: BellAlertIcon,
 }
 
 /** The small square behind a tool's icon. */

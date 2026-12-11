@@ -248,3 +248,21 @@ describe('attentionState', () => {
     expect(state({ ...calm, messages: { error: true }, forms: { newSubmissions: 2, formsWithNew: 1, topForm: null, openForms: 1, total: 1 } })).toBe('items')
   })
 })
+
+describe('the School Bells row', () => {
+  const row = (bells: object) =>
+    toolStatus('/admin-panel/bells', { generatedAt: '', today: '', schoolYear: null, bells } as unknown as AdminOverview, new Date())
+  const facts = { bellCount: 9, bellsToday: 9, nextBellMin: 615, paused: false, devices: 1, unhealthy: [] }
+  it('says how today is going', () => {
+    expect(row(facts)).toEqual({ line: '9 bells today, next at 10:15 a.m.', tone: 'neutral' })
+    expect(row({ ...facts, nextBellMin: null })).toEqual({ line: '9 bells today, all rung', tone: 'neutral' })
+    expect(row({ ...facts, bellsToday: 0, nextBellMin: null })).toEqual({ line: 'No bells today', tone: 'neutral' })
+  })
+  it('warns when nothing can ring', () => {
+    expect(row({ ...facts, devices: 0 })).toEqual({ line: 'No bell device yet, so nothing rings', tone: 'warn' })
+    expect(row({ ...facts, unhealthy: [{ name: 'Office tablet', state: 'offline', line: 'Offline since 9:42 a.m.' }] }))
+      .toEqual({ line: 'Office tablet: offline since 9:42 a.m.', tone: 'warn' })
+    expect(row({ ...facts, paused: true })?.tone).toBe('warn')
+    expect(row({ ...facts, bellCount: 0, bellsToday: 0, devices: 0 })).toEqual({ line: 'No bells set up', tone: 'neutral' })
+  })
+})

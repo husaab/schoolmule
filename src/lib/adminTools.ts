@@ -33,6 +33,7 @@ export const ADMIN_TOOL_ICONS = [
   'finance',
   'sparkles',
   'contacts',
+  'bell',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -111,6 +112,11 @@ const META: Record<string, ToolMeta> = {
     description: 'Holidays, PA days and school events.',
     keywords: ['holidays', 'pa days', 'events', 'closures'],
     icon: 'calendar',
+  },
+  '/admin-panel/bells': {
+    description: 'Bells that ring through your speakers at set times.',
+    keywords: ['bell system', 'ring', 'pa system', 'bell times', 'recess', 'dismissal'],
+    icon: 'bell',
   },
   '/admin-panel/school-assets': {
     description: 'Logo, principal’s signature and school stamp for printed documents.',
