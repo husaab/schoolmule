@@ -31,6 +31,8 @@ export default function DayChangeModal({ page, day, onSaved, onClose }: {
   const [date, setDate] = useState(day?.date ?? page.today)
   const [silent, setSilent] = useState(day?.silent ?? false)
   const [rows, setRows] = useState<Row[]>(() => (day && !day.silent ? day.bells.map(rowOf) : usual(day?.date ?? page.today)))
+  /** Once a bell here has been changed, choosing another date keeps it. */
+  const [touched, setTouched] = useState(false)
   const [note, setNote] = useState(day?.note ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -40,9 +42,13 @@ export default function DayChangeModal({ page, day, onSaved, onClose }: {
 
   const pickDate = (next: string) => {
     setDate(next)
-    if (next) setRows(usual(next))
+    if (next && !touched) setRows(usual(next))
   }
-  const change = (key: number, part: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...part } : r)))
+  const edit = (next: (all: Row[]) => Row[]) => {
+    setTouched(true)
+    setRows(next)
+  }
+  const change = (key: number, part: Partial<Row>) => edit((all) => all.map((r) => (r.key === key ? { ...r, ...part } : r)))
 
   const save = async () => {
     if (!date) return setError('Choose a date.')
@@ -108,7 +114,7 @@ export default function DayChangeModal({ page, day, onSaved, onClose }: {
                     <button
                       type="button"
                       aria-label={`Remove the ${r.time || 'new'} bell`}
-                      onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}
+                      onClick={() => edit((all) => all.filter((x) => x.key !== r.key))}
                       className="shrink-0 cursor-pointer rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                     >
                       <XMarkIcon className="h-5 w-5" />
@@ -118,7 +124,7 @@ export default function DayChangeModal({ page, day, onSaved, onClose }: {
               </ul>
               <button
                 type="button"
-                onClick={() => setRows((all) => [...all, { key: (rowKey += 1), time: '', label: '', sound: all[0]?.sound ?? DEFAULT_SOUND, ringSeconds: all.length > 0 ? all[0].ringSeconds : 5 }])}
+                onClick={() => edit((all) => [...all, { key: (rowKey += 1), time: '', label: '', sound: all[0]?.sound ?? DEFAULT_SOUND, ringSeconds: all.length > 0 ? all[0].ringSeconds : 5 }])}
                 className="mt-2 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-cyan-700 hover:bg-cyan-50"
               >
                 <PlusIcon className="h-4 w-4" /> Add a time
