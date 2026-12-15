@@ -1,8 +1,9 @@
 'use client'
 
-// A staff member's own attendance. The next pay day leads — hours so far and
-// days worked — then the month calendar to fix a day, then the month's
-// counts and the last few pay days.
+// A staff member's own attendance. Today's check-in leads, then the next pay
+// day — hours so far and days worked — then the month calendar, then the
+// month's counts and the last few pay days. At a school that checks its
+// Wi-Fi, days are fixed by the office, so the calendar is read only.
 
 import React, { useEffect, useState, useCallback, Suspense } from 'react'
 import Link from 'next/link'
@@ -21,6 +22,8 @@ import { getMyMonth, getMyPayPeriod, updateMyRecord, deleteMyRecord } from '@/se
 import type { AttendanceSummary, MyPayPeriodResponse } from '@/services/types/teacherAttendance'
 import { editableStatus, errorMessage, formatHours, shiftDate } from '@/components/teacherAttendance/payPeriodFormat'
 import MonthSwitcher from '@/components/teacherAttendance/MonthSwitcher'
+import CheckInCard from '@/components/staffCheckIn/CheckInCard'
+import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
 import { formatWorkDays } from '@/components/teacherAttendance/WorkDaysControl'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { format, addMonths, subMonths } from 'date-fns'
@@ -34,6 +37,8 @@ function MyAttendanceContent() {
   const user = useUserStore((s) => s.user)
   const showNotification = useNotificationStore((s) => s.showNotification)
   const { get, setParams } = useFilterParams()
+  // Read only once the school checks its Wi-Fi: the office fixes a day.
+  const officeFixesDays = useStaffCheckInStore((s) => s.day?.networkCheck ?? false)
   // Filter lives in the URL so Back/refresh/share restore it.
   const monthParam = get('month')
   const currentMonth = monthParam ? new Date(monthParam + '-01T00:00:00') : new Date()
@@ -171,6 +176,8 @@ function MyAttendanceContent() {
             )}
           </div>
 
+          {user.id && <CheckInCard userId={user.id} />}
+
           {/* Next pay day */}
           <MyPayPeriodCard data={payPeriod} loading={historyLoading && !payPeriod} error={historyError && !payPeriod ? historyError : null} onRetry={loadPayPeriods} />
 
@@ -206,7 +213,17 @@ function MyAttendanceContent() {
                   }
                 />
               ) : (
-                <AttendanceCalendar month={currentMonth} records={month.records} workDays={month.workDays} onDayClick={handleDayClick} />
+                <>
+                  <AttendanceCalendar
+                    month={currentMonth}
+                    records={month.records}
+                    workDays={month.workDays}
+                    onDayClick={officeFixesDays ? undefined : handleDayClick}
+                  />
+                  {officeFixesDays && (
+                    <p className="mt-3 text-xs text-slate-400">If a day is wrong, ask the office to fix it.</p>
+                  )}
+                </>
               )}
             </div>
           </div>

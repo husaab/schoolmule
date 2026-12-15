@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next"
 import ClientErrorReporter from '@/components/observe/ClientErrorReporter';
 import StudentProfileHost from '@/components/student/profile/StudentProfileHost';
 import TourHost from '@/components/tours/TourHost';
+import SeenAtSchoolPing from '@/components/staffCheckIn/SeenAtSchoolPing';
 
 // Muley, the assistant: loaded after the page, so it adds nothing to a page's first load.
 const MuleyHost = dynamic(() => import('@/components/muley/MuleyHost'), { ssr: false });
@@ -31,6 +32,8 @@ export default function UserShell({
         <Suspense fallback={null}>
           <StudentProfileHost />
         </Suspense>
+        {/* Staff on the school network are noted as seen at school (history only). */}
+        <SeenAtSchoolPing />
         {/* Guided tours: the New card, spotlight steps and the paused pill. */}
         <TourHost />
         {/* Muley: the button at the bottom right and its panel (hidden unless switched on for the school). */}

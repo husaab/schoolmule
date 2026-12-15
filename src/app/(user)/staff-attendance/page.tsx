@@ -1,10 +1,11 @@
 'use client'
 
-// Staff attendance for admins. Two ways in: the pay period (what payroll
+// Staff attendance for admins. Three ways in: the pay period (what payroll
 // needs — everyone's hours to a pay day, step back and forth between pay
-// days) and the month (each person's calendar with their work days and hours
-// per day). Both share the overview strip, the staff filter, and the same
-// day editor. Filters live in the URL so Back/refresh/share restore them.
+// days), the month (each person's calendar with their work days and hours
+// per day) and check-ins (one day's real arrival and leaving times, with the
+// fix window). They share the overview strip and the staff filter; the first
+// two share the day editor. Filters live in the URL so Back/refresh/share restore them.
 // On a desktop the header and overview stay put and the list scrolls inside
 // its card; on a phone the whole page scrolls.
 
@@ -27,6 +28,11 @@ import MarkDayModal, { type MarkDayFailure, type MarkDayPayload } from '@/compon
 import LinkSheetModal from '@/components/googleSheets/LinkSheetModal'
 import SheetSyncStatus from '@/components/googleSheets/SheetSyncStatus'
 import { useGoogleOAuthOutcome } from '@/components/googleSheets/useGoogleOAuthOutcome'
+import CheckInBoard from '@/components/staffCheckIn/CheckInBoard'
+import FixDayModal from '@/components/staffCheckIn/FixDayModal'
+import CheckInSettingsModal from '@/components/staffCheckIn/CheckInSettingsModal'
+import CheckInExportModal from '@/components/staffCheckIn/CheckInExportModal'
+import type { BoardPerson } from '@/services/types/staffCheckIn'
 import { editableStatus, errorMessage, shiftDate, staffName, todayKey } from '@/components/teacherAttendance/payPeriodFormat'
 import {
   getAllTeacherAttendance,
@@ -59,11 +65,13 @@ import {
   ExclamationTriangleIcon,
   UsersIcon,
   XMarkIcon,
+  WifiIcon,
+  TableCellsIcon,
 } from '@heroicons/react/24/outline'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
-type View = 'period' | 'month'
+type View = 'period' | 'month' | 'checkins'
 
 interface EditTarget {
   teacherId: string
@@ -88,7 +96,9 @@ function StaffAttendanceContent() {
   // "Connect Google" (in the sheet modal) round-trips through this page.
   useGoogleOAuthOutcome()
 
-  const view: View = get('view') === 'month' ? 'month' : 'period'
+  const viewParam = get('view')
+  const view: View = viewParam === 'month' || viewParam === 'checkins' ? viewParam : 'period'
+  const dayParam = get('day') // the check-ins day; empty = today
   const paydayParam = get('payday') // any date inside the period to show; empty = today
   const monthParam = get('month')
   const currentMonth = monthParam ? new Date(monthParam + '-01T00:00:00') : new Date()
@@ -116,6 +126,13 @@ function StaffAttendanceContent() {
   // Bumped after every save so the calendar modal refetches its month.
   const [dataVersion, setDataVersion] = useState(0)
   const [downloading, setDownloading] = useState(false)
+
+  // Check-ins: the fix window, settings and export. `boardVersion` makes the
+  // list read again after a fix or a settings change.
+  const [fixTarget, setFixTarget] = useState<{ person: BoardPerson; date: string } | null>(null)
+  const [checkInSettingsOpen, setCheckInSettingsOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [boardVersion, setBoardVersion] = useState(0)
 
   // Google Sheet of hours by pay day. `sheetRefreshKey` nudges the status
   // pill to refetch after the modal changes the link or an edit queues a sync.
@@ -364,6 +381,14 @@ function StaffAttendanceContent() {
                 <Cog6ToothIcon className="h-4 w-4" />
                 Pay schedule
               </button>
+              <button type="button" onClick={() => setCheckInSettingsOpen(true)} className={secondaryButton} title="Where staff can check in, and when they're expected">
+                <WifiIcon className="h-4 w-4" />
+                Check-in settings
+              </button>
+              <button type="button" onClick={() => setExportOpen(true)} className={secondaryButton} title="Real arrival and leaving times, as Excel or CSV">
+                <TableCellsIcon className="h-4 w-4" />
+                Export check-in times
+              </button>
               <button
                 type="button"
                 onClick={handleDownloadPDF}
@@ -428,6 +453,7 @@ function StaffAttendanceContent() {
                     [
                       { key: 'period', label: 'Pay period' },
                       { key: 'month', label: 'Month' },
+                      { key: 'checkins', label: 'Check-ins' },
                     ] as { key: View; label: string }[]
                   ).map((o) => {
                     const on = view === o.key
@@ -448,7 +474,7 @@ function StaffAttendanceContent() {
                   })}
                 </div>
 
-                {view === 'period' ? (
+                {view === 'checkins' ? null : view === 'period' ? (
                   <PeriodSwitcher
                     period={period}
                     isCurrent={isCurrentPeriod}
@@ -498,7 +524,16 @@ function StaffAttendanceContent() {
             </div>
 
             <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
-              {view === 'period' ? (
+              {view === 'checkins' ? (
+                <CheckInBoard
+                  date={dayParam || null}
+                  onDateChange={(day) => setParams({ day })}
+                  teacherId={selectedTeacherId || null}
+                  onOpenPerson={(person, date) => setFixTarget({ person, date })}
+                  onOpenSettings={() => setCheckInSettingsOpen(true)}
+                  version={boardVersion}
+                />
+              ) : view === 'period' ? (
                 noSchedule ? (
                   <EmptyState
                     icon={BanknotesIcon}
@@ -554,7 +589,11 @@ function StaffAttendanceContent() {
             </div>
 
             <p className="flex-shrink-0 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-400 sm:px-5">
+              {view === 'checkins' ? (
+                <>Times are stamped by SchoolMule when staff tap Check in and Check out. Open a row to add, change or remove a tap, with a reason. Pay stays as hours per day.</>
+              ) : (<>
               Download PDF gives {pdfMonthLabel}: the month grid{selectedStaff ? ` for ${selectedStaff.name}` : ' for everyone'}, plus hours worked to each pay day in it.
+              </>)}
             </p>
           </div>
         </div>
@@ -604,6 +643,28 @@ function StaffAttendanceContent() {
         onSave={handleSavePaySchedule}
         onDelete={handleDeletePaySchedule}
         onClose={() => setScheduleModalOpen(false)}
+      />
+
+      <FixDayModal
+        target={fixTarget}
+        onClose={() => setFixTarget(null)}
+        onChanged={() => {
+          setBoardVersion((v) => v + 1)
+          void reload()
+        }}
+      />
+
+      <CheckInSettingsModal
+        isOpen={checkInSettingsOpen}
+        onClose={() => setCheckInSettingsOpen(false)}
+        onChanged={() => setBoardVersion((v) => v + 1)}
+      />
+
+      <CheckInExportModal
+        isOpen={exportOpen}
+        onClose={() => setExportOpen(false)}
+        today={today}
+        period={period}
       />
 
       <LinkSheetModal

@@ -14,9 +14,9 @@
 // and every analytics card owns its own loading/empty/error state so an
 // analytics failure never takes the rest of the page down.
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { format, isWeekend } from 'date-fns'
+import { format } from 'date-fns'
 import Navbar from '../../../components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import { useUserStore } from '@/store/useUserStore'
@@ -26,7 +26,11 @@ import { useSchoolScheduleStore } from '@/store/useSchoolScheduleStore'
 import { getSchoolName, userSchoolName } from '@/lib/schoolUtils'
 import { getDashboardSummary, getAttendanceTrend } from '@/services/dashboardService'
 import { DashboardSummaryData, AttendanceTrendPoint } from '@/services/types/dashboard'
-import { getTodayStatus, checkIn, getPaySchedule } from '@/services/teacherAttendanceService'
+import { getPaySchedule } from '@/services/teacherAttendanceService'
+import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
+import { useImpersonationStore } from '@/store/useImpersonationStore'
+import { shouldPromptCheckIn } from '@/lib/staffCheckIn'
+import CheckInCard from '@/components/staffCheckIn/CheckInCard'
 import {
   useAnalyticsOverview,
   useAnalyticsSnapshot,
@@ -35,7 +39,6 @@ import {
 import Spinner from '@/components/Spinner'
 import Card from '@/components/ui/Card'
 import CheckInModal from '@/components/teacherAttendance/CheckInModal'
-import { useNotificationStore } from '@/store/useNotificationStore'
 import DayRibbon from '@/components/schedulePlanner/DayRibbon'
 import SchoolDayPanel from '@/components/schedulePlanner/SchoolDayPanel'
 import StaffList from '@/components/staff/StaffList'
@@ -92,7 +95,6 @@ const DashboardPage: React.FC = () => {
   const [daysWindow, setDaysWindow] = useState<number>(7)
   const [showCheckIn, setShowCheckIn] = useState(false)
   const [checkInPayDate, setCheckInPayDate] = useState<string | null>(null)
-  const showNotification = useNotificationStore((s) => s.showNotification)
   const [staffOpen, setStaffOpen] = useState(false)
   // Already loaded by the day ribbon; read it so the briefing can flag a
   // school that has never published a timetable.
@@ -100,53 +102,23 @@ const DashboardPage: React.FC = () => {
   // An admin's dashboard loads the whole school's (SchoolDayPanel).
   const schoolSchedule = useSchoolScheduleStore((s) => s.data)
 
-  // Check-in flow: localStorage for instant suppression, backend as source of truth
+  // Check-in: the store reads today once for the prompt and the bar below the
+  // greeting. The prompt opens on a work day before they've checked in, and
+  // only where a tap would be taken (the school Wi-Fi, a day the Wi-Fi isn't
+  // needed, or a school that doesn't check).
+  const loadCheckIn = useStaffCheckInStore((s) => s.load)
+  const previewing = useImpersonationStore((s) => !!s.session)
   useEffect(() => {
-    if (!user.id || user.role === 'PARENT') return
-
-    // No check-in prompt on weekends or during summer break (July/August)
-    const now = new Date()
-    if (isWeekend(now) || now.getMonth() === 6 || now.getMonth() === 7) return
-
-    const localKey = `checkin_date_${user.id}`
-    const todayStr = format(new Date(), 'yyyy-MM-dd')
-
-    // Fast path: already checked in today per localStorage
-    if (localStorage.getItem(localKey) === todayStr) return
-
-    // Slow path: ask the backend (send local date to avoid UTC mismatch)
-    getTodayStatus(todayStr)
-      .then((res) => {
-        if (res.data.checkedIn) {
-          localStorage.setItem(localKey, todayStr)
-          // No prompt when they aren't expected in (school closed, or a part-timer's day off)
-        } else if (res.data.expected !== false) {
-          setShowCheckIn(true)
-          // One quiet line in the prompt: which pay day today counts toward.
-          getPaySchedule()
-            .then((pay) => setCheckInPayDate(pay.data.currentPeriod?.payDate ?? null))
-            .catch(() => setCheckInPayDate(null))
-        }
-      })
-      .catch(() => {
-        // Silently fail — don't block dashboard
-      })
-  }, [user.id, user.role])
-
-  const handleCheckIn = useCallback(
-    async (status: 'PRESENT' | 'ABSENT', notes: string | null) => {
-      const todayStr = format(new Date(), 'yyyy-MM-dd')
-      try {
-        await checkIn(status, todayStr, notes)
-      } catch (err) {
-        showNotification(err instanceof Error && err.message ? err.message : 'Could not check in', 'error')
-        return
-      }
-      localStorage.setItem(`checkin_date_${user.id}`, todayStr)
-      setShowCheckIn(false)
-    },
-    [user.id, showNotification]
-  )
+    if (!user.id || (user.role !== 'ADMIN' && user.role !== 'TEACHER') || previewing) return
+    loadCheckIn(user.id, true).then((day) => {
+      if (!shouldPromptCheckIn(day)) return
+      setShowCheckIn(true)
+      // One quiet line in the prompt: which pay day today counts toward.
+      getPaySchedule()
+        .then((pay) => setCheckInPayDate(pay.data.currentPeriod?.payDate ?? null))
+        .catch(() => setCheckInPayDate(null))
+    })
+  }, [user.id, user.role, previewing, loadCheckIn])
 
   // The summary gates the page; the trend does not. They are separate effects
   // so that changing the attendance window re-fetches only the chart and never
@@ -260,6 +232,11 @@ const DashboardPage: React.FC = () => {
                 {format(new Date(), 'EEEE, MMMM d')}
                 {userSchoolName(user) ? ` · ${userSchoolName(user)}` : ''}
               </p>
+              {user.id && (user.role === 'ADMIN' || user.role === 'TEACHER') && (
+                <div className="mt-3">
+                  <CheckInCard userId={user.id} slim />
+                </div>
+              )}
             </div>
             {quickActions.length > 0 && (
               <div className="flex flex-wrap gap-2">
@@ -381,7 +358,7 @@ const DashboardPage: React.FC = () => {
           </div>
         </div>
       </main>
-      <CheckInModal isOpen={showCheckIn} onCheckIn={handleCheckIn} onSkip={() => setShowCheckIn(false)} payDate={checkInPayDate} />
+      <CheckInModal isOpen={showCheckIn} onClose={() => setShowCheckIn(false)} payDate={checkInPayDate} />
     </>
   )
 }
