@@ -240,9 +240,12 @@ export const expectedRuleOptions = (workDayStart: string | null): { value: Schoo
   { value: 'first_class', label: 'Their first class', hint: 'From the published timetable. On a day without a class, the school start time.' },
 ]
 
+/** What removing a saved network does. */
+export const removeNetworkNote = (isLast: boolean): string =>
+  isLast ? 'It is the last one, so check-ins will be taken from anywhere again.' : 'Check-ins from it will be refused.'
+
 /** Asked before a saved network is removed. */
-export const removeNetworkQuestion = (label: string, isLast: boolean): string =>
-  `Remove ${label}? ${isLast ? 'It is the last one, so check-ins will be taken from anywhere again.' : 'Check-ins from it will be refused.'}`
+export const removeNetworkQuestion = (label: string, isLast: boolean): string => `Remove ${label}? ${removeNetworkNote(isLast)}`
 
 /**
  * Under the saved networks. A school's Wi-Fi can reach SchoolMule by two
