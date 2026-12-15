@@ -178,7 +178,7 @@ export default function SchoolFormModal({ isOpen, school, schools, onClose, onSa
           {!editing && (
             <FormSection label="Administrators">
               <p className="-mt-1 text-xs text-slate-400">
-                Each gets an email from the school inviting them to set up their account. The first one is told they can invite their teachers. You can also invite later from Admins.
+                Add as many as the school needs. Each gets an email from the school inviting them to set up their account, and can invite teachers and other administrators. You can also invite more later from Admins.
               </p>
               {admins.map((a, i) => (
                 <div key={i} className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3">
