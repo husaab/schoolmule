@@ -91,7 +91,7 @@ const MyScheduleContent: React.FC = () => {
 
     const [rangeStartMin, rangeEndMin] = timeBounds(data)
     const gridSessions = data.sessions.map(toGridSession)
-    const gridBlocks = toGridFixedBlocks(data.fixedBlocks)
+    const gridBlocks = toGridFixedBlocks(data.fixedBlocks, data.sessions)
 
     return (
       <>

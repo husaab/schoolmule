@@ -30,6 +30,8 @@ export interface GridFixedBlock {
    * blocks that are context, not a break for the column's subject (e.g.
    * class-group lunches in the by-teacher view). */
   subtle?: boolean
+  /** Which class takes which break, shown on hover. */
+  detail?: string | null
 }
 
 /** One rendered column (a day, or a class group in the by-day view). */
@@ -339,13 +341,14 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                     style={{ top: `${topPct(m)}%` }}
                   />
                 ))}
-              {/* Fixed blocks */}
+              {/* Fixed blocks, opaque: one inside a longer one hides it rather than showing through */}
               {col.fixedBlocks.map((b, i) =>
                 b.subtle ? (
                   // Context-only strip: no hatching, barely-there tint, quiet label.
                   <div
-                    key={`${b.label}-${i}`}
-                    className="absolute left-0 right-0 bg-gray-50/70 border-y border-dashed border-gray-200 flex items-center justify-center overflow-hidden"
+                    key={`${b.startMin}-${b.endMin}-${i}`}
+                    title={b.detail ?? b.label}
+                    className="absolute left-0 right-0 bg-gray-50 border-y border-dashed border-gray-200 flex items-center justify-center overflow-hidden"
                     style={{
                       top: `${topPct(b.startMin)}%`,
                       height: `${heightPct(b.startMin, b.endMin)}%`,
@@ -355,8 +358,9 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                   </div>
                 ) : (
                   <div
-                    key={`${b.label}-${i}`}
-                    className="absolute left-0 right-0 bg-gray-200/70 border-y border-gray-300 flex items-center justify-center overflow-hidden"
+                    key={`${b.startMin}-${b.endMin}-${i}`}
+                    title={b.detail ?? b.label}
+                    className="absolute left-0 right-0 bg-gray-100 border-y border-gray-300 flex items-center justify-center overflow-hidden"
                     style={{
                       top: `${topPct(b.startMin)}%`,
                       height: `${heightPct(b.startMin, b.endMin)}%`,

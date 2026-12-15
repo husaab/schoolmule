@@ -4,8 +4,9 @@
 // one per weekday for a single teacher / class / room.
 
 import { format } from 'date-fns'
-import type { FixedBlock, MySchedule, PublishedSession } from '@/services/types/schedulePlanner'
+import type { MySchedule, PublishedSession } from '@/services/types/schedulePlanner'
 import type { TimetableBlock, TimetableColumn, TimetableSession } from './TimetableGrid'
+import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
 import { closureOn, dateForDay, weekDaysFor } from './myScheduleUtils'
 import { dayLabel } from './timeUtils'
 
@@ -106,32 +107,14 @@ const toTimetableSession = (
 })
 
 /**
- * Breaks to draw in a column. A class's column shows the breaks that class
- * actually takes (whole-school ones plus its own staggered lunch) as real
- * bands. Teacher and room columns show whole-school breaks as bands and
- * class-specific ones as faint context strips — the teacher may well be
- * teaching the other band through that lunch.
+ * Breaks to draw in a column, from the class groups it covers that day: a
+ * class's own, the classes a teacher teaches that day, or the classes in a
+ * room's periods. Same-time breaks become one strip, and one that only some of
+ * those classes take is faint (scheduleBreaks.ts).
  */
-const blocksFor = (
-  blocks: FixedBlock[],
-  day: number,
-  by: ViewBy,
-  classGroupId: string | null | undefined
-): TimetableBlock[] => {
-  const today = blocks.filter((b) => b.dayOfWeek === day)
-  if (by === 'class') {
-    return today
-      .filter(
-        (b) => b.classGroupIds.length === 0 || (classGroupId && b.classGroupIds.includes(classGroupId))
-      )
-      .map((b) => ({ startMin: b.startMin, endMin: b.endMin, label: b.label }))
-  }
-  return today.map((b) => ({
-    startMin: b.startMin,
-    endMin: b.endMin,
-    label: b.label,
-    subtle: b.classGroupIds.length > 0,
-  }))
+const blocksFor = (data: MySchedule, day: number, groupIds: string[]): TimetableBlock[] => {
+  const names = new Map(data.sessions.map((s) => [s.classGroupId, s.classGroupName]))
+  return breaksForColumn(data.fixedBlocks, day, groupIds, (id) => names.get(id))
 }
 
 const fillableOn = (data: MySchedule, day: number) =>
@@ -154,7 +137,7 @@ export const dayColumns = (
       key: name,
       label: name,
       sessions: own.map((s) => toTimetableSession(s, by, userId)),
-      fixedBlocks: blocksFor(data.fixedBlocks, day, by, own.find((s) => s.classGroupId)?.classGroupId),
+      fixedBlocks: blocksFor(data, day, groupIdsOf(own)),
       fillableRanges: fillableOn(data, day),
       closure: closure?.title ?? null,
       today: isToday,
@@ -172,15 +155,17 @@ export const weekColumns = (
   todayIso: number
 ): TimetableColumn[] => {
   const own = sessions.filter((s) => entityName(s, by) === focus)
-  const classGroupId = own.find((s) => s.classGroupId)?.classGroupId
+  // A class takes its breaks whether or not it has a period that day.
+  const classGroupIds = by === 'class' ? groupIdsOf(own).slice(0, 1) : null
   return weekDaysFor(data).map((day) => {
     const date = dateForDay(data.weekStart, day)
+    const daySessions = own.filter((s) => s.dayOfWeek === day)
     return {
       key: String(day),
       label: dayLabel(day),
       sublabel: format(date, 'MMM d'),
-      sessions: own.filter((s) => s.dayOfWeek === day).map((s) => toTimetableSession(s, by, userId)),
-      fixedBlocks: blocksFor(data.fixedBlocks, day, by, classGroupId),
+      sessions: daySessions.map((s) => toTimetableSession(s, by, userId)),
+      fixedBlocks: blocksFor(data, day, classGroupIds ?? groupIdsOf(daySessions)),
       fillableRanges: fillableOn(data, day),
       closure: closureOn(data.closures, date)?.title ?? null,
       today: day === todayIso,

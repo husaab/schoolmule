@@ -34,6 +34,7 @@ import SessionEditorModal, {
 import { findConflicts } from '@/components/schedulePlanner/conflicts'
 import { dayLabel } from '@/components/schedulePlanner/timeUtils'
 import { withBellTimes } from '@/lib/bellTimes'
+import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
 import {
   ArrowLeftIcon,
   ArrowPathIcon,
@@ -234,25 +235,27 @@ const ScheduleWorkspacePage = () => {
     )
   }, [workingSessions, viewMode, activeGroupId, activeTeacherId, teacherName, groupName, toGridSession])
 
+  // A class's own breaks; for a teacher, each day the breaks of the classes
+  // they teach that day. Same-time breaks become one strip, and one only some
+  // of those classes take is faint: the teacher may be teaching through it.
+  const breakGroupName = useCallback(
+    (id: string) => config?.classGroups.find((g) => g.classGroupId === id)?.name,
+    [config]
+  )
   const gridFixedBlocks = useMemo(() => {
-    return (config?.fixedBlocks ?? [])
-      .filter(
-        (b) =>
-          b.classGroupIds.length === 0 ||
-          (viewMode === 'classGroup' && activeGroupId != null && b.classGroupIds.includes(activeGroupId)) ||
-          viewMode === 'teacher'
-      )
-      .map((b) => ({
-        day: b.dayOfWeek,
-        startMin: b.startMin,
-        endMin: b.endMin,
-        label: b.label,
-        // Teacher view: group-scoped blocks (staggered lunches/snacks) are
-        // context, not the teacher's own break — a teacher can be teaching the
-        // other band during one. Render them as a subtle strip, not a band.
-        subtle: viewMode === 'teacher' && b.classGroupIds.length > 0,
-      }))
-  }, [config, viewMode, activeGroupId])
+    const blocks = config?.fixedBlocks ?? []
+    const teacherSessions =
+      viewMode === 'teacher' ? workingSessions.filter((s) => s.teacherId === activeTeacherId) : []
+    return [...new Set(blocks.map((b) => b.dayOfWeek))].flatMap((day) => {
+      const groups =
+        viewMode === 'classGroup'
+          ? activeGroupId
+            ? [activeGroupId]
+            : []
+          : groupIdsOf(teacherSessions.filter((s) => s.day === day))
+      return breaksForColumn(blocks, day, groups, breakGroupName).map((b) => ({ ...b, day }))
+    })
+  }, [config, viewMode, activeGroupId, activeTeacherId, workingSessions, breakGroupName])
 
   // "By day" master view: one column per class group for the selected day,
   // each with its own breaks and shading.
@@ -265,16 +268,13 @@ const ScheduleWorkspacePage = () => {
       sessions: workingSessions
         .filter((s) => s.classGroupId === groupId && s.day === activeDay)
         .map((s) => toGridSession(s, teacherName(s.teacherId))),
-      fixedBlocks: (config?.fixedBlocks ?? [])
-        .filter(
-          (b) =>
-            b.dayOfWeek === activeDay &&
-            (b.classGroupIds.length === 0 || b.classGroupIds.includes(groupId))
-        )
-        .map((b) => ({ day: b.dayOfWeek, startMin: b.startMin, endMin: b.endMin, label: b.label })),
+      fixedBlocks: breaksForColumn(config?.fixedBlocks ?? [], activeDay, [groupId], breakGroupName).map((b) => ({
+        ...b,
+        day: activeDay,
+      })),
       fillableRanges: dayFillable,
     }))
-  }, [viewMode, activeDay, classGroupIds, workingSessions, config, fillableRangesByDay, groupName, teacherName, toGridSession])
+  }, [viewMode, activeDay, classGroupIds, workingSessions, config, fillableRangesByDay, groupName, teacherName, toGridSession, breakGroupName])
 
   // ─── Manual builder handlers ──────────────────────────────────────────
   // Column keys are days in the by-class/by-teacher views and class groups in

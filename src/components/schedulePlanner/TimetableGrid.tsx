@@ -30,6 +30,8 @@ export interface TimetableBlock {
   label: string
   /** Context only (another class's lunch), drawn as a faint strip. */
   subtle?: boolean
+  /** Which class takes which break, shown on hover. */
+  detail?: string | null
 }
 
 export interface TimetableColumn {
@@ -219,19 +221,22 @@ const TimetableGrid: React.FC<TimetableGridProps> = ({
                   />
                 ))}
 
+                {/* Breaks are opaque: one that sits inside a longer one hides it rather than showing through. */}
                 {col.fixedBlocks.map((b, i) =>
                   b.subtle ? (
                     <div
-                      key={`${b.label}-${i}`}
-                      className="absolute left-0 right-0 flex items-center justify-center overflow-hidden border-y border-dashed border-slate-200 bg-slate-50/70"
+                      key={`${b.startMin}-${b.endMin}-${i}`}
+                      title={b.detail ?? b.label}
+                      className="absolute left-0 right-0 flex items-center justify-center overflow-hidden border-y border-dashed border-slate-200 bg-slate-50"
                       style={{ top: px(b.startMin), height: px(b.endMin) - px(b.startMin) }}
                     >
                       <span className="truncate px-1 text-[10px] italic text-slate-500">{b.label}</span>
                     </div>
                   ) : (
                     <div
-                      key={`${b.label}-${i}`}
-                      className="absolute left-0 right-0 flex items-center justify-center overflow-hidden border-y border-slate-300/70 bg-slate-200/60"
+                      key={`${b.startMin}-${b.endMin}-${i}`}
+                      title={b.detail ?? b.label}
+                      className="absolute left-0 right-0 flex items-center justify-center overflow-hidden border-y border-slate-300/70 bg-slate-100"
                       style={{
                         top: px(b.startMin),
                         height: px(b.endMin) - px(b.startMin),

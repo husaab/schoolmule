@@ -7,6 +7,7 @@ import type {
   PublishedSession,
   ScheduleClosure,
 } from '@/services/types/schedulePlanner'
+import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
 import type { GridFixedBlock, GridSession } from './WeeklyGrid'
 
 /** The whole-school timetable page, open to every staff member. */
@@ -85,19 +86,20 @@ export const toGridSession = (s: PublishedSession): GridSession => ({
 })
 
 /**
- * Breaks to draw on a teacher's grid. Whole-school blocks are real breaks for
- * them; class-group blocks (staggered lunches) are context only — the teacher
- * may be teaching the other band through one — so they render as subtle
- * strips, matching the admin workspace's by-teacher view.
+ * Breaks to draw on a teacher's grid: each day, the whole school's and those
+ * of the classes they teach that day. Same-time breaks become one strip; one
+ * that only some of those classes take is a faint strip, since the teacher
+ * may be teaching another class through it (lib/scheduleBreaks.ts).
  */
-export const toGridFixedBlocks = (blocks: FixedBlock[]): GridFixedBlock[] =>
-  blocks.map((b) => ({
-    day: b.dayOfWeek,
-    startMin: b.startMin,
-    endMin: b.endMin,
-    label: b.label,
-    subtle: b.classGroupIds.length > 0,
-  }))
+export const toGridFixedBlocks = (blocks: FixedBlock[], sessions: PublishedSession[]): GridFixedBlock[] => {
+  const names = new Map(sessions.map((s) => [s.classGroupId, s.classGroupName]))
+  const days = [...new Set(blocks.map((b) => b.dayOfWeek))]
+  return days.flatMap((day) =>
+    breaksForColumn(blocks, day, groupIdsOf(sessions.filter((s) => s.dayOfWeek === day)), (id) => names.get(id)).map(
+      (b) => ({ ...b, day })
+    )
+  )
+}
 
 /** Vertical bounds of the grid: the school's open hours, else the sessions. */
 export const timeBounds = (data: MySchedule): [number, number] => {

@@ -19,6 +19,7 @@ import { useUserStore } from '@/store/useUserStore'
 import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import { colorForLabel, formatMin } from './timeUtils'
+import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
 import { closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 
@@ -39,13 +40,15 @@ const DayRibbon: React.FC = () => {
   const sessions = data ? sessionsOn(data.sessions, todayIso) : []
   const closure = data ? closureOn(data.closures, today) : null
 
-  const blocks = useMemo(
-    () =>
-      (data?.fixedBlocks ?? [])
-        .filter((b) => b.dayOfWeek === todayIso)
-        .sort((a, b) => a.startMin - b.startMin),
-    [data, todayIso]
-  )
+  // Today's breaks for the classes this person teaches today (whole-school
+  // ones always); same-time breaks become one, so labels never stack.
+  const blocks = useMemo(() => {
+    if (!data) return []
+    const names = new Map(data.sessions.map((s) => [s.classGroupId, s.classGroupName]))
+    return breaksForColumn(data.fixedBlocks, todayIso, groupIdsOf(sessionsOn(data.sessions, todayIso)), (id) =>
+      names.get(id)
+    )
+  }, [data, todayIso])
 
   // The ribbon spans the school's open hours when they're configured, so an
   // empty morning still reads as empty rather than being cropped away.
@@ -137,19 +140,28 @@ const DayRibbon: React.FC = () => {
               />
             ))}
 
+            {/* Opaque, so a break inside a longer one hides it rather than showing through. A faint
+                one is a break only some of today's classes take. */}
             {blocks.map((b, i) => (
               <div
-                key={`${b.label}-${i}`}
-                className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden border-x border-slate-200"
+                key={`${b.startMin}-${b.endMin}-${i}`}
+                className={`absolute top-0 bottom-0 flex items-center justify-center overflow-hidden border-x bg-slate-50 ${
+                  b.subtle ? 'border-dashed border-slate-200' : 'border-slate-200'
+                }`}
                 style={{
                   left: `${pct(b.startMin)}%`,
                   width: `${pct(b.endMin) - pct(b.startMin)}%`,
-                  backgroundImage:
-                    'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(15,23,42,0.05) 5px, rgba(15,23,42,0.05) 10px)',
+                  backgroundImage: b.subtle
+                    ? undefined
+                    : 'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(15,23,42,0.05) 5px, rgba(15,23,42,0.05) 10px)',
                 }}
-                title={`${b.label} · ${formatMin(b.startMin)}–${formatMin(b.endMin)}`}
+                title={`${b.detail ?? b.label} · ${formatMin(b.startMin)}–${formatMin(b.endMin)}`}
               >
-                <span className="text-[10px] font-medium text-slate-500 truncate px-1 [writing-mode:vertical-rl] sm:[writing-mode:horizontal-tb]">
+                <span
+                  className={`text-[10px] truncate px-1 [writing-mode:vertical-rl] sm:[writing-mode:horizontal-tb] ${
+                    b.subtle ? 'italic text-slate-400' : 'font-medium text-slate-500'
+                  }`}
+                >
                   {b.label}
                 </span>
               </div>
