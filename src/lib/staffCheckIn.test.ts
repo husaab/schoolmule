@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
   boardCounts,
+  boardFlags,
   boardStatus,
   clockTime,
   dayLabel,
   durationLabel,
+  exportPresets,
   hhmmLabel,
   inputTime,
   lateLabel,
   networkLine,
+  payRecordNote,
   rangeLabel,
+  removeNetworkQuestion,
   shiftDay,
   shouldPromptCheckIn,
   statusLine,
   tapButtonLabel,
   tapDetail,
+  tapLabel,
+  wifiFreeLine,
 } from './staffCheckIn'
 import type { CheckInDay, CheckInTap, DaySummary } from '@/services/types/staffCheckIn'
 
@@ -158,5 +164,45 @@ describe("office's list", () => {
     ]
     expect(boardCounts(people, true)).toEqual({ in: 2, notIn: 1, absent: 1, late: 1 })
     expect(boardCounts(people, false).notIn).toBe(0)
+  })
+})
+
+describe('shared labels', () => {
+  it('names a tap, a refused try and the button after an absence', () => {
+    expect(tapLabel(tap())).toBe('Checked in')
+    expect(tapLabel(tap({ state: 'refused', action: 'out' }))).toBe('Tried to check out')
+    expect(tapButtonLabel({ nextAction: 'in', summary: summary({ status: 'absent' }) })).toBe("I'm here after all")
+  })
+
+  it('says a past Wi-Fi-free day as "this day"', () => {
+    const free = { startDate: '2027-01-11', endDate: '2027-01-11', reason: 'Router down' }
+    expect(wifiFreeLine(free)).toBe('Wi-Fi not needed today: Router down')
+    expect(wifiFreeLine(free, false)).toBe('Wi-Fi not needed this day: Router down')
+  })
+
+  it('flags lateness, refused tries and office changes on the board', () => {
+    expect(boardFlags(summary({ checkedInAt: '2027-01-11T13:45:00.000Z', minutesLate: 15, refusedCount: 2, corrected: true })))
+      .toEqual(['15 min late', '2 refused tries', 'Changed by the office'])
+    expect(boardFlags(summary())).toEqual([])
+  })
+
+  it('points the office at the pay record only after they removed the tap behind it', () => {
+    expect(payRecordNote({ summary: summary({ corrected: true }), payStatus: 'PRESENT' })).toMatch(/still says present/)
+    expect(payRecordNote({ summary: summary(), payStatus: 'PRESENT' })).toBeNull()
+    expect(payRecordNote({ summary: summary({ corrected: true, status: 'absent' }), payStatus: 'ABSENT' })).toBeNull()
+  })
+
+  it('asks before removing a network', () => {
+    expect(removeNetworkQuestion('Main', true)).toMatch(/taken from anywhere again/)
+    expect(removeNetworkQuestion('Main', false)).toBe('Remove Main? Check-ins from it will be refused.')
+  })
+
+  it('offers the pay period (never past today), this month and last month', () => {
+    expect(exportPresets('2027-01-11', { startDate: '2026-12-26', endDate: '2027-01-25' })).toEqual([
+      { label: 'Pay period', from: '2026-12-26', to: '2027-01-11' },
+      { label: 'This month', from: '2027-01-01', to: '2027-01-11' },
+      { label: 'Last month', from: '2026-12-01', to: '2026-12-31' },
+    ])
+    expect(exportPresets('2027-03-05', null)[1]).toEqual({ label: 'Last month', from: '2027-02-01', to: '2027-02-28' })
   })
 })

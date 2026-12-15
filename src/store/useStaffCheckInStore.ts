@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import { isApiError } from '@/services/apiClient'
 import { getCheckInToday, markAbsentToday, tapCheckIn } from '@/services/staffCheckInService'
 import type { CheckInDay } from '@/services/types/staffCheckIn'
+import { errorText } from '@/lib/staffCheckIn'
 
 export interface TapOutcome {
   ok: boolean
@@ -27,23 +28,24 @@ interface StaffCheckInState {
   absent: (note?: string | null) => Promise<TapOutcome>
 }
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
-
 export const useStaffCheckInStore = create<StaffCheckInState>((set, get) => {
   /** Runs a tap; a refused one still brings back the day, with the refused try in it. */
   const run = async (send: () => Promise<CheckInDay>, done: string, fallback: string): Promise<TapOutcome> => {
     if (get().busy) return { ok: false, message: '' }
+    const userId = get().userId
     set({ busy: true })
+    // Signed in as someone else meanwhile: their day isn't this one.
+    const same = () => get().userId === userId
     try {
       const day = await send()
-      set({ day, busy: false, error: null })
+      set(same() ? { day, busy: false, error: null } : { busy: false })
       return { ok: true, message: done }
     } catch (err) {
       const refusedDay = isApiError(err) && err.code === 'OFF_NETWORK' ? (err.data as CheckInDay | null) : null
-      set({ busy: false, ...(refusedDay ? { day: refusedDay } : {}) })
+      set({ busy: false, ...(refusedDay && same() ? { day: refusedDay } : {}) })
       // Already in / not in: the screen was out of date. Catch up.
       if (isApiError(err) && err.status === 409 && get().userId) void get().load(get().userId!, true)
-      return { ok: false, message: messageOf(err, fallback) }
+      return { ok: false, message: errorText(err, fallback) }
     }
   }
 
@@ -63,7 +65,7 @@ export const useStaffCheckInStore = create<StaffCheckInState>((set, get) => {
         if (get().userId === userId) set({ day, loading: false, error: null })
         return day
       } catch (err) {
-        if (get().userId === userId) set({ loading: false, error: messageOf(err, 'Could not load your check-in') })
+        if (get().userId === userId) set({ loading: false, error: errorText(err, 'Could not load your check-in') })
         return null
       }
     },

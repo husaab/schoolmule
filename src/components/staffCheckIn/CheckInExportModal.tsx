@@ -9,7 +9,7 @@ import { TableCellsIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { ModalHeader, ModalBody, ModalFooter, Field, FieldRow, Button, inputClass } from '@/components/shared/modalKit'
 import { downloadCheckInExport } from '@/services/staffCheckInService'
-import { shiftDay } from '@/lib/staffCheckIn'
+import { EXPORT_CHOICES, errorText, exportPresets, type ExportChoice } from '@/lib/staffCheckIn'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
 interface Props {
@@ -20,14 +20,6 @@ interface Props {
   /** The pay period on screen, if the school has a pay schedule. */
   period: { startDate: string; endDate: string } | null
 }
-
-type Format = 'xlsx' | 'days' | 'taps'
-
-const FORMATS: { value: Format; label: string; hint: string }[] = [
-  { value: 'xlsx', label: 'Excel', hint: 'Two sheets: one row per person per day, and every tap.' },
-  { value: 'days', label: 'CSV: days', hint: 'One row per person per day.' },
-  { value: 'taps', label: 'CSV: every tap', hint: 'One row per tap, refused tries and office fixes included.' },
-]
 
 export default function CheckInExportModal({ isOpen, onClose, today, period }: Props) {
   // The body mounts each time the window opens, so the range starts over.
@@ -40,16 +32,10 @@ export default function CheckInExportModal({ isOpen, onClose, today, period }: P
 
 function ExportBody({ onClose, today, period }: Omit<Props, 'isOpen'>) {
   const notify = useNotificationStore((s) => s.showNotification)
-  const monthStart = `${today.slice(0, 7)}-01`
-  const lastMonthStart = `${shiftDay(monthStart, -1).slice(0, 7)}-01`
-  const presets = [
-    ...(period ? [{ label: 'Pay period', from: period.startDate, to: period.endDate > today ? today : period.endDate }] : []),
-    { label: 'This month', from: monthStart, to: today },
-    { label: 'Last month', from: lastMonthStart, to: shiftDay(monthStart, -1) },
-  ]
+  const presets = exportPresets(today, period)
   const [from, setFrom] = useState(presets[0].from)
   const [to, setTo] = useState(presets[0].to)
-  const [format, setFormat] = useState<Format>('xlsx')
+  const [format, setFormat] = useState<ExportChoice>('xlsx')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -65,7 +51,7 @@ function ExportBody({ onClose, today, period }: Omit<Props, 'isOpen'>) {
       notify('Check-in times downloaded', 'success')
       onClose()
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : 'Could not export the check-in times. Try again.')
+      setProblem(errorText(err, 'Could not export the check-in times. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -100,7 +86,7 @@ function ExportBody({ onClose, today, period }: Omit<Props, 'isOpen'>) {
         </FieldRow>
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-sm font-medium text-slate-700">File</legend>
-          {FORMATS.map((f) => (
+          {EXPORT_CHOICES.map((f) => (
             <label key={f.value} className={`flex cursor-pointer gap-3 rounded-xl border px-4 py-2.5 ${format === f.value ? 'border-cyan-300 bg-cyan-50/50' : 'border-slate-200'}`}>
               <input type="radio" name="export-format" checked={format === f.value} onChange={() => setFormat(f.value)} className="mt-0.5 accent-cyan-600" />
               <span>

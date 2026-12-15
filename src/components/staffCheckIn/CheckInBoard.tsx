@@ -5,7 +5,7 @@
 // and "seen at school". A row opens the fix window. Today by default; step
 // back through past days (never forward).
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon, ExclamationTriangleIcon, InformationCircleIcon, UsersIcon, WifiIcon } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
@@ -13,11 +13,12 @@ import { getCheckInBoard } from '@/services/staffCheckInService'
 import type { BoardPerson, CheckInBoard as Board } from '@/services/types/staffCheckIn'
 import {
   boardCounts,
+  boardFlags,
   boardStatus,
   clockTime,
   dayLabel,
   durationLabel,
-  lateLabel,
+  errorText,
   shiftDay,
   wifiFreeLine,
   type BoardTone,
@@ -47,15 +48,19 @@ export default function CheckInBoard({ date, onDateChange, teacherId, onOpenPers
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Stepping quickly through days: only the last day asked for is shown.
+  const latest = useRef(0)
   const load = useCallback(async () => {
+    const ask = ++latest.current
     setLoading(true)
     setError(null)
     try {
-      setBoard(await getCheckInBoard(date ?? undefined))
+      const next = await getCheckInBoard(date ?? undefined)
+      if (ask === latest.current) setBoard(next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load check-ins')
+      if (ask === latest.current) setError(errorText(err, 'Could not load check-ins'))
     } finally {
-      setLoading(false)
+      if (ask === latest.current) setLoading(false)
     }
   }, [date])
 
@@ -94,7 +99,7 @@ export default function CheckInBoard({ date, onDateChange, teacherId, onOpenPers
           </button>
           {board && !isToday && (
             <button type="button" onClick={() => onDateChange(null)} className="ml-1 rounded-lg px-2 py-1 text-xs font-medium text-cyan-700 hover:bg-cyan-50 cursor-pointer">
-              Today
+              Back to today
             </button>
           )}
         </div>
@@ -122,7 +127,7 @@ export default function CheckInBoard({ date, onDateChange, teacherId, onOpenPers
       {board?.wifiFree && (
         <div className="flex items-center gap-3 border-b border-sky-100 bg-sky-50/70 px-4 py-2.5 text-sm text-sky-900 sm:px-5">
           <InformationCircleIcon className="h-4 w-4 flex-shrink-0 text-sky-500" />
-          {wifiFreeLine(board.wifiFree).replace('today', isToday ? 'today' : 'this day')}. Check-ins were taken from anywhere.
+          {wifiFreeLine(board.wifiFree, isToday)}. Check-ins were taken from anywhere.
         </div>
       )}
 
@@ -157,11 +162,7 @@ export default function CheckInBoard({ date, onDateChange, teacherId, onOpenPers
           {shown.map((p) => {
             const status = boardStatus(p, board)
             const s = p.summary
-            const flags = [
-              s.checkedInAt && s.minutesLate ? lateLabel(s.minutesLate) : null,
-              s.refusedCount ? `${s.refusedCount} refused ${s.refusedCount === 1 ? 'try' : 'tries'}` : null,
-              s.corrected ? 'Changed by the office' : null,
-            ].filter(Boolean)
+            const flags = boardFlags(s)
             return (
               <li key={p.userId}>
                 <button

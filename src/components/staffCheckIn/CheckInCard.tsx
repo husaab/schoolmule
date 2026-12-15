@@ -3,7 +3,9 @@
 // A staff member's own check-in today: where the day stands, the one button
 // that fits it (Check in, Check out, Back in), "I'm not in today", whether
 // this device is on the school Wi-Fi, and every tap with its time. The
-// dashboard shows the slim version; My Attendance the full one.
+// dashboard shows the slim version; My Attendance the full one. Marked
+// absent by mistake, or in after all? "I'm here after all" checks them in.
+// Opening it always asks the server again: another device may have tapped.
 
 import { useEffect, useState } from 'react'
 import {
@@ -18,18 +20,7 @@ import { Button, textareaClass } from '@/components/shared/modalKit'
 import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
 import { useImpersonationStore } from '@/store/useImpersonationStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import {
-  ACTION_LABEL,
-  clockTime,
-  durationLabel,
-  hhmmLabel,
-  lateLabel,
-  networkLine,
-  seenLine,
-  statusLine,
-  tapButtonLabel,
-  tapDetail,
-} from '@/lib/staffCheckIn'
+import { clockTime, dayFacts, networkLine, seenLine, statusLine, tapButtonLabel, tapDetail, tapLabel } from '@/lib/staffCheckIn'
 import type { CheckInDay } from '@/services/types/staffCheckIn'
 
 const TONE = {
@@ -61,8 +52,9 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
   const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
-    if (userId) void load(userId)
-  }, [userId, load])
+    // The dashboard loads the day itself just before the slim card mounts.
+    if (userId) void load(userId, !slim)
+  }, [userId, load, slim])
 
   if (!day) {
     if (loading || slim) return null
@@ -91,7 +83,7 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
 
   const button = (
     <Button
-      variant={day.nextAction === 'out' ? 'secondary' : 'primary'}
+      variant={day.nextAction === 'out' || summary.status === 'absent' ? 'secondary' : 'primary'}
       onClick={mainAction}
       loading={busy}
       disabled={previewing}
@@ -109,7 +101,7 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
           <ClockIcon className="h-4 w-4" />
           {statusLine(summary)}
         </span>
-        {summary.status !== 'absent' && button}
+        {button}
         {problem && <span className="text-sm text-rose-600" role="alert">{problem}</span>}
       </div>
     )
@@ -120,21 +112,14 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
           <h2 className="text-base font-semibold text-slate-900">{statusLine(summary)}</h2>
-          <p className="text-sm text-slate-500">
-            {[
-              day.expected.time ? `Expected in at ${hhmmLabel(day.expected.time)}` : null,
-              summary.checkedInAt ? lateLabel(summary.minutesLate) : null,
-              summary.minutesAtSchool ? `${durationLabel(summary.minutesAtSchool)} at school` : null,
-            ].filter(Boolean).join(' · ')}
-            {!day.scheduled && ' Not one of your work days.'}
-          </p>
+          <p className="text-sm text-slate-500">{dayFacts(day)}</p>
           {summary.absentNote && <p className="text-sm text-slate-500">Note: {summary.absentNote}</p>}
           <div className="flex flex-wrap gap-2 pt-1">
             <NetworkChip day={day} />
             {day.seen && <span className="inline-flex items-center rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-500">{seenLine(day.seen)}</span>}
           </div>
         </div>
-        {summary.status !== 'absent' && <div className="flex-shrink-0">{button}</div>}
+        <div className="flex-shrink-0">{button}</div>
       </div>
 
       {problem && <p className="px-5 pb-3 text-sm text-rose-600" role="alert">{problem}</p>}
@@ -175,7 +160,7 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
                 {clockTime(t.at)}
               </span>
               <span className={t.state === 'counted' ? 'text-slate-700' : 'text-slate-400'}>
-                {t.state === 'refused' ? `Tried to ${t.action === 'in' ? 'check in' : 'check out'}` : ACTION_LABEL[t.action]}
+                {tapLabel(t)}
                 {tapDetail(t) && <span className="block text-xs text-slate-400">{tapDetail(t)}</span>}
               </span>
             </li>

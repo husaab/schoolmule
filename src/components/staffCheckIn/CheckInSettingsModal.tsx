@@ -27,7 +27,7 @@ import {
   updateWifiFreeDay,
 } from '@/services/staffCheckInService'
 import type { CheckInSettings, CheckInSetup, WifiFreeDay } from '@/services/types/staffCheckIn'
-import { hhmmLabel, rangeLabel } from '@/lib/staffCheckIn'
+import { errorText, expectedRuleOptions, hhmmLabel, NETWORK_HELP, rangeLabel, removeNetworkQuestion } from '@/lib/staffCheckIn'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
 type Tab = 'wifi' | 'days' | 'times' | 'reminders'
@@ -38,8 +38,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'times', label: 'Start times' },
   { key: 'reminders', label: 'Reminders' },
 ]
-
-const message = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
 
 interface Props {
   isOpen: boolean
@@ -68,7 +66,7 @@ function SettingsBody({ onClose, initialTab = 'wifi', onChanged }: Omit<Props, '
   useEffect(() => {
     getCheckInSetup()
       .then(setSetup)
-      .catch((err) => setError(message(err, 'Could not load the check-in settings')))
+      .catch((err) => setError(errorText(err, 'Could not load the check-in settings')))
   }, [])
 
   /** Runs a change; true when it saved. */
@@ -79,7 +77,7 @@ function SettingsBody({ onClose, initialTab = 'wifi', onChanged }: Omit<Props, '
       onChanged?.()
       return true
     } catch (err) {
-      notify(message(err, 'Could not save'), 'error')
+      notify(errorText(err, 'Could not save'), 'error')
       return false
     }
   }
@@ -207,7 +205,7 @@ function WifiTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
               ) : removing === n.id ? (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-slate-700">
-                    Remove {n.label}?{networks.length === 1 && ' It is the last one, so check-ins will be taken from anywhere again.'}
+                    {removeNetworkQuestion(n.label, networks.length === 1)}
                   </p>
                   <div className="flex gap-2">
                     <Button variant="secondary" onClick={() => setRemoving(null)} disabled={busy}>Cancel</Button>
@@ -230,6 +228,7 @@ function WifiTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
           ))}
         </ul>
       )}
+      {networks.length > 0 && <p className="text-xs leading-relaxed text-slate-500">{NETWORK_HELP}</p>}
 
       <p className="text-xs leading-relaxed text-slate-400">
         A school&apos;s connection can have two addresses (older and newer devices). If someone at school is told they&apos;re not on the
@@ -387,12 +386,6 @@ function DaysTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
 
 // ─── Start times ───────────────────────────────────────────────────────
 
-const ruleOptions = (workDayStart: string | null) => [
-  { value: 'school_start', label: `School start time${workDayStart ? ` (${hhmmLabel(workDayStart)})` : ''}`, hint: 'From the pay schedule.' },
-  { value: 'fixed', label: 'A set time', hint: 'The same for everyone.' },
-  { value: 'first_class', label: 'Their first class', hint: 'From the published timetable. On a day without a class, the school start time.' },
-] as const
-
 function TimesTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
   const [rule, setRule] = useState(setup.settings.expectedRule)
   const [time, setTime] = useState(setup.settings.expectedTime ?? '08:30')
@@ -413,7 +406,7 @@ function TimesTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Everyone</h3>
         <p className="text-sm text-slate-600">When is someone expected in? It sets lateness in the export and when the morning reminder goes out.</p>
         <div className="space-y-2">
-          {ruleOptions(setup.workDayStart).map((o) => (
+          {expectedRuleOptions(setup.workDayStart).map((o) => (
             <label key={o.value} className={`flex cursor-pointer gap-3 rounded-xl border px-4 py-3 ${rule === o.value ? 'border-cyan-300 bg-cyan-50/50' : 'border-slate-200'}`}>
               <input type="radio" name="expected-rule" checked={rule === o.value} onChange={() => setRule(o.value)} className="mt-0.5 accent-cyan-600" />
               <span>

@@ -2,7 +2,9 @@
 // card, the dashboard prompt, the office's board and fix window). The app
 // copies this file unchanged. Pure.
 
-import type { CheckInAction, CheckInDay, CheckInTap, DaySummary, SeenAtSchool, TapNetwork, WifiFree } from '@/services/types/staffCheckIn'
+import type {
+  BoardPerson, CheckInAction, CheckInDay, CheckInTap, DaySummary, SchoolExpectedRule, SeenAtSchool, TapNetwork, WifiFree,
+} from '@/services/types/staffCheckIn'
 
 export const SCHOOL_ZONE = 'America/Toronto'
 
@@ -49,7 +51,13 @@ export const ACTION_LABEL: Record<CheckInAction, string> = { in: 'Checked in', o
 
 /** The main button: Check out while in; Back in after checking out; else Check in. */
 export const tapButtonLabel = (day: Pick<CheckInDay, 'nextAction' | 'summary'>): string =>
-  day.nextAction === 'out' ? 'Check out' : day.summary.status === 'out' ? 'Back in' : 'Check in'
+  day.nextAction === 'out'
+    ? 'Check out'
+    : day.summary.status === 'out'
+      ? 'Back in'
+      : day.summary.status === 'absent'
+        ? "I'm here after all"
+        : 'Check in'
 
 /** One line on where the day stands. */
 export function statusLine(summary: DaySummary): string {
@@ -73,14 +81,58 @@ export function networkLine(day: Pick<CheckInDay, 'networkCheck' | 'onSchoolNetw
   return { text: 'Not on the school Wi-Fi. Connect to it to check in.', tone: 'warn' }
 }
 
-/** "Wi-Fi not needed today: Internet is down" */
-export const wifiFreeLine = (free: WifiFree): string => `Wi-Fi not needed today${free.reason ? `: ${free.reason}` : ''}`
+/** "Wi-Fi not needed today: Internet is down" ("this day" for a past one). */
+export const wifiFreeLine = (free: WifiFree, isToday = true): string =>
+  `Wi-Fi not needed ${isToday ? 'today' : 'this day'}${free.reason ? `: ${free.reason}` : ''}`
+
+/** Under "Wi-Fi not needed today" on a staff member's card and prompt. */
+export const wifiFreeDetail = (free: WifiFree): string => `${free.reason ? `${free.reason}. ` : ''}You can check in from anywhere.`
 
 export const seenLine = (seen: SeenAtSchool | null): string => (seen ? `Seen at school from ${clockTime(seen.firstSeen)}` : '')
 
 /** Should the dashboard ask "check in?" when the page opens? */
 export const shouldPromptCheckIn = (day: CheckInDay | null): boolean =>
   !!day && day.scheduled && day.summary.status === 'none' && day.canTapHere
+
+/** A tap's main words: "Checked in", or "Tried to check in" for a refused one. */
+export const tapLabel = (tap: Pick<CheckInTap, 'state' | 'action'>): string =>
+  tap.state === 'refused' ? `Tried to ${tap.action === 'in' ? 'check in' : 'check out'}` : ACTION_LABEL[tap.action]
+
+/** The quiet line under a staff member's own status: expected time, lateness, time at school. */
+export function dayFacts(day: Pick<CheckInDay, 'expected' | 'summary' | 'scheduled'>): string {
+  const s = day.summary
+  return [
+    day.expected.time ? `Expected in at ${hhmmLabel(day.expected.time)}` : null,
+    s.checkedInAt ? lateLabel(s.minutesLate) : null,
+    s.minutesAtSchool ? `${durationLabel(s.minutesAtSchool)} at school` : null,
+    day.scheduled ? null : 'Not one of your work days',
+  ].filter(Boolean).join(' · ')
+}
+
+/** The office's line about one person's day: their expected time and its rule, lateness, time at school, pay record. */
+export function personFacts(person: Pick<BoardPerson, 'expected' | 'summary' | 'payStatus'>): string {
+  const s = person.summary
+  return [
+    person.expected.label ? `Expected ${person.expected.label} (${person.expected.ruleLabel.toLowerCase()})` : 'No start time',
+    s.checkedInAt ? lateLabel(s.minutesLate) : null,
+    s.minutesAtSchool ? `${durationLabel(s.minutesAtSchool)} at school` : null,
+    person.payStatus ? `Pay record: ${person.payStatus === 'PRESENT' ? 'present' : 'absent'}` : null,
+  ].filter(Boolean).join(' · ')
+}
+
+/**
+ * After the office removed the tap behind the pay record (the only check-in,
+ * or the absence), say where to change it: check-in never clears a pay
+ * record on its own.
+ */
+export function payRecordNote(person: Pick<BoardPerson, 'summary' | 'payStatus'>): string | null {
+  const s = person.summary
+  if (!s.corrected || s.checkedInAt) return null
+  const where = 'Change it in the Pay period or Month view if that is wrong.'
+  if (person.payStatus === 'PRESENT') return `The pay record still says present. ${where}`
+  if (person.payStatus === 'ABSENT' && s.status !== 'absent') return `The pay record still says absent. ${where}`
+  return null
+}
 
 export const TAP_STATE_LABEL: Record<CheckInTap['state'], string> = {
   counted: '',
@@ -169,3 +221,54 @@ export function shiftDay(date: string, n: number): string {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
+
+/** What stands out on the office's row: lateness, refused tries, office changes. */
+export function boardFlags(summary: DaySummary): string[] {
+  return [
+    summary.checkedInAt && summary.minutesLate ? lateLabel(summary.minutesLate) : null,
+    summary.refusedCount ? `${summary.refusedCount} refused ${summary.refusedCount === 1 ? 'try' : 'tries'}` : null,
+    summary.corrected ? 'Changed by the office' : null,
+  ].filter((f): f is string => !!f)
+}
+
+// ─── Settings and export ───────────────────────────────────────────────
+
+/** The school's rule for when staff are expected in, as the settings offer it. */
+export const expectedRuleOptions = (workDayStart: string | null): { value: SchoolExpectedRule; label: string; hint: string }[] => [
+  { value: 'school_start', label: `School start time${workDayStart ? ` (${hhmmLabel(workDayStart)})` : ''}`, hint: 'From the pay schedule.' },
+  { value: 'fixed', label: 'A set time', hint: 'The same for everyone.' },
+  { value: 'first_class', label: 'Their first class', hint: 'From the published timetable. On a day without a class, the school start time.' },
+]
+
+/** Asked before a saved network is removed. */
+export const removeNetworkQuestion = (label: string, isLast: boolean): string =>
+  `Remove ${label}? ${isLast ? 'It is the last one, so check-ins will be taken from anywhere again.' : 'Check-ins from it will be refused.'}`
+
+/**
+ * Under the saved networks. A school's Wi-Fi can reach SchoolMule by two
+ * addresses (IPv4 and IPv6), and a device only shows the one it uses.
+ */
+export const NETWORK_HELP =
+  "If someone on the school Wi-Fi is told they're not on it, open these settings on their phone or computer and add the network from there too."
+
+export type ExportChoice = 'xlsx' | 'days' | 'taps'
+
+export const EXPORT_CHOICES: { value: ExportChoice; label: string; hint: string }[] = [
+  { value: 'xlsx', label: 'Excel', hint: 'Two sheets: one row per person per day, and every tap.' },
+  { value: 'days', label: 'CSV: days', hint: 'One row per person per day.' },
+  { value: 'taps', label: 'CSV: every tap', hint: 'One row per tap, refused tries and office fixes included.' },
+]
+
+/** The export's quick ranges: the pay period on screen (if any), this month so far, last month. The first is the default. */
+export function exportPresets(today: string, period: { startDate: string; endDate: string } | null): { label: string; from: string; to: string }[] {
+  const monthStart = `${today.slice(0, 7)}-01`
+  const lastMonthEnd = shiftDay(monthStart, -1)
+  return [
+    ...(period ? [{ label: 'Pay period', from: period.startDate, to: period.endDate > today ? today : period.endDate }] : []),
+    { label: 'This month', from: monthStart, to: today },
+    { label: 'Last month', from: `${lastMonthEnd.slice(0, 7)}-01`, to: lastMonthEnd },
+  ]
+}
+
+/** An error's own sentence, or ours. */
+export const errorText = (err: unknown, fallback: string): string => (err instanceof Error && err.message ? err.message : fallback)

@@ -12,7 +12,7 @@ import Modal from '@/components/shared/modal'
 import { ModalHeader, ModalBody, ModalFooter, Field, FieldRow, Button, inputClass, selectClass } from '@/components/shared/modalKit'
 import { addOfficeTap, changeOfficeTap, getPersonCheckInDay, removeOfficeTap } from '@/services/staffCheckInService'
 import type { BoardPerson, CheckInAction, CheckInTap, PersonDay } from '@/services/types/staffCheckIn'
-import { ACTION_LABEL, clockTime, dayLabel, durationLabel, inputTime, lateLabel, seenLine, tapDetail } from '@/lib/staffCheckIn'
+import { clockTime, dayLabel, errorText, inputTime, payRecordNote, personFacts, seenLine, tapDetail, tapLabel } from '@/lib/staffCheckIn'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
 type Form =
@@ -93,7 +93,7 @@ function FixDayBody({ target, onClose, onChanged }: Props & { target: NonNullabl
       notify(form.kind === 'add' ? 'Tap added' : form.kind === 'change' ? 'Tap changed' : 'Tap removed', 'success')
       onChanged()
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : 'Could not save')
+      setProblem(errorText(err, 'Could not save'))
     } finally {
       setSaving(false)
     }
@@ -101,19 +101,15 @@ function FixDayBody({ target, onClose, onChanged }: Props & { target: NonNullabl
 
   const { person } = day
   const s = person.summary
-  const facts = [
-    person.expected.label ? `Expected ${person.expected.label} (${person.expected.ruleLabel.toLowerCase()})` : 'No start time',
-    s.checkedInAt ? lateLabel(s.minutesLate) : null,
-    s.minutesAtSchool ? `${durationLabel(s.minutesAtSchool)} at school` : null,
-    person.payStatus ? `Pay record: ${person.payStatus === 'PRESENT' ? 'present' : 'absent'}` : null,
-  ].filter(Boolean)
+  const payNote = payRecordNote(person)
 
   return (
     <>
       <ModalHeader title={person.name} subtitle={`${dayLabel(target.date)} · check-ins`} icon={ClockIcon} />
       <ModalBody>
         <div className="space-y-1">
-          <p className="text-sm text-slate-600">{facts.join(' · ')}</p>
+          <p className="text-sm text-slate-600">{personFacts(person)}</p>
+          {payNote && <p className="text-sm text-amber-700">{payNote}</p>}
           {person.seen && <p className="text-sm text-slate-500">{seenLine(person.seen)} to {clockTime(person.seen.lastSeen)}</p>}
           {s.absentNote && <p className="text-sm text-slate-500">Their note: {s.absentNote}</p>}
         </div>
@@ -129,7 +125,7 @@ function FixDayBody({ target, onClose, onChanged }: Props & { target: NonNullabl
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className={`text-sm ${live ? 'text-slate-800' : 'text-slate-400'}`}>
-                      {t.state === 'refused' ? `Tried to ${t.action === 'in' ? 'check in' : 'check out'}` : ACTION_LABEL[t.action]}
+                      {tapLabel(t)}
                       <span className="ml-2 text-xs text-slate-400">{t.source === 'office' ? 'office' : t.source}</span>
                     </p>
                     {tapDetail(t) && <p className="text-xs text-slate-500">{tapDetail(t)}</p>}

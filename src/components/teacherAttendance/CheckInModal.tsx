@@ -12,7 +12,7 @@ import { ModalHeader, ModalBody, Field, Button, textareaClass } from '@/componen
 import { shortDate } from './payPeriodFormat'
 import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { hhmmLabel, networkLine } from '@/lib/staffCheckIn'
+import { hhmmLabel, networkLine, wifiFreeDetail } from '@/lib/staffCheckIn'
 
 interface CheckInModalProps {
   isOpen: boolean
@@ -65,9 +65,7 @@ function CheckInBody({ onClose, payDate }: Omit<CheckInModalProps, 'isOpen'>) {
             <InformationCircleIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-sky-500" />
             <div>
               <p className="font-medium">Wi-Fi not needed today</p>
-              <p className="mt-0.5 text-sky-800/90">
-                {day.wifiFree.reason ? `${day.wifiFree.reason}. ` : ''}You can check in from anywhere.
-              </p>
+              <p className="mt-0.5 text-sky-800/90">{wifiFreeDetail(day.wifiFree)}</p>
             </div>
           </div>
         )}
