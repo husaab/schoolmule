@@ -14,9 +14,8 @@ import type {
 
 const BASE = "/staff-check-in";
 
-/** Which client tapped: React Native says so itself, so the app needs no patch for it. */
-export const CLIENT_SOURCE: "app" | "web" =
-  typeof navigator !== "undefined" && navigator.product === "ReactNative" ? "app" : "web";
+/** Which client tapped, kept with the tap. The app's copy says "app". */
+export const CLIENT_SOURCE: "app" | "web" = "web";
 
 const data = <T>(p: Promise<DataResponse<T>>) => p.then((r) => r.data);
 
