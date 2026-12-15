@@ -5,11 +5,11 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AttendanceRoll from '@/components/attendance/AttendanceRoll';
-import { savedFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
+import { savedDayFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
 import { getGradeLabel } from '@/lib/schoolUtils';
 import { getStudentsInClass, getClassById } from '@/services/classService';
 import { getClassAttendanceByDate, submitClassAttendance } from '@/services/attendanceService';
-import { classAttendanceTopic } from '@/lib/muley/dataChanges';
+import { classAttendanceTopic, generalAttendanceTopic } from '@/lib/muley/dataChanges';
 import type { ClassPayload } from '@/services/types/class';
 import { useUserStore } from '@/store/useUserStore';
 
@@ -42,7 +42,7 @@ function ClassAttendanceContent() {
     async (date: string) => {
       const res = await getClassAttendanceByDate(classId, date);
       if (res.status !== 'success') throw new Error("This day's attendance couldn't be loaded.");
-      return savedFromEntries(res.data);
+      return savedDayFromEntries(res.data);
     },
     [classId],
   );
@@ -55,7 +55,11 @@ function ClassAttendanceContent() {
     [classId, school],
   );
 
-  const changeTopic = useCallback((date: string) => classAttendanceTopic(classId, date), [classId]);
+  // A save on General Attendance also marks the class's students.
+  const changeTopics = useCallback(
+    (date: string) => [classAttendanceTopic(classId, date), generalAttendanceTopic(date)],
+    [classId],
+  );
 
   const named = cls?.classId === classId ? cls : null;
   const subtitle = named
@@ -70,7 +74,7 @@ function ClassAttendanceContent() {
       loadRoster={loadRoster}
       loadMarks={loadMarks}
       save={save}
-      changeTopic={changeTopic}
+      changeTopics={changeTopics}
     />
   );
 }

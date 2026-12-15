@@ -51,13 +51,16 @@ School Mule is a comprehensive school management system with separate frontend a
 
 #### class_attendance
 - **Primary Key**: (class_id, student_id, attendance_date)
-- **Fields**: status (attendance_status enum)
-- **Purpose**: Class-specific attendance tracking
+- **Fields**: status (attendance_status enum), from_general, teacher_status
+- **Purpose**: Class-specific attendance tracking. Read only by the class roll and Muley.
 
 #### general_attendance
 - **Primary Key**: (student_id, attendance_date)
 - **Fields**: status, school
-- **Purpose**: General school attendance tracking
+- **Purpose**: General (daily) school attendance tracking. Every report, the parent portal, the student profile, the dashboard and analytics read this table only.
+
+#### General attendance reaches classes (2026-12-15)
+A save on General Attendance (`POST /api/attendance/general`, web, app or Muley) copies each mark into every class the student is in that day, in the same statement (`schoolmule-backend/queries/attendance.queries.js`). "In that day" means on the roster, the class is not archived, and its term covers the day (or, with no term dates, its school year does). The copied row is `from_general`, and the teacher's own mark is kept as `teacher_status` (CHECK: only while `from_general`). A later teacher save in a class makes the row the teacher's own again, and it stays that way until General Attendance saves that student again. Clearing the general mark brings back `teacher_status`, or leaves the class blank. The class GETs return `source: 'general' | 'class'`, and the class roll labels a `general` mark "From General Attendance" (the app says "From daily attendance") until it is changed (`lib/attendanceRoll.ts` `showsGeneralMark`). A class roll also reloads on the `attendance:general:<date>` topic. In production neither attendance table has `created_at`/`updated_at`, so never write them. Days saved before this went live are copied by `scripts/backfillGeneralIntoClasses.js` (dry run by default; `--to` must stop before the go-live day). Migration: `class_attendance_general_sync_migration.sql`.
 
 ### Report Cards
 

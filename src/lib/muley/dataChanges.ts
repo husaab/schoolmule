@@ -5,7 +5,8 @@
 // as the server named it, and an open page that shows it reloads.
 //
 // Topics: "attendance:class:<classId>:<date>", "attendance:general:<date>"
-// (the school's daily attendance), "scores:<classId>",
+// (the school's daily attendance, which also marks the students' classes, so
+// a class roll listens for it too), "scores:<classId>",
 // "stats-exclusions:<classId>" (who counts in the class average) and
 // "school-assets:<schoolCode>" (the logo, stamp and principal signature) and
 // "report-comments:<classId>" (a class's report card comments).

@@ -4,12 +4,14 @@ import { Suspense, useCallback } from 'react';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AttendanceRoll from '@/components/attendance/AttendanceRoll';
-import { savedFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
+import { savedDayFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
 import { getAllStudents } from '@/services/studentService';
 import { getGeneralAttendanceByDate, submitGeneralAttendance } from '@/services/attendanceService';
 import { useUserStore } from '@/store/useUserStore';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import { generalAttendanceTopic } from '@/lib/muley/dataChanges';
+
+const changeTopics = (date: string) => [generalAttendanceTopic(date)];
 
 function GeneralAttendanceContent() {
   const school = useUserStore((state) => state.user.school);
@@ -25,7 +27,7 @@ function GeneralAttendanceContent() {
     async (date: string) => {
       const res = await getGeneralAttendanceByDate(date, school!);
       if (res.status !== 'success') throw new Error("This day's attendance couldn't be loaded.");
-      return savedFromEntries(res.data);
+      return savedDayFromEntries(res.data);
     },
     [school],
   );
@@ -45,10 +47,10 @@ function GeneralAttendanceContent() {
     <AttendanceRoll
       key={selectedYearId ?? 'current'}
       title="General Attendance"
-      subtitle="Track daily attendance for all students"
+      subtitle="Track daily attendance for all students. Each saved mark also goes into the student's classes that day."
       loadRoster={loadRoster}
       loadMarks={loadMarks}
-      changeTopic={generalAttendanceTopic}
+      changeTopics={changeTopics}
       save={save}
       byGrade
     />

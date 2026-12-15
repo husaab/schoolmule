@@ -22,7 +22,18 @@ export interface AttendanceResponse {
   message?: string;
 }
 
+/**
+ * Where a class mark came from: 'general' when a save on General Attendance
+ * copied it into the class, 'class' when the teacher marked it in the class.
+ */
+export type AttendanceSource = 'general' | 'class';
+
+/** A saved mark as the server lists it. Class marks say where they came from. */
+export interface SavedAttendanceEntry extends AttendanceEntry {
+  source?: AttendanceSource;
+}
+
 export interface GetAttendanceResponse {
   status: string;
-  data: AttendanceEntry[];
+  data: SavedAttendanceEntry[];
 }

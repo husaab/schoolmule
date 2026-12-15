@@ -12,6 +12,10 @@
 // The day, the search and (on the whole school's roll) the grade filter live
 // in the URL (useFilterParams), so the page must render this under a
 // <Suspense> boundary.
+//
+// A save on General Attendance also marks each student in their classes, so a
+// class roll labels a mark that came from there ("From General Attendance")
+// until the teacher changes it.
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -44,15 +48,18 @@ import {
   countMarks,
   dayFromKey,
   dayKey,
+  fromGeneralAfterSave,
   isDayKey,
   markAll,
   savedFrom,
   shiftDay,
+  showsGeneralMark,
   toggleMark,
   withSavedElsewhere,
   type AttendanceChanges,
   type AttendanceMarks,
   type SavedAttendance,
+  type SavedDay,
 } from '@/lib/attendanceRoll'
 import { guardedLinkTarget } from '@/lib/leaveGuard'
 import { onDataChange } from '@/lib/muley/dataChanges'
@@ -77,13 +84,13 @@ interface AttendanceRollProps {
   /** The students to mark. A new function (a new class, a new school year) reloads them. */
   loadRoster: () => Promise<RollStudent[]>
   /** The marks already saved for a day. */
-  loadMarks: (date: string) => Promise<SavedAttendance>
+  loadMarks: (date: string) => Promise<SavedDay>
   /** Stores what changed. Throws when it could not be saved. */
   save: (date: string, changes: AttendanceChanges) => Promise<void>
   /** One section per grade, with the grade filter (the whole school's roll). */
   byGrade?: boolean
-  /** What a change saved through Muley announces for a day (lib/muley/dataChanges): the day on screen takes it in. */
-  changeTopic?: (date: string) => string
+  /** What a change saved through Muley announces for a day (lib/muley/dataChanges): the day on screen takes in any of them. */
+  changeTopics?: (date: string) => string[]
 }
 
 // ── Looks ───────────────────────────────────────────────────────────────────
@@ -122,12 +129,15 @@ const messageOf = (err: unknown, fallback: string): string => (err instanceof Er
 interface StudentRowProps {
   student: RollStudent
   status: AttendanceStatus | null
+  /** The mark is the one General Attendance gave them (a class roll). */
+  fromGeneral: boolean
   disabled: boolean
   showGrade: boolean
   onPick: (studentId: string, status: AttendanceStatus) => void
 }
 
-const StudentRow = memo(function StudentRow({ student, status, disabled, showGrade, onPick }: StudentRowProps) {
+const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disabled, showGrade, onPick }: StudentRowProps) {
+  const grade = showGrade && student.grade !== null ? `Grade ${getGradeLabel(student.grade)}` : null
   return (
     <li
       className={`flex flex-col gap-3 rounded-xl border p-3 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-4 ${
@@ -140,8 +150,18 @@ const StudentRow = memo(function StudentRow({ student, status, disabled, showGra
           <p className="truncate font-medium text-slate-900">
             <StudentNameLink studentId={student.studentId}>{student.name}</StudentNameLink>
           </p>
-          {showGrade && student.grade !== null && (
-            <p className="text-sm text-slate-500">Grade {getGradeLabel(student.grade)}</p>
+          {(grade || fromGeneral) && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+              {grade && <span>{grade}</span>}
+              {fromGeneral && (
+                <span
+                  title="Marked on General Attendance. Pick another mark to change it for this class."
+                  className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200"
+                >
+                  From General Attendance
+                </span>
+              )}
+            </p>
           )}
         </div>
       </div>
@@ -174,10 +194,9 @@ interface LoadedRoster {
   loader: AttendanceRollProps['loadRoster']
   students: RollStudent[]
 }
-interface LoadedDay {
+interface LoadedDay extends SavedDay {
   loader: AttendanceRollProps['loadMarks']
   date: string
-  saved: SavedAttendance
   marks: AttendanceMarks
 }
 interface LoadFailure {
@@ -187,7 +206,9 @@ interface LoadFailure {
 }
 type Leaving = { date: string } | { href: string }
 
-export default function AttendanceRoll({ title, subtitle, back, loadRoster, loadMarks, save, byGrade = false, changeTopic }: AttendanceRollProps) {
+const NO_ONE: ReadonlySet<string> = new Set()
+
+export default function AttendanceRoll({ title, subtitle, back, loadRoster, loadMarks, save, byGrade = false, changeTopics }: AttendanceRollProps) {
   const router = useRouter()
   const filters = useFilterParams()
   const { get, setParams } = filters
@@ -221,7 +242,7 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
   useEffect(() => {
     let cancelled = false
     loadMarks(date).then(
-      (saved) => !cancelled && setDay({ loader: loadMarks, date, saved, marks: { ...saved } }),
+      ({ saved, fromGeneral }) => !cancelled && setDay({ loader: loadMarks, date, saved, fromGeneral, marks: { ...saved } }),
       () => !cancelled && setDayFailure({ loader: loadMarks, date, attempt: dayAttempt }),
     )
     return () => {
@@ -232,21 +253,23 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
   // Attendance for this day saved (or undone) through Muley, in the panel
   // beside the roll: read the day again, keeping anything marked and not saved.
   useEffect(() => {
-    if (!changeTopic) return
-    const topic = changeTopic(date)
+    if (!changeTopics) return
+    const mine = changeTopics(date)
     return onDataChange((topics) => {
-      if (!topics.includes(topic)) return
+      if (!topics.some((topic) => mine.includes(topic))) return
       loadMarks(date).then(
         (fresh) =>
           setDay((d) =>
-            d && d.loader === loadMarks && d.date === date ? { ...d, saved: fresh, marks: withSavedElsewhere(d.marks, d.saved, fresh) } : d,
+            d && d.loader === loadMarks && d.date === date
+              ? { ...d, saved: fresh.saved, fromGeneral: fresh.fromGeneral, marks: withSavedElsewhere(d.marks, d.saved, fresh.saved) }
+              : d,
           ),
         () => {
           // The marks on screen stay; the next visit to the day reads them again.
         },
       )
     })
-  }, [changeTopic, date, loadMarks])
+  }, [changeTopics, date, loadMarks])
 
   const students = roster?.loader === loadRoster ? roster.students : null
   const rosterError = !students && rosterFailure?.loader === loadRoster && rosterFailure.attempt === rosterAttempt
@@ -255,6 +278,7 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
   const dayError = !ready && dayFailure?.loader === loadMarks && dayFailure.date === date && dayFailure.attempt === dayAttempt
   const marks = useMemo<AttendanceMarks>(() => (ready && day ? day.marks : {}), [ready, day])
   const saved = useMemo<SavedAttendance>(() => (ready && day ? day.saved : {}), [ready, day])
+  const fromGeneral = ready && day ? day.fromGeneral : NO_ONE
 
   // ── The list ──────────────────────────────────────────────────────────────
   const shown = useMemo(() => {
@@ -309,7 +333,11 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
     try {
       await save(date, changes)
       // Anything marked while the save was on its way stays unsaved.
-      setDay((d) => (d && d.loader === loadMarks && d.date === date ? { ...d, saved: savedFrom(sent) } : d))
+      setDay((d) =>
+        d && d.loader === loadMarks && d.date === date
+          ? { ...d, saved: savedFrom(sent), fromGeneral: fromGeneralAfterSave(d.fromGeneral, changes) }
+          : d,
+      )
       showNotification('Attendance saved successfully', 'success')
     } catch (err) {
       showNotification(messageOf(err, 'Failed to save attendance'), 'error')
@@ -571,6 +599,7 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
                             key={student.studentId}
                             student={student}
                             status={marks[student.studentId] ?? null}
+                            fromGeneral={showsGeneralMark(student.studentId, marks, { saved, fromGeneral })}
                             disabled={!ready}
                             showGrade={!byGrade}
                             onPick={pick}

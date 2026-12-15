@@ -6,8 +6,13 @@
 // since the day was loaded: the new and changed marks, and the students whose
 // saved mark was cleared (the server removes those). Pure, unit-tested
 // (attendanceRoll.test.ts).
+//
+// A save on General Attendance also marks each student in their classes that
+// day. On a class roll such a mark is labelled as coming from General
+// Attendance until the teacher changes it; once changed and saved it is the
+// teacher's own.
 
-import type { AttendanceEntry, AttendanceStatus } from '@/services/types/attendance'
+import type { AttendanceEntry, AttendanceStatus, SavedAttendanceEntry } from '@/services/types/attendance'
 
 /** What is on screen: a student's mark, or null/absent when unmarked. */
 export type AttendanceMarks = Record<string, AttendanceStatus | null | undefined>
@@ -66,6 +71,33 @@ export function savedFromEntries(entries: readonly AttendanceEntry[]): SavedAtte
   const saved: SavedAttendance = {}
   for (const { studentId, status } of entries) saved[studentId] = status
   return saved
+}
+
+/** A day as loaded: its saved marks, and whose saved mark General Attendance put there. */
+export interface SavedDay {
+  saved: SavedAttendance
+  /** Students whose saved mark came from General Attendance (a class roll; none on General Attendance itself). */
+  fromGeneral: ReadonlySet<string>
+}
+
+/** A day's saved marks as the server lists them. */
+export function savedDayFromEntries(entries: readonly SavedAttendanceEntry[]): SavedDay {
+  const fromGeneral = new Set<string>()
+  for (const { studentId, source } of entries) if (source === 'general') fromGeneral.add(studentId)
+  return { saved: savedFromEntries(entries), fromGeneral }
+}
+
+/** Whether a student shows the mark General Attendance gave them: until it is changed on screen. */
+export function showsGeneralMark(studentId: string, marks: AttendanceMarks, day: SavedDay): boolean {
+  return day.fromGeneral.has(studentId) && (marks[studentId] ?? null) === (day.saved[studentId] ?? null)
+}
+
+/** Whose saved mark still came from General Attendance once `changes` are saved: a mark saved on the roll is its own. */
+export function fromGeneralAfterSave(fromGeneral: ReadonlySet<string>, changes: AttendanceChanges): ReadonlySet<string> {
+  const next = new Set(fromGeneral)
+  for (const { studentId } of changes.entries) next.delete(studentId)
+  for (const studentId of changes.cleared) next.delete(studentId)
+  return next
 }
 
 /**

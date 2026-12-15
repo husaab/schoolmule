@@ -5,10 +5,13 @@ import {
   countMarks,
   dayFromKey,
   dayKey,
+  fromGeneralAfterSave,
   isDayKey,
   markAll,
+  savedDayFromEntries,
   savedFrom,
   savedFromEntries,
+  showsGeneralMark,
   shiftDay,
   toggleMark,
   withSavedElsewhere,
@@ -86,6 +89,34 @@ describe('savedFromEntries', () => {
   it("maps the server's list by student", () => {
     expect(savedFromEntries([{ studentId: 's1', status: 'PRESENT' }, { studentId: 's2', status: 'ABSENT' }])).toEqual({ s1: 'PRESENT', s2: 'ABSENT' })
     expect(savedFromEntries([])).toEqual({})
+  })
+})
+
+describe('marks from General Attendance', () => {
+  const day = savedDayFromEntries([
+    { studentId: 's1', status: 'ABSENT', source: 'general' },
+    { studentId: 's2', status: 'PRESENT', source: 'class' },
+    { studentId: 's3', status: 'LATE' },
+  ])
+
+  it("knows whose saved mark General Attendance put there", () => {
+    expect(day.saved).toEqual({ s1: 'ABSENT', s2: 'PRESENT', s3: 'LATE' })
+    expect([...day.fromGeneral]).toEqual(['s1'])
+    expect(savedDayFromEntries([]).fromGeneral.size).toBe(0)
+  })
+
+  it('shows the label until the mark is changed or cleared on screen', () => {
+    expect(showsGeneralMark('s1', { ...day.saved }, day)).toBe(true)
+    expect(showsGeneralMark('s1', { ...day.saved, s1: 'PRESENT' }, day)).toBe(false)
+    expect(showsGeneralMark('s1', { ...day.saved, s1: null }, day)).toBe(false)
+    expect(showsGeneralMark('s2', { ...day.saved }, day)).toBe(false)
+  })
+
+  it('makes a mark saved on the roll its own, and leaves the rest', () => {
+    const fromGeneral = new Set(['s1', 's4', 's5'])
+    const after = fromGeneralAfterSave(fromGeneral, { entries: [{ studentId: 's1', status: 'PRESENT' }], cleared: ['s4'] })
+    expect([...after]).toEqual(['s5'])
+    expect([...fromGeneral]).toEqual(['s1', 's4', 's5'])
   })
 })
 
