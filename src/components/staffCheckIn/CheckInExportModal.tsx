@@ -24,7 +24,7 @@ interface Props {
 export default function CheckInExportModal({ isOpen, onClose, today, period }: Props) {
   // The body mounts each time the window opens, so the range starts over.
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="md">
+    <Modal isOpen={isOpen} onClose={onClose} size="md" closeOnEscape>
       <ExportBody onClose={onClose} today={today} period={period} />
     </Modal>
   )

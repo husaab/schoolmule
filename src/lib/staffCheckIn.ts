@@ -252,7 +252,7 @@ export const removeNetworkQuestion = (label: string, isLast: boolean): string =>
  * addresses (IPv4 and IPv6), and a device only shows the one it uses.
  */
 export const NETWORK_HELP =
-  "If someone on the school Wi-Fi is told they're not on it, open these settings on their phone or computer and add the network from there too."
+  "A school's connection can have two addresses (older and newer devices). If someone at school is told they're not on the Wi-Fi, open these settings on their device and add the network they're on."
 
 export type ExportChoice = 'xlsx' | 'days' | 'taps'
 

@@ -24,7 +24,7 @@ interface CheckInModalProps {
 export default function CheckInModal({ isOpen, onClose, payDate }: CheckInModalProps) {
   // The body mounts each time the window opens, so it starts fresh.
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="sm">
+    <Modal isOpen={isOpen} onClose={onClose} size="sm" closeOnEscape>
       <CheckInBody onClose={onClose} payDate={payDate} />
     </Modal>
   )
@@ -50,7 +50,7 @@ function CheckInBody({ onClose, payDate }: Omit<CheckInModalProps, 'isOpen'>) {
   }
 
   const network = day ? networkLine(day) : null
-  const expected = day?.expected.time ? `You're expected in at ${hhmmLabel(day.expected.time)}.` : null
+  const expected = day?.expected.time ? `You're expected in at ${hhmmLabel(day.expected.time)}` : null
 
   return (
     <>

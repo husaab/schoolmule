@@ -37,7 +37,7 @@ const ACTIONS: { value: CheckInAction; label: string }[] = [
 export default function FixDayModal({ target, onClose, onChanged }: Props) {
   // Keyed on the row, so another person or day starts fresh.
   return (
-    <Modal isOpen={!!target} onClose={onClose} size="lg">
+    <Modal isOpen={!!target} onClose={onClose} size="lg" closeOnEscape>
       {target && <FixDayBody key={`${target.person.userId}|${target.date}`} target={target} onClose={onClose} onChanged={onChanged} />}
     </Modal>
   )

@@ -51,7 +51,7 @@ interface Props {
 export default function CheckInSettingsModal({ isOpen, onClose, initialTab = 'wifi', onChanged }: Props) {
   // The body mounts each time the window opens, so it reads the settings afresh.
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="2xl">
+    <Modal isOpen={isOpen} onClose={onClose} size="2xl" closeOnEscape>
       <SettingsBody onClose={onClose} initialTab={initialTab} onChanged={onChanged} />
     </Modal>
   )
@@ -228,12 +228,7 @@ function WifiTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
           ))}
         </ul>
       )}
-      {networks.length > 0 && <p className="text-xs leading-relaxed text-slate-500">{NETWORK_HELP}</p>}
-
-      <p className="text-xs leading-relaxed text-slate-400">
-        A school&apos;s connection can have two addresses (older and newer devices). If someone at school is told they&apos;re not on the
-        Wi-Fi, open these settings on their device and add the network they&apos;re on.
-      </p>
+      <p className="text-xs leading-relaxed text-slate-400">{NETWORK_HELP}</p>
     </div>
   )
 }
