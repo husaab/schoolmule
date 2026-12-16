@@ -21,6 +21,7 @@ import {
   ShoppingBagIcon,
   SparklesIcon,
   TableCellsIcon,
+  TrophyIcon,
   UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline'
@@ -45,6 +46,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   shop: ShoppingBagIcon,
   finance: CurrencyDollarIcon,
   sparkles: SparklesIcon,
+  trophy: TrophyIcon,
   contacts: IdentificationIcon,
   bell: BellAlertIcon,
 }

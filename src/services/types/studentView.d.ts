@@ -45,8 +45,19 @@ export interface StudentViewPayload {
   isShared: boolean;
   isSystem: boolean;
   criteria: StudentViewCriteria;
+  /** The certificate template this view prints with (null = the school's default). */
+  certificateTemplateId?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * How one print of certificates looks: a template id, 'default' for the
+ * school's default whatever the view remembers, or nothing for the view's own.
+ */
+export interface CertificatePrintOptions {
+  templateId?: string;
+  paper?: 'letter' | 'a4';
 }
 
 export interface CreateStudentViewRequest {
@@ -102,7 +113,7 @@ export interface PreviewResponse {
   message?: string;
 }
 
-export interface CertificateEmailRequest {
+export interface CertificateEmailRequest extends CertificatePrintOptions {
   studentIds: string[];
   /** Shared subject for the whole batch (optional; per-student default used if blank). */
   customHeader?: string;

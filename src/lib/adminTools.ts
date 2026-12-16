@@ -34,6 +34,7 @@ export const ADMIN_TOOL_ICONS = [
   'sparkles',
   'contacts',
   'bell',
+  'trophy',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -122,6 +123,11 @@ const META: Record<string, ToolMeta> = {
     description: 'Logo, principal’s signature and school stamp for printed documents.',
     keywords: ['logo', 'signature', 'stamp', 'branding'],
     icon: 'photo',
+  },
+  '/admin-panel/certificate-templates': {
+    description: 'Design the certificates printed from Student Views, in your school’s colours.',
+    keywords: ['certificates', 'awards', 'honour roll', 'certificate design'],
+    icon: 'trophy',
   },
   '/admin-panel/report-templates': {
     description: 'Design report cards and progress reports, and pick which prints for each grade.',

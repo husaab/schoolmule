@@ -12,7 +12,7 @@ import {
   downloadStudentViewCsv,
   downloadStudentViewCertificates,
 } from '@/services/studentViewService'
-import type { EvaluatedStudent, StudentViewPayload } from '@/services/types/studentView'
+import type { CertificatePrintOptions, EvaluatedStudent, StudentViewPayload } from '@/services/types/studentView'
 import {
   TrophyIcon,
   ArrowDownTrayIcon,
@@ -32,6 +32,7 @@ import { canManageAllStudentViews } from '@/lib/permissions'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import EmailCertificatesModal from '@/components/student-views/email/EmailCertificatesModal'
 import SingleEmailCertificateModal from '@/components/student-views/email/SingleEmailCertificateModal'
+import CertificatesModal from '@/components/student-views/CertificatesModal'
 
 export default function StudentViewDetailPage() {
   const { viewId } = useParams<{ viewId: string }>()
@@ -45,6 +46,9 @@ export default function StudentViewDetailPage() {
   const [busy, setBusy] = useState(false)
   const [downloadingStudentId, setDownloadingStudentId] = useState<string | null>(null)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
+  const [certificatesOpen, setCertificatesOpen] = useState(false)
+  // The template and paper picked in the Certificates window, for the email step.
+  const [emailPrint, setEmailPrint] = useState<CertificatePrintOptions | undefined>(undefined)
   const [emailStudentTarget, setEmailStudentTarget] = useState<EvaluatedStudent | null>(null)
 
   useEffect(() => {
@@ -99,7 +103,7 @@ export default function StudentViewDetailPage() {
     }
   }
 
-  const handleCertificates = async () => {
+  const handleCertificates = async (print: CertificatePrintOptions) => {
     if (!view) return
     const ids = Array.from(selected)
     if (ids.length === 0) {
@@ -108,7 +112,7 @@ export default function StudentViewDetailPage() {
     }
     setBusy(true)
     try {
-      await downloadStudentViewCertificates(view.viewId, ids, view.name.replace(/\s+/g, '_'))
+      await downloadStudentViewCertificates(view.viewId, ids, view.name.replace(/\s+/g, '_'), print)
     } catch {
       showNotification('Certificate generation failed', 'error')
     } finally {
@@ -193,7 +197,7 @@ export default function StudentViewDetailPage() {
                 Export CSV
               </button>
               <button
-                onClick={handleCertificates}
+                onClick={() => setCertificatesOpen(true)}
                 disabled={busy || selected.size === 0}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-cyan-200 text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"
               >
@@ -206,6 +210,7 @@ export default function StudentViewDetailPage() {
                     showNotification('Select at least one student', 'error')
                     return
                   }
+                  setEmailPrint(undefined)
                   setEmailModalOpen(true)
                 }}
                 disabled={busy || selected.size === 0}
@@ -314,12 +319,29 @@ export default function StudentViewDetailPage() {
         </main>
       </div>
 
+      <CertificatesModal
+        isOpen={certificatesOpen}
+        onClose={() => setCertificatesOpen(false)}
+        view={view}
+        students={students.filter((s) => selected.has(s.studentId))}
+        canEdit={canEdit}
+        busy={busy}
+        onDownload={handleCertificates}
+        onEmail={(print) => {
+          setEmailPrint(print)
+          setCertificatesOpen(false)
+          setEmailModalOpen(true)
+        }}
+        onRemembered={(templateId) => setView((v) => (v ? { ...v, certificateTemplateId: templateId } : v))}
+      />
+
       <EmailCertificatesModal
         isOpen={emailModalOpen}
         onClose={() => setEmailModalOpen(false)}
         viewId={view.viewId}
         viewName={view.name}
         students={students.filter((s) => selected.has(s.studentId))}
+        print={emailPrint}
       />
 
       {emailStudentTarget && (

@@ -238,6 +238,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/school-settings', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-calendar', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-assets', rule: NEEDS('school_setup') },
+  { path: '/admin-panel/certificate-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/bells', rule: NEEDS('bells') },
   { path: '/admin-panel/report-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/schedule-planner', rule: NEEDS('scheduling') },

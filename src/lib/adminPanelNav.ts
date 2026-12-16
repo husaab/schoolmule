@@ -22,6 +22,7 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
   TableCellsIcon,
+  TrophyIcon,
   UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline'
@@ -61,6 +62,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
       { href: '/admin-panel/bells', label: 'School Bells', icon: BellAlertIcon },
       { href: '/admin-panel/school-assets', label: 'School Assets', icon: PhotoIcon },
       { href: '/admin-panel/report-templates', label: 'Report Templates', icon: DocumentTextIcon },
+      { href: '/admin-panel/certificate-templates', label: 'Certificate Templates', icon: TrophyIcon },
       { href: '/admin-panel/muley', label: 'Muley activity', icon: SparklesIcon },
     ],
   },

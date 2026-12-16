@@ -16,6 +16,7 @@ import type {
   EvaluatedStudent,
   CertificateEmailResult,
   CertificateEmailResponse,
+  CertificatePrintOptions,
 } from '@/services/types/studentView';
 
 interface EmailCertificatesModalProps {
@@ -25,6 +26,8 @@ interface EmailCertificatesModalProps {
   viewName: string;
   /** Students pre-selected on the detail page; recipients default to all of them. */
   students: EvaluatedStudent[];
+  /** The template and paper picked in the Certificates window; nothing = the view's own. */
+  print?: CertificatePrintOptions;
   onSent?: () => void;
 }
 
@@ -34,6 +37,7 @@ export default function EmailCertificatesModal({
   viewId,
   viewName,
   students,
+  print,
   onSent,
 }: EmailCertificatesModalProps) {
   const showNotification = useNotificationStore((state) => state.showNotification);
@@ -114,6 +118,7 @@ export default function EmailCertificatesModal({
         customHeader: customHeader.trim() || undefined,
         customMessage: customMessage.trim() || undefined,
         ccAddresses: ccAddresses.length > 0 ? ccAddresses : undefined,
+        ...print,
       });
 
       if (response.status === 'completed' && response.summary && response.results) {

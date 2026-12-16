@@ -11,6 +11,7 @@ import type {
   StudentViewCriteria,
   CertificateEmailRequest,
   CertificateEmailResponse,
+  CertificatePrintOptions,
   SingleCertificateEmailRequest,
   SingleCertificateEmailResponse,
 } from './types/studentView';
@@ -102,13 +103,14 @@ export const downloadStudentViewCertificates = async (
   viewId: string,
   studentIds: string[],
   filename: string,
+  print: CertificatePrintOptions = {},
 ) => {
   const res = await fetch(
     `${baseURL}/student-views/${encodeURIComponent(viewId)}/certificates.pdf`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ studentIds }),
+      body: JSON.stringify({ studentIds, ...print }),
     },
   );
   if (!res.ok) throw new Error('Certificate generation failed');

@@ -313,7 +313,7 @@ describe('Office Staff test user (spec section 7)', () => {
     '/reports', '/report-cards', '/staff-attendance', '/my-attendance', '/my-schedule', '/school-schedule',
     '/messages', '/admin-panel/messages', '/admin-panel/users', '/admin-panel/staff-directory', '/admin-panel/student-accounts',
     '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
-    '/admin-panel/school-calendar', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/schedule-planner',
+    '/admin-panel/school-calendar', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/certificate-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
     '/admin-panel/shop',
     // The old bookmark redirects to /school-schedule.
