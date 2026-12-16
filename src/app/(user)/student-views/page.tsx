@@ -516,12 +516,15 @@ function ViewCard({
       <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
         <Link
           href={`/student-views/${view.viewId}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800 group-hover:gap-2 transition-all"
+          aria-label={`Open ${view.name}`}
+          // The link stretches over the whole card, so anywhere on it opens the view.
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800 group-hover:gap-2 transition-all after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-cyan-500"
         >
           <EyeIcon className="w-4 h-4" />
           Open
         </Link>
-        <div className="flex items-center gap-1">
+        {/* Above the stretched link, so each keeps its own click. */}
+        <div className="relative z-10 flex items-center gap-1">
           <Link
             href={`/student-views/new?duplicateFrom=${encodeURIComponent(view.viewId)}`}
             className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-cyan-700 hover:bg-cyan-50"

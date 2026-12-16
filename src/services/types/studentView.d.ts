@@ -103,7 +103,8 @@ export interface StudentViewResponse {
 
 export interface EvaluateResponse {
   status: 'success' | 'failed';
-  data: { view: StudentViewPayload; students: EvaluatedStudent[] };
+  /** `evaluatedAt`: when the list was worked out (it is kept for a few minutes). */
+  data: { view: StudentViewPayload; students: EvaluatedStudent[]; evaluatedAt?: string };
   message?: string;
 }
 

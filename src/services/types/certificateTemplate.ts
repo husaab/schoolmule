@@ -7,6 +7,7 @@ export type CertificatePaper = 'letter' | 'a4';
 export type CertificateHeader = 'auto' | 'logo' | 'name' | 'both';
 export type CertificateDatePosition = 'above' | 'below';
 export type CertificateDateFormat = 'long' | 'dmy' | 'iso';
+export type CertificateNameSize = 'small' | 'medium' | 'large';
 
 export interface CertificateSigner {
   /** Takes the name from School Settings and the signature from School Assets. */
@@ -14,6 +15,7 @@ export interface CertificateSigner {
   /** Overrides the principal's name, or names a second signer. */
   name: string;
   title: string;
+  /** The signature image prints above the line, in place of the name. */
   signature: boolean;
 }
 
@@ -25,6 +27,8 @@ export interface CertificateDesign {
   accent: string;
   frame: CertificateFrame;
   lettering: CertificateLettering;
+  /** How large the student's name is set. */
+  nameSize: CertificateNameSize;
   /** '' = the Student View's name. */
   title: string;
   presented: string;
@@ -32,8 +36,14 @@ export interface CertificateDesign {
   body: string;
   showGrade: boolean;
   showMetric: boolean;
+  /** The words before the average ('' prints the number alone). */
+  metricLabel: string;
   datePosition: CertificateDatePosition;
   dateFormat: CertificateDateFormat;
+  /** The word under the date's line ('' prints none). */
+  dateLabel: string;
+  /** 'YYYY-MM-DD' prints that day on every certificate; '' prints the day it is made. */
+  dateFixed: string;
   signers: CertificateSigner[];
   stamp: boolean;
 }
@@ -68,6 +78,7 @@ export interface CertificateSetup {
     headers: CertificateHeader[];
     datePositions: CertificateDatePosition[];
     dateFormats: CertificateDateFormat[];
+    nameSizes: CertificateNameSize[];
     blanks: string[];
   };
   neutral: { color: string; accent: string };

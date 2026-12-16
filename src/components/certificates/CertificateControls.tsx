@@ -19,11 +19,13 @@ import {
   HEADER_CHOICES,
   HEADER_LABEL,
   LETTERING_LABEL,
+  NAME_SIZE_LABEL,
   PAPER_LABEL,
   TEXT_COLORS,
   insertBlank,
   isHexColor,
   signersOf,
+  todayIso,
   withSuggested,
 } from '@/lib/certificateDesign';
 import { inputClass, textareaClass } from '@/components/shared/modalKit';
@@ -116,6 +118,13 @@ export default function CertificateControls({ design, setup, onChange }: Props) 
               onChange={(v) => set('lettering', v)}
             />
           </Group>
+          <Group label="Student's name">
+            <Segmented
+              value={design.nameSize}
+              options={(setup.options.nameSizes ?? ['small', 'medium', 'large']).map((n) => ({ value: n, label: NAME_SIZE_LABEL[n] }))}
+              onChange={(v) => set('nameSize', v)}
+            />
+          </Group>
           <Group label="Paper">
             <Segmented
               value={design.paper}
@@ -173,13 +182,44 @@ export default function CertificateControls({ design, setup, onChange }: Props) 
           </Group>
           <hr className="border-slate-200" />
           <Toggle id="cert-grade" checked={design.showGrade} onChange={(v) => set('showGrade', v)} label="Show the grade under the name" />
-          <Toggle id="cert-metric" checked={design.showMetric} onChange={(v) => set('showMetric', v)} label="Show the “Achieved Average” line" />
+          <Toggle id="cert-metric" checked={design.showMetric} onChange={(v) => set('showMetric', v)} label="Show the student's average" />
+          {design.showMetric && (
+            <Group label="Words before the average" htmlFor="cert-metric-label" hint="Leave it empty to print the number on its own.">
+              <input
+                id="cert-metric-label"
+                className={inputClass}
+                value={design.metricLabel}
+                maxLength={40}
+                placeholder="Achieved Average"
+                onChange={(e) => set('metricLabel', e.target.value)}
+              />
+            </Group>
+          )}
         </div>
       )}
 
       {tab === 'signing' && (
         <div className="flex flex-col gap-5 p-4">
-          <Group label="Date" hint="The date the certificate is printed or emailed.">
+          <Group label="Which date">
+            <Segmented
+              value={design.dateFixed ? 'fixed' : 'printed'}
+              options={[
+                { value: 'printed', label: 'The day it is printed' },
+                { value: 'fixed', label: 'A date I choose' },
+              ]}
+              onChange={(v) => set('dateFixed', v === 'fixed' ? design.dateFixed || todayIso() : '')}
+            />
+            {design.dateFixed && (
+              <input
+                type="date"
+                aria-label="The date on the certificate"
+                className={`${inputClass} mt-2 max-w-52`}
+                value={design.dateFixed}
+                onChange={(e) => e.target.value && set('dateFixed', e.target.value)}
+              />
+            )}
+          </Group>
+          <Group label="Where and how it is written">
             <Segmented
               value={design.datePosition}
               options={setup.options.datePositions.map((p) => ({ value: p, label: DATE_POSITION_LABEL[p] }))}
@@ -192,6 +232,16 @@ export default function CertificateControls({ design, setup, onChange }: Props) 
                 onChange={(v) => set('dateFormat', v)}
               />
             </div>
+          </Group>
+          <Group label="Word under the date's line" htmlFor="cert-date-label" hint="Leave it empty for no word.">
+            <input
+              id="cert-date-label"
+              className={inputClass}
+              value={design.dateLabel}
+              maxLength={40}
+              placeholder="Date"
+              onChange={(e) => set('dateLabel', e.target.value)}
+            />
           </Group>
           <hr className="border-slate-200" />
           <Group
@@ -227,12 +277,14 @@ export default function CertificateControls({ design, setup, onChange }: Props) 
                 id="cert-signature"
                 checked={first.principal && first.signature}
                 onChange={(v) => setSigners({ ...first, principal: true, signature: v }, second)}
-                label="Print the principal's signature above the name"
+                label="Print the principal's signature in place of the name"
                 disabled={!setup.has.principalSignature}
               />
-              {!setup.has.principalSignature && (
-                <p className="mt-1 text-xs text-slate-400">No signature on file yet. Add one in School Assets.</p>
-              )}
+              <p className="mt-1 text-xs text-slate-400">
+                {setup.has.principalSignature
+                  ? 'With the signature on, the line carries the signature alone. Turn it off to print the name.'
+                  : 'No signature on file yet, so the name prints. Add one in School Assets.'}
+              </p>
             </div>
           </Group>
           <div>

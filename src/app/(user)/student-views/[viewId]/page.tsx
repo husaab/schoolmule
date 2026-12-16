@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import BackLink from '@/components/shared/BackLink'
 import { useParams } from 'next/navigation'
@@ -24,15 +24,19 @@ import {
   LockClosedIcon,
   UsersIcon,
   ArrowLeftIcon,
+  ArrowPathIcon,
   EnvelopeIcon,
+  EyeIcon,
+  PaintBrushIcon,
 } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import { useUserStore } from '@/store/useUserStore'
-import { canManageAllStudentViews } from '@/lib/permissions'
+import { can, canManageAllStudentViews } from '@/lib/permissions'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import EmailCertificatesModal from '@/components/student-views/email/EmailCertificatesModal'
 import SingleEmailCertificateModal from '@/components/student-views/email/SingleEmailCertificateModal'
 import CertificatesModal from '@/components/student-views/CertificatesModal'
+import CertificatePreviewModal from '@/components/student-views/CertificatePreviewModal'
 
 export default function StudentViewDetailPage() {
   const { viewId } = useParams<{ viewId: string }>()
@@ -47,6 +51,11 @@ export default function StudentViewDetailPage() {
   const [downloadingStudentId, setDownloadingStudentId] = useState<string | null>(null)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [certificatesOpen, setCertificatesOpen] = useState(false)
+  // The student whose certificate is shown on the page.
+  const [previewStudent, setPreviewStudent] = useState<EvaluatedStudent | null>(null)
+  // When the list was worked out, and whether a Refresh is under way.
+  const [evaluatedAt, setEvaluatedAt] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
   // The template and paper picked in the Certificates window, for the email step.
   const [emailPrint, setEmailPrint] = useState<CertificatePrintOptions | undefined>(undefined)
   const [emailStudentTarget, setEmailStudentTarget] = useState<EvaluatedStudent | null>(null)
@@ -58,11 +67,31 @@ export default function StudentViewDetailPage() {
       .then((r) => {
         setView(r.data.view)
         setStudents(r.data.students)
+        setEvaluatedAt(r.data.evaluatedAt ?? null)
         setSelected(new Set(r.data.students.map((s) => s.studentId)))
       })
       .catch(() => showNotification('Failed to evaluate view', 'error'))
       .finally(() => setLoading(false))
   }, [viewId, showNotification, selectedYearId]) // refetch when the selected school year changes
+
+  // Work the list out again from today's grades. The page stays as it is
+  // while that runs; whoever was unticked stays unticked.
+  const refresh = useCallback(async () => {
+    if (!viewId || refreshing) return
+    setRefreshing(true)
+    try {
+      const r = await evaluateStudentView(viewId, { fresh: true })
+      const before = new Set(students.map((s) => s.studentId))
+      setView(r.data.view)
+      setStudents(r.data.students)
+      setEvaluatedAt(r.data.evaluatedAt ?? null)
+      setSelected((old) => new Set(r.data.students.filter((s) => !before.has(s.studentId) || old.has(s.studentId)).map((s) => s.studentId)))
+    } catch {
+      showNotification('The list could not be refreshed', 'error')
+    } finally {
+      setRefreshing(false)
+    }
+  }, [viewId, refreshing, students, showNotification])
 
   const toggleSelect = (id: string) => {
     const next = new Set(selected)
@@ -154,6 +183,8 @@ export default function StudentViewDetailPage() {
   const canEdit =
     (!view.isSystem && view.ownerUserId === user?.id) ||
     (view.isSystem && canManageAllStudentViews(user))
+  // Whoever designs certificates gets a way to the design from every view.
+  const canDesign = can(user, 'school_setup')
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -168,7 +199,7 @@ export default function StudentViewDetailPage() {
             <ArrowLeftIcon className="w-4 h-4" />
             Back to Student Views
           </BackLink>
-          <div className="flex items-start justify-between gap-4 mb-8">
+          <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
             <div className="flex items-start gap-3 min-w-0">
               <div className="p-2 bg-cyan-50 rounded-xl shrink-0">
                 <TrophyIcon className="w-7 h-7 text-cyan-600" />
@@ -187,7 +218,7 @@ export default function StudentViewDetailPage() {
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleCsv}
                 disabled={busy}
@@ -219,6 +250,20 @@ export default function StudentViewDetailPage() {
                 <EnvelopeIcon className="w-4 h-4" />
                 Email Parents ({selected.size})
               </button>
+              {canDesign && (
+                <Link
+                  href={
+                    view.certificateTemplateId
+                      ? `/admin-panel/certificate-templates/${view.certificateTemplateId}`
+                      : '/admin-panel/certificate-templates'
+                  }
+                  title="Change how this view's certificate looks"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
+                >
+                  <PaintBrushIcon className="w-4 h-4" />
+                  Edit certificate
+                </Link>
+              )}
               <Link
                 href={`/student-views/new?duplicateFrom=${encodeURIComponent(view.viewId)}`}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
@@ -242,8 +287,22 @@ export default function StudentViewDetailPage() {
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50">
               <div className="text-sm text-slate-600">
                 <span className="font-semibold text-slate-900">{students.length}</span> students match
+                {evaluatedAt && (
+                  <span className="ml-2 text-xs text-slate-400">
+                    as of {new Date(evaluatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-3 text-xs">
+                <button
+                  onClick={refresh}
+                  disabled={refreshing}
+                  title="Work the list out again from the latest grades"
+                  className="inline-flex items-center gap-1 text-cyan-700 hover:underline disabled:opacity-60 disabled:no-underline"
+                >
+                  <ArrowPathIcon className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                  {refreshing ? 'Refreshing' : 'Refresh'}
+                </button>
                 <button onClick={selectAll} className="text-cyan-700 hover:underline">
                   Select all
                 </button>
@@ -264,7 +323,7 @@ export default function StudentViewDetailPage() {
                     <th className="px-5 py-2">Name</th>
                     <th className="px-5 py-2">Grade</th>
                     <th className="px-5 py-2 text-right">Metric</th>
-                    <th className="px-5 py-2 w-12"></th>
+                    <th className="px-5 py-2 w-32"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -287,6 +346,14 @@ export default function StudentViewDetailPage() {
                         </td>
                         <td className="px-5 py-2 text-right">
                           <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => setPreviewStudent(s)}
+                              title="Preview this student's certificate"
+                              aria-label={`Preview ${s.studentName}'s certificate`}
+                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 cursor-pointer hover:bg-cyan-50 hover:text-cyan-700"
+                            >
+                              <EyeIcon className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => setEmailStudentTarget(s)}
                               disabled={busy}
@@ -333,6 +400,18 @@ export default function StudentViewDetailPage() {
           setEmailModalOpen(true)
         }}
         onRemembered={(templateId) => setView((v) => (v ? { ...v, certificateTemplateId: templateId } : v))}
+      />
+
+      <CertificatePreviewModal
+        student={previewStudent}
+        view={view}
+        onClose={() => setPreviewStudent(null)}
+        downloading={!!previewStudent && downloadingStudentId === previewStudent.studentId}
+        onDownload={handleSingleCertificate}
+        onEmail={(s) => {
+          setPreviewStudent(null)
+          setEmailStudentTarget(s)
+        }}
       />
 
       <EmailCertificatesModal

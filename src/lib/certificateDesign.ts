@@ -11,6 +11,7 @@ import type {
   CertificateFrame,
   CertificateHeader,
   CertificateLettering,
+  CertificateNameSize,
   CertificatePaper,
 } from '@/services/types/certificateTemplate';
 
@@ -28,6 +29,8 @@ export const LETTERING_LABEL: Record<CertificateLettering, string> = {
 };
 
 export const PAPER_LABEL: Record<CertificatePaper, string> = { letter: 'Letter', a4: 'A4' };
+
+export const NAME_SIZE_LABEL: Record<CertificateNameSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 
 export const HEADER_LABEL: Record<CertificateHeader, string> = {
   auto: 'Logo',
@@ -49,6 +52,12 @@ export const DATE_FORMAT_LABEL: Record<CertificateDateFormat, string> = {
   dmy: '16 December 2026',
   iso: '2026-12-16',
 };
+
+/** Today as 'YYYY-MM-DD' in this device's own timezone (where "A date I choose" starts). */
+export function todayIso(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 /** Blanks a message can hold; each is filled in for every student when it prints. */
 export const BLANKS: { key: string; label: string }[] = [

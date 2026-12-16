@@ -44,8 +44,12 @@ export const deleteStudentView = (
 ): Promise<{ status: string; data: { viewId: string }; message?: string }> =>
   apiClient(`/student-views/${encodeURIComponent(viewId)}`, { method: 'DELETE' });
 
-export const evaluateStudentView = (viewId: string): Promise<EvaluateResponse> =>
-  apiClient<EvaluateResponse>(`/student-views/${encodeURIComponent(viewId)}/evaluate`, {
+/**
+ * Who qualifies for a view. The backend keeps the answer for a few minutes;
+ * `fresh` has it worked out again (the page's Refresh).
+ */
+export const evaluateStudentView = (viewId: string, options: { fresh?: boolean } = {}): Promise<EvaluateResponse> =>
+  apiClient<EvaluateResponse>(`/student-views/${encodeURIComponent(viewId)}/evaluate${options.fresh ? '?fresh=1' : ''}`, {
     method: 'POST',
   });
 

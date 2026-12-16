@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copyName, fitScale, insertBlank, sameDesign, signersOf, withSuggested, TEXT_COLORS } from './certificateDesign';
+import { copyName, fitScale, insertBlank, sameDesign, signersOf, todayIso, withSuggested, TEXT_COLORS } from './certificateDesign';
 import type { CertificateDesign } from '@/services/types/certificateTemplate';
 
 const design = (over: Partial<CertificateDesign> = {}): CertificateDesign => ({
@@ -9,13 +9,17 @@ const design = (over: Partial<CertificateDesign> = {}): CertificateDesign => ({
   accent: '#d6b25b',
   frame: 'double',
   lettering: 'classic',
+  nameSize: 'medium',
   title: '',
   presented: 'is proudly presented to',
   body: '',
   showGrade: true,
   showMetric: true,
+  metricLabel: 'Achieved Average',
   datePosition: 'above',
   dateFormat: 'long',
+  dateLabel: 'Date',
+  dateFixed: '',
   signers: [{ principal: true, name: '', title: 'Principal', signature: true }],
   stamp: false,
   ...over,
@@ -72,6 +76,12 @@ describe('copyName', () => {
   it('finds a name no other template has', () => {
     expect(copyName('Honour Roll', ['Honour Roll'])).toBe('Honour Roll copy');
     expect(copyName('Honour Roll', ['honour roll COPY'])).toBe('Honour Roll copy 2');
+  });
+});
+
+describe('todayIso', () => {
+  it("writes the device's own day, padded", () => {
+    expect(todayIso(new Date(2027, 5, 8, 23, 30))).toBe('2027-06-08');
   });
 });
 
