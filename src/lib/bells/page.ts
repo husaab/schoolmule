@@ -4,6 +4,7 @@
 import { schoolNow } from './clock'
 import { clock, plural, sentence, whenText } from './format'
 import { bellsForDate, nextBell } from './resolve'
+import { MAX_WHOLE_MS, soundPart } from './ring'
 import type { BellDevice, BellDeviceState, BellsPage } from '@/services/types/bells'
 import type { BellSchedule } from './types'
 
@@ -81,4 +82,34 @@ export const missedText = (device: BellDevice, today: string): string | null => 
   return `missed ${times.length === 1 ? `the ${times[0]} bell` : `${times.length} bells today (${times.join(', ')})`}`
 }
 
-export const ringForText = (seconds: number | null): string => (seconds === null ? 'plays once' : `${seconds} seconds`)
+export const ringForText = (seconds: number | null): string => (seconds === null ? 'whole sound' : `${seconds} seconds`)
+
+/** A sound's length: '3:42', or with tenths ('0:05.2') where the office trims it. */
+export const lengthText = (ms: number, tenths = false): string => {
+  const step = tenths ? 100 : 1000
+  const units = Math.round(Math.max(ms, 0) / step)
+  const totalSec = Math.floor((units * step) / 1000)
+  const sec = String(totalSec % 60).padStart(2, '0')
+  return `${Math.floor(totalSec / 60)}:${sec}${tenths ? `.${units % 10}` : ''}`
+}
+
+/** A school sound's length in its list: '3:42', or '0:05 to 3:40 of 3:52' when only part of it plays. */
+export const soundLengthText = (s: { durationMs: number | null; startMs: number | null; endMs: number | null }): string | null => {
+  if (s.durationMs === null) return null
+  const part = soundPart(s.durationMs, s.startMs, s.endMs)
+  return part.startMs === 0 && part.endMs === s.durationMs
+    ? lengthText(s.durationMs)
+    : `${lengthText(part.startMs)} to ${lengthText(part.endMs)} of ${lengthText(s.durationMs)}`
+}
+
+/** What the upload and edit windows say about a sound. */
+export const SOUND_TEXT = {
+  tooBig: 'A sound can be up to 20 MB.',
+  limits: 'Upload an mp3 or wav, up to 20 MB and 10 minutes. You choose the part that plays.',
+  unplayable: 'This file can’t be played. Choose an mp3 or wav.',
+  unloadable: 'This sound couldn’t be loaded, so only its name can be changed. Try again later.',
+  howTo: 'Drag either end to skip silence or keep just part of it. “Whole sound” bells play this part, up to 10 minutes.',
+} as const
+
+export const tooLongText = (ms: number): string =>
+  `This sound is ${lengthText(ms)} long. A sound can be up to ${lengthText(MAX_WHOLE_MS)}: keep a shorter recording.`

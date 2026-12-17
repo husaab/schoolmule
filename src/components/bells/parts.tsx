@@ -155,7 +155,7 @@ export const SoundFields = ({ idPrefix, sound, ringSeconds, sounds, preview, onC
           value={ringSeconds ?? ''}
           onChange={(e) => onChange({ ringSeconds: e.target.value === '' ? null : Number(e.target.value) })}
         >
-          <option value="">Play once</option>
+          <option value="">Whole sound</option>
           {RING_SECONDS.map((s) => <option key={s} value={s}>{s} seconds</option>)}
         </select>
       </Field>

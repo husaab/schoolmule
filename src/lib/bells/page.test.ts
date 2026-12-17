@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceWarning, lastRangText, missedText, ringOutcome, todayOf } from './page'
+import { deviceWarning, lastRangText, lengthText, missedText, ringForText, ringOutcome, soundLengthText, todayOf, tooLongText } from './page'
 import type { BellDevice, BellsPage } from '@/services/types/bells'
 
 const MONDAY = '2026-12-14'
@@ -64,5 +64,33 @@ describe('a device’s last bells', () => {
     expect(lastRangText(d, MONDAY)).toBe('last rang 8:15 a.m.')
     expect(missedText(d, MONDAY)).toBe('missed the 10:15 a.m. bell')
     expect(missedText(device(), MONDAY)).toBeNull()
+  })
+})
+
+describe('sound words', () => {
+  it('names the ring length', () => {
+    expect(ringForText(null)).toBe('whole sound')
+    expect(ringForText(10)).toBe('10 seconds')
+  })
+  it('writes a length, with tenths where the office trims', () => {
+    expect(lengthText(222_400)).toBe('3:42')
+    expect(lengthText(59_600)).toBe('1:00')
+    expect(lengthText(5_240, true)).toBe('0:05.2')
+    expect(lengthText(59_970, true)).toBe('1:00.0')
+    expect(lengthText(-5)).toBe('0:00')
+  })
+})
+
+describe('soundLengthText', () => {
+  it('says how long a sound is, and which part of it plays', () => {
+    expect(soundLengthText({ durationMs: 240_000, startMs: null, endMs: null })).toBe('4:00')
+    expect(soundLengthText({ durationMs: 240_000, startMs: 25_000, endMs: 227_900 })).toBe('0:25 to 3:48 of 4:00')
+    expect(soundLengthText({ durationMs: null, startMs: null, endMs: null })).toBeNull()
+  })
+})
+
+describe('tooLongText', () => {
+  it('names the sound’s length and the limit', () => {
+    expect(tooLongText(720_000)).toBe('This sound is 12:00 long. A sound can be up to 10:00: keep a shorter recording.')
   })
 })

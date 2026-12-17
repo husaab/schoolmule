@@ -18,6 +18,7 @@
 
 import { addSample, clockOffset, schoolNow, type ClockSample } from './clock'
 import { bellsForDate, dueBells, fireKey, nextBell, pruneFired, type DayBells, type NextBell } from './resolve'
+import { MAX_WHOLE_MS } from './ring'
 import { DEFAULT_SOUND } from './sounds'
 import type { BellCommand, BellSchedule, SchoolNow, SyncAnswer } from './types'
 
@@ -103,7 +104,7 @@ const DAY_FROM_SEC = 6 * 3600
 const DAY_TO_SEC = 18 * 3600
 const FULL_EVERY_MS = 15 * 60_000
 const SLOW_ANSWER_MS = 5_000
-const LONGEST_RING_MS = 61_000
+const LONGEST_RING_MS = MAX_WHOLE_MS + 1_000
 const MISSED_KEPT = 10
 /** How long bells wait for the server's time before trusting the saved one. */
 const UNSURE_MS = 15_000

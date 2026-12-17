@@ -2,7 +2,8 @@
 // keeps time behind other windows, the speakers, and the screen held on.
 
 import { BellDeviceRevoked, type BellPlatform } from '@/lib/bells/runner'
-import { FADE_MS, ringPlan } from '@/lib/bells/ring'
+import { FADE_MS, MAX_WHOLE_MS, ringPlan, soundPart } from '@/lib/bells/ring'
+import type { BellScheduleSound } from '@/lib/bells/types'
 import { BUILTIN_SOUNDS, DEFAULT_SOUND, KEEPALIVE_GAIN, KEEPALIVE_HZ } from '@/lib/bells/sounds'
 import { BELL_TOKEN_KEY, syncBellDevice } from '@/services/bellDeviceService'
 
@@ -72,15 +73,38 @@ async function fileOf(key: string, url: string): Promise<ArrayBuffer> {
   return res.arrayBuffer()
 }
 
+/**
+ * The part of a sound that plays, copied out of the whole file so only that
+ * stays in memory (a decoded minute of sound is about 20 MB). Never longer
+ * than a whole-sound ring can play.
+ */
+function partOf(ctx: AudioContext, whole: AudioBuffer, startMs?: number | null, endMs?: number | null): AudioBuffer {
+  const part = soundPart(whole.duration * 1000, startMs, endMs)
+  const from = Math.floor((part.startMs / 1000) * whole.sampleRate)
+  const to = Math.min(whole.length, Math.ceil((Math.min(part.endMs, part.startMs + MAX_WHOLE_MS) / 1000) * whole.sampleRate))
+  if (from === 0 && to === whole.length) return whole
+  const cut = ctx.createBuffer(whole.numberOfChannels, Math.max(1, to - from), whole.sampleRate)
+  for (let c = 0; c < whole.numberOfChannels; c += 1) cut.copyToChannel(whole.getChannelData(c).subarray(from, to), c)
+  return cut
+}
+
 function webAudio(): BellPlatform['audio'] {
   let ctx: AudioContext | null = null
   let playing: { source: AudioBufferSourceNode; gain: GainNode } | null = null
-  const buffers = new Map<string, AudioBuffer>()
+  /** Each sound ready to play, with the part it was cut to. */
+  const buffers = new Map<string, { buffer: AudioBuffer; part: string }>()
+  /** The part each sound should be cut to, from the newest schedule. */
+  const wanted = new Map<string, string>()
 
-  const load = async (id: string, key: string, url: string) => {
-    if (!ctx || buffers.has(id)) return
+  const load = async (id: string, key: string, url: string, sound?: BellScheduleSound) => {
+    const part = `${sound?.startMs ?? ''}-${sound?.endMs ?? ''}`
+    wanted.set(id, part)
+    if (!ctx || buffers.get(id)?.part === part) return
     const data = await fileOf(key, url)
-    if (ctx) buffers.set(id, await ctx.decodeAudioData(data))
+    if (!ctx || wanted.get(id) !== part) return
+    const whole = await ctx.decodeAudioData(data)
+    // A newer schedule may have changed the part while this one decoded.
+    if (ctx && wanted.get(id) === part) buffers.set(id, { buffer: partOf(ctx, whole, sound?.startMs, sound?.endMs), part })
   }
 
   const stopRing = () => {
@@ -117,10 +141,10 @@ function webAudio(): BellPlatform['audio'] {
     },
     ok: () => ctx?.state === 'running',
     async prepare(sounds) {
-      await Promise.allSettled(sounds.map((s) => load(s.id, s.id, s.url)))
+      await Promise.allSettled(sounds.map((s) => load(s.id, s.id, s.url, s)))
     },
     ring(sound, ringSeconds) {
-      const buffer = buffers.get(sound) ?? buffers.get(DEFAULT_SOUND)
+      const buffer = (buffers.get(sound) ?? buffers.get(DEFAULT_SOUND))?.buffer
       if (!ctx || ctx.state !== 'running' || !buffer) return null
       stopRing()
       const plan = ringPlan(buffer.duration * 1000, ringSeconds)
@@ -147,6 +171,7 @@ function webAudio(): BellPlatform['audio'] {
       ctx = null
       playing = null
       buffers.clear()
+      wanted.clear()
       closing?.close().catch(() => {})
     },
   }

@@ -8,7 +8,7 @@ export type DayBell = {
   label: string
   /** 'builtin:<key>' (sounds.ts) or the id of one of the school's own sounds. */
   sound: string
-  /** null: play the sound once. */
+  /** null: play the whole sound once (its chosen part, ten minutes at most). */
   ringSeconds: number | null
 }
 
@@ -31,8 +31,15 @@ export type BellSchedule = {
   bells: WeekBell[]
   days: DayChange[]
   closed: ClosedDay[]
-  sounds: { id: string; url: string }[]
+  sounds: BellScheduleSound[]
 }
+
+/**
+ * One of the school's own sounds, for a device to keep. `startMs` and `endMs`
+ * are the part that plays (null: the file's own start or end; missing from a
+ * schedule saved before they existed).
+ */
+export type BellScheduleSound = { id: string; url: string; startMs?: number | null; endMs?: number | null }
 
 /** The school's clock at one moment. */
 export type SchoolNow = { date: string; isoDay: number; secOfDay: number }

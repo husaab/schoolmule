@@ -31,6 +31,8 @@ function device({ mono = false } = {}) {
     plan: schedule(1, 495, 615, 930),
     command: null as SyncAnswer['command'],
     rings: [] as { sound: string; at: number }[],
+    /** How long the speakers say each ring lasts. */
+    ringMs: 5000,
     stops: 0,
     asked: [] as Record<string, unknown>[],
     /** What was saved as rung when each bell sounded. */
@@ -58,7 +60,7 @@ function device({ mono = false } = {}) {
         if (d.broken) throw new Error('No audio output')
         d.rings.push({ sound, at: d.now })
         d.savedAtRing.push(d.store.get(BELL_KEYS.fired) ?? '')
-        return { totalMs: 5000 }
+        return { totalMs: d.ringMs }
       },
       stopRing: () => { d.stops += 1 }, close: () => {},
     },
@@ -111,6 +113,16 @@ describe('the bell runner', () => {
     expect(runner.view().ringing).toBeNull()
     expect(d.rings).toHaveLength(1)
     expect(last().status).toMatchObject({ running: true, audio: 'ok', lastRing: { date: MONDAY, timeMin: 615, lateSec: 0 }, nextBell: { timeMin: 930 } })
+  })
+
+  it('shows a whole sound as ringing until it ends, minutes later', async () => {
+    d.ringMs = 240_000
+    await begin()
+    await until(time('10:15:01'))
+    await until(time('10:18:30'), 1000)
+    expect(runner.view().ringing).toEqual({ kind: 'bell', label: 'Recess', timeMin: 615 })
+    await until(time('10:19:01'), 1000)
+    expect(runner.view().ringing).toBeNull()
   })
 
   it('writes a bell down before it sounds, so a reload cannot ring it twice', async () => {

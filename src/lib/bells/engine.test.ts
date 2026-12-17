@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, addSample, clockOffset, isoDayOf, schoolNow } from './clock'
 import { bellsForDate, dueBells, fireKey, nextBell, pruneFired } from './resolve'
-import { ringPlan } from './ring'
+import { movePart, partToSave, ringPlan, soundPart } from './ring'
 import { clock, daysText, fromInputTime, quietReason, schoolTime, shortDate, toInputTime, whenText } from './format'
 import { soundName } from './sounds'
 import type { BellSchedule, WeekBell } from './types'
@@ -126,12 +126,29 @@ describe('pruneFired', () => {
 })
 
 describe('ringPlan', () => {
-  it('plays once, loops or cuts', () => {
+  it('plays the whole sound, loops or cuts', () => {
     expect(ringPlan(4000, null)).toEqual({ loop: false, totalMs: 4000 })
-    expect(ringPlan(180_000, null)).toEqual({ loop: false, totalMs: 60_000 })
+    expect(ringPlan(240_000, null)).toEqual({ loop: false, totalMs: 240_000 })
+    expect(ringPlan(900_000, null)).toEqual({ loop: false, totalMs: 600_000 })
     expect(ringPlan(4000, 10)).toEqual({ loop: true, totalMs: 10_000 })
     expect(ringPlan(4000, 4)).toEqual({ loop: false, totalMs: 4000 })
     expect(ringPlan(30_000, 5)).toEqual({ loop: false, totalMs: 5000 })
+  })
+})
+
+describe('soundPart', () => {
+  it('plays the part the office kept, inside the file', () => {
+    expect(soundPart(240_000)).toEqual({ startMs: 0, endMs: 240_000 })
+    expect(soundPart(240_000, 5_000, 230_000)).toEqual({ startMs: 5_000, endMs: 230_000 })
+    expect(soundPart(240_000, 5_000, null)).toEqual({ startMs: 5_000, endMs: 240_000 })
+    // Measured a little longer by another device than this one.
+    expect(soundPart(240_000, 5_000, 241_000)).toEqual({ startMs: 5_000, endMs: 240_000 })
+    expect(soundPart(240_000, -10, undefined)).toEqual({ startMs: 0, endMs: 240_000 })
+  })
+
+  it('plays the whole file when the part is too short to hear', () => {
+    expect(soundPart(4_000, 3_800, null)).toEqual({ startMs: 0, endMs: 4_000 })
+    expect(soundPart(4_000, 9_000, 12_000)).toEqual({ startMs: 0, endMs: 4_000 })
   })
 })
 
@@ -163,5 +180,29 @@ describe('words', () => {
     expect(soundName('builtin:chime', [])).toBe('Three-note chime')
     expect(soundName('x', [{ id: 'x', name: 'Nasheed' }])).toBe('Nasheed')
     expect(soundName('gone', [])).toBe('Removed sound')
+  })
+})
+
+describe('movePart', () => {
+  const part = { startMs: 10_000, endMs: 60_000 }
+  it('puts an end on a tenth of a second, inside the file', () => {
+    expect(movePart(part, 240_000, 'start', 25_049)).toEqual({ startMs: 25_000, endMs: 60_000 })
+    expect(movePart(part, 240_000, 'start', -300)).toEqual({ startMs: 0, endMs: 60_000 })
+    expect(movePart(part, 240_000, 'end', 250_000)).toEqual({ startMs: 10_000, endMs: 240_000 })
+  })
+  it('keeps half a second between the two ends', () => {
+    expect(movePart(part, 240_000, 'start', 70_000)).toEqual({ startMs: 59_500, endMs: 60_000 })
+    expect(movePart(part, 240_000, 'end', 0)).toEqual({ startMs: 10_000, endMs: 10_500 })
+  })
+  it('leaves a sound shorter than half a second alone', () => {
+    expect(movePart({ startMs: 0, endMs: 300 }, 300, 'end', 100)).toEqual({ startMs: 0, endMs: 300 })
+  })
+})
+
+describe('partToSave', () => {
+  it('stores null where the part reaches the file’s own start or end', () => {
+    expect(partToSave({ startMs: 0, endMs: 240_000 }, 240_000)).toEqual({ startMs: null, endMs: null })
+    expect(partToSave({ startMs: 25_000, endMs: 240_000 }, 240_000)).toEqual({ startMs: 25_000, endMs: null })
+    expect(partToSave({ startMs: 0, endMs: 227_900 }, 240_000)).toEqual({ startMs: null, endMs: 227_900 })
   })
 })

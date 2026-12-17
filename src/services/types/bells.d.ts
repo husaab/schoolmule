@@ -8,8 +8,23 @@ export type BellInput = { timeMin: number; days: number[]; label: string; sound:
 
 export type BellDay = DayChange & { note: string | null }
 
-/** One of the school's own sounds. `url` is signed, for an hour; null when it couldn't be. */
-export type BellSound = { id: string; name: string; bytes: number; url: string | null }
+/**
+ * One of the school's own sounds. `url` is signed, for an hour; null when it couldn't be.
+ * `durationMs` is the file's length (null for sounds from before it was kept);
+ * `startMs` and `endMs` are the part that plays (null: the file's own start or end).
+ */
+export type BellSound = {
+  id: string
+  name: string
+  bytes: number
+  url: string | null
+  durationMs: number | null
+  startMs: number | null
+  endMs: number | null
+}
+
+/** The part of a sound that plays, as the office chose it. */
+export type BellSoundPart = { startMs: number | null; endMs: number | null }
 
 export type BellDeviceState = 'waiting' | 'offline' | 'stopped' | 'sound_blocked' | 'hidden' | 'running'
 

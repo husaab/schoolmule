@@ -3,7 +3,7 @@ import apiClient from './apiClient';
 import { apiUpload } from './apiUpload';
 import type { DayBell } from '@/lib/bells/types';
 import type {
-  Bell, BellDay, BellDevice, BellInput, BellPairing, BellRingSent, BellSound, BellsPage, BellSuggestion,
+  Bell, BellDay, BellDevice, BellInput, BellPairing, BellRingSent, BellSound, BellSoundPart, BellsPage, BellSuggestion,
 } from './types/bells';
 
 type Answer<T> = { status: string; data: T };
@@ -32,14 +32,21 @@ export const saveBellDay = (date: string, body: { silent: true; note?: string | 
   call<BellDay>('PUT', `/days/${at(date)}`, body);
 export const deleteBellDay = (date: string) => call<null>('DELETE', `/days/${at(date)}`);
 
-/** mp3 or wav, up to 2 MB. */
-export const uploadBellSound = async (file: File, name: string): Promise<BellSound> => {
+/** mp3 or wav, up to 20 MB and 10 minutes. `durationMs` is the file's length as this device measured it. */
+export const uploadBellSound = async (
+  file: File, name: string, part: BellSoundPart & { durationMs: number | null },
+): Promise<BellSound> => {
   const form = new FormData();
   form.append('name', name);
+  (['durationMs', 'startMs', 'endMs'] as const).forEach((key) => {
+    if (part[key] !== null) form.append(key, String(part[key]));
+  });
   form.append('file', file);
   return (await apiUpload<Answer<BellSound>>('/bells/sounds', form)).data;
 };
-export const renameBellSound = (id: string, name: string) => call<BellSound>('PATCH', `/sounds/${at(id)}`, { name });
+/** Renames a sound, or changes the part that plays: only what `changes` names. */
+export const updateBellSound = (id: string, changes: Partial<BellSoundPart> & { name?: string }) =>
+  call<BellSound>('PATCH', `/sounds/${at(id)}`, changes);
 export const deleteBellSound = (id: string) => call<null>('DELETE', `/sounds/${at(id)}`);
 
 export const getBellDevices = () => call<BellDevice[]>('GET', '/devices');
