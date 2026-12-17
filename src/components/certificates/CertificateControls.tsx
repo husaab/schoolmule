@@ -326,7 +326,7 @@ export default function CertificateControls({ design, setup, onChange }: Props) 
   );
 }
 
-function Group({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: React.ReactNode }) {
+export function Group({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: React.ReactNode }) {
   const Label = htmlFor ? 'label' : 'div';
   return (
     <div className="min-w-0">
@@ -339,7 +339,7 @@ function Group({ label, hint, htmlFor, children }: { label: string; hint?: strin
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
@@ -361,7 +361,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
   );
 }
 
-function Swatches({ value, options, onChange, custom }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; custom: string }) {
+export function Swatches({ value, options, onChange, custom }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; custom: string }) {
   const current = value.toLowerCase();
   return (
     <div className="flex flex-wrap items-center gap-2.5">
@@ -394,7 +394,7 @@ function Swatches({ value, options, onChange, custom }: { value: string; options
   );
 }
 
-function Toggle({ id, checked, onChange, label, disabled = false }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+export function Toggle({ id, checked, onChange, label, disabled = false }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <label htmlFor={id} className={`flex items-center gap-2.5 text-sm ${disabled ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-800'}`}>
       <input

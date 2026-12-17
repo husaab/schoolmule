@@ -37,6 +37,10 @@ import EmailCertificatesModal from '@/components/student-views/email/EmailCertif
 import SingleEmailCertificateModal from '@/components/student-views/email/SingleEmailCertificateModal'
 import CertificatesModal from '@/components/student-views/CertificatesModal'
 import CertificatePreviewModal from '@/components/student-views/CertificatePreviewModal'
+import Modal from '@/components/shared/modal'
+import { ModalBody } from '@/components/shared/modalKit'
+import { listCertificateTemplates } from '@/services/certificateTemplateService'
+import type { CertificateTemplateList } from '@/services/types/certificateTemplate'
 
 export default function StudentViewDetailPage() {
   const { viewId } = useParams<{ viewId: string }>()
@@ -56,6 +60,14 @@ export default function StudentViewDetailPage() {
   // When the list was worked out, and whether a Refresh is under way.
   const [evaluatedAt, setEvaluatedAt] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  // The school's certificate templates: which one this view prints with, by name.
+  const [certificates, setCertificates] = useState<CertificateTemplateList | null>(null)
+  const [certificateChoice, setCertificateChoice] = useState(false)
+  useEffect(() => {
+    listCertificateTemplates()
+      .then(setCertificates)
+      .catch(() => setCertificates(null))
+  }, [])
   // The template and paper picked in the Certificates window, for the email step.
   const [emailPrint, setEmailPrint] = useState<CertificatePrintOptions | undefined>(undefined)
   const [emailStudentTarget, setEmailStudentTarget] = useState<EvaluatedStudent | null>(null)
@@ -185,6 +197,17 @@ export default function StudentViewDetailPage() {
     (view.isSystem && canManageAllStudentViews(user))
   // Whoever designs certificates gets a way to the design from every view.
   const canDesign = can(user, 'school_setup')
+  // The certificate this view prints with: its own, else the school's default, else the built-in design.
+  const ownTemplate = certificates?.templates.find((t) => t.templateId === view.certificateTemplateId) ?? null
+  const defaultTemplate = certificates?.templates.find((t) => t.isDefault) ?? null
+  const certificateLine = !certificates
+    ? null
+    : ownTemplate
+      ? `Certificate: ${ownTemplate.name}`
+      : `Certificate: ${defaultTemplate ? defaultTemplate.name : 'Built-in design'} (school default)`
+  const ownCertificateHref = `/admin-panel/certificate-templates/new?forView=${encodeURIComponent(view.viewId)}&viewName=${encodeURIComponent(view.name)}${
+    defaultTemplate ? `&from=${encodeURIComponent(defaultTemplate.templateId)}` : ''
+  }`
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -216,6 +239,7 @@ export default function StudentViewDetailPage() {
                   ≥{view.criteria.thresholdPercent}% · {view.criteria.aggregationMode.replace('_', ' ')} ·{' '}
                   {view.criteria.termScope.replace('_', ' ')}
                 </div>
+                {certificateLine && <div className="text-xs text-slate-500 mt-1">{certificateLine}</div>}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -250,20 +274,26 @@ export default function StudentViewDetailPage() {
                 <EnvelopeIcon className="w-4 h-4" />
                 Email Parents ({selected.size})
               </button>
-              {canDesign && (
-                <Link
-                  href={
-                    view.certificateTemplateId
-                      ? `/admin-panel/certificate-templates/${view.certificateTemplateId}`
-                      : '/admin-panel/certificate-templates'
-                  }
-                  title="Change how this view's certificate looks"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
-                >
-                  <PaintBrushIcon className="w-4 h-4" />
-                  Edit certificate
-                </Link>
-              )}
+              {canDesign &&
+                (ownTemplate ? (
+                  <Link
+                    href={`/admin-panel/certificate-templates/${ownTemplate.templateId}`}
+                    title="Change how this view's certificate looks"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
+                  >
+                    <PaintBrushIcon className="w-4 h-4" />
+                    Edit certificate
+                  </Link>
+                ) : (
+                  <button
+                    onClick={() => setCertificateChoice(true)}
+                    title="Change how this view's certificate looks"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 cursor-pointer hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
+                  >
+                    <PaintBrushIcon className="w-4 h-4" />
+                    Edit certificate
+                  </button>
+                ))}
               <Link
                 href={`/student-views/new?duplicateFrom=${encodeURIComponent(view.viewId)}`}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
@@ -401,6 +431,32 @@ export default function StudentViewDetailPage() {
         }}
         onRemembered={(templateId) => setView((v) => (v ? { ...v, certificateTemplateId: templateId } : v))}
       />
+
+      <Modal isOpen={certificateChoice} onClose={() => setCertificateChoice(false)} title="Edit certificate" size="md" closeOnEscape>
+        <ModalBody>
+          <p className="text-sm text-slate-600">
+            {view.name} prints the school&apos;s default certificate{defaultTemplate ? `, ${defaultTemplate.name}` : ''}. Which do you want to change?
+          </p>
+          <div className="mt-4 flex flex-col gap-2">
+            <Link
+              href={ownCertificateHref}
+              className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-left transition-colors hover:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            >
+              <span className="block text-sm font-semibold text-cyan-800">Design one just for this view</span>
+              <span className="block text-xs text-cyan-900/70">
+                Starts as a copy of the default. Saving it makes {view.name} print with it; other views keep the default.
+              </span>
+            </Link>
+            <Link
+              href={defaultTemplate ? `/admin-panel/certificate-templates/${defaultTemplate.templateId}` : '/admin-panel/certificate-templates'}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            >
+              <span className="block text-sm font-semibold text-slate-900">Change the school&apos;s default</span>
+              <span className="block text-xs text-slate-500">Every view that hasn&apos;t picked its own certificate changes with it.</span>
+            </Link>
+          </div>
+        </ModalBody>
+      </Modal>
 
       <CertificatePreviewModal
         student={previewStudent}

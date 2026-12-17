@@ -54,6 +54,28 @@ export const previewCertificatePdf = async (payload: CertificatePreviewRequest):
   return URL.createObjectURL(await response.blob());
 };
 
+/** The design as loose pieces, laid out to match what it prints now. Nothing is saved. */
+export const toFreeCertificateLayout = (design: CertificateDesign) =>
+  apiClient<{ design: CertificateDesign }, { design: CertificateDesign }>(`${BASE}/free-layout`, { method: 'POST', body: { design } });
+
+/** A picture of the school's own for a free layout (a border, a seal, a background): its storage path. */
+export const uploadCertificatePicture = async (file: File): Promise<{ path: string }> => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  const form = new FormData();
+  form.append('file', file);
+  const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}${BASE}/uploads`, {
+    method: 'POST',
+    headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+    body: form,
+  });
+  const body = await response.json().catch(() => ({ message: response.statusText }));
+  if (!response.ok) {
+    await handleSessionFailure(response.status, body, token);
+    throw new ApiError(body.message || 'The picture could not be saved', { status: response.status, data: body });
+  }
+  return body as { path: string };
+};
+
 /** Three designs for the occasion described, built on the design the builder has open. */
 export const suggestCertificateDesigns = (prompt: string, design: CertificateDesign) =>
   apiClient<{ designs: CertificateSuggestion[] }, { prompt: string; design: CertificateDesign }>(`${BASE}/suggest`, {

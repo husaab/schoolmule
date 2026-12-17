@@ -9,6 +9,61 @@ export type CertificateDatePosition = 'above' | 'below';
 export type CertificateDateFormat = 'long' | 'dmy' | 'iso';
 export type CertificateNameSize = 'small' | 'medium' | 'large';
 
+export type CertificateOrientation = 'landscape' | 'portrait';
+export type CertificateTextFont = 'classic' | 'modern' | 'elegant' | 'script';
+/** 'text' or 'accent' (the design's two colours), or a colour of its own (#rrggbb). */
+export type CertificateColorRef = 'text' | 'accent' | string;
+
+/** Where a piece sits: percent of the page (x and w of its width, y and h of its height). */
+interface CertificatePieceBase {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface CertificateTextPiece extends CertificatePieceBase {
+  type: 'text';
+  /** May hold blanks ({student}, {date}…) filled for each student. */
+  text: string;
+  font: CertificateTextFont;
+  /** In hundredths of the page's width. */
+  size: number;
+  bold: boolean;
+  italic: boolean;
+  caps: boolean;
+  align: 'left' | 'center' | 'right';
+  color: CertificateColorRef;
+  /** Set smaller, when need be, to stay on one line inside its box. */
+  fit: boolean;
+}
+export interface CertificateImagePiece extends CertificatePieceBase {
+  type: 'image';
+  source: 'logo' | 'signature' | 'stamp' | 'upload';
+  /** An uploaded picture's storage path (source 'upload'). */
+  path?: string;
+  fit: 'contain' | 'cover';
+}
+export interface CertificateLinePiece extends CertificatePieceBase {
+  type: 'line';
+  color: CertificateColorRef;
+  thick: number;
+}
+export interface CertificateBoxPiece extends CertificatePieceBase {
+  type: 'box';
+  color: CertificateColorRef;
+  /** The border's thickness; 0 for none. */
+  thick: number;
+  fill: 'none' | CertificateColorRef;
+}
+export type CertificatePiece = CertificateTextPiece | CertificateImagePiece | CertificateLinePiece | CertificateBoxPiece;
+
+/** A free layout: the certificate as loose pieces, the last one on top. */
+export interface CertificateLayout {
+  orientation: CertificateOrientation;
+  elements: CertificatePiece[];
+}
+
 export interface CertificateSigner {
   /** Takes the name from School Settings and the signature from School Assets. */
   principal: boolean;
@@ -46,6 +101,11 @@ export interface CertificateDesign {
   dateFixed: string;
   signers: CertificateSigner[];
   stamp: boolean;
+  /**
+   * null: drawn from the choices above. Otherwise the loose pieces it is drawn
+   * from instead; only paper, the two colours and the date choices still apply.
+   */
+  layout: CertificateLayout | null;
 }
 
 export interface CertificateTemplate {
@@ -79,6 +139,9 @@ export interface CertificateSetup {
     datePositions: CertificateDatePosition[];
     dateFormats: CertificateDateFormat[];
     nameSizes: CertificateNameSize[];
+    orientations?: CertificateOrientation[];
+    textFonts?: CertificateTextFont[];
+    maxElements?: number;
     blanks: string[];
   };
   neutral: { color: string; accent: string };

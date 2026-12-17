@@ -22,6 +22,7 @@ const design = (over: Partial<CertificateDesign> = {}): CertificateDesign => ({
   dateFixed: '',
   signers: [{ principal: true, name: '', title: 'Principal', signature: true }],
   stamp: false,
+  layout: null,
   ...over,
 });
 

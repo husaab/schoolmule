@@ -3,6 +3,11 @@
 // The certificate builder: one template's design on the right, the
 // certificate as it will print on the left. /new starts a template from the
 // school's own colours; nothing exists until it is saved.
+//
+// A template is edited one of two ways. Simple: set choices. Free layout:
+// every piece placed by hand (FreeLayoutEditor), which a simple design is
+// turned into once and never back. `?forView=<viewId>` makes the template for
+// one Student View: saving it also has that view print with it.
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -15,12 +20,16 @@ import { Button, inputClass } from '@/components/shared/modalKit';
 import CertificatePreview from '@/components/certificates/CertificatePreview';
 import CertificateControls from '@/components/certificates/CertificateControls';
 import CertificateSuggest from '@/components/certificates/CertificateSuggest';
+import FreeLayoutEditor from '@/components/certificates/FreeLayoutEditor';
+import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer/ConfirmDialog';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import {
   createCertificateTemplate,
   getCertificateSetup,
   getCertificateTemplate,
   previewCertificatePdf,
+  setStudentViewCertificateTemplate,
+  toFreeCertificateLayout,
   updateCertificateTemplate,
 } from '@/services/certificateTemplateService';
 import type { CertificateDesign, CertificateSetup } from '@/services/types/certificateTemplate';
@@ -35,6 +44,11 @@ function CertificateBuilderContent() {
   const notify = useNotificationStore((s) => s.showNotification);
   const isNew = templateId === 'new';
   const look = search.get('look');
+  // Made for one Student View (its Edit certificate button): the view's id and name.
+  const forView = search.get('forView');
+  const forViewName = search.get('viewName');
+  // A new template may start as a copy of another's design (the school's default, for a view's own).
+  const from = search.get('from');
 
   const [setup, setSetup] = useState<CertificateSetup | null>(null);
   const [design, setDesign] = useState<CertificateDesign | null>(null);
@@ -46,6 +60,8 @@ function CertificateBuilderContent() {
   // The template being edited: none until a new one is first saved.
   const [savedId, setSavedId] = useState<string | null>(isNew ? null : templateId);
   const top = useRef<HTMLDivElement>(null);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [switching, setSwitching] = useState(false);
   // A template first saved here is already on screen: its new address needs no reload.
   const alreadyOpen = useRef<string | null>(null);
 
@@ -54,9 +70,11 @@ function CertificateBuilderContent() {
     let alive = true;
     (async () => {
       try {
-        const [setupData, template] = await Promise.all([
+        const [setupData, template, startFrom] = await Promise.all([
           getCertificateSetup(),
           isNew ? Promise.resolve(null) : getCertificateTemplate(templateId),
+          // Gone or not ours: the new template starts from the school's colours instead.
+          isNew && from ? getCertificateTemplate(from).catch(() => null) : Promise.resolve(null),
         ]);
         if (!alive) return;
         setSetup(setupData);
@@ -66,8 +84,9 @@ function CertificateBuilderContent() {
           setSaved({ name: template.name, design: template.design });
         } else {
           const start = STARTING_LOOKS.find((l) => l.name === look);
-          setDesign(start ? { ...setupData.defaultDesign, frame: start.frame, lettering: start.lettering } : setupData.defaultDesign);
-          setName(NEW_NAME);
+          const base = startFrom?.design ?? setupData.defaultDesign;
+          setDesign(start ? { ...base, frame: start.frame, lettering: start.lettering } : base);
+          setName(forViewName?.trim().slice(0, 100) || NEW_NAME);
           setSaved(null);
         }
       } catch {
@@ -110,7 +129,18 @@ function CertificateBuilderContent() {
         setName(created.name);
         setSavedId(created.templateId);
         alreadyOpen.current = created.templateId;
-        notify(created.isDefault ? 'Saved. It is now your school’s default certificate.' : 'Saved.', 'success');
+        // Made for one view: that view prints with it from now on.
+        let assigned = false;
+        if (forView) {
+          try {
+            await setStudentViewCertificateTemplate(forView, created.templateId);
+            assigned = true;
+          } catch {
+            notify('Saved, but the view could not be set to print with it. Pick it in the view’s Certificates window.', 'error');
+          }
+        }
+        if (assigned) notify(`Saved. ${forViewName?.trim() || 'The view'} now prints with it.`, 'success');
+        else if (!forView) notify(created.isDefault ? 'Saved. It is now your school’s default certificate.' : 'Saved.', 'success');
         // The address becomes the template's own without reloading the builder.
         window.history.replaceState(null, '', `${LIST}/${created.templateId}`);
       } else {
@@ -125,7 +155,33 @@ function CertificateBuilderContent() {
     } finally {
       setSaving(false);
     }
-  }, [design, saving, name, savedId, notify]);
+  }, [design, saving, name, savedId, notify, forView, forViewName]);
+
+  // Simple → free layout: one way. Nothing is saved until Save.
+  const goFree = () =>
+    setConfirm({
+      title: 'Switch to free layout?',
+      message: 'Every piece of this certificate becomes loose, so you can move, resize and restyle each one, add your own pictures and turn the page.',
+      consequences: [
+        'A free layout can’t go back to the simple builder.',
+        savedId ? 'To keep a simple version too, cancel and use Duplicate on the templates page first.' : 'This template isn’t saved yet, so nothing is lost by trying.',
+        'Nothing changes for anyone until you press Save.',
+      ],
+      confirmLabel: 'Switch to free layout',
+      tone: 'warning',
+      onConfirm: async () => {
+        if (!design) return;
+        setSwitching(true);
+        try {
+          const res = await toFreeCertificateLayout(design);
+          setDesign(res.design);
+        } catch (e) {
+          notify(e instanceof Error ? e.message : 'Could not switch to free layout', 'error');
+        } finally {
+          setSwitching(false);
+        }
+      },
+    });
 
   const openPdf = async () => {
     if (!design || printing) return;
@@ -168,7 +224,7 @@ function CertificateBuilderContent() {
   }
 
   return (
-    <Shell>
+    <Shell wide={!!design.layout}>
       <div ref={top} className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
           <input
@@ -198,6 +254,43 @@ function CertificateBuilderContent() {
         </div>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="How this template is edited" className="inline-flex overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <span
+            className={`px-3.5 py-1.5 text-sm ${design.layout ? 'text-slate-400' : 'bg-cyan-50 font-semibold text-cyan-700'}`}
+            title={design.layout ? 'A free layout can’t go back to the simple builder' : undefined}
+          >
+            Simple
+          </span>
+          {design.layout ? (
+            <span className="bg-cyan-50 px-3.5 py-1.5 text-sm font-semibold text-cyan-700">Free layout</span>
+          ) : (
+            <button
+              type="button"
+              onClick={goFree}
+              disabled={switching}
+              data-testid="switch-free-layout"
+              className="px-3.5 py-1.5 text-sm text-slate-700 transition-colors hover:bg-slate-50 hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500 disabled:opacity-60"
+            >
+              {switching ? 'Switching' : 'Free layout'}
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-slate-500">
+          {design.layout
+            ? 'Every piece is placed by hand.'
+            : 'Set choices, laid out for you. Free layout lets you move every piece yourself.'}
+        </p>
+        {forView && !savedId && (
+          <p className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+            For {forViewName?.trim() || 'one Student View'}: saving makes that view print with this certificate.
+          </p>
+        )}
+      </div>
+
+      {design.layout ? (
+        <FreeLayoutEditor design={design} setup={setup} onChange={setDesign} name={name} />
+      ) : (
       <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4 bg-slate-100 p-4 sm:p-6">
           <div className="lg:sticky lg:top-24">
@@ -236,7 +329,9 @@ function CertificateBuilderContent() {
           <CertificateControls design={design} setup={setup} onChange={setDesign} />
         </div>
       </div>
+      )}
 
+      {!design.layout && (
       <div className="mt-6">
         <CertificateSuggest
           design={design}
@@ -248,17 +343,20 @@ function CertificateBuilderContent() {
           }}
         />
       </div>
+      )}
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </Shell>
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <>
       <Navbar />
       <Sidebar />
       <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
-        <div className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
+        {/* A free layout gets the room: its page sits between two rails. */}
+        <div className={`mx-auto p-4 sm:p-6 lg:p-8 ${wide ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
           <Link
             href={LIST}
             className="mb-4 inline-flex items-center gap-1.5 rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"

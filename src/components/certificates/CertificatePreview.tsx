@@ -24,9 +24,16 @@ interface Props {
   className?: string;
   /** Accessible name of the picture. */
   label?: string;
+  /**
+   * The frame on screen, each time it changes (the free layout editor moves a
+   * piece inside it while dragging, before the backend redraws).
+   */
+  onFrame?: (frame: HTMLIFrameElement | null) => void;
+  /** Drawn over the certificate, the same size (the editor's selection and handles). */
+  children?: React.ReactNode;
 }
 
-export default function CertificatePreview({ request, debounceMs = 150, className = '', label = 'Certificate preview' }: Props) {
+export default function CertificatePreview({ request, debounceMs = 150, className = '', label = 'Certificate preview', onFrame, children }: Props) {
   const key = useMemo(() => JSON.stringify(request), [request]);
   const paper = request.paper ?? request.design?.paper ?? 'letter';
   const box = useRef<HTMLDivElement>(null);
@@ -36,6 +43,10 @@ export default function CertificatePreview({ request, debounceMs = 150, classNam
     { html: null, page: PAGE[paper] },
   ]);
   const [front, setFront] = useState<0 | 1>(0);
+  const frames = useRef<[HTMLIFrameElement | null, HTMLIFrameElement | null]>([null, null]);
+  useEffect(() => {
+    onFrame?.(slots[front].html ? frames.current[front] : null);
+  }, [front, slots, onFrame]);
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
   const frontRef = useRef<0 | 1>(0);
@@ -100,8 +111,7 @@ export default function CertificatePreview({ request, debounceMs = 150, classNam
   return (
     <div
       ref={box}
-      role="img"
-      aria-label={label}
+      {...(children ? {} : { role: 'img', 'aria-label': label })}
       className={`relative w-full overflow-hidden bg-white shadow-[0_1px_2px_rgba(15,23,42,0.08),0_14px_34px_-18px_rgba(15,23,42,0.35)] ${className}`}
       style={{ aspectRatio: `${shown.width} / ${shown.height}` }}
     >
@@ -109,6 +119,9 @@ export default function CertificatePreview({ request, debounceMs = 150, classNam
         slot.html ? (
           <iframe
             key={i}
+            ref={(node) => {
+              frames.current[i as 0 | 1] = node;
+            }}
             title={label}
             tabIndex={-1}
             aria-hidden="true"
@@ -126,6 +139,7 @@ export default function CertificatePreview({ request, debounceMs = 150, classNam
           />
         ) : null,
       )}
+      {children}
       {!drawn && !failed && <div className="absolute inset-0 animate-pulse bg-slate-100" />}
       {failed && !drawn && (
         <div className="absolute inset-0 flex items-center justify-center bg-slate-50 px-4 text-center text-xs text-slate-500">
