@@ -60,5 +60,5 @@ export default function PublicFormPage() {
     );
   }
 
-  return <PublicFormRenderer form={form} />;
+  return <PublicFormRenderer form={form} onReload={async () => setForm((await getPublicForm(schoolSlug, formSlug)).data)} />;
 }

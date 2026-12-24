@@ -5,12 +5,17 @@ import { useForm } from 'react-hook-form';
 import DOMPurify from 'dompurify';
 import Link from 'next/link';
 import Image from 'next/image';
-import type { PublicFormChildren, PublicFormData } from '@/services/types/registration';
-import { getPublicFormChildren, submitPublicForm } from '@/services/registrationPublicService';
+import type { FormField as FormFieldType, PublicAnswer, PublicFormChildren, PublicFormData } from '@/services/types/registration';
+import { getPublicFormChildren, PublicFormError, submitPublicForm } from '@/services/registrationPublicService';
 import { formatCents } from '@/lib/paymentField';
 import { priceWithTax } from '@/lib/paymentTax';
 import type { ChargeTax } from '@/services/types/payments';
-import FormField from './FormField';
+import { uploadedFiles, uploadsProblem } from '@/lib/formFiles';
+import { EMPTY_SIGNATURE, signatureAnswer, signatureProblem, type SignatureDraft } from '@/lib/formSignature';
+import { useFormUploads } from '@/hooks/useFormUploads';
+import FormField, { QuestionCard, TickBoxes } from './FormField';
+import FileUploadField from './FileUploadField';
+import SignatureField from './SignatureField';
 import PaymentFieldInput from './PaymentFieldInput';
 import SuccessMessage from './SuccessMessage';
 import ChildPicker from './ChildPicker';
@@ -19,9 +24,11 @@ import { canPayHere, stripePublishableKey } from '@/lib/stripeEmbedded';
 
 interface Props {
   form: PublicFormData;
+  /** Reads the form again, when the school changed it while it was open. */
+  onReload?: () => Promise<void>;
 }
 
-export default function PublicFormRenderer({ form }: Props) {
+export default function PublicFormRenderer({ form, onReload }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +51,29 @@ export default function PublicFormRenderer({ form }: Props) {
   // A signed-in parent's children at this school, and the one it is for.
   const [kids, setKids] = useState<PublicFormChildren['children']>([]);
   const [studentId, setStudentId] = useState<string | null>(null);
+
+  // Tick boxes, files and signatures keep their own answers beside the text ones.
+  const [ticks, setTicks] = useState<Record<string, string[]>>({});
+  const [signatures, setSignatures] = useState<Record<string, SignatureDraft>>({});
+  const uploads = useFormUploads(form.schoolSlug, form.slug, form.uploads);
+  // Shown once the family has pressed Submit, then kept up to date.
+  const [checked, setChecked] = useState(false);
+  const filesOf = (fieldId: string) => uploads.items.filter((i) => i.fieldId === fieldId);
+  const problemWith = (field: FormFieldType): string | null => {
+    if (field.fieldType === 'file') return uploadsProblem(field, filesOf(field.fieldId));
+    if (field.fieldType === 'signature') return signatureProblem(signatures[field.fieldId] ?? EMPTY_SIGNATURE, field.isRequired);
+    if (field.fieldType === 'checkbox' && field.isRequired && !ticks[field.fieldId]?.length) {
+      return field.options?.length ? 'Tick at least one' : 'Tick this box to continue';
+    }
+    return null;
+  };
+  /** Shows what is wrong and goes to the first of it. True when nothing is. */
+  const checkOwnAnswers = (alsoInvalid: string[] = []): boolean => {
+    setChecked(true);
+    const first = form.fields.find((f) => alsoInvalid.includes(f.fieldId) || problemWith(f));
+    if (first && problemWith(first)) document.getElementById(`question-${first.fieldId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return !form.fields.some(problemWith);
+  };
 
   useEffect(() => {
     let live = true;
@@ -86,14 +116,22 @@ export default function PublicFormRenderer({ form }: Props) {
       setError(`This school can’t take payments online right now. Please contact ${form.schoolName}.`);
       return;
     }
-    setSubmitting(true);
     setError(null);
+    if (!checkOwnAnswers()) return;
+    setSubmitting(true);
     try {
+      const answers: Record<string, PublicAnswer> = { ...data };
+      for (const field of form.fields) {
+        const id = field.fieldId;
+        if (field.fieldType === 'checkbox') answers[id] = field.options?.length ? ticks[id] ?? [] : ticks[id]?.length ? 'Yes' : 'No';
+        if (field.fieldType === 'file') answers[id] = uploadedFiles(filesOf(id));
+        if (field.fieldType === 'signature') answers[id] = signatureAnswer(signatures[id] ?? EMPTY_SIGNATURE) ?? '';
+      }
       const paysCard = total > 0 && method === 'card';
       const choice = paymentField
         ? { itemIds: picked, method: total > 0 ? method : 'card' as const, ...(paysCard && payHere ? { ui: 'embedded' as const } : {}) }
         : null;
-      const res = await submitPublicForm(form.schoolSlug, form.slug, data, {}, choice, studentId);
+      const res = await submitPublicForm(form.schoolSlug, form.slug, answers, {}, choice, studentId, form.wordingVersion);
       const payment = res.data?.payment;
       if (payment && payment.method === 'card' && payHere) {
         // Stripe's form right here; if it can't load, the family's own link offers Stripe's page.
@@ -113,6 +151,18 @@ export default function PublicFormRenderer({ form }: Props) {
       }
       setSubmitted(true);
     } catch (err) {
+      if (err instanceof PublicFormError && err.code === 'ALREADY_SENT') {
+        // The first try got through; only its answer was lost.
+        if (err.data.payPath) window.location.assign(err.data.payPath);
+        else setSubmitted(true);
+        return;
+      }
+      if (err instanceof PublicFormError && err.code === 'FILES_GONE') uploads.markGone(err.data.fileIds ?? []);
+      if (err instanceof PublicFormError && err.code === 'FORM_CHANGED') {
+        // New words need a new signature; every other answer stays.
+        setSignatures({});
+        await onReload?.().catch(() => {});
+      }
       setError(err instanceof Error ? err.message : 'Failed to submit. Please try again.');
     } finally {
       setSubmitting(false);
@@ -184,7 +234,7 @@ export default function PublicFormRenderer({ form }: Props) {
       </div>
 
       {/* Form Fields */}
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4">
+      <form onSubmit={handleSubmit(onSubmit, (invalid) => checkOwnAnswers(Object.keys(invalid)))} className="mt-4 space-y-4">
         {/* Honeypot fields (hidden from humans, visible to bots) */}
         <div className="hidden" aria-hidden="true">
           <input type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
@@ -207,6 +257,30 @@ export default function PublicFormRenderer({ form }: Props) {
               online={online}
               schoolName={form.schoolName}
             />
+          ) : field.fieldType === 'file' || field.fieldType === 'checkbox' || field.fieldType === 'signature' ? (
+            <QuestionCard key={field.fieldId} field={field} index={index} error={checked ? problemWith(field) : null}>
+              {field.fieldType === 'checkbox' && (
+                <TickBoxes field={field} value={ticks[field.fieldId] ?? []} onChange={(value) => setTicks((all) => ({ ...all, [field.fieldId]: value }))} />
+              )}
+              {field.fieldType === 'file' && form.uploads && (
+                <FileUploadField
+                  rules={form.uploads}
+                  items={filesOf(field.fieldId)}
+                  labelledBy={`label-${field.fieldId}`}
+                  onAdd={(files) => uploads.add(field.fieldId, files)}
+                  onRetry={uploads.retry}
+                  onRemove={uploads.remove}
+                />
+              )}
+              {field.fieldType === 'signature' && (
+                <SignatureField
+                  value={signatures[field.fieldId] ?? EMPTY_SIGNATURE}
+                  onChange={(update) => setSignatures((all) => ({ ...all, [field.fieldId]: update(all[field.fieldId] ?? EMPTY_SIGNATURE) }))}
+                  labelledBy={`label-${field.fieldId}`}
+                  inputId={`signer-${field.fieldId}`}
+                />
+              )}
+            </QuestionCard>
           ) : (
             <FormField
               key={field.fieldId}

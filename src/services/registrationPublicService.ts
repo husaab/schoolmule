@@ -1,4 +1,4 @@
-import type { PublicFormChildren, PublicFormResponse, PublicPaymentChoice, PublicSubmitResponse } from './types/registration';
+import type { PublicAnswer, PublicFormChildren, PublicFormResponse, PublicPaymentChoice, PublicSubmitResponse, UploadTicket } from './types/registration';
 import type { PublicPayment } from './types/payments';
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
@@ -46,6 +46,40 @@ export const getPublicFormChildren = async (schoolSlug: string, formSlug: string
   }
 };
 
+/** A form the server won't take as it is. `code`: FORM_CHANGED, FILES_GONE (`data.fileIds`), ALREADY_SENT (`data.payPath`), BUSY… */
+export class PublicFormError extends Error {
+  code: string | null;
+  status: number;
+  data: { fileIds?: string[]; payPath?: string | null };
+  constructor(message: string, status: number, code: string | null, data: PublicFormError['data'] = {}) {
+    super(message);
+    this.name = 'PublicFormError';
+    this.status = status;
+    this.code = code;
+    this.data = data;
+  }
+}
+
+/** One file of a form: its place, that it arrived, or taking it off. No sign-in: the file's secret is the key. */
+const uploadRequest = async <T>(schoolSlug: string, formSlug: string, path: string, body: object): Promise<T> => {
+  const response = await fetch(
+    `${baseURL}/registration/public/${encodeURIComponent(schoolSlug)}/${encodeURIComponent(formSlug)}/uploads${path}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  );
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new PublicFormError(answer.message || 'The upload didn’t work', response.status, answer.code || null);
+  return answer.data as T;
+};
+
+export const reserveUpload = (schoolSlug: string, formSlug: string, body: { fieldId: string; fileName: string; sizeBytes: number; mimeType: string }) =>
+  uploadRequest<UploadTicket>(schoolSlug, formSlug, '', body);
+
+export const completeUpload = (schoolSlug: string, formSlug: string, fileId: string, secret: string) =>
+  uploadRequest<{ fileId: string }>(schoolSlug, formSlug, `/${encodeURIComponent(fileId)}/complete`, { secret });
+
+export const removeUpload = (schoolSlug: string, formSlug: string, fileId: string, secret: string) =>
+  uploadRequest<void>(schoolSlug, formSlug, `/${encodeURIComponent(fileId)}/remove`, { secret });
+
 /**
  * Submit a public form (no auth required). With `studentId`, a signed-in
  * parent says which of their children it is for; the token goes with it.
@@ -53,10 +87,11 @@ export const getPublicFormChildren = async (schoolSlug: string, formSlug: string
 export const submitPublicForm = async (
   schoolSlug: string,
   formSlug: string,
-  answers: Record<string, string>,
+  answers: Record<string, PublicAnswer>,
   honeypotFields: { website?: string; url?: string; homepage?: string } = {},
   payment: PublicPaymentChoice | null = null,
-  studentId: string | null = null
+  studentId: string | null = null,
+  wordingVersion: string | null = null
 ): Promise<PublicSubmitResponse> => {
   const token = authToken();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -66,13 +101,13 @@ export const submitPublicForm = async (
     {
       method: 'POST',
       headers,
-      body: JSON.stringify({ answers, ...honeypotFields, ...(payment ? { payment } : {}), ...(studentId ? { studentId } : {}) }),
+      body: JSON.stringify({ answers, ...honeypotFields, ...(payment ? { payment } : {}), ...(studentId ? { studentId } : {}), ...(wordingVersion ? { wordingVersion } : {}) }),
     }
   );
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({ message: 'Submission failed' }));
-    throw new Error(errorBody.message || 'Submission failed');
+    throw new PublicFormError(errorBody.message || 'Submission failed', response.status, errorBody.code || null, errorBody.data);
   }
 
   return response.json();

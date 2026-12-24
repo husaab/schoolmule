@@ -1,6 +1,7 @@
 'use client';
 
 import type { FormField, FieldFilter } from '@/services/types/registration';
+import { filterValueLabel } from '@/lib/formFiles';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 
 interface Props {
@@ -20,7 +21,7 @@ export default function FilterSummaryChip({ fieldFilters, fields, total, onClear
   const labelFor = (fieldId: string) => fields.find((f) => f.fieldId === fieldId)?.label ?? 'Field';
 
   const summary = active
-    .map((f) => `${labelFor(f.fieldId)}: ${f.values.join(', ')}`)
+    .map((f) => `${labelFor(f.fieldId)}: ${f.values.map((v) => filterValueLabel(fields.find((x) => x.fieldId === f.fieldId), v)).join(', ')}`)
     .join(' · ');
 
   return (

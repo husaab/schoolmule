@@ -19,6 +19,9 @@ const fieldTypeLabels: Record<string, string> = {
   radio: 'Radio',
   textarea: 'Long Text',
   payment: 'Payment',
+  file: 'File upload',
+  checkbox: 'Tick box',
+  signature: 'Signature',
 };
 
 interface Props {

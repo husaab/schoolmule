@@ -65,6 +65,8 @@ export const fieldNameFromQuestion = (label: string): string =>
  */
 export const deriveCustomField = (question: Pick<MappableFormField, 'label' | 'fieldType' | 'options'>): FieldDraft => {
   const label = fieldNameFromQuestion(question.label)
+  // One tick box is a yes or no; a tick list is its options in words.
+  if (question.fieldType === 'checkbox') return { label, type: question.options?.length ? 'textarea' : 'boolean', options: [] }
   const type = QUESTION_TYPES[question.fieldType] ?? 'text'
   if (type !== 'select') return { label, type, options: [] }
 

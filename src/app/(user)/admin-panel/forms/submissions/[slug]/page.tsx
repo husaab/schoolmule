@@ -19,12 +19,16 @@ import UndoImportModal from '@/components/registration/Import/UndoImportModal';
 import LinkSheetModal from '@/components/googleSheets/LinkSheetModal';
 import SheetSyncStatus from '@/components/googleSheets/SheetSyncStatus';
 import Modal from '@/components/shared/modal';
+import { ChangedAfterSigning, DownloadAllButton, FileList, SignatureCard, useSubmissionFiles } from '@/components/registration/Submissions/SubmissionAttachments';
+import { TickBoxes } from '@/components/registration/PublicForm/FormField';
+import { fromRemovedFields } from '@/lib/formFiles';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import * as registrationService from '@/services/registrationService';
 import { formSheetTarget } from '@/services/googleSheetsService';
 import * as statusService from '@/services/registrationStatusService';
 import { statusBadgeClass } from '@/lib/statusColors';
 import type {
+  AnswerValue,
   RegistrationForm,
   FormField,
   FormSubmission,
@@ -240,25 +244,61 @@ function FormSubmissionsContent() {
 
   // Answer editing
   const [isEditing, setIsEditing] = useState(false);
-  const [editAnswers, setEditAnswers] = useState<Record<string, string>>({});
+  const [editAnswers, setEditAnswers] = useState<Record<string, AnswerValue>>({});
   const [saving, setSaving] = useState(false);
 
-  const openDetail = (sub: FormSubmission) => {
+  const submissionFiles = useSubmissionFiles(detailSubmission);
+
+  // The list leaves out the drawing and the signed wording: a signed response is read in full once open.
+  const showSubmission = useCallback((sub: FormSubmission) => {
     setDetailSubmission(sub);
+    if (!sub.signatures?.length) return;
+    registrationService.getSubmission(sub.formId, sub.submissionId)
+      .then((res) => setDetailSubmission((d) => (d?.submissionId === sub.submissionId ? res.data : d)))
+      .catch(() => showNotification('The signature couldn’t be loaded', 'error'));
+  }, [showNotification]);
+
+  const openDetail = (sub: FormSubmission) => {
+    showSubmission(sub);
     setIsEditing(false);
     setDetailOpen(true);
   };
 
+  // ?submission=<id>: a link from a spreadsheet or a student's profile opens that response.
+  const linkedId = get('submission');
+  const linkedFormId = form?.formId;
+  useEffect(() => {
+    if (!linkedId || !linkedFormId) return;
+    let live = true;
+    registrationService.getSubmission(linkedFormId, linkedId)
+      .then((res) => {
+        if (!live) return;
+        setDetailSubmission(res.data);
+        setIsEditing(false);
+        setDetailOpen(true);
+      })
+      .catch(() => { if (live) showNotification('That submission isn’t here any more', 'error'); });
+    return () => { live = false; };
+  }, [linkedId, linkedFormId, showNotification]);
+
+  const closeDetail = () => {
+    setDetailOpen(false);
+    if (linkedId) setParams({ submission: null });
+  };
+
+  // Files, signatures and the payment are never edited here.
+  const editableAnswers = (sub: FormSubmission): Record<string, AnswerValue> => ({ ...sub.answers, ...sub.choices });
+
   const startEditing = () => {
     if (!detailSubmission) return;
-    setEditAnswers({ ...detailSubmission.answers });
+    setEditAnswers(editableAnswers(detailSubmission));
     setIsEditing(true);
   };
 
   // Open the detail modal directly in edit mode (from the Actions column).
   const openDetailEditing = (sub: FormSubmission) => {
-    setDetailSubmission(sub);
-    setEditAnswers({ ...sub.answers });
+    showSubmission(sub);
+    setEditAnswers(editableAnswers(sub));
     setIsEditing(true);
     setDetailOpen(true);
   };
@@ -271,7 +311,7 @@ function FormSubmissionsContent() {
         detailSubmission.submissionId,
         editAnswers
       );
-      setDetailSubmission(res.data);
+      showSubmission(res.data);
       setIsEditing(false);
       fetchSubmissions();
       showNotification('Submission updated', 'success');
@@ -287,7 +327,7 @@ function FormSubmissionsContent() {
     (async () => {
       try {
         const res = await registrationService.getForms();
-        const match = res.data.find((f) => f.slug === slug);
+        const match = res.data.find((f) => f.slug === slug || f.formId === slug);
         if (!match) {
           showNotification('Form not found', 'error');
           router.push('/admin-panel/forms/submissions');
@@ -417,7 +457,7 @@ function FormSubmissionsContent() {
     if (!confirm(message)) return;
     try {
       await registrationService.deleteSubmission(submissionId);
-      setDetailOpen(false);
+      closeDetail();
       setDetailSubmission(null);
       fetchSubmissions();
       showNotification('Submission deleted', 'success');
@@ -432,7 +472,13 @@ function FormSubmissionsContent() {
   // Renders an editable input for a field while in edit mode. Mirrors the
   // field-type branching used in PublicForm/FormField.tsx.
   const renderEditField = (field: FormField) => {
-    const value = editAnswers[field.fieldId] ?? '';
+    if (field.fieldType === 'checkbox') {
+      const current = editAnswers[field.fieldId];
+      const ticked = Array.isArray(current) ? current : current === 'Yes' ? ['Yes'] : [];
+      const set = (v: AnswerValue) => setEditAnswers((prev) => ({ ...prev, [field.fieldId]: v }));
+      return <TickBoxes field={field} value={ticked} onChange={(v) => set(field.options?.length ? v : v.length ? 'Yes' : 'No')} />;
+    }
+    const value = String(editAnswers[field.fieldId] ?? '');
     const onChange = (v: string) =>
       setEditAnswers((prev) => ({ ...prev, [field.fieldId]: v }));
     const inputClass =
@@ -722,6 +768,11 @@ function FormSubmissionsContent() {
                               Entered by the office
                             </span>
                           )}
+                          {sub.signatures?.some((s) => s.changedAnswers.length > 0) && (
+                            <span className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                              Changed after signing
+                            </span>
+                          )}
                         </td>
                         <td className="px-5 py-3.5">
                           <select
@@ -934,7 +985,7 @@ function FormSubmissionsContent() {
         }}
       />
 
-      <Modal isOpen={detailOpen} onClose={() => setDetailOpen(false)} title="Submission Detail" size="lg">
+      <Modal isOpen={detailOpen} onClose={closeDetail} title="Submission Detail" size="lg">
         {detailSubmission && (
           <div className="flex flex-col">
             <div className="space-y-4 px-6 py-4">
@@ -979,6 +1030,14 @@ function FormSubmissionsContent() {
               </div>
             )}
 
+            <ChangedAfterSigning submission={detailSubmission} />
+            {isEditing && Boolean(detailSubmission.signatures?.length) && (
+              <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                This response is signed. The signature stays as it is, and anything you change here is marked as changed after signing.
+              </p>
+            )}
+            <DownloadAllButton submission={detailSubmission} />
+
             <div className="divide-y divide-slate-100">
               {fields.map((field) => (
                 <div key={field.fieldId} className="py-3">
@@ -986,13 +1045,35 @@ function FormSubmissionsContent() {
                     {field.label}
                     {field.isRequired && <span className="text-rose-500 ml-1">*</span>}
                   </p>
-                  {isEditing && field.fieldType !== 'payment' ? (
+                  {field.fieldType === 'file' ? (
+                    <FileList
+                      files={(detailSubmission.files ?? []).filter((f) => f.fieldId === field.fieldId)}
+                      onView={submissionFiles.view}
+                      onSave={submissionFiles.save}
+                    />
+                  ) : field.fieldType === 'signature' ? (
+                    detailSubmission.signatures?.filter((s) => s.fieldId === field.fieldId).map((s) => <SignatureCard key={s.signatureId} signature={s} />)[0]
+                      ?? <p className="text-sm italic text-slate-400">Not signed</p>
+                  ) : isEditing && field.fieldType !== 'payment' ? (
                     renderEditField(field)
                   ) : (
                     <p className="text-sm text-slate-900">
                       {detailSubmission.answers[field.fieldId] || <span className="text-slate-400 italic">No answer</span>}
                     </p>
                   )}
+                </div>
+              ))}
+              {/* What a family sent to a question the form no longer asks. */}
+              {fromRemovedFields(detailSubmission.files ?? [], fields).map((group) => (
+                <div key={group.fieldId} className="py-3">
+                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{group.label} <span className="font-normal normal-case">(no longer on the form)</span></p>
+                  <FileList files={group.rows} onView={submissionFiles.view} onSave={submissionFiles.save} />
+                </div>
+              ))}
+              {fromRemovedFields(detailSubmission.signatures ?? [], fields).map((group) => (
+                <div key={group.fieldId} className="py-3">
+                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{group.label} <span className="font-normal normal-case">(no longer on the form)</span></p>
+                  <SignatureCard signature={group.rows[0]} />
                 </div>
               ))}
             </div>
@@ -1038,7 +1119,7 @@ function FormSubmissionsContent() {
                       <button
                         onClick={() => {
                           handleStatusChange(detailSubmission.submissionId, 'reviewed');
-                          setDetailOpen(false);
+                          closeDetail();
                         }}
                         className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
                       >
@@ -1046,7 +1127,7 @@ function FormSubmissionsContent() {
                       </button>
                     )}
                     <button
-                      onClick={() => setDetailOpen(false)}
+                      onClick={closeDetail}
                       className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors"
                     >
                       Close
@@ -1058,6 +1139,7 @@ function FormSubmissionsContent() {
           </div>
         )}
       </Modal>
+      {submissionFiles.viewer}
     </>
   );
 }

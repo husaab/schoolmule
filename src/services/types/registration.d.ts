@@ -1,7 +1,7 @@
 // ─── Enums ──────────────────────────────────────────────────────────
 
 export type FormStatus = 'draft' | 'published' | 'closed';
-export type FieldType = 'text' | 'email' | 'phone' | 'date' | 'select' | 'radio' | 'textarea' | 'payment';
+export type FieldType = 'text' | 'email' | 'phone' | 'date' | 'select' | 'radio' | 'textarea' | 'payment' | 'file' | 'checkbox' | 'signature';
 
 // ─── Payment field ──────────────────────────────────────────────────
 
@@ -95,7 +95,10 @@ export interface FormField {
   fieldType: FieldType;
   label: string;
   placeholder: string | null;
+  /** Instructions under the question; on a signature, the words being signed. */
+  helpText?: string | null;
   isRequired: boolean;
+  /** A tick box with no options is one box; with options, a list to tick from. */
   options: string[] | null;
   /** The price list, on a 'payment' field only. */
   payment?: PaymentFieldConfig | null;
@@ -106,13 +109,75 @@ export interface RegistrationFormWithFields extends RegistrationForm {
   fields: FormField[];
 }
 
+// ─── Files and signatures ───────────────────────────────────────────
+
+/** A file a family sent. Opened through a short link asked for each time. */
+export interface SubmissionFile {
+  fileId: string;
+  fieldId: string;
+  fieldLabel: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+/** Pen strokes on a box of this size: each stroke is x, y, x, y… */
+export interface SignatureDrawing {
+  width: number;
+  height: number;
+  strokes: number[][];
+}
+
+/** The form as it read when it was signed. */
+export interface SignedWording {
+  title: string;
+  schoolName: string;
+  description: string | null;
+  fields: { fieldId: string; type: FieldType; label: string; helpText: string | null; required: boolean; options: string[] | null }[];
+}
+
+export interface SubmissionSignature {
+  signatureId: string;
+  fieldId: string;
+  fieldLabel: string;
+  signerName: string;
+  method: 'drawn' | 'typed';
+  signedAt: string;
+  /** Answers staff changed after it was signed. */
+  changedAnswers: { fieldId: string; label: string; before: string; after: string }[];
+  /** Only on one open response, not in the list. */
+  drawing?: SignatureDrawing | null;
+  wording?: SignedWording | null;
+}
+
+/** An answer as staff save it: text, or the ticked options of a list. */
+export type AnswerValue = string | string[];
+
+/** A signature as a family gives it. */
+export interface SignatureAnswer {
+  name: string;
+  method: 'drawn' | 'typed';
+  drawing?: SignatureDrawing;
+}
+
+/** An answer as a family sends it. */
+export type PublicAnswer = AnswerValue | SignatureAnswer | { fileId: string; secret: string }[];
+
 // ─── Submissions ────────────────────────────────────────────────────
 
 export interface FormSubmission {
   submissionId: string;
   formId: string;
   school: string;
+  /** Every answer as text (a tick list joined with commas, files as their names). */
   answers: Record<string, string>;
+  /** The options ticked, for each tick list. */
+  choices?: Record<string, string[]>;
+  files?: SubmissionFile[];
+  signatures?: SubmissionSignature[];
+  /** Set once staff change an answer. */
+  answersEditedAt?: string | null;
+  answersEditedByName?: string | null;
   submittedAt: string;
   ipAddress: string | null;
   status: SubmissionStatus;
@@ -181,9 +246,27 @@ export interface PublicFormData extends RegistrationFormWithFields {
   bannerImageUrl: string | null;
   schoolName: string;
   schoolSlug: string;
+  /** On a form that takes files: the largest one, and the extensions taken. */
+  uploads?: UploadRules | null;
+  /** On a form with a signature: which wording this is. Sent back with the answers. */
+  wordingVersion?: string | null;
   /** On a form with a payment field: whether the family can pay by card right now. */
   /** `testMode`: whether this server takes payments in Stripe's test mode (null without Stripe). */
   payments?: { online: boolean; currency: string; testMode?: boolean | null } | null;
+}
+
+export interface UploadRules {
+  maxBytes: number;
+  /** ['.pdf', '.jpg', …] */
+  accept: string[];
+}
+
+/** A place for one file: where to send it, and the secret that proves it is ours. */
+export interface UploadTicket {
+  fileId: string;
+  secret: string;
+  fileName: string;
+  upload: { endpoint: string; bucket: string; path: string; token: string; url: string; contentType: string };
 }
 
 /** What the family chose to pay, sent with the answers. The server prices it. */

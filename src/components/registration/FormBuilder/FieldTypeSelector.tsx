@@ -10,6 +10,9 @@ import {
   ListBulletIcon,
   Bars3BottomLeftIcon,
   CreditCardIcon,
+  PaperClipIcon,
+  CheckIcon,
+  PencilIcon,
 } from '@heroicons/react/24/outline';
 
 interface FieldTypeOption {
@@ -26,6 +29,9 @@ const FIELD_TYPES: FieldTypeOption[] = [
   { type: 'select', label: 'Dropdown', icon: ChevronDownIcon },
   { type: 'radio', label: 'Radio', icon: ListBulletIcon },
   { type: 'textarea', label: 'Long Text', icon: Bars3BottomLeftIcon },
+  { type: 'checkbox', label: 'Tick box', icon: CheckIcon },
+  { type: 'file', label: 'File upload', icon: PaperClipIcon },
+  { type: 'signature', label: 'Signature', icon: PencilIcon },
   { type: 'payment', label: 'Payment', icon: CreditCardIcon },
 ];
 
@@ -52,7 +58,7 @@ export default function FieldTypeSelector({ onAdd, hasPayment = false }: Props) 
             >
               <Icon className="w-4 h-4" />
               <span>{label}</span>
-              {type === 'payment' && !taken && <span className="ml-auto rounded-full bg-amber-100 px-1.5 text-[10px] font-medium text-amber-800">New</span>}
+              {(type === 'file' || type === 'checkbox' || type === 'signature') && <span className="ml-auto rounded-full bg-cyan-100 px-1.5 text-[10px] font-medium text-cyan-800">New</span>}
             </button>
           );
         })}

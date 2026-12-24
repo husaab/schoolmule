@@ -1,5 +1,6 @@
 import apiClient from './apiClient';
 import type {
+  AnswerValue,
   FormsListResponse,
   FormResponse,
   FieldsResponse,
@@ -110,7 +111,7 @@ export const updateSubmissionStatus = (submissionId: string, status: string) =>
     body: { status },
   });
 
-export const updateSubmissionAnswers = (submissionId: string, answers: Record<string, string>) =>
+export const updateSubmissionAnswers = (submissionId: string, answers: Record<string, AnswerValue>) =>
   apiClient<SubmissionResponse>(`/registration/submissions/${submissionId}/answers`, {
     method: 'PATCH',
     body: { answers },
@@ -120,6 +121,32 @@ export const deleteSubmission = (submissionId: string) =>
   apiClient<{ status: string; message: string }>(`/registration/submissions/${submissionId}`, {
     method: 'DELETE',
   });
+
+/** A response by its id alone, e.g. the one a student was imported from. */
+export const getSubmissionById = (submissionId: string) =>
+  apiClient<SubmissionResponse>(`/registration/submissions/${encodeURIComponent(submissionId)}`);
+
+/** A link to one of a response's files. It works for five minutes, so ask each time. */
+export const getSubmissionFileUrl = async (submissionId: string, fileId: string): Promise<string> => {
+  const res = await apiClient<{ status: string; data: { url: string } }>(
+    `/registration/submissions/${encodeURIComponent(submissionId)}/files/${encodeURIComponent(fileId)}`);
+  return res.data.url;
+};
+
+/** Every file of a response, as one zip. */
+export const downloadSubmissionFiles = async (submissionId: string, name: string) => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/registration/submissions/${encodeURIComponent(submissionId)}/files.zip`, {
+    headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+  });
+  if (!response.ok) throw new Error('The files couldn’t be downloaded. Please try again.');
+  const url = window.URL.createObjectURL(await response.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.URL.revokeObjectURL(url);
+};
 
 // ─── CSV Export ─────────────────────────────────────────────────────
 

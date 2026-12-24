@@ -1,6 +1,7 @@
 'use client';
 
 import type { FormField, FieldFilter } from '@/services/types/registration';
+import { filterChoices } from '@/lib/formFiles';
 import { FunnelIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
 interface Props {
@@ -9,7 +10,6 @@ interface Props {
   onChange: (fieldFilters: FieldFilter[]) => void;
 }
 
-const isChoice = (f: FormField) => f.fieldType === 'select' || f.fieldType === 'radio';
 
 // Per-field value filters. Choice fields (select/radio) offer their defined
 // options as toggle pills (multiple = OR). Text-ish fields use a "contains" input.
@@ -49,14 +49,17 @@ export default function FieldValueFilters({ fields, fieldFilters, onChange }: Pr
       {fieldFilters.map((filter) => {
         const field = fieldById(filter.fieldId);
         if (!field) return null;
+        // Files and signatures have set choices and a box: the file's name, or who signed.
+        const choices = filterChoices(field);
+        const typed = filter.values.find((v) => !choices?.some((c) => c.value === v)) ?? '';
+        const hasBox = !choices || field.fieldType === 'file' || field.fieldType === 'signature';
         return (
           <div key={filter.fieldId} className="flex items-start gap-2">
             <span className="text-xs font-medium text-slate-600 pt-2 min-w-[90px] max-w-[140px] truncate" title={field.label}>
               {field.label}
             </span>
             <div className="flex-1 flex flex-wrap items-center gap-1.5">
-              {isChoice(field) ? (
-                (field.options ?? []).map((opt) => {
+              {choices?.map(({ value: opt, label }) => {
                   const active = filter.values.includes(opt);
                   return (
                     <button
@@ -69,15 +72,16 @@ export default function FieldValueFilters({ fields, fieldFilters, onChange }: Pr
                           : 'bg-white border-slate-300 text-slate-600 hover:border-cyan-400'
                       }`}
                     >
-                      {opt}
+                      {label}
                     </button>
                   );
-                })
-              ) : (
+              })}
+              {hasBox && (
                 <input
                   type="text"
-                  value={filter.values[0] ?? ''}
-                  placeholder="Contains…"
+                  value={typed}
+                  aria-label={`${field.label} contains`}
+                  placeholder={field.fieldType === 'signature' ? 'Signed by…' : field.fieldType === 'file' ? 'File name contains…' : 'Contains…'}
                   onChange={(e) => updateValues(filter.fieldId, e.target.value ? [e.target.value] : [])}
                   className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 max-w-[220px]"
                 />

@@ -29,6 +29,15 @@ const fieldTypeLabels: Record<FieldType, string> = {
   radio: 'Radio Buttons',
   textarea: 'Long Text Area',
   payment: 'Payment',
+  file: 'File Upload',
+  checkbox: 'Tick Box',
+  signature: 'Signature',
+};
+
+/** What the instructions box is for, and an example, where it matters most. */
+const HELP: Partial<Record<FieldType, { label: string; placeholder: string }>> = {
+  file: { label: 'Instructions', placeholder: 'e.g. A photo of both sides of the health card' },
+  signature: { label: 'What they are signing', placeholder: 'e.g. I have read the field trip rules and my child may take part.' },
 };
 
 export default function FieldEditor(props: Props) {
@@ -44,7 +53,14 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
   const [options, setOptions] = useState<string[]>(field.options || []);
   const [payment, setPayment] = useState<PaymentFieldConfig>(() => field.payment ?? defaultPaymentConfig());
 
-  const hasOptions = field.fieldType === 'select' || field.fieldType === 'radio';
+  const [helpText, setHelpText] = useState(field.helpText || '');
+  const isCheckbox = field.fieldType === 'checkbox';
+  // A tick box is one box to agree to, or a list to tick from.
+  const [isList, setIsList] = useState(Boolean(field.options?.length));
+
+  const hasOptions = field.fieldType === 'select' || field.fieldType === 'radio' || (isCheckbox && isList);
+  const hasPlaceholder = !['payment', 'file', 'checkbox', 'signature'].includes(field.fieldType);
+  const listProblem = isCheckbox && isList && !options.some((o) => o.trim());
   const isPayment = field.fieldType === 'payment';
   const paymentProblem = isPayment ? paymentConfigProblem(payment) : null;
 
@@ -52,7 +68,8 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
     onSave({
       ...field,
       label: label.trim(),
-      placeholder: isPayment ? null : placeholder.trim() || null,
+      placeholder: hasPlaceholder ? placeholder.trim() || null : null,
+      helpText: isPayment ? null : helpText.trim() || null,
       isRequired: isPayment ? false : isRequired,
       options: hasOptions ? options.filter(o => o.trim()) : null,
       payment: isPayment ? { ...payment, items: payment.items.map((i) => ({ ...i, label: i.label.trim() })) } : null,
@@ -93,8 +110,57 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
           />
         </div>
 
-        {/* Placeholder */}
+        {isCheckbox && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Kind of tick box">
+            {([[false, 'One box', 'Something to agree to: “I agree…”'], [true, 'A list', 'Tick any number of options']] as const).map(([list, name, hint]) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={isList === list}
+                onClick={() => {
+                  setIsList(list);
+                  if (list && options.length === 0) setOptions(['']);
+                }}
+                className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+                  isList === list ? 'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-500' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <span className="block text-sm font-medium text-slate-800">{name}</span>
+                <span className="block text-xs text-slate-500">{hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Instructions */}
         {!isPayment && (
+          <div>
+            <label htmlFor="field-help" className="mb-1 block text-sm font-medium text-slate-700">
+              {HELP[field.fieldType]?.label ?? 'Instructions'} <span className="font-normal text-slate-400">(optional)</span>
+            </label>
+            <textarea
+              id="field-help"
+              rows={field.fieldType === 'signature' ? 4 : 2}
+              maxLength={5000}
+              value={helpText}
+              onChange={(e) => setHelpText(e.target.value)}
+              placeholder={HELP[field.fieldType]?.placeholder ?? 'Shown under the question'}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+            />
+            {field.fieldType === 'signature' && (
+              <p className="mt-1 text-xs text-slate-500">
+                Each signature is kept with the whole form as it read that day. Changing the form later never changes what was signed.
+              </p>
+            )}
+            {field.fieldType === 'file' && (
+              <p className="mt-1 text-xs text-slate-500">Families can add any number of files: PDFs, photos, Word, Excel and similar.</p>
+            )}
+          </div>
+        )}
+
+        {/* Placeholder */}
+        {hasPlaceholder && (
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Placeholder</label>
           <input
@@ -129,7 +195,7 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
 
         {isPayment && <PaymentFieldEditor config={payment} onChange={setPayment} online={paymentsOnline} taxRates={taxRates} />}
 
-        {/* Options (for select/radio) */}
+        {/* Options (for select, radio and a tick list) */}
         {hasOptions && (
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">Options</label>
@@ -177,7 +243,7 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
           </button>
           <button
             onClick={handleSave}
-            disabled={!label.trim() || Boolean(paymentProblem)}
+            disabled={!label.trim() || Boolean(paymentProblem) || listProblem}
             className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Save Field

@@ -28,6 +28,7 @@
     "dompurify": "^3.3.3",
     "framer-motion": "^12.12.1",
     "headlessui": "^0.0.0",
+    "heic-to": "^1.6.7",
     "jsqr": "^1.4.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.513.0",
@@ -39,6 +40,7 @@
     "react-hook-form": "^7.56.4",
     "react-quill-new": "^3.8.3",
     "recharts": "^3.0.0",
+    "tus-js-client": "^4.3.1",
     "zustand": "^5.0.4"
   },
   "devDependencies": {

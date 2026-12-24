@@ -1,10 +1,15 @@
 'use client'
 
 import React, { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { CakeIcon, DocumentTextIcon, ExclamationTriangleIcon, HeartIcon, HomeIcon, IdentificationIcon, PencilIcon, UserIcon } from '@heroicons/react/24/outline'
 import { GuardianCard, SectionLabel, clean } from './contact'
 import { formatDay, formatStamp, relationLabel } from '@/lib/studentProfile'
 import type { GuardianAccount, StudentOverview } from '@/services/types/studentProfile'
+import { getSubmissionById } from '@/services/registrationService'
+import { useNotificationStore } from '@/store/useNotificationStore'
+import { useUserStore } from '@/store/useUserStore'
+import { can } from '@/lib/permissions'
 import { Card } from './ui'
 import CustomFieldsBlock from './CustomFieldsBlock'
 
@@ -153,12 +158,33 @@ const ProfileSection: React.FC<{
           {s.sourceSubmissionId && (
             <p className="mt-0.5 inline-flex items-center gap-1 text-slate-500">
               <DocumentTextIcon className="h-3.5 w-3.5" />
-              Imported from a registration form
+              <SourceForm submissionId={s.sourceSubmissionId} />
             </p>
           )}
         </div>
       </Card>
     </div>
+  )
+}
+
+/** The form the student came from, with its files and signature. Only staff with Forms can open it. */
+const SourceForm = ({ submissionId }: { submissionId: string }) => {
+  const router = useRouter()
+  const canOpen = useUserStore((st) => can(st.user, 'forms'))
+  const notify = useNotificationStore((st) => st.showNotification)
+  if (!canOpen) return <>Imported from a registration form</>
+  const open = async () => {
+    try {
+      const { data } = await getSubmissionById(submissionId)
+      router.push(`/admin-panel/forms/submissions/${data.formId}?submission=${data.submissionId}`)
+    } catch {
+      notify('That form response isn’t here any more', 'error')
+    }
+  }
+  return (
+    <button type="button" onClick={open} className="cursor-pointer font-medium text-cyan-700 hover:underline">
+      Imported from a registration form: open it
+    </button>
   )
 }
 
