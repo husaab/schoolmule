@@ -128,6 +128,17 @@ The certificates printed and emailed from a Student View, designed by each schoo
 - **Student View**: the Certificates button opens `components/student-views/CertificatesModal.tsx` (template, paper, a preview with the first selected student, Download and Email). Whoever may edit the view has their pick remembered (`PUT /api/student-views/:viewId/certificate-template`); for anyone else it lasts for that print. Each row has an eye that shows that student's certificate on the page (`CertificatePreviewModal.tsx`), and `school_setup` holders get "Edit certificate" in the header (the view's template in the builder, else the templates page).
 - **A view's list is kept for five minutes** (`schoolmule-backend/services/studentViewCache.js`, keyed by the view, its criteria and `updated_at`): the page, each certificate, preview and email of one visit share one evaluation. The page says "as of" and Refresh (`POST /evaluate?fresh=1`) works it out again. The evaluator reads every class of a term in one query (`selectScoresForClasses`); it used to run one query per class, which is why a view took so long to open.
 
+## Forms: files, tick boxes and signatures (2026-12-24)
+
+Three field types on registration forms (`file`, `checkbox`, `signature`) beside the older ones, and instructions (`help_text`) under any question. A field can't change to or from these types.
+
+- **Files** go straight from the browser to the private `form-files` bucket (web: resumable, `hooks/useFormUploads.ts`; app: one streamed PUT, `platform/formUpload.ts`), never through the API. `POST …/uploads` reserves one row for one form and one field and returns a signed upload plus a secret only that browser holds; `…/complete` has the server check the stored file's size and first bytes (`schoolmule-backend/services/forms/fileTypes.js` is the allowed list); submitting claims the rows in the same transaction. Staff open a file through `GET /registration/submissions/:id/files/:fileId` (a five-minute link, behind the forms permission and the school check) or `files.zip`. Never put a storage link in an export, a Sheet or an email: those carry file names and a link to `/admin-panel/forms/submissions/<formId>?submission=<id>`. File names stay out of logs.
+- **Limit**: 50 MB a file. To raise it, change the Supabase project's global limit, the bucket's `file_size_limit` and `FORM_UPLOAD_MAX_MB` together.
+- **Clean-up** (`services/forms/cleanup.js`, on Railway only): files never submitted go after 48 hours, and a trigger queues the stored file of every deleted row, so any way of deleting a response or form removes its files.
+- **Tick box**: no options is one box ('Yes'/'No'); options make a list (stored as an array, shown as text).
+- **Signature** (`registration_form_signatures`): the drawing or typed name, the printed name, the server's time, the form's exact wording and the answers as signed. A trigger refuses every update. Staff edits to other answers show as "Changed after signing" (worked out from `signed_answers`). If the form's wording changed while it was open, submitting answers 409 `FORM_CHANGED` and asks for a new signature.
+- Migration: `form_files_signatures_migration.sql`.
+
 ## Custom Types (Enums)
 
 - **school**: Enum for different schools
