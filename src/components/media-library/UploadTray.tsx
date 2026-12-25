@@ -89,7 +89,8 @@ export default function UploadTray() {
 
   return (
     <>
-      <section aria-label="Media Library uploads" className="fixed inset-x-3 bottom-3 z-30 mx-auto max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+      {/* On a phone it sits above Muley's button, which would cover its own. */}
+      <section aria-label="Media Library uploads" className="fixed inset-x-3 bottom-24 z-30 sm:bottom-3 mx-auto max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center gap-2 py-2.5 pl-4 pr-2">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-slate-900" role="status">{title}</p>

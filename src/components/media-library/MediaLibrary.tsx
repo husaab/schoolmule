@@ -233,6 +233,8 @@ function Library({ status, refreshStatus }: { status: MediaLibraryStatus; refres
     })
   }, [items])
 
+  // The upload bar takes the bottom of the page: the selection bar goes above it.
+  const uploading = useMediaUploadsStore((state) => state.rows.length > 0)
   const chosen = [...ticked.values()]
   const locked = chosen.filter((i) => !canChange(i, status)).length
   const allLocked = locked > 0 && locked === chosen.length
@@ -374,7 +376,7 @@ function Library({ status, refreshStatus }: { status: MediaLibraryStatus; refres
       )}
 
       {chosen.length > 0 && !inTrash && (
-        <div role="toolbar" aria-label="Selected files" className="sticky bottom-20 z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+        <div role="toolbar" aria-label="Selected files" className={`sticky ${uploading ? 'bottom-44 sm:bottom-24' : 'bottom-20'} z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
           <button type="button" onClick={() => setTicked(new Map())} aria-label="Unselect all" title="Unselect all" className={barButton}><XMarkIcon className="h-5 w-5" /></button>
           <span className="px-1 text-sm font-semibold text-slate-900" role="status">{chosen.length} selected · {formatSize(chosen.reduce((sum, i) => sum + i.sizeBytes, 0))}</span>
           {chosen.length < items.length && <button type="button" className={barButton} onClick={() => setTicked(new Map(items.map((i) => [i.itemId, i])))}>Select {next ? `the ${items.length} shown` : `all ${items.length}`}</button>}
