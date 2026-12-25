@@ -16,6 +16,8 @@ import { SchoolPill } from '@/components/observe/pills'
 import SchoolLogo from '@/components/branding/SchoolLogo'
 import SchoolFormModal from '@/components/observe/schools/SchoolFormModal'
 import SchoolAdminsModal from '@/components/observe/schools/SchoolAdminsModal'
+import SchoolMediaModal from '@/components/observe/schools/SchoolMediaModal'
+import { formatSize } from '@/lib/media/library'
 import DeleteSchoolModal from '@/components/observe/schools/DeleteSchoolModal'
 import { adminSummary } from '@/lib/observeSchools'
 import { getSchoolSlug } from '@/lib/schoolUtils'
@@ -33,6 +35,7 @@ export default function ObserveSchoolsPage() {
   const [moving, setMoving] = useState<string | null>(null)
   const [form, setForm] = useState<{ open: boolean; school: ObserveSchool | null }>({ open: false, school: null })
   const [adminsFor, setAdminsFor] = useState<ObserveSchool | null>(null)
+  const [mediaFor, setMediaFor] = useState<ObserveSchool | null>(null)
   const [deleting, setDeleting] = useState<ObserveSchool | null>(null)
 
   const load = useCallback(async () => {
@@ -98,6 +101,24 @@ export default function ObserveSchoolsPage() {
       <td className="px-3 py-3 text-xs tabular-nums text-slate-400">
         {school.users} {school.users === 1 ? 'account' : 'accounts'} · {school.students} {school.students === 1 ? 'student' : 'students'}
       </td>
+      <td className="px-3 py-3 text-xs tabular-nums text-slate-400">
+        {school.mediaLibrary ? (
+          <button
+            type="button"
+            onClick={() => setMediaFor(school)}
+            aria-label={`Media Library of ${school.name}: ${school.mediaLibrary.enabled ? 'on' : 'off'}`}
+            className="-mx-2 cursor-pointer rounded-lg px-2 py-1 text-left transition-colors hover:bg-white/[0.06] hover:text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <span className={`block font-medium ${school.mediaLibrary.enabled ? 'text-emerald-300' : 'text-slate-500'}`}>{school.mediaLibrary.enabled ? 'On' : 'Off'}</span>
+            {(school.mediaLibrary.enabled || school.mediaLibrary.usedBytes > 0) && (
+              <>
+                <span className="block">{formatSize(school.mediaLibrary.usedBytes)} of {formatSize(school.mediaLibrary.limitBytes)}</span>
+                <span className="block text-slate-500">≈ {formatSize(school.mediaLibrary.downloadsThisMonth)} downloaded</span>
+              </>
+            )}
+          </button>
+        ) : '–'}
+      </td>
       <td className="px-5 py-3">
         <div className="flex items-center justify-end gap-1">
           <Link href={`/signup/${getSchoolSlug(school.code)}`} target="_blank" className={iconButton} aria-label={`Open ${school.name}'s signup page`} title="Signup page">
@@ -119,13 +140,14 @@ export default function ObserveSchoolsPage() {
 
   const table = (group: ObserveSchool[]) => (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-sm">
+      <table className="w-full min-w-[900px] text-sm">
         <thead>
           <tr className="border-y border-white/[0.06] text-left text-[11px] uppercase tracking-wide text-slate-500">
             <th scope="col" className="px-5 py-2 font-semibold">School</th>
             <th scope="col" className="px-3 py-2 font-semibold">Signup order</th>
             <th scope="col" className="px-3 py-2 font-semibold">Administrators</th>
             <th scope="col" className="px-3 py-2 font-semibold">People</th>
+            <th scope="col" className="px-3 py-2 font-semibold">Media Library</th>
             <th scope="col" className="px-5 py-2 text-right font-semibold"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
@@ -172,6 +194,7 @@ export default function ObserveSchoolsPage() {
         onSaved={() => void load()}
       />
       <SchoolAdminsModal school={adminsFor} onClose={() => setAdminsFor(null)} onChanged={() => void load()} />
+      <SchoolMediaModal school={mediaFor} onClose={() => setMediaFor(null)} onChanged={() => void load()} />
       <DeleteSchoolModal school={deleting} onClose={() => setDeleting(null)} onDeleted={() => void load()} />
     </div>
   )

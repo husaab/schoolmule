@@ -149,6 +149,20 @@ Three field types on registration forms (`file`, `checkbox`, `signature`) beside
 - **Signature** (`registration_form_signatures`): the drawing or typed name, the printed name, the server's time, the form's exact wording and the answers as signed. A trigger refuses every update. Staff edits to other answers show as "Changed after signing" (worked out from `signed_answers`). If the form's wording changed while it was open, submitting answers 409 `FORM_CHANGED` and asks for a new signature.
 - Migration: `form_files_signatures_migration.sql`.
 
+## Media Library (2026-12-25)
+
+A photo and file drive the school's staff share: `/media-library` (permission `media`, by default Admin and Teacher; `media.manage`, by default Admin, may change anyone's files). Design: `docs/superpowers/specs/2026-12-25-media-library-design.md`.
+
+- **On or off**: one `media_library_settings` row per school (no row means off; limit 50 GB). Observe → Schools switches it and sets the limit (`PATCH /api/observe/schools/:code/media-library`). `GET /api/media-library/status` answers `enabled: false` while the switch, a table or the bucket is missing, and the link disappears.
+- **Files never pass through the API.** `POST /items` reserves a row (`pending`, one per `clientKey`) and returns an upload ticket per object; the device sends the untouched original, a ~2048 px screen copy and a ~400 px thumbnail straight to the private `media-library` bucket (web: resumable, `lib/media/sendObject.ts`); `POST /items/:id/finish` has the server check each object's real size and first bytes. Calling it twice is harmless. Paths hold ids only; file names never go in logs.
+- **One storage module**: `schoolmule-backend/services/media/store.js` is the only file that knows Supabase. Never call storage for this feature from anywhere else, and never use Supabase's image transformations.
+- **Never load an original just to show it.** Grids use `thumbUrl`, the viewer asks `/items/:id/link?of=view`; `of=original` is for downloads. Read links are kept on the row and handed out again, so browsers cache them.
+- **Space**: `used_bytes` is kept by triggers and counts pending files and the trash. An upload that would pass the limit is refused under a row lock.
+- **Trash**: 30 days, then `services/media/cleanup.js` (Railway only) erases; pending rows go after 48 hours. A trigger queues the stored objects of every deleted row, so any way of deleting a row removes its files.
+- **Upload queue**: `lib/media/uploadQueue.ts` is shared word for word with the app; each side gives it a `device` (read the date, make the copies, send, wait for the network). It lives in `store/useMediaUploadsStore.ts` and shows in the shell's `UploadTray`, so it goes on while the person visits other pages.
+- **Limit per file**: 100 MB in the bucket, but the smaller of `MEDIA_LIBRARY_MAX_MB` (default 50) and the Supabase project's global limit. Raise both together.
+- Migration: `media_library_migration.sql`. Tests: `mediaLibrary.routes.test.js`, `lib/media/*.test.ts`.
+
 ## Custom Types (Enums)
 
 - **school**: Enum for different schools

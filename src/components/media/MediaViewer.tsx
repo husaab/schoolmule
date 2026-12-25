@@ -20,6 +20,7 @@ import {
   ChevronRightIcon,
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
+  PencilSquareIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
@@ -132,9 +133,11 @@ interface MediaViewerProps {
   items: ViewerItem[]
   startId: string
   onClose: () => void
+  /** There are more files than these: called as the last ones come near, to add them at the end. */
+  onNearEnd?: () => void
 }
 
-function ViewerBody({ items, startId, onClose, keyHandlerRef }: MediaViewerProps & { keyHandlerRef: MutableRefObject<((e: KeyboardEvent) => void) | null> }) {
+function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: MediaViewerProps & { keyHandlerRef: MutableRefObject<((e: KeyboardEvent) => void) | null> }) {
   const [index, setIndex] = useState(() => Math.max(0, items.findIndex((i) => i.id === startId)))
   const [cameFrom, setCameFrom] = useState<1 | -1 | 0>(0)
   const [turnsById, setTurnsById] = useState<Record<string, number>>({})
@@ -204,6 +207,12 @@ function ViewerBody({ items, startId, onClose, keyHandlerRef }: MediaViewerProps
     }
   }, [items, index])
 
+  const nearEnd = Boolean(onNearEnd) && index >= items.length - 5
+  useEffect(() => {
+    if (nearEnd) onNearEnd?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per batch of files, not per render
+  }, [nearEnd, items.length])
+
   const offset = (() => {
     const pastEnd = (zoom.swipeX > 0 && index === 0) || (zoom.swipeX < 0 && index === items.length - 1)
     return pastEnd ? zoom.swipeX / 3 : zoom.swipeX
@@ -214,7 +223,7 @@ function ViewerBody({ items, startId, onClose, keyHandlerRef }: MediaViewerProps
       <div className="relative flex h-full flex-col">
         <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 border-b border-slate-100 px-2 py-1.5">
           <div className="col-start-2 min-w-0 text-center" aria-live="polite">
-            {items.length > 1 && <p className="text-xs text-slate-500">{counterLabel(index, items.length)}</p>}
+            {items.length > 1 && <p className="text-xs text-slate-500">{counterLabel(index, items.length, Boolean(onNearEnd))}</p>}
             <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
           </div>
           <button ref={closeRef} type="button" aria-label="Close" title="Close" onClick={onClose} className={TOOL}>
@@ -297,6 +306,13 @@ function ViewerBody({ items, startId, onClose, keyHandlerRef }: MediaViewerProps
           </div>
         </div>
 
+        {(item.caption || item.facts) && (
+          <div className="max-h-28 shrink-0 overflow-y-auto border-t border-slate-100 px-16 py-2 text-center">
+            {item.caption && <p className="whitespace-pre-line break-words text-sm text-slate-800">{item.caption}</p>}
+            {item.facts && <p className="text-xs text-slate-500">{item.facts}</p>}
+          </div>
+        )}
+
         <footer className="flex h-14 shrink-0 items-center justify-center gap-1 border-t border-slate-100 px-2">
           {/* On touch a picture pinches; PDF pages don't, so they keep the buttons. */}
           {ownTools && (!isImage || finePointer) && (
@@ -314,7 +330,17 @@ function ViewerBody({ items, startId, onClose, keyHandlerRef }: MediaViewerProps
               <ArrowPathIcon className="h-5 w-5" aria-hidden="true" />
             </Tool>
           )}
-          {url && (
+          {item.onEdit && (
+            <Tool label="Edit details" onClick={item.onEdit}>
+              <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
+            </Tool>
+          )}
+          {item.onDownload && (
+            <Tool label="Download" onClick={item.onDownload}>
+              <ArrowDownTrayIcon className="h-5 w-5" aria-hidden="true" />
+            </Tool>
+          )}
+          {url && !item.onDownload && (
             <a href={downloadUrl(url, item.fileName ?? item.name)} download={item.fileName ?? item.name} aria-label="Download" title="Download" className={TOOL}>
               <ArrowDownTrayIcon className="h-5 w-5" aria-hidden="true" />
             </a>

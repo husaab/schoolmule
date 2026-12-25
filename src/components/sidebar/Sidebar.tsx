@@ -43,10 +43,12 @@ import {
   AdjustmentsHorizontalIcon,
   GiftIcon,
   InboxStackIcon,
+  PhotoIcon,
   ReceiptPercentIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
+import { mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore';
 import { useStaffDirectoryStore } from '@/store/useStaffDirectoryStore';
 import { navTourTarget } from '@/components/tours/navTargets';
 import { useSidebarStore } from '@/store/useSidebarStore'
@@ -86,6 +88,8 @@ const teacherLinks: NavLink[] = [
   { href: '/students', label: 'Students', icon: UserGroupIcon },
   { href: '/classes', label: 'Classes', icon: AcademicCapIcon },
   { href: '/messages', label: 'Messages', icon: InboxIcon },
+  // Only where the school has it (useMediaLibraryStore).
+  { href: '/media-library', label: 'Media Library', icon: PhotoIcon },
   { href: '/analytics', label: 'Analytics', icon: PresentationChartLineIcon },
 ];
 
@@ -185,7 +189,11 @@ const Sidebar = () => {
   const staffMain: NavLink[] = meetingLinks.length
     ? [...teacherLinks.slice(0, 4), ...meetingLinks, ...teacherLinks.slice(4)]
     : teacherLinks;
-  const mainLinks = user?.role === 'PARENT' ? parentMain : staffMain.filter((l) => allowed(l.href));
+  // The Media Library's entry: the server's answer for this very account.
+  const canMedia = isStaff && allowed('/media-library');
+  const mediaOn = useMediaLibraryStore((s) => s.owner === mediaOwner(user) && s.status !== null);
+  const loadMedia = useMediaLibraryStore((s) => s.load);
+  const mainLinks = user?.role === 'PARENT' ? parentMain : staffMain.filter((l) => allowed(l.href) && (l.href !== '/media-library' || mediaOn));
   // School Schedule sits in the Admin Panel dropdown when there is one; otherwise it is a top-level link.
   const isAdminPanelPath =
     (pathname.startsWith('/admin-panel') && !isRegistrationPath && !isShopPath) || (showAdminPanel && isSchoolSchedulePath);
@@ -213,6 +221,10 @@ const Sidebar = () => {
   useEffect(() => {
     if (user?.role === 'PARENT' && user.id) void loadParentShop();
   }, [user?.role, user?.id, user?.school, loadParentShop]);
+
+  useEffect(() => {
+    if (user?.id && canMedia) void loadMedia();
+  }, [user?.id, user?.role, user?.school, canMedia, loadMedia]);
 
   // Close sidebar on route change (mobile)
   useEffect(() => {

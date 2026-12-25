@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ startMediaUpload: vi.fn(), finishMediaUpload: vi.fn(), cancelMediaUpload: vi.fn(), findMediaDuplicates: vi.fn() }))
+vi.mock('@/services/mediaLibraryService', () => api)
+
+import { ApiError } from '@/services/apiClient'
+import { createUploadQueue, SendError, summarize, type QueueDevice } from './uploadQueue'
+
+type Fake = { name: string; size: number; type?: string }
+const RULES = { accept: ['.jpg', '.pdf'], maxFileBytes: 1000 }
+const HERE = { folderId: null, label: 'Media Library' }
+const jpg = (name: string): Fake => ({ name, size: 100, type: 'image/jpeg' })
+const ticket = { stored: false, resumable: {}, put: {} }
+const settled = (use: { getState: () => { rows: { status: string }[] } }) => vi.waitFor(() => {
+  expect(use.getState().rows.every((r) => ['done', 'failed', 'duplicate'].includes(r.status))).toBe(true)
+})
+
+let n = 0
+let device: { [K in keyof QueueDevice<Fake, string>]: ReturnType<typeof vi.fn> }
+const make = () => createUploadQueue<Fake, string>(device as unknown as QueueDevice<Fake, string>)
+beforeEach(() => {
+  n = 0
+  device = {
+    newKey: vi.fn(() => `k${(n += 1)}`),
+    readDate: vi.fn(async () => ({ takenAt: null, takenOffset: null })),
+    prepare: vi.fn(async () => ({ width: 1, height: 1, copies: { view: { body: 'v', bytes: 10 }, thumb: { body: 't', bytes: 5 } } })),
+    original: vi.fn((f: Fake) => f.name),
+    send: vi.fn(async () => {}),
+    untilOnline: vi.fn(async () => {}),
+    wait: vi.fn(async () => {}),
+    release: vi.fn(),
+    save: vi.fn(),
+  }
+  api.startMediaUpload.mockReset().mockImplementation(async (b: { clientKey: string }) => ({ itemId: `item-${b.clientKey}`, status: 'pending', uploads: { original: ticket, view: ticket, thumb: ticket } }))
+  api.finishMediaUpload.mockReset().mockImplementation(async (itemId: string) => ({ itemId, hasPreview: true }))
+  api.cancelMediaUpload.mockReset().mockResolvedValue(null)
+  api.findMediaDuplicates.mockReset().mockResolvedValue([])
+})
+
+describe('the upload queue', () => {
+  it('sends 300 files a few at a time, and draws one photo at a time', async () => {
+    let [sending, most, drawing, mostDrawn] = [0, 0, 0, 0]
+    device.send.mockImplementation(async () => { most = Math.max(most, (sending += 1)); await new Promise((r) => setTimeout(r)); sending -= 1 })
+    const drawn = await device.prepare()
+    device.prepare.mockImplementation(async () => { mostDrawn = Math.max(mostDrawn, (drawing += 1)); await Promise.resolve(); drawing -= 1; return drawn })
+    const use = make()
+    const landed = vi.fn()
+    use.getState().onAdded(landed)
+    await use.getState().add(Array.from({ length: 300 }, (_, i) => jpg(`p${i}.jpg`)), HERE, RULES)
+    await vi.waitFor(() => expect(summarize(use.getState().rows)).toMatchObject({ total: 300, done: 300, progress: 1 }), 10_000)
+    expect(landed).toHaveBeenCalledTimes(300)
+    expect(most).toBeLessThanOrEqual(3)
+    expect(mostDrawn).toBe(1)
+    expect(device.release).toHaveBeenCalledTimes(300)
+  })
+
+  it('goes on after a dropped connection with the same key, without sending again what arrived', async () => {
+    const use = make()
+    device.send.mockRejectedValueOnce(new SendError('The connection dropped.', true))
+    api.startMediaUpload.mockImplementationOnce(async () => ({ itemId: 'i', status: 'pending', uploads: { original: ticket, view: ticket, thumb: ticket } }))
+      .mockImplementationOnce(async () => ({ itemId: 'i', status: 'pending', uploads: { original: { stored: true }, view: ticket, thumb: ticket } }))
+    await use.getState().add([jpg('a.jpg')], HERE, RULES)
+    await settled(use)
+    expect(use.getState().rows[0].status).toBe('done')
+    expect(api.startMediaUpload.mock.calls.map(([b]) => b.clientKey)).toEqual(['k1', 'k1'])
+    expect(device.send.mock.calls.map(([a]) => a.body)).toEqual(['a.jpg', 'v', 't'])
+    expect(device.untilOnline).toHaveBeenCalledTimes(1)
+    expect(use.getState().offline).toBe(false)
+  })
+
+  it('stops after a refusal, says why, and tries again when asked', async () => {
+    const use = make()
+    api.startMediaUpload.mockRejectedValueOnce(new ApiError('No.', { status: 403 }))
+    await use.getState().add([jpg('a.jpg'), { name: 'b.exe', size: 5 }], HERE, RULES)
+    await settled(use)
+    const [a, b] = use.getState().rows
+    expect(a).toMatchObject({ status: 'failed', error: 'No.', canRetry: true })
+    expect(b).toMatchObject({ status: 'failed', canRetry: false })
+    use.getState().retryFailed()
+    await vi.waitFor(() => expect(use.getState().rows[0].status).toBe('done'))
+    expect(use.getState().rows[1].status).toBe('failed')
+  })
+
+  it('one full library stops the files still waiting too', async () => {
+    api.startMediaUpload.mockRejectedValue(new ApiError('Full.', { status: 409, code: 'STORAGE_FULL' }))
+    const use = make()
+    await use.getState().add(Array.from({ length: 20 }, (_, i) => jpg(`${i}.jpg`)), HERE, RULES)
+    await settled(use)
+    expect(use.getState().rows.every((r) => r.error === 'Full.')).toBe(true)
+    expect(api.startMediaUpload.mock.calls.length).toBeLessThanOrEqual(4)
+  })
+
+  it('asks once about files already there, or picked twice', async () => {
+    api.findMediaDuplicates.mockResolvedValue(['k1'])
+    const use = make()
+    await use.getState().add([jpg('a.jpg'), jpg('b.jpg'), jpg('b.jpg')], HERE, RULES)
+    await settled(use)
+    expect(use.getState().rows.map((r) => r.status)).toEqual(['duplicate', 'done', 'duplicate'])
+    use.getState().answerDuplicates('keep')
+    await vi.waitFor(() => expect(summarize(use.getState().rows).done).toBe(3))
+    await use.getState().add([jpg('b.jpg')], HERE, RULES)
+    use.getState().answerDuplicates('skip')
+    expect(use.getState().rows).toHaveLength(3)
+  })
+
+  it('cancelling stops the sending and gives the place back', async () => {
+    let signal: AbortSignal | undefined
+    device.send.mockImplementation((a: { signal: AbortSignal }) => { signal = a.signal; return new Promise((_, no) => a.signal.addEventListener('abort', () => no(new SendError('Stopped', false)))) })
+    const use = make()
+    await use.getState().add([jpg('a.jpg')], HERE, RULES)
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    use.getState().remove('k1')
+    expect(signal?.aborted).toBe(true)
+    expect(api.cancelMediaUpload).toHaveBeenCalledWith('item-k1')
+    expect(use.getState().rows).toEqual([])
+  })
+
+  it('a restarted app goes on with what it kept, under the same keys', async () => {
+    device.send.mockImplementation(() => new Promise(() => {}))
+    const first = make()
+    await first.getState().add([jpg('a.jpg')], HERE, RULES)
+    const kept = device.save!.mock.calls.at(-1)![0]
+    device.send.mockReset().mockResolvedValue(undefined)
+    const second = make()
+    second.getState().restore(kept)
+    second.getState().restore(kept)
+    await settled(second)
+    expect(second.getState().rows).toHaveLength(1)
+    expect(second.getState().rows[0]).toMatchObject({ key: 'k1', status: 'done' })
+  })
+})

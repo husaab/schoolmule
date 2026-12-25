@@ -30,6 +30,9 @@ export const PERMISSIONS = [
   'staff_attendance',
   'messages.all',
   'announcements.school',
+  // The Media Library: open it and add to it; .manage also changes anyone's files and folders.
+  'media',
+  'media.manage',
   'forms',
   'shop',
   // Hand out shop orders (slice 5): the Hand out screen only. `shop` already allows all of it.
@@ -45,7 +48,7 @@ export type Permission = (typeof PERMISSIONS)[number]
 export const isPermission = (key: string): key is Permission => (PERMISSIONS as readonly string[]).includes(key)
 
 /** The built-in Teacher (a TEACHER with no access role), as config/permissions.js defines it. */
-export const TEACHER_DEFAULT: readonly Permission[] = ['students', 'analytics', 'report_cards', 'attendance.daily']
+export const TEACHER_DEFAULT: readonly Permission[] = ['students', 'analytics', 'report_cards', 'attendance.daily', 'media']
 
 /** A custom access role, as the session and the Users page name it. */
 export type AccessRoleRef = { id: string; name: string }
@@ -198,6 +201,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // Every staff member
   { path: '/dashboard', rule: OPEN },
   { path: '/messages', rule: OPEN },
+  // The page itself says when the library is off for the school.
+  { path: '/media-library', rule: NEEDS('media') },
   { path: '/settings', rule: OPEN },
   { path: '/support', rule: OPEN },
   { path: '/contact-us', rule: OPEN },

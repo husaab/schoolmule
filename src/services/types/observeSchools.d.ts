@@ -19,6 +19,16 @@ export interface ObserveSchool {
   canDelete: boolean
   /** Why it can't be deleted ("It has 12 accounts."), or null. */
   deleteBlockedReason: string | null
+  /** Null while the server has no Media Library tables. */
+  mediaLibrary?: SchoolMediaLibrary | null
+}
+
+export interface SchoolMediaLibrary {
+  enabled: boolean
+  limitBytes: number
+  usedBytes: number
+  /** Estimated from the links handed out this month (UTC). */
+  downloadsThisMonth: number
 }
 
 export type Honorific = 'Mr.' | 'Ms.' | 'Mrs.' | 'Dr.'

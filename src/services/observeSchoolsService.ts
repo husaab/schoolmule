@@ -5,7 +5,7 @@
 import apiClient from './apiClient'
 import { apiUpload } from './apiUpload'
 import type {
-  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult,
+  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult, SchoolMediaLibrary,
 } from './types/observeSchools'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -22,6 +22,9 @@ export const updateSchool = async (code: string, patch: { name?: string; showOnS
 
 export const moveSchool = async (code: string, direction: 'up' | 'down') =>
   (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/move`, { method: 'POST', body: { direction } })).data
+
+export const setSchoolMediaLibrary = async (code: string, patch: { enabled?: boolean; limitGb?: number }) =>
+  (await apiClient<Envelope<SchoolMediaLibrary>>(`${at(code)}/media-library`, { method: 'PATCH', body: patch })).data
 
 export const deleteSchool = async (code: string) =>
   (await apiClient<Envelope<{ code: string }>>(at(code), { method: 'DELETE' })).data

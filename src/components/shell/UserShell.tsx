@@ -11,6 +11,8 @@ import TourHost from '@/components/tours/TourHost';
 import SeenAtSchoolPing from '@/components/staffCheckIn/SeenAtSchoolPing';
 
 // Muley, the assistant: loaded after the page, so it adds nothing to a page's first load.
+// The Media Library's uploads, going on over any page; nothing until a file is added.
+const UploadTray = dynamic(() => import('@/components/media-library/UploadTray'), { ssr: false });
 const MuleyHost = dynamic(() => import('@/components/muley/MuleyHost'), { ssr: false });
 
 // Everything inside the app (signed-in pages, sign-in and sign-up): the auth
@@ -34,6 +36,7 @@ export default function UserShell({
         </Suspense>
         {/* Staff on the school network are noted as seen at school (history only). */}
         <SeenAtSchoolPing />
+        <UploadTray />
         {/* Guided tours: the New card, spotlight steps and the paused pill. */}
         <TourHost />
         {/* Muley: the button at the bottom right and its panel (hidden unless switched on for the school). */}

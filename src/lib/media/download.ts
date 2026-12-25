@@ -1,0 +1,63 @@
+// src/lib/media/download.ts (browser only)
+// Saving originals, byte for byte: one as it is, several as a zip built here
+// from files fetched one after another. Nothing passes through SchoolMule's
+// server. A big selection becomes a few zips, since each is built in memory.
+
+import { saveBlob } from '@/lib/pdfDownload'
+import { getMediaLink, getMediaLinks } from '@/services/mediaLibraryService'
+import type { MediaItem } from '@/services/types/mediaLibrary'
+import { freeName, zipParts } from './library'
+
+/** Links last ten minutes, so they are asked for a few at a time. */
+const LINKS_AT_ONCE = 10
+
+async function fetchFile(url: string, signal?: AbortSignal): Promise<Blob> {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      const response = await fetch(url, { signal })
+      if (!response.ok) throw new Error(`Storage answered ${response.status}`)
+      return await response.blob()
+    } catch (err) {
+      if (signal?.aborted || tries >= 3) throw err
+      await new Promise((resolve) => setTimeout(resolve, 1000 * tries))
+    }
+  }
+}
+
+export async function downloadOne(itemId: string): Promise<void> {
+  const link = await getMediaLink(itemId, 'original')
+  saveBlob(await fetchFile(link.url), link.name)
+}
+
+export interface DownloadResult { saved: number; missing: string[] }
+
+/** `onProgress(done)` after each file. Files that can't be fetched are named in `missing`; the rest are saved. */
+export async function downloadZip(items: MediaItem[], onProgress: (done: number) => void, signal: AbortSignal): Promise<DownloadResult> {
+  const { default: JSZip } = await import('jszip')
+  const parts = zipParts(items)
+  const missing: string[] = []
+  let done = 0
+  for (const [i, part] of parts.entries()) {
+    const zip = new JSZip()
+    const used = new Set<string>()
+    for (let at = 0; at < part.length; at += LINKS_AT_ONCE) {
+      const batch = part.slice(at, at + LINKS_AT_ONCE)
+      const links = new Map((await getMediaLinks(batch.map((item) => item.itemId))).map((l) => [l.itemId, l]))
+      for (const item of batch) {
+        if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
+        const link = links.get(item.itemId)
+        try {
+          if (!link) throw new Error('Gone')
+          zip.file(freeName(link.name, used), await fetchFile(link.url, signal))
+        } catch (err) {
+          if (signal.aborted) throw err
+          missing.push(item.name)
+        }
+        onProgress((done += 1))
+      }
+    }
+    // Photos don't get smaller: stored as they are, which is also much quicker.
+    if (used.size > 0) saveBlob(await zip.generateAsync({ type: 'blob', compression: 'STORE' }), parts.length > 1 ? `Media Library ${i + 1} of ${parts.length}.zip` : 'Media Library.zip')
+  }
+  return { saved: items.length - missing.length, missing }
+}

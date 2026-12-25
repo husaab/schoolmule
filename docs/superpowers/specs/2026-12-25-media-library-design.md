@@ -1,0 +1,55 @@
+# Media Library: design (Phase 1)
+
+A shared photo and file drive for each school's staff. Brief: `docs/prompts/media-library-supabase.md` in the workspace.
+
+## Tables (`media_library_migration.sql`, additive)
+
+| Table | Holds |
+|---|---|
+| `media_library_settings` | one row per school: `enabled`, `limit_bytes`, `used_bytes`. No row = off. `used_bytes` counts originals, copies, reserved uploads and trash; a trigger on items keeps it. |
+| `media_library_folders` | tree (`parent_id`), name, creator, trash fields. Unique on (school, parent, lower(name)) among live folders. |
+| `media_library_items` | one file. Name, type, sizes, three storage paths, caption, date taken (wall clock + offset + source), pin, uploader, trash fields, `status` pending/ready, `client_key`. |
+| `media_library_deletions` | stored objects waiting to be erased; filled by a trigger on item delete. |
+| `media_library_downloads` | per school and month: estimated bytes downloaded. |
+
+Integrity in the database: an item's folder and a folder's parent are foreign keys on (school, id), so a row can never point into another school. Nothing names Supabase. Phase 2 adds its own tables (a share per folder, a review state per item, a consent record) without changing these.
+
+**Dates.** Date taken is stored as the photo's wall-clock time plus its UTC offset when known. Sorting and day headings use the wall clock: a photo taken at 9 a.m. on a trip stays on that day. `sorted_at` is date taken, or date added in the school's timezone.
+
+## Upload
+
+1. The device reads the date and size, makes the screen copy (2048 px) and thumbnail (400 px) as JPEG, then `POST /items` with a `clientKey` it made up. The server locks the school's settings row, checks the limit, inserts a `pending` row (which reserves the space) and answers one upload ticket per object. Paths are `<item id>/<random id>.<ext>`.
+2. The device sends each object straight to storage. Overwriting is off.
+3. `POST /items/:id/finish`: the server reads each object's size and first 4 KB. The original must match exactly or the item is removed. A bad or missing copy only means "no preview".
+
+The same `clientKey` always gets the same item back: retrying never uploads twice, and parts already stored are skipped. Pending rows go after 48 hours.
+
+Web: resumable (TUS) uploads, queue in a store that outlives page changes. App: picked files are copied to the app's own folder and the queue is saved, so it survives a restart; each object is one background PUT.
+
+## Reading
+
+- Lists: 100 items a page, keyset cursor, pinned first, thumbnails only.
+- Links: a thumbnail's (and screen copy's) signed link is stored on the row, valid 3 days and reused until 1 day is left. The same address means the browser and CDN cache hits. Objects carry a 7-day cache header. Trade-off: someone who loses access could use a copied link until it expires.
+- Originals: a new 10-minute link each time, only for Download.
+- Every link handed out adds to the month's estimate (a thumbnail once per person per link).
+
+## API (`/api/media-library`, mounted before the school-year middleware)
+
+`GET /status` (every staff member) · `GET /folders` · `POST /folders` · `PATCH /folders/:id` · `GET /items` · `GET /people` · `POST /items` · `POST /items/:id/finish` · `DELETE /items/:id/upload` · `POST /items/:id/preview` and `/preview/finish` · `PATCH /items/:id` · `GET /items/:id/link` · `POST /links` · `POST /duplicates` · `POST /actions` (move, pin, unpin, trash, restore, erase) · `GET /trash` · `DELETE /trash`. Owner: `PATCH /api/observe/schools/:code/media-library`.
+
+## Rules
+
+- Everything needs `media` and the school's switch on; otherwise 403 / 404 `MEDIA_LIBRARY_OFF`. Every query is keyed on the caller's school; another school's id is a 404.
+- Own items: anything. Others' items: `media.manage`. A batch is all or nothing.
+- Folder rename, move, delete: `media.manage`, or its creator while everything inside is theirs.
+- Folder changes take one lock per school, so two moves can't make a loop.
+- Trash: a folder goes with everything in it and comes back the same way. If the old place is gone, it returns to the top level; a taken name gets " (2)". Erased after 30 days.
+- Staff without `media.manage` see in the trash only what they added or deleted.
+
+## Screens
+
+Web `/media-library`: breadcrumb, folders, grid with day headings, toolbar (search, sort, filters, New folder, Upload), selection bar, details in dialogs, trash as a view of the same page, upload tray at the bottom. App: the same in native screens under `app/(staff)/media-library.tsx`.
+
+## Not in this version
+
+Videos, sharing with families, previews of Office files and PDFs in the grid.

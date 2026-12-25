@@ -528,7 +528,7 @@ describe('permission-aware routing', () => {
     ...verified, role: 'ADMIN', isFullAdmin: false, permissions, accessRole: { id: 'r', name: 'Custom' }, teachesClasses: false, ...extra,
   })
   const officeStaffTestUser = restricted(OFFICE_STAFF, { accessRole: { id: 'r1', name: 'Office Staff' } })
-  const teacher: RouteUser = { ...verified, role: 'TEACHER', isFullAdmin: false, permissions: ['students', 'analytics', 'report_cards', 'attendance.daily'], accessRole: null, teachesClasses: true }
+  const teacher: RouteUser = { ...verified, role: 'TEACHER', isFullAdmin: false, permissions: ['students', 'analytics', 'report_cards', 'attendance.daily', 'media'], accessRole: null, teachesClasses: true }
   const adminPages = GUARDED_ROUTES.filter((p) => p === '/admin-panel' || p.startsWith('/admin-panel/'))
 
   it('a legacy or full admin stays on every admin, finance and staff attendance page', () => {

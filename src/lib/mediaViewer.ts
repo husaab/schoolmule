@@ -23,6 +23,13 @@ export interface ViewerFile {
   url?: string | null
   /** Asks the server for a fresh address. Left out when there is no such endpoint. */
   resolve?: () => Promise<string>
+  /** Shown under the file: what someone wrote about it, and one quiet line (its date, who added it). */
+  caption?: string | null
+  facts?: string | null
+  /** Saves the file another way than from the address on screen (the Media Library shows a smaller copy). */
+  onDownload?: () => void
+  /** Offers Edit details. */
+  onEdit?: () => void
 }
 
 export interface ViewerItem extends ViewerFile {
@@ -111,8 +118,8 @@ export function stepIndex(index: number, direction: 1 | -1, count: number): numb
   return Math.min(count - 1, Math.max(0, index + direction))
 }
 
-/** "2 of 5". */
-export const counterLabel = (index: number, count: number): string => `${index + 1} of ${count}`
+/** "2 of 5", or "2 of 100+" while there are more to load. */
+export const counterLabel = (index: number, count: number, more = false): string => `${index + 1} of ${count}${more ? '+' : ''}`
 
 /**
  * The address that saves a file rather than showing it. A browser ignores the
