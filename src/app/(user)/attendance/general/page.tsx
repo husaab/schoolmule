@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback } from 'react';
+import Link from 'next/link';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AttendanceRoll from '@/components/attendance/AttendanceRoll';
@@ -48,6 +49,11 @@ function GeneralAttendanceContent() {
       key={selectedYearId ?? 'current'}
       title="General Attendance"
       subtitle="Track daily attendance for all students. Each saved mark also goes into the student's classes that day."
+      extra={
+        <Link href="/attendance/absences" className="mt-1 inline-block text-sm font-medium text-cyan-700 hover:text-cyan-800">
+          See absences and reasons
+        </Link>
+      }
       loadRoster={loadRoster}
       loadMarks={loadMarks}
       changeTopics={changeTopics}

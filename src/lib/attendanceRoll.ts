@@ -11,6 +11,10 @@
 // day. On a class roll such a mark is labelled as coming from General
 // Attendance until the teacher changes it; once changed and saved it is the
 // teacher's own.
+//
+// An Absent or Late mark may carry a reason and a staff note (its "detail"),
+// kept beside the marks by student. Switching between Absent and Late keeps
+// what was typed; on Present or unmarked it counts for nothing.
 
 import type { AttendanceEntry, AttendanceStatus, SavedAttendanceEntry } from '@/services/types/attendance'
 
@@ -18,6 +22,36 @@ import type { AttendanceEntry, AttendanceStatus, SavedAttendanceEntry } from '@/
 export type AttendanceMarks = Record<string, AttendanceStatus | null | undefined>
 /** What the server holds for the day. */
 export type SavedAttendance = Record<string, AttendanceStatus>
+
+export interface MarkDetail {
+  reasonId: string | null
+  note: string | null
+}
+export type MarkDetails = Record<string, MarkDetail | undefined>
+export const NO_DETAIL: MarkDetail = { reasonId: null, note: null }
+
+/** Whether a mark can have a reason and a note. */
+export const takesDetail = (status: AttendanceStatus | null | undefined): boolean => status === 'ABSENT' || status === 'LATE'
+
+const hasDetail = (d: MarkDetail): boolean => d.reasonId !== null || d.note !== null
+const sameDetail = (a: MarkDetail, b: MarkDetail): boolean => a.reasonId === b.reasonId && a.note === b.note
+
+/** The detail that counts for a student: none unless they are Absent or Late; an empty note is none. */
+export function detailOf(studentId: string, marks: AttendanceMarks, details: MarkDetails): MarkDetail {
+  const detail = details[studentId]
+  if (!detail || !takesDetail(marks[studentId])) return NO_DETAIL
+  return { reasonId: detail.reasonId, note: detail.note?.trim() || null }
+}
+
+/** Every student's detail that counts: what is stored once `marks` and `details` are saved. */
+export function detailsFrom(marks: AttendanceMarks, details: MarkDetails): MarkDetails {
+  const kept: MarkDetails = {}
+  for (const id of Object.keys(details)) {
+    const detail = detailOf(id, marks, details)
+    if (hasDetail(detail)) kept[id] = detail
+  }
+  return kept
+}
 
 export interface AttendanceChanges {
   /** Marks that are new or differ from what is saved. */
@@ -46,13 +80,22 @@ export function markAll(marks: AttendanceMarks, studentIds: readonly string[], s
   return next
 }
 
-/** What a save has to send to turn `saved` into `marks`. */
-export function attendanceChanges(marks: AttendanceMarks, saved: SavedAttendance): AttendanceChanges {
+/** What a save has to send to turn `saved` (with `savedDetails`) into `marks` (with `details`). */
+export function attendanceChanges(
+  marks: AttendanceMarks,
+  saved: SavedAttendance,
+  details: MarkDetails = {},
+  savedDetails: MarkDetails = {},
+): AttendanceChanges {
   const entries: AttendanceEntry[] = []
   const cleared: string[] = []
   for (const [studentId, status] of Object.entries(marks)) {
     if (status) {
-      if (saved[studentId] !== status) entries.push({ studentId, status })
+      const detail = detailOf(studentId, marks, details)
+      const before = detailOf(studentId, saved, savedDetails)
+      if (saved[studentId] === status && sameDetail(detail, before)) continue
+      const named = takesDetail(status) && (hasDetail(detail) || hasDetail(before))
+      entries.push({ studentId, status, ...(named && detail) })
     } else if (saved[studentId]) {
       cleared.push(studentId)
     }
@@ -61,8 +104,13 @@ export function attendanceChanges(marks: AttendanceMarks, saved: SavedAttendance
 }
 
 /** How many students a save would touch. Zero means there is nothing to save. */
-export function countChanges(marks: AttendanceMarks, saved: SavedAttendance): number {
-  const { entries, cleared } = attendanceChanges(marks, saved)
+export function countChanges(
+  marks: AttendanceMarks,
+  saved: SavedAttendance,
+  details: MarkDetails = {},
+  savedDetails: MarkDetails = {},
+): number {
+  const { entries, cleared } = attendanceChanges(marks, saved, details, savedDetails)
   return entries.length + cleared.length
 }
 
@@ -78,18 +126,28 @@ export interface SavedDay {
   saved: SavedAttendance
   /** Students whose saved mark came from General Attendance (a class roll; none on General Attendance itself). */
   fromGeneral: ReadonlySet<string>
+  /** The reason and note of each saved mark that has one. */
+  details: MarkDetails
 }
 
 /** A day's saved marks as the server lists them. */
 export function savedDayFromEntries(entries: readonly SavedAttendanceEntry[]): SavedDay {
   const fromGeneral = new Set<string>()
-  for (const { studentId, source } of entries) if (source === 'general') fromGeneral.add(studentId)
-  return { saved: savedFromEntries(entries), fromGeneral }
+  const details: MarkDetails = {}
+  for (const { studentId, source, reasonId = null, note = null } of entries) {
+    if (source === 'general') fromGeneral.add(studentId)
+    if (reasonId || note) details[studentId] = { reasonId, note }
+  }
+  return { saved: savedFromEntries(entries), fromGeneral, details }
 }
 
 /** Whether a student shows the mark General Attendance gave them: until it is changed on screen. */
-export function showsGeneralMark(studentId: string, marks: AttendanceMarks, day: SavedDay): boolean {
-  return day.fromGeneral.has(studentId) && (marks[studentId] ?? null) === (day.saved[studentId] ?? null)
+export function showsGeneralMark(studentId: string, marks: AttendanceMarks, day: SavedDay, details: MarkDetails = day.details): boolean {
+  return (
+    day.fromGeneral.has(studentId) &&
+    (marks[studentId] ?? null) === (day.saved[studentId] ?? null) &&
+    sameDetail(detailOf(studentId, marks, details), detailOf(studentId, day.saved, day.details))
+  )
 }
 
 /** Whose saved mark still came from General Attendance once `changes` are saved: a mark saved on the roll is its own. */
@@ -110,6 +168,17 @@ export function withSavedElsewhere(marks: AttendanceMarks, saved: SavedAttendanc
   for (const [studentId, status] of Object.entries(marks)) {
     if ((status ?? null) !== (saved[studentId] ?? null)) next[studentId] = status ?? null
   }
+  return next
+}
+
+/** The same for the reasons and notes: what is saved now, with those of every student changed on screen kept. */
+export function detailsSavedElsewhere(
+  screen: { marks: AttendanceMarks; details: MarkDetails; saved: SavedAttendance; savedDetails: MarkDetails },
+  fresh: MarkDetails,
+): MarkDetails {
+  const next: MarkDetails = { ...fresh }
+  const { entries } = attendanceChanges(screen.marks, screen.saved, screen.details, screen.savedDetails)
+  for (const { studentId } of entries) next[studentId] = screen.details[studentId]
   return next
 }
 

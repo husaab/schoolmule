@@ -21,6 +21,7 @@ import {
   ShoppingBagIcon,
   SparklesIcon,
   TableCellsIcon,
+  TagIcon,
   TrophyIcon,
   UserGroupIcon,
   UsersIcon,
@@ -47,6 +48,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   finance: CurrencyDollarIcon,
   sparkles: SparklesIcon,
   trophy: TrophyIcon,
+  tag: TagIcon,
   contacts: IdentificationIcon,
   bell: BellAlertIcon,
 }

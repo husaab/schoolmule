@@ -35,6 +35,7 @@ export const ADMIN_TOOL_ICONS = [
   'contacts',
   'bell',
   'trophy',
+  'tag',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -123,6 +124,11 @@ const META: Record<string, ToolMeta> = {
     description: 'Logo, principal’s signature and school stamp for printed documents.',
     keywords: ['logo', 'signature', 'stamp', 'branding'],
     icon: 'photo',
+  },
+  '/admin-panel/attendance-reasons': {
+    description: 'The reasons offered when a student is absent or late, and which are excused.',
+    keywords: ['absence', 'absent', 'late', 'excused', 'unexcused', 'sick'],
+    icon: 'tag',
   },
   '/admin-panel/certificate-templates': {
     description: 'Design the certificates printed from Student Views, in your school’s colours.',

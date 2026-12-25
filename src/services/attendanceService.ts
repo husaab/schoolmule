@@ -4,6 +4,9 @@ import {
   ClassAttendanceRequest,
   AttendanceResponse,
   GetAttendanceResponse,
+  AbsenceFilters,
+  AbsenceList,
+  AttendanceReason,
 } from './types/attendance';
 
 /**
@@ -55,3 +58,42 @@ export const getClassAttendanceByDate = async (
     `/attendance/class/${encodeURIComponent(classId)}?date=${encodeURIComponent(date)}`
   );
 };
+
+// ── Absences over a range ───────────────────────────────────────────────────
+
+const absenceQuery = (filters: AbsenceFilters, page?: number): string => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+  if (page && page > 1) params.set('page', String(page));
+  return params.toString();
+};
+
+/** GET /attendance/general/absences: absences and lates, newest first, with counts of all that match. */
+export const getAbsences = (filters: AbsenceFilters, page = 1): Promise<AbsenceList> =>
+  apiClient<AbsenceList>(`/attendance/general/absences?${absenceQuery(filters, page)}`);
+
+/** Saves every absence and late that matches as a CSV file. */
+export const downloadAbsences = async (filters: AbsenceFilters): Promise<void> => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/attendance/general/absences.csv?${absenceQuery(filters)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw new Error('The absences could not be exported.');
+  const url = window.URL.createObjectURL(await response.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `absences_${filters.from}_to_${filters.to}.csv`;
+  a.click();
+  window.URL.revokeObjectURL(url);
+};
+
+// ── The school's reasons (every change answers the whole list) ──────────────
+
+const reasonsCall = async (path = '', method = 'GET', body?: unknown): Promise<AttendanceReason[]> =>
+  (await apiClient<{ data: AttendanceReason[] }>(`/attendance/reasons${path}`, { method, ...(body !== undefined && { body }) } as Parameters<typeof apiClient>[1])).data;
+
+export const getAttendanceReasons = () => reasonsCall();
+export const createAttendanceReason = (reason: { label: string; excused: boolean }) => reasonsCall('', 'POST', reason);
+export const updateAttendanceReason = (id: string, patch: { label?: string; excused?: boolean; retired?: boolean }) => reasonsCall(`/${id}`, 'PATCH', patch);
+export const orderAttendanceReasons = (reasonIds: string[]) => reasonsCall('/order', 'PUT', { reasonIds });
+export const deleteAttendanceReason = (id: string) => reasonsCall(`/${id}`, 'DELETE');

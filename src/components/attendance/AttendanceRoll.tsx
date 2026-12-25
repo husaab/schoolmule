@@ -16,6 +16,9 @@
 // A save on General Attendance also marks each student in their classes, so a
 // class roll labels a mark that came from there ("From General Attendance")
 // until the teacher changes it.
+//
+// An Absent or Late row offers a reason and a staff note (MarkDetails), never
+// required.
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -36,6 +39,7 @@ import BackLink from '@/components/shared/BackLink'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import StudentNameLink from '@/components/student/profile/StudentNameLink'
+import MarkDetails from '@/components/attendance/MarkDetails'
 import EmptyState from '@/components/ui/EmptyState'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import StatTile from '@/components/ui/StatTile'
@@ -43,28 +47,35 @@ import { useDebouncedParam, useFilterParams } from '@/hooks/useFilterParams'
 import {
   ATTENDANCE_STATUSES,
   ATTENDANCE_STATUS_LABEL,
+  NO_DETAIL,
   attendanceChanges,
   countChanges,
   countMarks,
   dayFromKey,
   dayKey,
+  detailsFrom,
+  detailsSavedElsewhere,
   fromGeneralAfterSave,
   isDayKey,
   markAll,
   savedFrom,
   shiftDay,
   showsGeneralMark,
+  takesDetail,
   toggleMark,
   withSavedElsewhere,
   type AttendanceChanges,
   type AttendanceMarks,
+  type MarkDetail,
+  type MarkDetails as Details,
   type SavedAttendance,
   type SavedDay,
 } from '@/lib/attendanceRoll'
 import { guardedLinkTarget } from '@/lib/leaveGuard'
 import { onDataChange } from '@/lib/muley/dataChanges'
 import { getGradeLabel, getGradeNumericValue, getGradeOptions, type GradeValue } from '@/lib/schoolUtils'
-import type { AttendanceStatus } from '@/services/types/attendance'
+import { getAttendanceReasons } from '@/services/attendanceService'
+import type { AttendanceReason, AttendanceStatus } from '@/services/types/attendance'
 import type { AvatarSpec } from '@/services/types/profile'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
@@ -79,6 +90,8 @@ export interface RollStudent {
 interface AttendanceRollProps {
   title: string
   subtitle?: string
+  /** Beside the subtitle, e.g. a link to the Absences page. */
+  extra?: React.ReactNode
   /** A link back to the list this roll was opened from (class attendance). */
   back?: { to: string; label: string }
   /** The students to mark. A new function (a new class, a new school year) reloads them. */
@@ -133,56 +146,64 @@ interface StudentRowProps {
   fromGeneral: boolean
   disabled: boolean
   showGrade: boolean
+  detail: MarkDetail
+  reasons: readonly AttendanceReason[]
   onPick: (studentId: string, status: AttendanceStatus) => void
+  onDetail: (studentId: string, patch: Partial<MarkDetail>) => void
 }
 
-const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disabled, showGrade, onPick }: StudentRowProps) {
+const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disabled, showGrade, detail, reasons, onPick, onDetail }: StudentRowProps) {
   const grade = showGrade && student.grade !== null ? `Grade ${getGradeLabel(student.grade)}` : null
   return (
     <li
-      className={`flex flex-col gap-3 rounded-xl border p-3 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-4 ${
+      className={`flex flex-col gap-2 rounded-xl border p-3 transition-colors sm:px-4 ${
         status ? rowTone[status] : 'border-slate-200 bg-white'
       }`}
     >
-      <div className="flex min-w-0 items-center gap-3">
-        <Avatar student name={student.name} avatar={student.avatar} photoUrl={student.photoUrl} size={36} />
-        <div className="min-w-0">
-          <p className="truncate font-medium text-slate-900">
-            <StudentNameLink studentId={student.studentId}>{student.name}</StudentNameLink>
-          </p>
-          {(grade || fromGeneral) && (
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
-              {grade && <span>{grade}</span>}
-              {fromGeneral && (
-                <span
-                  title="Marked on General Attendance. Pick another mark to change it for this class."
-                  className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200"
-                >
-                  From General Attendance
-                </span>
-              )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar student name={student.name} avatar={student.avatar} photoUrl={student.photoUrl} size={36} />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-slate-900">
+              <StudentNameLink studentId={student.studentId}>{student.name}</StudentNameLink>
             </p>
-          )}
+            {(grade || fromGeneral) && (
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+                {grade && <span>{grade}</span>}
+                {fromGeneral && (
+                  <span
+                    title="Marked on General Attendance. Pick another mark to change it for this class."
+                    className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200"
+                  >
+                    From General Attendance
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+        <div role="group" aria-label={`Attendance for ${student.name}`} className="grid grid-cols-3 gap-2 sm:flex sm:flex-shrink-0">
+          {ATTENDANCE_STATUSES.map((option) => {
+            const on = status === option
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={on}
+                disabled={disabled}
+                onClick={() => onPick(student.studentId, option)}
+                className={`${markButton} ${on ? markOn[option] : markOff}`}
+              >
+                {on && <CheckIcon className="h-4 w-4 flex-shrink-0" aria-hidden />}
+                {ATTENDANCE_STATUS_LABEL[option]}
+              </button>
+            )
+          })}
         </div>
       </div>
-      <div role="group" aria-label={`Attendance for ${student.name}`} className="grid grid-cols-3 gap-2 sm:flex sm:flex-shrink-0">
-        {ATTENDANCE_STATUSES.map((option) => {
-          const on = status === option
-          return (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={on}
-              disabled={disabled}
-              onClick={() => onPick(student.studentId, option)}
-              className={`${markButton} ${on ? markOn[option] : markOff}`}
-            >
-              {on && <CheckIcon className="h-4 w-4 flex-shrink-0" aria-hidden />}
-              {ATTENDANCE_STATUS_LABEL[option]}
-            </button>
-          )
-        })}
-      </div>
+      {takesDetail(status) && (
+        <MarkDetails studentId={student.studentId} name={student.name} detail={detail} reasons={reasons} disabled={disabled} onChange={onDetail} />
+      )}
     </li>
   )
 })
@@ -198,6 +219,8 @@ interface LoadedDay extends SavedDay {
   loader: AttendanceRollProps['loadMarks']
   date: string
   marks: AttendanceMarks
+  /** The reasons and notes on screen; `details` holds the saved ones. */
+  typed: Details
 }
 interface LoadFailure {
   loader: unknown
@@ -207,8 +230,9 @@ interface LoadFailure {
 type Leaving = { date: string } | { href: string }
 
 const NO_ONE: ReadonlySet<string> = new Set()
+const NO_DETAILS: Details = {}
 
-export default function AttendanceRoll({ title, subtitle, back, loadRoster, loadMarks, save, byGrade = false, changeTopics }: AttendanceRollProps) {
+export default function AttendanceRoll({ title, subtitle, extra, back, loadRoster, loadMarks, save, byGrade = false, changeTopics }: AttendanceRollProps) {
   const router = useRouter()
   const filters = useFilterParams()
   const { get, setParams } = filters
@@ -242,13 +266,26 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
   useEffect(() => {
     let cancelled = false
     loadMarks(date).then(
-      ({ saved, fromGeneral }) => !cancelled && setDay({ loader: loadMarks, date, saved, fromGeneral, marks: { ...saved } }),
+      (fresh) => !cancelled && setDay({ loader: loadMarks, date, ...fresh, marks: { ...fresh.saved }, typed: fresh.details }),
       () => !cancelled && setDayFailure({ loader: loadMarks, date, attempt: dayAttempt }),
     )
     return () => {
       cancelled = true
     }
   }, [loadMarks, date, dayAttempt])
+
+  // The school's reasons. Without them the roll still works; a saved reason just can't be named.
+  const [reasons, setReasons] = useState<AttendanceReason[]>([])
+  useEffect(() => {
+    let cancelled = false
+    getAttendanceReasons().then(
+      (list) => !cancelled && setReasons(list),
+      () => {},
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Attendance for this day saved (or undone) through Muley, in the panel
   // beside the roll: read the day again, keeping anything marked and not saved.
@@ -261,7 +298,12 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
         (fresh) =>
           setDay((d) =>
             d && d.loader === loadMarks && d.date === date
-              ? { ...d, saved: fresh.saved, fromGeneral: fresh.fromGeneral, marks: withSavedElsewhere(d.marks, d.saved, fresh.saved) }
+              ? {
+                  ...d,
+                  ...fresh,
+                  marks: withSavedElsewhere(d.marks, d.saved, fresh.saved),
+                  typed: detailsSavedElsewhere({ marks: d.marks, details: d.typed, saved: d.saved, savedDetails: d.details }, fresh.details),
+                }
               : d,
           ),
         () => {
@@ -279,6 +321,8 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
   const marks = useMemo<AttendanceMarks>(() => (ready && day ? day.marks : {}), [ready, day])
   const saved = useMemo<SavedAttendance>(() => (ready && day ? day.saved : {}), [ready, day])
   const fromGeneral = ready && day ? day.fromGeneral : NO_ONE
+  const typed = ready && day ? day.typed : NO_DETAILS
+  const savedDetails = ready && day ? day.details : NO_DETAILS
 
   // ── The list ──────────────────────────────────────────────────────────────
   const shown = useMemo(() => {
@@ -304,12 +348,16 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
 
   const counts = countMarks(shownIds, marks)
   const filtering = search.trim() !== '' || gradeFilter !== ''
-  const unsaved = countChanges(marks, saved)
+  const unsaved = countChanges(marks, saved, typed, savedDetails)
   const dirty = unsaved > 0
 
   // ── Marking ───────────────────────────────────────────────────────────────
   const pick = useCallback((studentId: string, status: AttendanceStatus) => {
     setDay((d) => (d ? { ...d, marks: toggleMark(d.marks, studentId, status) } : d))
+  }, [])
+
+  const writeDetail = useCallback((studentId: string, patch: Partial<MarkDetail>) => {
+    setDay((d) => (d ? { ...d, typed: { ...d.typed, [studentId]: { ...(d.typed[studentId] ?? NO_DETAIL), ...patch } } } : d))
   }, [])
 
   const markAllPresent = () => {
@@ -326,8 +374,8 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
   const [saving, setSaving] = useState(false)
   const submit = async () => {
     if (!ready || !day || saving) return
-    const sent = day.marks
-    const changes = attendanceChanges(sent, day.saved)
+    const { marks: sent, typed: sentDetails } = day
+    const changes = attendanceChanges(sent, day.saved, sentDetails, day.details)
     if (changes.entries.length === 0 && changes.cleared.length === 0) return
     setSaving(true)
     try {
@@ -335,7 +383,13 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
       // Anything marked while the save was on its way stays unsaved.
       setDay((d) =>
         d && d.loader === loadMarks && d.date === date
-          ? { ...d, saved: savedFrom(sent), fromGeneral: fromGeneralAfterSave(d.fromGeneral, changes) }
+          ? {
+              ...d,
+              saved: savedFrom(sent),
+              details: detailsFrom(sent, sentDetails),
+              typed: detailsFrom(d.marks, d.typed),
+              fromGeneral: fromGeneralAfterSave(d.fromGeneral, changes),
+            }
           : d,
       )
       showNotification('Attendance saved successfully', 'success')
@@ -438,6 +492,7 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
             <div className="min-w-0">
               <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">{title}</h1>
               {subtitle && <p className="mt-1 text-slate-500">{subtitle}</p>}
+              {extra}
             </div>
             <div className="flex-shrink-0">
               <div className="flex items-center gap-2">
@@ -596,13 +651,17 @@ export default function AttendanceRoll({ title, subtitle, back, loadRoster, load
                       <ul className="space-y-2">
                         {section.students.map((student) => (
                           <StudentRow
-                            key={student.studentId}
+                            // Per day, so an open reason box closes when the day changes.
+                            key={`${date}:${student.studentId}`}
                             student={student}
                             status={marks[student.studentId] ?? null}
-                            fromGeneral={showsGeneralMark(student.studentId, marks, { saved, fromGeneral })}
+                            fromGeneral={showsGeneralMark(student.studentId, marks, { saved, fromGeneral, details: savedDetails }, typed)}
                             disabled={!ready}
                             showGrade={!byGrade}
+                            detail={typed[student.studentId] ?? NO_DETAIL}
+                            reasons={reasons}
                             onPick={pick}
+                            onDetail={writeDetail}
                           />
                         ))}
                       </ul>

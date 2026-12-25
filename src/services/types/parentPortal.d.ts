@@ -157,6 +157,9 @@ export interface ChildGrades {
 export interface AttendanceDay {
   date: string;
   status: ParentAttendanceStatus;
+  /** Why, on an absence or late (null: no reason given), and whether the school excuses it. */
+  reason?: string | null;
+  excused?: boolean | null;
 }
 
 export interface ChildAttendance {

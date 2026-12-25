@@ -21,6 +21,11 @@ export interface AttendanceDay {
   /** YYYY-MM-DD */
   date: string
   status: AttendanceStatus | null
+  /** Why, on an absence or late (null: no reason given), and whether the reason is excused. */
+  reason?: string | null
+  excused?: boolean | null
+  /** Staff only. */
+  note?: string | null
 }
 
 /** One term of the student's school year, with its headline numbers. */

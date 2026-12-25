@@ -4,6 +4,7 @@ import React, { useMemo } from 'react'
 import { CalendarDaysIcon, CheckCircleIcon, ClipboardDocumentCheckIcon, ClockIcon, XCircleIcon } from '@heroicons/react/24/outline'
 import StatCard from '@/app/(user)/analytics/_components/StatCard'
 import { attendanceExceptions, attendanceMonths, attendanceTone, fmtPct, formatDay, type CalendarCell } from '@/lib/studentProfile'
+import { reasonLine } from '@/lib/attendanceReasons'
 import type { AttendanceStatus, StudentOverview } from '@/services/types/studentProfile'
 import { Card, EmptyState } from './ui'
 
@@ -114,10 +115,14 @@ const AttendanceTab: React.FC<{ overview: StudentOverview }> = ({ overview }) =>
           ) : (
             <ul className="max-h-[32rem] divide-y divide-slate-50 overflow-y-auto pb-2">
               {exceptions.map((d) => (
-                <li key={d.date} className="flex items-center justify-between gap-3 px-6 py-2.5 text-sm">
-                  <span className="text-slate-700">{formatDay(d.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                <li key={d.date} className="flex items-start justify-between gap-3 px-6 py-2.5 text-sm">
+                  <span className="min-w-0 text-slate-700">
+                    {formatDay(d.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                    <span className="block text-xs text-slate-500">{reasonLine(d.reason, d.excused)}</span>
+                    {d.note && <span className="block break-words text-xs text-slate-500">Staff note: {d.note}</span>}
+                  </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
                       d.status === 'ABSENT' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-700'
                     }`}
                   >

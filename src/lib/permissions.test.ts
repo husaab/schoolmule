@@ -161,6 +161,14 @@ describe('matchRoute', () => {
   })
 })
 
+describe('absences and their reasons', () => {
+  it('the list needs daily attendance and the reasons need school setup', () => {
+    const [daily, setup] = [restrictedAdmin(['attendance.daily']), restrictedAdmin(['school_setup'])]
+    expect(['/attendance/absences', '/admin-panel/attendance-reasons'].map((p) => canOpenPath(p, daily))).toEqual([true, false])
+    expect(['/attendance/absences', '/admin-panel/attendance-reasons'].map((p) => canOpenPath(p, setup))).toEqual([false, true])
+  })
+})
+
 describe('every page is a deliberate decision', () => {
   it('every page under src/app/(user) has a rule', () => {
     expect(GUARDED_ROUTES.filter((p) => matchRoute(p) === null)).toEqual([])
@@ -309,11 +317,11 @@ describe('canOpenPath', () => {
 // is either one she gets or one she doesn't; nothing is left to chance.
 describe('Office Staff test user (spec section 7)', () => {
   const GETS = [
-    '/dashboard', '/students', '/student-views', '/attendance/general', '/attendance/class',
+    '/dashboard', '/students', '/student-views', '/attendance/general', '/attendance/absences', '/attendance/class',
     '/reports', '/report-cards', '/staff-attendance', '/my-attendance', '/my-schedule', '/school-schedule',
     '/messages', '/admin-panel/messages', '/admin-panel/users', '/admin-panel/staff-directory', '/admin-panel/student-accounts',
     '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
-    '/admin-panel/school-calendar', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/certificate-templates', '/admin-panel/schedule-planner',
+    '/admin-panel/school-calendar', '/admin-panel/attendance-reasons', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/certificate-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
     '/admin-panel/shop',
     // The old bookmark redirects to /school-schedule.

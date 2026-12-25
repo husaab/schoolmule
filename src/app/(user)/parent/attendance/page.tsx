@@ -18,6 +18,7 @@ import ParentEmptyState from '@/components/parent/ParentEmptyState'
 import AttendanceMonthGrid from '@/components/parent/AttendanceMonthGrid'
 import TermPicker from '@/components/parent/TermPicker'
 import Spinner from '@/components/Spinner'
+import { reasonLine } from '@/lib/attendanceReasons'
 import { useFilterParams } from '@/hooks/useFilterParams'
 
 type Month = { year: number; month: number } // month 1-12
@@ -121,6 +122,10 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
   }
 
   const { summary } = attendance
+  const missed = attendance.days
+    .filter((d) => d.status === 'ABSENT' || d.status === 'LATE')
+    .map((d) => ({ ...d, date: d.date.slice(0, 10) }))
+    .sort((a, b) => b.date.localeCompare(a.date))
   const canPrev = range && viewMonth ? monthKey(viewMonth) > monthKey(range.first) : false
   const canNext = range && viewMonth ? monthKey(viewMonth) < monthKey(range.last) : false
 
@@ -164,6 +169,31 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
             month={viewMonth.month}
             days={attendance.days}
           />
+        </div>
+      )}
+
+      {missed.length > 0 && (
+        <div>
+          <h4 className="mb-3 text-base font-semibold text-slate-900">Absences and late arrivals</h4>
+          <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto rounded-2xl border border-stone-200/70 bg-white shadow-sm">
+            {missed.map((d) => (
+              <li key={d.date} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
+                <span className="min-w-0">
+                  <span className="block font-medium text-slate-900">
+                    {new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}
+                  </span>
+                  <span className="block text-slate-500">{reasonLine(d.reason, d.excused)}</span>
+                </span>
+                <span
+                  className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    d.status === 'ABSENT' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {d.status === 'ABSENT' ? 'Absent' : 'Late'}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

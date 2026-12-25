@@ -447,6 +447,7 @@ const Sidebar = () => {
                 {canClassAttendance && (
                   <SubNavItem href="/attendance/class" label="Class Attendance" icon={AcademicCapIcon} />
                 )}
+                {canGeneralAttendance && <SubNavItem href="/attendance/absences" label="Absences" icon={CalendarDaysIcon} />}
               </DropdownSection>
             )}
 

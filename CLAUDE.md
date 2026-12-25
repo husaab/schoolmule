@@ -62,6 +62,16 @@ School Mule is a comprehensive school management system with separate frontend a
 #### General attendance reaches classes (2026-12-15)
 A save on General Attendance (`POST /api/attendance/general`, web, app or Muley) copies each mark into every class the student is in that day, in the same statement (`schoolmule-backend/queries/attendance.queries.js`). "In that day" means on the roster, the class is not archived, and its term covers the day (or, with no term dates, its school year does). The copied row is `from_general`, and the teacher's own mark is kept as `teacher_status` (CHECK: only while `from_general`). A later teacher save in a class makes the row the teacher's own again, and it stays that way until General Attendance saves that student again. Clearing the general mark brings back `teacher_status`, or leaves the class blank. The class GETs return `source: 'general' | 'class'`, and the class roll labels a `general` mark "From General Attendance" (the app says "From daily attendance") until it is changed (`lib/attendanceRoll.ts` `showsGeneralMark`). A class roll also reloads on the `attendance:general:<date>` topic. In production neither attendance table has `created_at`/`updated_at`, so never write them. Days saved before this went live are copied by `scripts/backfillGeneralIntoClasses.js` (dry run by default; `--to` must stop before the go-live day). Migration: `class_attendance_general_sync_migration.sql`.
 
+#### Absence reasons and notes (2026-12-25)
+An Absent or Late mark may carry a `reason_id` and a `note` (CHECK: on no other mark), in both tables; `class_attendance` also keeps the teacher's own under a daily copy (`teacher_reason_id`, `teacher_note`). They travel with their mark: copied into classes, kept underneath, brought back when the daily mark is cleared.
+
+- **Reasons**: `attendance_reasons`, a list per school (label, excused, order, `retired_at`), edited in Admin Panel → School setup → Attendance Reasons (`school_setup`). A new school gets the eight defaults from a trigger on `schools`. A used reason can't be deleted (foreign keys, 409 `REASON_IN_USE`), only retired. Excused is read live from the reason, so changing it changes past days. No reason ("No reason given") counts as neither.
+- **Saves**: an entry may name `reasonId` and `note`. A key left out (an older app, Muley) keeps what is stored while the mark is the same and clears it when the mark changes; Present always clears.
+- **The note is for staff only.** Never select it in the parent or student queries. Families get the reason's label and `excused` (`/parent-portal/students/:id/attendance`). Muley is given neither; its saves keep them and its undo restores them (`actions/kinds.js` `writeMarks`).
+- **Absences** (`/attendance/absences`, `attendance.daily`): `GET /api/attendance/general/absences` and `.csv`, up to 400 days, filtered on the server.
+- Reports and analytics still count absences as before; they don't read reasons.
+- `scripts/importAbsenceReasons.js` fills them from a DreamClass attendance export (dry run by default). Migration: `attendance_reasons_migration.sql`. Rules on the client: `lib/attendanceRoll.ts` (details), `lib/attendanceReasons.ts`.
+
 ### Report Cards
 
 #### report_cards

@@ -5,6 +5,8 @@ import {
   countMarks,
   dayFromKey,
   dayKey,
+  detailsFrom,
+  detailsSavedElsewhere,
   fromGeneralAfterSave,
   isDayKey,
   markAll,
@@ -191,5 +193,36 @@ describe('days', () => {
 
   it('returns an unreadable key unchanged', () => {
     expect(shiftDay('nope', 1)).toBe('nope')
+  })
+})
+
+describe('reasons and notes', () => {
+  const sick = { reasonId: 'r-sick', note: 'Called in' }
+  const saved = { s1: 'ABSENT' as const }
+
+  it('sends nothing while they are unchanged, and both when either changes', () => {
+    expect(countChanges(saved, saved, { s1: sick }, { s1: sick })).toBe(0)
+    expect(countChanges(saved, saved, { s1: { ...sick, note: ' Called in ' } }, { s1: sick })).toBe(0)
+    expect(attendanceChanges(saved, saved, { s1: { ...sick, note: '' } }, { s1: sick }).entries).toEqual([
+      { studentId: 's1', status: 'ABSENT', reasonId: 'r-sick', note: null },
+    ])
+    expect(attendanceChanges(saved, saved, {}, { s1: sick }).entries).toEqual([{ studentId: 's1', status: 'ABSENT', reasonId: null, note: null }])
+  })
+
+  it('keeps them between Absent and Late, and drops them on Present', () => {
+    expect(attendanceChanges({ s1: 'LATE' }, saved, { s1: sick }, { s1: sick }).entries).toEqual([{ studentId: 's1', status: 'LATE', ...sick }])
+    expect(attendanceChanges({ s1: 'PRESENT' }, saved, { s1: sick }, { s1: sick }).entries).toEqual([{ studentId: 's1', status: 'PRESENT' }])
+    expect(detailsFrom({ s1: 'PRESENT', s2: 'LATE' }, { s1: sick, s2: sick })).toEqual({ s2: sick })
+  })
+
+  it('a changed reason makes a mark from General Attendance the class\u2019s own', () => {
+    const day = savedDayFromEntries([{ studentId: 's1', status: 'ABSENT', source: 'general', ...sick }])
+    expect(showsGeneralMark('s1', day.saved, day)).toBe(true)
+    expect(showsGeneralMark('s1', day.saved, day, { s1: { ...sick, note: 'Other' } })).toBe(false)
+  })
+
+  it('keeps what was typed when the day is saved elsewhere, and takes in the rest', () => {
+    const screen = { marks: { s1: 'ABSENT' as const, s2: 'LATE' as const }, details: { s1: { ...sick, note: 'Typed' } }, saved: { s1: 'ABSENT' as const, s2: 'LATE' as const }, savedDetails: {} }
+    expect(detailsSavedElsewhere(screen, { s1: sick, s2: sick })).toEqual({ s1: { ...sick, note: 'Typed' }, s2: sick })
   })
 })

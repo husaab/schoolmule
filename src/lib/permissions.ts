@@ -239,6 +239,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/school-calendar', rule: NEEDS('school_setup') },
   { path: '/admin-panel/school-assets', rule: NEEDS('school_setup') },
   { path: '/admin-panel/certificate-templates', rule: NEEDS('school_setup') },
+  { path: '/admin-panel/attendance-reasons', rule: NEEDS('school_setup') },
   { path: '/admin-panel/bells', rule: NEEDS('bells') },
   { path: '/admin-panel/report-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/schedule-planner', rule: NEEDS('scheduling') },
@@ -256,6 +257,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/students', rule: NEEDS('students') },
   { path: '/student-views', rule: NEEDS('students') },
   { path: '/attendance/general', rule: NEEDS('attendance.daily') },
+  { path: '/attendance/absences', rule: NEEDS('attendance.daily') },
   { path: '/reports', rule: NEEDS('report_cards') },
   { path: '/report-cards', rule: NEEDS('report_cards') },
 
