@@ -189,18 +189,21 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
             { part: 'original', body: device.original(file), bytes: row.size },
             ...(copies ? [{ part: 'view' as const, ...copies.view }, { part: 'thumb' as const, ...copies.thumb }] : []),
           ]
-          let before = 0
-          for (const { part, body, bytes } of parts) {
-            const ticket = start.uploads[part]
-            const from = before
-            if (ticket && !ticket.stored) {
-              await device.send({
-                id: `${key}:${part}`, body, ticket, signal,
-                onProgress: (p) => { if (!signal.aborted) patch(key, { progress: Math.min(0.99, (from + bytes * p) / total) }, false) },
-              })
-            }
-            before += bytes
+          // Together, so a batch isn't held up by three round trips a photo. All of
+          // them settle before a retry: two tries never send the same object at once.
+          const sent = new Map<MediaPart, number>()
+          const arrived = (part: MediaPart, bytes: number) => {
+            sent.set(part, bytes)
+            if (!signal.aborted) patch(key, { progress: Math.min(0.99, [...sent.values()].reduce((sum, n) => sum + n, 0) / total) }, false)
           }
+          const results = await Promise.allSettled(parts.map(async ({ part, body, bytes }) => {
+            const ticket = start.uploads[part]
+            if (ticket && !ticket.stored) await device.send({ id: `${key}:${part}`, body, ticket, signal, onProgress: (p) => arrived(part, bytes * p) })
+            arrived(part, bytes)
+          }))
+          const lost = results.filter((r) => r.status === 'rejected').map((r) => r.reason as unknown)
+          // A refusal says more than a drop.
+          if (lost.length) throw lost.find((err) => err instanceof SendError && !err.passing) ?? lost[0]
           const item = await finishMediaUpload(start.itemId)
           patch(key, { status: 'done', progress: 1, noPreview: !item.hasPreview })
           forget(key)

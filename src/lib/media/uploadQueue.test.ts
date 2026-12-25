@@ -40,7 +40,10 @@ beforeEach(() => {
 describe('the upload queue', () => {
   it('sends 300 files a few at a time, and draws one photo at a time', async () => {
     let [sending, most, drawing, mostDrawn] = [0, 0, 0, 0]
-    device.send.mockImplementation(async () => { most = Math.max(most, (sending += 1)); await new Promise((r) => setTimeout(r)); sending -= 1 })
+    device.send.mockImplementation(async ({ body }: { body: string }) => {
+      if (body === 'v' || body === 't') return
+      most = Math.max(most, (sending += 1)); await new Promise((r) => setTimeout(r)); sending -= 1
+    })
     const drawn = await device.prepare()
     device.prepare.mockImplementation(async () => { mostDrawn = Math.max(mostDrawn, (drawing += 1)); await Promise.resolve(); drawing -= 1; return drawn })
     const use = make()
@@ -56,14 +59,18 @@ describe('the upload queue', () => {
 
   it('goes on after a dropped connection with the same key, without sending again what arrived', async () => {
     const use = make()
-    device.send.mockRejectedValueOnce(new SendError('The connection dropped.', true))
+    // The original drops while its copies are still on their way: they finish before the next try.
+    const landed: string[] = []
+    device.send.mockRejectedValueOnce(new SendError('The connection dropped.', true)).mockImplementation(async ({ body }: { body: string }) => { await new Promise((r) => setTimeout(r, 10)); landed.push(body) })
+    let atRetry: string[] = []
     api.startMediaUpload.mockImplementationOnce(async () => ({ itemId: 'i', status: 'pending', uploads: { original: ticket, view: ticket, thumb: ticket } }))
-      .mockImplementationOnce(async () => ({ itemId: 'i', status: 'pending', uploads: { original: { stored: true }, view: ticket, thumb: ticket } }))
+      .mockImplementationOnce(async () => { atRetry = [...landed]; return { itemId: 'i', status: 'pending', uploads: { original: ticket, view: { stored: true }, thumb: { stored: true } } } })
     await use.getState().add([jpg('a.jpg')], HERE, RULES)
     await settled(use)
     expect(use.getState().rows[0].status).toBe('done')
     expect(api.startMediaUpload.mock.calls.map(([b]) => b.clientKey)).toEqual(['k1', 'k1'])
-    expect(device.send.mock.calls.map(([a]) => a.body)).toEqual(['a.jpg', 'v', 't'])
+    expect(atRetry).toEqual(['v', 't'])
+    expect(device.send.mock.calls.map(([a]) => a.body)).toEqual(['a.jpg', 'v', 't', 'a.jpg'])
     expect(device.untilOnline).toHaveBeenCalledTimes(1)
     expect(use.getState().offline).toBe(false)
   })
