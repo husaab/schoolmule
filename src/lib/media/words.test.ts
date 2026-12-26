@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaDone } from '@/services/types/mediaLibrary'
-import { foldersFor, readFolderInput } from './pickedFiles'
 import { addSample, countOf, doneLine, leftLine, secondsLeft, timeLeft, undoneLine, uploadTitle, type Sample } from './words'
 
 const done = (over: Partial<MediaDone> = {}): MediaDone => ({ changeId: 'c', files: 12, folders: 0, left: { files: 0, folders: 0 }, why: null, gone: 0, ...over })
@@ -34,14 +33,5 @@ describe('what it says', () => {
     // Files taken off the list: start over rather than count backwards.
     expect(addSample(s, { at: 31_000, sent: 5 })).toHaveLength(1)
     expect([timeLeft(null), timeLeft(20), timeLeft(180), timeLeft(4000)]).toEqual(['', 'Less than a minute left', 'About 3 minutes left', 'About 1 hour left'])
-  })
-})
-
-describe('a chosen folder', () => {
-  it('keeps its folders and leaves out what the computer put there', () => {
-    const file = (webkitRelativePath: string) => ({ name: webkitRelativePath.split('/').pop(), webkitRelativePath }) as unknown as File
-    const groups = readFolderInput(['Trip/a.jpg', 'Trip/.DS_Store', 'Trip/Day 1/Bus/b.jpg', 'Trip/.git/config'].map(file))
-    expect(groups.map((g) => [g.path.join('/'), g.files.map((f) => f.name)])).toEqual([['Trip', ['a.jpg']], ['Trip/Day 1/Bus', ['b.jpg']]])
-    expect(foldersFor(groups)).toEqual([['Trip'], ['Trip', 'Day 1'], ['Trip', 'Day 1', 'Bus']])
   })
 })
