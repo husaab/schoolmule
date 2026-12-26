@@ -48,7 +48,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
-import { mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore';
+import { MEDIA_ASK_MS, mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore';
 import { useStaffDirectoryStore } from '@/store/useStaffDirectoryStore';
 import { navTourTarget } from '@/components/tours/navTargets';
 import { useSidebarStore } from '@/store/useSidebarStore'
@@ -192,6 +192,7 @@ const Sidebar = () => {
   // The Media Library's entry: the server's answer for this very account.
   const canMedia = isStaff && allowed('/media-library');
   const mediaOn = useMediaLibraryStore((s) => s.owner === mediaOwner(user) && s.status !== null);
+  const schoolHasMedia = useMediaLibraryStore((s) => s.owner === mediaOwner(user) && s.on);
   const loadMedia = useMediaLibraryStore((s) => s.load);
   const mainLinks = user?.role === 'PARENT' ? parentMain : staffMain.filter((l) => allowed(l.href) && (l.href !== '/media-library' || mediaOn));
   // School Schedule sits in the Admin Panel dropdown when there is one; otherwise it is a top-level link.
@@ -224,7 +225,15 @@ const Sidebar = () => {
 
   useEffect(() => {
     if (user?.id && canMedia) void loadMedia();
-  }, [user?.id, user?.role, user?.school, canMedia, loadMedia]);
+  }, [user?.id, user?.role, user?.school, canMedia, loadMedia, pathname]);
+  // The Media Library link comes soon after something is first shared with them and goes when nothing is, without signing in again.
+  useEffect(() => {
+    if (!canMedia || !schoolHasMedia) return;
+    const ask = () => { if (document.visibilityState === 'visible') void loadMedia(); };
+    const timer = setInterval(ask, MEDIA_ASK_MS);
+    window.addEventListener('focus', ask);
+    return () => { clearInterval(timer); window.removeEventListener('focus', ask); };
+  }, [canMedia, schoolHasMedia, loadMedia]);
 
   // Close sidebar on route change (mobile)
   useEffect(() => {

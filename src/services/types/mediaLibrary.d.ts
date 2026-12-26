@@ -4,8 +4,12 @@ export type MediaKind = 'photo' | 'pdf' | 'document'
 
 export interface MediaLibraryStatus {
   enabled: boolean
-  /** Holds media.manage: may change anyone's files and folders. */
+  /** Holds media.manage: sees and may change everything, whoever added it. */
   canManage: boolean
+  /** May keep files and folders of their own. Without it they only have what is shared with them. */
+  canOwn: boolean
+  /** Changes whenever what they may see or do does. */
+  stamp: string
   usedBytes: number
   limitBytes: number
   maxFileBytes: number
@@ -14,10 +18,16 @@ export interface MediaLibraryStatus {
   trashDays: number
 }
 
+/** No library for them. `on`: the school has one, so something may still be shared with them. */
+export interface MediaLibraryOff { enabled: false; on: boolean }
+
 export interface MediaPerson {
   userId: string | null
   name: string
 }
+
+/** Who else can see something: by name, or all staff. Admins always can. */
+export interface MediaShared { everyone: boolean; names: string[]; more: number }
 
 export interface MediaFolder {
   folderId: string
@@ -25,6 +35,18 @@ export interface MediaFolder {
   name: string
   createdBy: MediaPerson
   mine: boolean
+  /** May upload to it, make folders in it and move things into it. */
+  canAdd: boolean
+  /** May rename, move and delete it. */
+  canEdit: boolean
+  /** May share it and change who has access. */
+  canShare: boolean
+  shared: MediaShared | null
+  /** Folders with the same one let in the same people. '' lets in nobody else. */
+  audience: string
+  /** Shared with this person and still on their list: when, and by whom. */
+  sharedAt: string | null
+  sharedBy: string | null
 }
 
 export interface MediaItem {
@@ -49,15 +71,23 @@ export interface MediaItem {
   addedDay: string
   addedBy: MediaPerson
   mine: boolean
+  /** May change and delete it; in the trash, erase it. */
+  canEdit: boolean
+  canShare: boolean
+  shared: MediaShared | null
+  /** In Shared with me: when, and by whom. */
+  sharedAt: string | null
+  sharedBy: string | null
   /** False for a photo whose copies couldn't be made: it shows a placeholder. */
   hasPreview: boolean
   thumbUrl: string | null
   deletedAt: string | null
 }
 
-export type MediaSort = 'taken' | 'added' | 'name' | 'size' | 'person'
+/** 'shared' is Shared with me's own order, the newest first. */
+export type MediaSort = 'taken' | 'added' | 'name' | 'size' | 'person' | 'shared'
 /** '' is the open folder (or the search). The others look across folders. */
-export type MediaView = '' | 'recent' | 'pinned' | 'trash'
+export type MediaView = '' | 'recent' | 'pinned' | 'shared' | 'trash'
 
 export interface MediaQuery {
   view: MediaView
@@ -152,6 +182,42 @@ export interface MediaDone {
   inside?: number
 }
 export interface MediaUndone { files: number; folders: number; left: number }
+
+// ─── Sharing ───
+
+export type MediaLevel = 'view' | 'add' | 'edit'
+export interface MediaStaff { userId: string; name: string; photoUrl: string | null; /** Sees everything anyway. */ manages: boolean }
+/** One line of who has access. `userId` null is all staff. */
+export interface MediaAccess {
+  userId: string | null
+  name: string | null
+  photoUrl: string | null
+  level: MediaLevel | 'mixed'
+  /** 'link': they opened a link that any staff member may use. */
+  via: 'person' | 'link'
+  /** Of the things being shared, how many they have. */
+  count: number
+  /** The folder it comes from; `name` null is one this person can't see. Null: given on the thing itself. */
+  from: { folderId: string | null; name: string | null } | null
+  /** Made that folder. */
+  owner: boolean
+  canChange: boolean
+}
+export interface MediaSharing {
+  count: number
+  files: number
+  folders: number
+  /** Of what was chosen, how many aren't this person's to share. */
+  left: number
+  name: string | null
+  owner: { userId: string | null; name: string; photoUrl: string | null } | null
+  link: 'people' | 'staff' | 'mixed'
+  people: MediaAccess[]
+}
+/** What a move would change, said before it happens. */
+export interface MediaAudienceChange { more: number; fewer: number; files: number; folders: number }
+/** Where a copied link leads. */
+export interface MediaOpened { folderId: string | null; itemId: string | null; atTop: boolean }
 
 /** One file of a download, and the folders it sits in. */
 export interface MediaDownload { itemId: string; name: string; sizeBytes: number; path: string[] }

@@ -151,9 +151,14 @@ Three field types on registration forms (`file`, `checkbox`, `signature`) beside
 
 ## Media Library (2026-12-25)
 
-A photo and file drive the school's staff share: `/media-library` (permission `media`, by default Admin and Teacher; `media.manage`, by default Admin, may change anyone's files). Design: `docs/superpowers/specs/2026-12-25-media-library-design.md`.
+A photo and file drive for staff: `/media-library`. **People see only what they own or what has been shared with them.** `media` (Admin by default; off for teachers) gives a page of one's own: folders, uploads, sharing what one owns. `media.manage` (Admin) sees and manages everything. Someone with neither gets the page only while something is shared with them, showing only that. Design: `docs/superpowers/specs/2026-12-25-media-library-design.md`.
 
 - **On or off**: one `media_library_settings` row per school (no row means off; limit 50 GB). Observe → Schools switches it and sets the limit (`PATCH /api/observe/schools/:code/media-library`). `GET /api/media-library/status` answers `enabled: false` while the switch, a table or the bucket is missing, and the link disappears.
+- **Access is decided in one place**: `schoolmule-backend/services/media/access.js` (`Reach`). Every list, count, search, thumbnail, link, bulk action and Undo goes through its `sees`/`changes`/`mayAdd`… rules, as SQL or in memory. Never test `media` or an owner anywhere else; a new query takes its `WHERE` from there. Only the server's `canEdit`, `canAdd` and `canShare` decide what a client offers.
+- **Shares** (`media_library_shares`, `sharing.js`): on a folder (everything in it, now and later) or a file, to a person or to all staff (`user_id` null), at view / add / edit; the highest wins. Only an owner or `media.manage` shares. One outbox email and push per share (`media_share`). `media_library_hidden` is a person's own "Remove from my list"; it takes no access away.
+- **Copied links** (`/media-library/open?folder=|file=`, `lib/media/links.ts`): an id and nothing else. "Any staff member with the link" (`link_open`) gives a person who opens it a view share marked `via: 'link'`. Everyone else gets the same "You don't have access to this", whether or not the thing exists.
+- **A move that changes who can see something** answers 409 `WHO_CAN_SEE` with how many people, until it is sent again with `confirmed`.
+- **It changes under an open page**: `GET /status` carries a `stamp` of what the person may see. The sidebar asks every minute and an open page every 20 seconds, so a link appears after a first share and goes with the last. View links last an hour at most, originals ten minutes: that is how long a link that was already open goes on working after access is taken away.
 - **Files never pass through the API.** `POST /items` reserves a row (`pending`, one per `clientKey`) and returns an upload ticket per object; the device sends the untouched original, a ~2048 px screen copy and a ~400 px thumbnail straight to the private `media-library` bucket (web: resumable, `lib/media/sendObject.ts`); `POST /items/:id/finish` has the server check each object's real size and first bytes. Calling it twice is harmless. Paths hold ids only; file names never go in logs.
 - **One storage module**: `schoolmule-backend/services/media/store.js` is the only file that knows Supabase. Never call storage for this feature from anywhere else, and never use Supabase's image transformations.
 - **Never load an original just to show it.** Grids use `thumbUrl`, the viewer asks `/items/:id/link?of=view`; `of=original` is for downloads. Read links are kept on the row and handed out again, so browsers cache them.
@@ -165,7 +170,7 @@ A photo and file drive the school's staff share: `/media-library` (permission `m
 - **Dragging** is our own pointer code (`usePointer.ts`), not `@dnd-kit`: a box and a drag start with the same press, and only the rows on screen exist. The browser's drag events are only ever files from the computer (`useFileDrop.ts`), so moving and uploading can't be confused. Drop targets carry `data-drop`.
 - **The bottom of the screen** is shared: the upload panel, the Undo message, the phone's selection bar and Muley keep clear of each other through `store/useCornerStore.ts` and `lib/media/corner.ts`. Anything new that is fixed at the bottom should too.
 - **Limit per file**: 100 MB in the bucket, but the smaller of `MEDIA_LIBRARY_MAX_MB` (default 50) and the Supabase project's global limit. Raise both together.
-- Migrations: `media_library_migration.sql`, `media_library_drive_migration.sql`. Tests: `mediaLibrary.routes.test.js`, `lib/media/*.test.ts`.
+- Migrations: `media_library_migration.sql`, `media_library_drive_migration.sql`, `media_library_sharing_migration.sql`. Tests: `mediaLibrary.routes.test.js`, `mediaSharing.routes.test.js` (every kind of access against every route: add a new route there), `lib/media/*.test.ts`.
 
 ## Custom Types (Enums)
 

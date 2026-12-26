@@ -18,6 +18,7 @@ export const SORTS: { value: MediaSort; label: string; asc: string; desc: string
 export const VIEWS: { value: Exclude<MediaView, ''>; label: string }[] = [
   { value: 'recent', label: 'Recent' },
   { value: 'pinned', label: 'Pinned' },
+  { value: 'shared', label: 'Shared with me' },
   { value: 'trash', label: 'Trash' },
 ]
 export const KINDS: { value: MediaKind; label: string }[] = [
@@ -26,10 +27,14 @@ export const KINDS: { value: MediaKind; label: string }[] = [
   { value: 'document', label: 'Office files' },
 ]
 
-/** What the page's filters ask for. Anything unknown falls back. */
-export function readMediaQuery(get: (key: string) => string): MediaQuery {
-  const view = VIEWS.find((v) => v.value === get('view'))?.value ?? ''
-  const sort = view === 'recent' ? 'added' : (SORTS.find((s) => s.value === get('sort'))?.value ?? 'taken')
+/**
+ * What the page's filters ask for. Anything unknown falls back. Someone with
+ * no files of their own has no top level: Shared with me stands there.
+ */
+export function readMediaQuery(get: (key: string) => string, canOwn = true): MediaQuery {
+  const asked = VIEWS.find((v) => v.value === get('view'))?.value ?? ''
+  const view = !canOwn && !asked && !get('q').trim() && (!get('folder') || get('folder') === TOP) ? 'shared' : asked
+  const sort = view === 'recent' ? 'added' : view === 'shared' ? 'shared' : (SORTS.find((s) => s.value === get('sort'))?.value ?? 'taken')
   const dir = get('dir')
   const folder = get('folder')
   return {
@@ -39,7 +44,7 @@ export function readMediaQuery(get: (key: string) => string): MediaQuery {
     type: view === 'trash' ? '' : (KINDS.find((k) => k.value === get('type'))?.value ?? ''),
     by: view === 'trash' ? '' : get('by'),
     sort,
-    dir: view === 'recent' ? 'desc' : dir === 'asc' || dir === 'desc' ? dir : sort === 'name' || sort === 'person' ? 'asc' : 'desc',
+    dir: view === 'recent' || view === 'shared' ? 'desc' : dir === 'asc' || dir === 'desc' ? dir : sort === 'name' || sort === 'person' ? 'asc' : 'desc',
   }
 }
 
@@ -62,15 +67,38 @@ export function folderPath(folders: MediaFolder[], folderId: string | null): Med
   return path
 }
 
-export const folderPathLabel = (folders: MediaFolder[], folderId: string | null): string =>
-  folderPath(folders, folderId).map((f) => f.name).join(' / ') || 'All files'
+/** The top level's name: everything for someone who manages the library, their own for everyone else. */
+export const homeName = (status: Pick<MediaLibraryStatus, 'canManage'>): string => (status.canManage ? 'All files' : 'My files')
+export const SHARED_NAME = 'Shared with me'
+
+/** Folders at the top level: everyone's for someone who manages the library, else their own. */
+export const topFolders = (folders: MediaFolder[], status: Pick<MediaLibraryStatus, 'canManage'>): MediaFolder[] =>
+  folders.filter((f) => f.parentId === null && (status.canManage || f.mine))
+/** Folders on their Shared with me, the last shared first. */
+export const sharedFolders = (folders: MediaFolder[]): MediaFolder[] =>
+  folders.filter((f) => f.sharedAt !== null).sort((a, b) => (a.sharedAt! < b.sharedAt! ? 1 : a.sharedAt === b.sharedAt ? 0 : -1))
+/** Whether the way to a folder starts in Shared with me rather than at their own top level. */
+export const comesFromSharing = (path: MediaFolder[], status: Pick<MediaLibraryStatus, 'canManage'>): boolean =>
+  !status.canManage && path.length > 0 && !path[0].mine
+
+export const folderPathLabel = (folders: MediaFolder[], folderId: string | null, top = 'All files'): string =>
+  folderPath(folders, folderId).map((f) => f.name).join(' / ') || top
+/** Where a file is, for its details. */
+export const placeOf = (folders: MediaFolder[], item: Pick<MediaItem, 'folderId' | 'mine'>, status: Pick<MediaLibraryStatus, 'canManage'>): string =>
+  folderPathLabel(folders, item.folderId, status.canManage || item.mine ? homeName(status) : SHARED_NAME)
+
+/** Whether files can be added to a place, and folders made in it. */
+export const mayAddTo = (folders: MediaFolder[], folderId: string | null, status: Pick<MediaLibraryStatus, 'canOwn'>): boolean =>
+  (folderId === null ? status.canOwn : folders.some((f) => f.folderId === folderId && f.canAdd))
+/** The people a place lets in, as a key to compare: '' is nobody else. */
+export const audienceOf = (folders: MediaFolder[], folderId: string | null): string => folders.find((f) => f.folderId === folderId)?.audience ?? ''
 
 export interface FolderRow { folder: MediaFolder; depth: number }
 /** Whether `folderId` is one of `movingIds` or inside one: nothing may be dropped there. */
 export function isInside(folders: MediaFolder[], folderId: string | null, movingIds: ReadonlySet<string>): boolean {
   return folderPath(folders, folderId).some((f) => movingIds.has(f.folderId))
 }
-/** Every folder something may go into, as an indented list. A folder can't go inside itself. */
+/** Every folder as an indented list, to pick where something goes; only one with `canAdd` takes it. A folder can't go inside itself. */
 export function moveTargets(folders: MediaFolder[], moving: ReadonlySet<string> = new Set()): FolderRow[] {
   const rows: FolderRow[] = []
   const walk = (parentId: string | null, depth: number) => {
@@ -86,7 +114,9 @@ export function moveTargets(folders: MediaFolder[], moving: ReadonlySet<string> 
 
 // ─── Files ───
 
-export const canChange = (thing: { mine: boolean }, status: Pick<MediaLibraryStatus, 'canManage'> | null): boolean => thing.mine || Boolean(status?.canManage)
+/** The server says which (`canEdit`); a folder in the trash is its maker's or a manager's to erase. */
+export const canChange = (thing: { mine: boolean; canEdit?: boolean }, status: Pick<MediaLibraryStatus, 'canManage'> | null): boolean =>
+  thing.canEdit ?? (thing.mine || Boolean(status?.canManage))
 
 export const dayLabel = (day: string): string =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })

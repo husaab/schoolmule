@@ -101,7 +101,7 @@ const KNOWN_APP_ROUTES = [
   'contact-us', 'verify-email', 'verify-email-token', 'school-approval',
   'staff-attendance', 'my-attendance', 'my-schedule', 'my-meetings', 'school-schedule', 'whats-new', 'parent',
   'finance', 'messages', 'observe', 'student-views', 'analytics',
-  'student', 'qr', 'student-invite', 'email-login', 'bell',
+  'student', 'qr', 'student-invite', 'email-login', 'bell', 'media-library',
   'forbidden', 'api', '_next',
 ]
 
@@ -213,8 +213,10 @@ const prefsQuery = (search: string) => {
   const set = parseSetParam(new URLSearchParams(search).get('set'))
   return set ? `?set=${set}` : ''
 }
+// A copied Media Library link does the same for staff.
+const MEDIA_LINK_PATH = '/media-library/open'
 export const signInDetourFor = (path: string, search: string): string | null => {
-  if (!underPrefix(path, '/parent')) return null
+  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH) return null
   const query = path === PARENT_PREFS_PATH ? prefsQuery(search) : search
   const next = safeNextPath(`${path}${query}`)
   return next ? `/login?next=${encodeURIComponent(next)}` : null

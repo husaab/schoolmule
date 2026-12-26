@@ -29,7 +29,7 @@ Web: resumable (TUS) uploads, queue in a store that outlives page changes. App: 
 ## Reading
 
 - Lists: 100 items a page, keyset cursor, pinned first, thumbnails only.
-- Links: a thumbnail's (and screen copy's) signed link is stored on the row, valid 3 days and reused until 1 day is left. The same address means the browser and CDN cache hits. Objects carry a 7-day cache header. Trade-off: someone who loses access could use a copied link until it expires.
+- Links: a thumbnail's (and screen copy's) signed link is stored on the row, valid one hour and reused until half is left (it was 3 days before sharing). The same address means the browser and CDN cache hits. Trade-off: someone who loses access could use a link they already have until it expires.
 - Originals: a new 10-minute link each time, only for Download.
 - Every link handed out adds to the month's estimate (a thumbnail once per person per link).
 
@@ -64,3 +64,14 @@ From `docs/prompts/media-library-drive-experience.md`.
 - **No drag library.** `@dnd-kit/core` was considered. It needs every draggable and target mounted and measured when the drag starts; here only the rows on screen exist, tree folders open mid-drag, and a box has to begin with the same press. One small pointer state machine does all three, with the positions worked out by arithmetic.
 - **The list keeps its full height** from the first page: the server sends how many files stand under each day (`outline`), and what isn't loaded is a grey box.
 - **Touch**: press and hold, then run a finger over photos. Everything else is in the bar at the bottom and the three-dot menu.
+
+## Sharing (2026-12-26)
+
+From `docs/prompts/media-library-sharing-and-videos.md`. Until then everyone with `media` saw every folder; now people see what they own and what is shared with them.
+
+- **One module decides** (`services/media/access.js`). It reads the school's folders and the person's shares once per request, works out the level of every folder down the tree, and hands out both SQL conditions and in-memory answers, so a list and a bulk action can't disagree.
+- **Owning**: whoever added a file or made a folder. The owner of a folder can manage what others put in it. Files a person added to someone else's folder stay theirs, and still show under their own files if that folder is no longer shared with them.
+- **Top-level names** are unique per person, not per school: two teachers may both have "Class photos", and neither learns of the other's.
+- **A link is not a password.** It names a folder or file, and the server decides. Opening an "any staff member" link writes a share, so the office sees who has it and can take it away one by one; turning the link off takes away everyone who came by it.
+- **Status by polling, not push**: a small request each minute from the sidebar, only where the school has a library.
+- **Undo and Trash** follow the same rules as of the moment they are used: an Undo doesn't bring back access that was taken away since.

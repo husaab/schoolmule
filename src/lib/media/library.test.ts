@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
-import { dateLine, folderPath, formatSize, freeName, isInside, moveTargets, pickProblem, readMediaQuery, storageState, zipParts } from './library'
+import { mediaLinkPath, openedPath, readMediaLink } from './links'
+import { audienceOf, comesFromSharing, dateLine, folderPath, formatSize, freeName, isInside, mayAddTo, moveTargets, placeOf, pickProblem, readMediaQuery, sharedFolders, storageState, topFolders, zipParts } from './library'
 
-const folder = (folderId: string, parentId: string | null): MediaFolder => ({ folderId, parentId, name: folderId.toUpperCase(), createdBy: { userId: 'u', name: 'U' }, mine: true })
+const folder = (folderId: string, parentId: string | null, over: Partial<MediaFolder> = {}): MediaFolder => ({
+  folderId, parentId, name: folderId.toUpperCase(), createdBy: { userId: 'u', name: 'U' }, mine: true, canAdd: true, canEdit: true, canShare: true, shared: null, audience: '', sharedAt: null, sharedBy: null, ...over,
+})
 const item = (itemId: string, over: Partial<MediaItem> = {}) => ({ itemId, pinned: false, takenDay: '2026-05-01', addedDay: '2026-06-01', takenAt: null, ...over }) as MediaItem
 const FOLDERS = [folder('a', null), folder('b', 'a'), folder('c', 'b'), folder('d', null)]
 
@@ -16,6 +19,40 @@ describe('folders', () => {
     expect(moveTargets(FOLDERS, new Set(['b'])).map((r) => r.folder.folderId)).toEqual(['a', 'd'])
     expect([null, 'a', 'b', 'c', 'd'].map((to) => isInside(FOLDERS, to, new Set(['b'])))).toEqual([false, false, true, true, false])
     expect(moveTargets(FOLDERS).map((r) => r.depth)).toEqual([0, 1, 2, 0])
+  })
+})
+
+describe('what is theirs and what is shared with them', () => {
+  const [teacher, admin] = [{ canManage: false, canOwn: true }, { canManage: true, canOwn: true }]
+  const shared = { mine: false, canAdd: false, canEdit: false, canShare: false }
+  const some = [folder('own', null), folder('old', null, { ...shared, sharedAt: '2026-01-01T00:00:00Z' }), folder('new', null, { ...shared, canAdd: true, audience: 'k', sharedAt: '2026-02-01T00:00:00Z' }), folder('in', 'old', shared)]
+  it('keeps the two apart', () => {
+    expect(topFolders(some, teacher).map((f) => f.folderId)).toEqual(['own'])
+    expect(topFolders(some, admin).map((f) => f.folderId)).toEqual(['own', 'old', 'new'])
+    expect(sharedFolders(some).map((f) => f.folderId)).toEqual(['new', 'old'])
+    expect(comesFromSharing(folderPath(some, 'in'), teacher)).toBe(true)
+    expect(comesFromSharing(folderPath(some, 'own'), teacher)).toBe(false)
+    expect([placeOf(some, { folderId: 'in', mine: false }, teacher), placeOf(some, { folderId: null, mine: false }, teacher), placeOf(some, { folderId: null, mine: true }, teacher)]).toEqual(['OLD / IN', 'Shared with me', 'My files'])
+  })
+  it('knows where they may add, and who a place lets in', () => {
+    expect([null, 'own', 'old', 'new', 'gone'].map((id) => mayAddTo(some, id, teacher))).toEqual([true, true, false, true, false])
+    expect(mayAddTo(some, null, { canOwn: false })).toBe(false)
+    expect([audienceOf(some, null), audienceOf(some, 'new')]).toEqual(['', 'k'])
+  })
+  it('puts Shared with me where the top level would be for someone with nothing of their own', () => {
+    const q = (s: string) => { const p = new URLSearchParams(s); return readMediaQuery((k) => p.get(k) ?? '', false) }
+    expect(q('')).toMatchObject({ view: 'shared', sort: 'shared', dir: 'desc' })
+    expect(q('folder=top')).toMatchObject({ view: 'shared' })
+    expect(q('folder=x')).toMatchObject({ view: '', folder: 'x' })
+    expect(q('q=a')).toMatchObject({ view: '', q: 'a' })
+  })
+  it('makes links that hold an id and nothing else, and goes where they lead', () => {
+    expect(mediaLinkPath({ folder: 'f1' })).toBe('/media-library/open?folder=f1')
+    expect(readMediaLink((k) => new URLSearchParams('file=i1').get(k))).toEqual({ file: 'i1' })
+    expect(readMediaLink(() => null)).toBeNull()
+    expect(openedPath({ folderId: 'f1', itemId: null, atTop: false })).toBe('/media-library?folder=f1')
+    expect(openedPath({ folderId: null, itemId: 'i1', atTop: false })).toBe('/media-library?view=shared&show=i1&open=1')
+    expect(openedPath({ folderId: null, itemId: 'i1', atTop: true })).toBe('/media-library?folder=top&show=i1&open=1')
   })
 })
 

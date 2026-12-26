@@ -324,10 +324,12 @@ describe('Office Staff test user (spec section 7)', () => {
     '/admin-panel/school-calendar', '/admin-panel/attendance-reasons', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/certificate-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
     '/admin-panel/shop',
+    // Whether there is anything in it for them is the server's to say.
+    '/media-library',
     // The old bookmark redirects to /school-schedule.
     '/admin-panel/school-schedule',
   ]
-  const DOESNT_GET = ['/classes', '/gradebook', '/analytics', '/finance', '/admin-panel/patch-notes', '/admin-panel/roles', '/admin-panel/muley', '/media-library']
+  const DOESNT_GET = ['/classes', '/gradebook', '/analytics', '/finance', '/admin-panel/patch-notes', '/admin-panel/roles', '/admin-panel/muley']
   // Decided by authRouting, not by her role (sign-in, onboarding, other portals, Observe).
   const PORTALS = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-token', '/school-approval', '/student-invite', '/email-login', '/parent', '/student', '/observe']
   const under = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(`${x}/`))

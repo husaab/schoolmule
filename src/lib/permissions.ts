@@ -48,7 +48,7 @@ export type Permission = (typeof PERMISSIONS)[number]
 export const isPermission = (key: string): key is Permission => (PERMISSIONS as readonly string[]).includes(key)
 
 /** The built-in Teacher (a TEACHER with no access role), as config/permissions.js defines it. */
-export const TEACHER_DEFAULT: readonly Permission[] = ['students', 'analytics', 'report_cards', 'attendance.daily', 'media']
+export const TEACHER_DEFAULT: readonly Permission[] = ['students', 'analytics', 'report_cards', 'attendance.daily']
 
 /** A custom access role, as the session and the Users page name it. */
 export type AccessRoleRef = { id: string; name: string }
@@ -202,7 +202,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/dashboard', rule: OPEN },
   { path: '/messages', rule: OPEN },
   // The page itself says when the library is off for the school.
-  { path: '/media-library', rule: NEEDS('media') },
+  // Anyone something is shared with may open it: the server says who that is, and the menu asks it.
+  { path: '/media-library', rule: OPEN },
   { path: '/settings', rule: OPEN },
   { path: '/support', rule: OPEN },
   { path: '/contact-us', rule: OPEN },

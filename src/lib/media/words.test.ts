@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaDone } from '@/services/types/mediaLibrary'
-import { addSample, countOf, doneLine, leftLine, secondsLeft, timeLeft, undoneLine, uploadTitle, type Sample } from './words'
+import { addSample, audienceLines, countOf, doneLine, leftLine, secondsLeft, sharedLine, timeLeft, undoneLine, uploadTitle, type Sample } from './words'
 
 const done = (over: Partial<MediaDone> = {}): MediaDone => ({ changeId: 'c', files: 12, folders: 0, left: { files: 0, folders: 0 }, why: null, gone: 0, ...over })
 const up = (over: object) => ({ total: 0, done: 0, failed: 0, active: 0, asking: 0, ...over })
@@ -17,6 +17,16 @@ describe('what it says', () => {
     expect(leftLine(done({ left: { files: 3, folders: 0 }, why: 'someone else added them' }))).toBe('3 were left: someone else added them.')
     expect(leftLine(done({ left: { files: 1, folders: 0 }, why: 'someone else added them', gone: 2 }))).toBe('1 was left: someone else added it. 2 had already been moved or deleted by someone else.')
     expect([undoneLine({ files: 1, folders: 0, left: 0 }), undoneLine({ files: 1, folders: 0, left: 1 })]).toEqual(['Undone', 'Undone, except 1 that has changed since'])
+  })
+  it('about who can see what', () => {
+    expect(leftLine(done({ left: { files: 1, folders: 0 }, why: 'you can view them but not change them' }))).toBe('1 was left: you can view it but not change it.')
+    expect(audienceLines({ more: 8, fewer: 0, files: 12, folders: 0 }, true)).toEqual(['8 more people will be able to see these 12 photos.'])
+    expect(audienceLines({ more: 0, fewer: 1, files: 4, folders: 1 })).toEqual(['1 person will no longer be able to see this folder and 4 files.'])
+    expect(audienceLines({ more: 1, fewer: 2, files: 1, folders: 0 })).toEqual(['1 more person will be able to see this file.', '2 people will no longer be able to see it.'])
+    expect(sharedLine(null)).toBeNull()
+    expect(sharedLine({ everyone: true, names: [], more: 0 })).toBe('Shared with all staff')
+    expect(sharedLine({ everyone: false, names: ['A', 'B', 'C'], more: 4 })).toBe('Shared with A, B, C and 4 more')
+    expect(sharedLine({ everyone: false, names: ['A', 'B'], more: 0 })).toBe('Shared with A and B')
   })
   it('about uploads', () => {
     expect(uploadTitle(up({ done: 41, active: 259 }))).toBe('Uploading 42 of 300')

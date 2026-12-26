@@ -475,9 +475,16 @@ describe("a parent email's portal link opened signed out", () => {
     expect(nextOf(signInDetourFor('/parent/messages', '?tab=announcements&announcement=a1&ack=1'))).toBe('/parent/messages?tab=announcements&announcement=a1&ack=1')
   })
 
+  it('a copied Media Library link opens after sign-in, for staff', () => {
+    const detour = signInDetourFor('/media-library/open', '?folder=f1')
+    expect(nextOf(detour)).toBe('/media-library/open?folder=f1')
+    expect(landingFor(parent(), nextOf(detour))).not.toContain('media-library')
+  })
+
   it('leaves pages outside the parent portal going to the front page', () => {
     expect(signInDetourFor('/dashboard', '?thread=t1')).toBeNull()
     expect(signInDetourFor('/settings', '')).toBeNull()
+    expect(signInDetourFor('/media-library', '')).toBeNull()
     expect(signInDetourFor('/parentish', '')).toBeNull()
   })
 })

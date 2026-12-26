@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { removeItems, type ListState } from '@/lib/media/listState'
+import { isApiError } from '@/services/apiClient'
 import { getMediaTrash, listMediaItems } from '@/services/mediaLibraryService'
 import type { MediaItem, MediaQuery, MediaRun, MediaTrashFolder } from '@/services/types/mediaLibrary'
 
@@ -66,7 +67,9 @@ export function useMediaItems(query: MediaQuery) {
       }, q))
     } catch (err) {
       if (turn !== asked.current) return
-      put({ ...(quiet ? latest.current : START), loading: false, error: err instanceof Error && err.message ? err.message : 'The files couldn’t be loaded.' })
+      // Not theirs to see any more: nothing of it stays on screen.
+      const gone = isApiError(err) && (err.status === 403 || err.status === 404)
+      put({ ...(quiet && !gone ? latest.current : START), loading: false, error: err instanceof Error && err.message ? err.message : 'The files couldn’t be loaded.' })
     }
   }, [key, put, hideLeaving])
   const refresh = useCallback(() => load(true), [load])

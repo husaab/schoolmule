@@ -2,7 +2,7 @@
 // What the Media Library says: how many of what, what an action did, how an
 // upload is going. The same on the web and in the app. Pure.
 
-import type { MediaAction, MediaDone, MediaUndone } from '@/services/types/mediaLibrary'
+import type { MediaAction, MediaAudienceChange, MediaDone, MediaLevel, MediaShared, MediaUndone } from '@/services/types/mediaLibrary'
 
 const number = (n: number) => n.toLocaleString('en-CA')
 
@@ -18,7 +18,7 @@ export function countOf({ files, folders }: { files: number; folders: number }, 
 export function leftLine(done: Pick<MediaDone, 'left' | 'why' | 'gone'>): string | null {
   const left = done.left.files + done.left.folders
   const lines: string[] = []
-  if (left > 0) lines.push(`${number(left)} ${left === 1 ? 'was' : 'were'} left: ${left === 1 ? (done.why ?? '').replace(/\bthem$/, 'it') : done.why}.`)
+  if (left > 0) lines.push(`${number(left)} ${left === 1 ? 'was' : 'were'} left: ${left === 1 ? (done.why ?? '').replace(/\bthem\b/g, 'it').replace('they stay', 'it stays').replace('they were', 'it was') : done.why}.`)
   if (done.gone > 0) lines.push(`${number(done.gone)} had already been moved or deleted by someone else.`)
   return lines.join(' ') || null
 }
@@ -34,6 +34,38 @@ export function doneLine(action: MediaAction, done: MediaDone, { photos = false,
     case 'restore': return `${what} restored`
     default: return `${countOf({ files: done.files + (done.inside ?? 0), folders: done.folders }, photos)} erased for good`
   }
+}
+
+// ─── Sharing ───
+
+export const LEVELS: { value: MediaLevel; label: string; means: string }[] = [
+  { value: 'view', label: 'Can view', means: 'See and download' },
+  { value: 'add', label: 'Can add', means: 'Also upload, make folders, and change what they added' },
+  { value: 'edit', label: 'Can edit', means: 'Also rename, move, pin and delete anything inside' },
+]
+export const levelLabel = (level: MediaLevel): string => LEVELS.find((l) => l.value === level)!.label
+export const ADMINS_SEE = 'School admins can see everything in the library.'
+
+const listed = (names: string[], more: number): string => {
+  const all = more > 0 ? [...names, `${number(more)} more`] : names
+  return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`
+}
+/** "Shared with Ms. Test, Mr. Sample and 2 more", or null when it isn't shared. */
+export const sharedLine = (shared: MediaShared | null): string | null =>
+  shared && (shared.everyone ? 'Shared with all staff' : `Shared with ${listed(shared.names, shared.more)}`)
+
+/** "8 more people will be able to see these 12 photos.", before a move that lets people in or shuts them out. */
+export function audienceLines(change: MediaAudienceChange, photos = false): string[] {
+  const { files, folders } = change
+  const people = (n: number) => `${number(n)} ${n === 1 ? 'person' : 'people'}`
+  const one = files + folders === 1 || (folders === 1 && files === 0)
+  const what = one ? `this ${folders ? 'folder' : photos ? 'photo' : 'file'}`
+    : folders === 0 ? `these ${countOf(change, photos)}`
+    : `${folders === 1 ? 'this folder' : `these ${number(folders)} folders`}${files ? ` and ${countOf({ files, folders: 0 })}` : ''}`
+  const lines: string[] = []
+  if (change.more > 0) lines.push(`${number(change.more)} more ${change.more === 1 ? 'person' : 'people'} will be able to see ${what}.`)
+  if (change.fewer > 0) lines.push(`${people(change.fewer)} will no longer be able to see ${change.more > 0 ? (one ? 'it' : 'them') : what}.`)
+  return lines
 }
 
 export const undoneLine = (undone: MediaUndone): string =>

@@ -1,5 +1,6 @@
 // src/components/media-library/MediaLibrary.tsx
-// The school's shared photo and file drive. The folder tree on the left, the
+// The school's photo and file drive: what this person added and what is shared
+// with them (everything, for someone who manages it). The folder tree on the left, the
 // open place in the middle as a grid or a list, details on the right. Selecting,
 // dragging, the menus and the keyboard all end in the same few actions
 // (useActions); where things stand is worked out in lib/media/grid.
@@ -10,7 +11,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import {
   ArrowDownIcon, ArrowDownTrayIcon, ArrowsUpDownIcon, ArrowUpIcon, ArrowUturnLeftIcon, ArrowUpTrayIcon, BookmarkIcon, BookmarkSlashIcon, CheckCircleIcon, ChevronRightIcon,
-  ClipboardIcon, CommandLineIcon, DocumentArrowUpIcon, EllipsisHorizontalIcon, EyeIcon, FolderArrowDownIcon, FolderOpenIcon, FolderPlusIcon, InformationCircleIcon, ListBulletIcon,
+  ClipboardIcon, CommandLineIcon, EyeSlashIcon, LinkIcon, UserPlusIcon, DocumentArrowUpIcon, EllipsisHorizontalIcon, EyeIcon, FolderArrowDownIcon, FolderOpenIcon, FolderPlusIcon, InformationCircleIcon, ListBulletIcon,
   MagnifyingGlassIcon, PencilSquareIcon, PhotoIcon, PlusIcon, ScissorsIcon, Squares2X2Icon, TrashIcon, UserGroupIcon, XMarkIcon,
 } from '@heroicons/react/24/outline'
 import MenuButton from '@/components/shared/MenuButton'
@@ -23,9 +24,11 @@ import { useMediaView } from '@/hooks/useMediaView'
 import { useScreen } from '@/hooks/useScreen'
 import { cornerPlace } from '@/lib/media/corner'
 import { downloadOne } from '@/lib/media/download'
+import { mediaLinkPath } from '@/lib/media/links'
 import { layoutGrid, step, type Arrow } from '@/lib/media/grid'
 import {
-  canChange, childFolders, dateLine, folderPath, folderPathLabel, formatSize, isFolderOpen, isInside, KINDS, readMediaQuery, SORTS, storageState, TOP, VIEWS,
+  canChange, childFolders, comesFromSharing, dateLine, folderPath, folderPathLabel, formatSize, homeName, isFolderOpen, isInside, KINDS, mayAddTo, placeOf, readMediaQuery, SHARED_NAME, sharedFolders,
+  SORTS, storageState, TOP, topFolders, VIEWS,
 } from '@/lib/media/library'
 import { belongs, insertItems, replaceItem, sectionsOf, totalOf } from '@/lib/media/listState'
 import { makePreview } from '@/lib/media/makePreview'
@@ -36,18 +39,19 @@ import {
 import { countOf } from '@/lib/media/words'
 import type { ViewerFile } from '@/lib/mediaViewer'
 import { countMediaPlace, createMediaFolder, emptyMediaTrash, ensureMediaFolders, getMediaLink, listMediaDownload, listMediaFolders, listMediaPeople } from '@/services/mediaLibraryService'
-import type { MediaFolder, MediaItem, MediaLibraryStatus, MediaPerson, MediaSort } from '@/services/types/mediaLibrary'
+import type { MediaFolder, MediaItem, MediaLibraryStatus, MediaPerson, MediaSort, MediaTarget } from '@/services/types/mediaLibrary'
 import { useCornerStore } from '@/store/useCornerStore'
 import { useMediaJobsStore } from '@/store/useMediaJobsStore'
 import { mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore'
 import { useMediaUploadsStore } from '@/store/useMediaUploadsStore'
 import { useUserStore } from '@/store/useUserStore'
 import DetailsPanel, { useFolderSummary, type Subject } from './DetailsPanel'
-import { ConfirmDialog, DetailsDialog, FolderNameDialog, MoveDialog } from './dialogs'
+import { AudienceDialog, ConfirmDialog, DetailsDialog, FolderNameDialog, MoveDialog } from './dialogs'
 import FolderTree, { PLACES } from './FolderTree'
 import MediaGrid from './MediaGrid'
 import { listColumns, Picture, type Column, type FolderCard } from './MediaTile'
 import PointMenu, { type MenuAt, type MenuItem } from './PointMenu'
+import ShareDialog from './ShareDialog'
 import ShortcutsDialog, { ctrl } from './ShortcutsDialog'
 import { useActions } from './useActions'
 import { useFileDrop } from './useFileDrop'
@@ -64,7 +68,12 @@ type Dialog =
   | { kind: 'move'; selection: Selection }
   | { kind: 'erase'; selection: Selection; files: number; folders: number }
   | { kind: 'empty'; files: number; folders: number; asOf: string }
+  | { kind: 'share'; target: MediaTarget; what: string; link: string | null }
   | { kind: 'shortcuts' }
+
+/** How often an open page asks whether what it may show has changed, and how soon its picture links (an hour at most) are renewed. */
+const ASK_MS = 20_000
+const RENEW_MS = 25 * 60_000
 
 function StorageBar({ status }: { status: MediaLibraryStatus }) {
   const storage = storageState(status)
@@ -81,14 +90,22 @@ function StorageBar({ status }: { status: MediaLibraryStatus }) {
 
 export default function MediaLibrary() {
   const user = useUserStore((s) => s.user)
-  const { owner, status, loaded, failed, load } = useMediaLibraryStore()
+  const { owner, status, loaded, on, failed, load } = useMediaLibraryStore()
   useEffect(() => { void load(true) }, [load, user?.id, user?.role])
+  useEffect(() => {
+    if (!on) return
+    const ask = () => { if (document.visibilityState === 'visible') void load(true) }
+    const timer = setInterval(ask, ASK_MS)
+    window.addEventListener('focus', ask)
+    return () => { clearInterval(timer); window.removeEventListener('focus', ask) }
+  }, [on, load])
   const mine = owner === mediaOwner(user)
 
   if (mine && status) return <Library key={owner} userId={user.id} status={status} refreshStatus={() => void load(true)} />
   if (mine && failed && !loaded) {
     return <EmptyState icon={PhotoIcon} title="The Media Library couldn’t be opened" action={<Button type="button" variant="secondary" onClick={() => void load(true)}>Try again</Button>} />
   }
+  if (mine && loaded && on) return <EmptyState icon={UserGroupIcon} title="Nothing is shared with you now" description="When someone shares a photo, file or folder with you, it shows here." />
   if (mine && loaded) return <EmptyState icon={PhotoIcon} title="The Media Library isn’t on for your school" description="SchoolMule switches it on, one school at a time." />
   return <div className="flex justify-center py-24"><Spinner size="lg" /></div>
 }
@@ -98,15 +115,16 @@ const TOGGLE = 'inline-flex h-10 w-10 cursor-pointer items-center justify-center
 
 function Library({ userId, status, refreshStatus }: { userId: string | null | undefined; status: MediaLibraryStatus; refreshStatus: () => void }) {
   const router = useRouter()
-  const filters = useFilterParams({ transient: ['show'] })
+  const filters = useFilterParams({ transient: ['show', 'open'] })
   const { get, setParams } = filters
-  const placeKey = JSON.stringify(readMediaQuery(get))
-  const query = useMemo(() => readMediaQuery(get), [placeKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the same place is the same query
+  const placeKey = JSON.stringify(readMediaQuery(get, status.canOwn))
+  const query = useMemo(() => readMediaQuery(get, status.canOwn), [placeKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the same place is the same query
   const [search, setSearch] = useDebouncedParam(filters, 'q')
   const [look, setLook] = useMediaView(userId)
   const screen = useScreen()
   const inTrash = query.view === 'trash'
   const folderOpen = isFolderOpen(query)
+  const home = homeName(status)
 
   // ─── What is here ───
   const [folders, setFolders] = useState<MediaFolder[] | null>(null)
@@ -126,13 +144,37 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     listMediaPeople().then(setPeople, () => {})
   }, [loadFolders])
   const all = useMemo(() => folders ?? [], [folders])
+  // Something was shared with them, changed or taken away, or the pictures' links are running out: read it again.
+  const { refresh } = list
+  const stamp = useRef(status.stamp)
+  useEffect(() => {
+    if (stamp.current === status.stamp) return
+    stamp.current = status.stamp
+    void refresh()
+    void loadFolders()
+  }, [status.stamp, refresh, loadFolders])
+  useEffect(() => {
+    let read = Date.now()
+    const renew = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - read < RENEW_MS) return
+      read = Date.now()
+      void refresh()
+    }
+    const timer = setInterval(renew, 60_000)
+    document.addEventListener('visibilitychange', renew)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', renew) }
+  }, [refresh])
 
   const cards = useMemo((): FolderCard[] => {
-    if (inTrash) return list.deleted.map((f) => ({ folderId: f.folderId, name: f.name, by: '', detail: `${countOf({ files: f.files, folders: 0 })}, deleted ${new Date(f.deletedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}` }))
-    if (query.view || query.type || query.by) return []
-    const here = query.q ? all.filter((f) => list.folderIds.includes(f.folderId)) : childFolders(all, query.folder)
-    return here.map((f) => ({ folderId: f.folderId, name: f.name, by: f.createdBy.name, detail: query.q && f.parentId ? `in ${folderPathLabel(all, f.parentId)}` : null }))
-  }, [inTrash, list.deleted, list.folderIds, all, query])
+    if (inTrash) return list.deleted.map((f) => ({ folderId: f.folderId, name: f.name, by: '', detail: `${countOf({ files: f.files, folders: 0 })}, deleted ${new Date(f.deletedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`, shared: null, sharedBy: null, drop: false }))
+    const sharedView = query.view === 'shared'
+    if ((query.view && !sharedView) || query.type || query.by) return []
+    const here = sharedView ? sharedFolders(all) : query.q ? all.filter((f) => list.folderIds.includes(f.folderId)) : query.folder ? childFolders(all, query.folder) : topFolders(all, status)
+    return here.map((f) => ({
+      folderId: f.folderId, name: f.name, by: f.createdBy.name, shared: f.shared, sharedBy: sharedView ? f.sharedBy : null, drop: f.canAdd,
+      detail: sharedView ? f.sharedBy && `Shared by ${f.sharedBy}` : query.q && f.parentId ? `in ${folderPathLabel(all, f.parentId)}` : null,
+    }))
+  }, [inTrash, list.deleted, list.folderIds, all, query, status])
   const { items } = list
   const sections = useMemo(() => sectionsOf({ items, next: list.next, outline: list.outline, edge: null }, query), [items, list.next, list.outline, query])
   const total = cards.length + totalOf(sections)
@@ -146,8 +188,9 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   const columns = useMemo((): Column[] => {
     if (width < 480) return []
     if (inTrash) return ['deleted', 'size', 'person']
+    if (query.view === 'shared') return width < 720 ? ['sharedBy', 'size'] : ['sharedBy', 'taken', 'size']
     return width < 720 ? ['taken', 'size'] : width < 860 ? ['taken', 'added', 'size'] : ['taken', 'added', 'size', 'person']
-  }, [width, inTrash])
+  }, [width, inTrash, query.view])
   const layout = useMemo(() => layoutGrid({ width, view: look.view, tileMin: look.large ? 210 : 132, folders: cards.length, sections }), [width, look.view, look.large, cards.length, sections])
 
   // ─── The selection ───
@@ -191,7 +234,9 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     ? selection.all.lockedFiles + selection.all.lockedFolders
     : pickedItems.filter((i) => !canChange(i, status)).length + pickedFolders.filter((f) => !canChange(f, status)).length
   /** Nothing of it is theirs to change. Some of it: that part is done, and what was left is said. */
-  const lockedOut = selecting && locked >= picked.count ? 'Someone else added this' : null
+  const lockedOut = selecting && locked >= picked.count ? (inTrash ? 'Someone else added this' : 'You can view this but not change it') : null
+  const notMineToShare = !status.canOwn || (selecting && !selection.all && ![...pickedItems, ...pickedFolders].some((x) => x.canShare))
+    ? 'Only the person who added this, or an admin, can share it' : null
   const what = countOf(picked, !selection.all && pickedItems.length > 0 && pickedItems.every((i) => i.kind === 'photo'))
 
   const everything = async () => {
@@ -238,7 +283,9 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
 
   // ─── Adding files ───
   const storage = storageState(status)
-  const mayAdd = storage.level !== 'full' && !missing && folderOpen
+  const addable = folderOpen && !missing && mayAddTo(all, query.folder, status)
+  const mayAdd = storage.level !== 'full' && addable
+  const whyNot = !folderOpen || missing ? 'Open a folder first' : !addable ? 'You can view this folder but not add to it' : null
   const filePicker = useRef<HTMLInputElement>(null)
   const folderPicker = useRef<HTMLInputElement>(null)
   const [folderUpload, setFolderUpload] = useState(false)
@@ -257,7 +304,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
         part.forEach((p, n) => ids.set(JSON.stringify(p), made[n]))
       }
       if (paths.length) void loadFolders()
-      const base = folderPathLabel(all, to)
+      const base = folderPathLabel(all, to, home)
       if (count === 0) { say(paths.length === 1 ? `${paths[0][0]} added. It has no files in it.` : `${paths.length} folders added. They have no files in them.`); return }
       void useMediaUploadsStore.getState().addAll(
         groups.filter((g) => g.files.length).map((g) => ({ files: g.files, to: { folderId: g.path.length ? ids.get(JSON.stringify(g.path))! : to, label: [to ? base : null, ...g.path].filter(Boolean).join(' / ') || base } })), status,
@@ -268,10 +315,14 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   }
   const addHere = (groups: PickedGroup[]) => {
     if (groups.every((g) => g.files.length === 0 && g.path.length === 0)) return
-    if (!folderOpen || missing) { say('Open a folder first, then add files to it.', { bad: true }); return }
+    if (whyNot) { say(folderOpen && !missing ? `${whyNot}.` : 'Open a folder first, then add files to it.', { bad: true }); return }
     void upload(groups, query.folder)
   }
-  const dropping = useFileDrop(!inTrash && !dialog, (groups, folder) => (folder === null ? addHere(groups) : void upload(groups, idOfDrop(folder))))
+  const dropping = useFileDrop(!inTrash && !dialog, (groups, folder) => {
+    if (folder === null) addHere(groups)
+    else if (!mayAddTo(all, idOfDrop(folder), status)) say('You can view that folder but not add to it.', { bad: true })
+    else void upload(groups, idOfDrop(folder))
+  })
 
   // New files show up as they land, a few together.
   const { edit } = list
@@ -351,7 +402,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   const move = (sel: Selection, folderId: string | null) => {
     setSelection(NOTHING)
     setCut(null)
-    void act('move', sel, { toFolderId: folderId, name: folderId ? all.find((f) => f.folderId === folderId)?.name ?? 'the folder' : 'All files' })
+    void act('move', sel, { toFolderId: folderId, name: folderId ? all.find((f) => f.folderId === folderId)?.name ?? 'the folder' : home })
   }
   const pin = (sel: Selection) => void act(picked.allPinned ? 'unpin' : 'pin', sel)
   const restore = (sel: Selection) => {
@@ -367,14 +418,33 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   }
   const paste = () => {
     if (!cut) return
-    if (!folderOpen || missing) { say('Open a folder first, then paste.', { bad: true }); return }
+    if (whyNot) { say(folderOpen && !missing ? `${whyNot}.` : 'Open a folder first, then paste.', { bad: true }); return }
     if (cut.query.folder === query.folder && isFolderOpen(cut.query)) { setCut(null); return }
     if (isInside(all, query.folder, cut.moving)) { say('A folder can’t go inside itself.', { bad: true }); return }
     pasteFrom(cut)
     setCut(null)
   }
   const pasteFrom = (from: NonNullable<typeof cut>) => {
-    void act('move', from.selection, { toFolderId: query.folder, name: path[path.length - 1]?.name ?? 'All files' }, from.query)
+    void act('move', from.selection, { toFolderId: query.folder, name: path[path.length - 1]?.name ?? home }, from.query)
+  }
+  const share = (sel: Selection) => {
+    const one = picked.count === 1 && !sel.all ? [...sel.keys][0] : null
+    setDialog({ kind: 'share', target: targetOf(sel, query), what, link: one && linkTo(one) })
+  }
+  const linkTo = (key: MediaKey) => `${window.location.origin}${mediaLinkPath(isFolderKey(key) ? { folder: idOf(key) } : { file: idOf(key) })}`
+  const copyLink = async (link: string, quiet = false): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(link)
+      if (!quiet) say('Link copied. It opens for staff who have access.')
+      return true
+    } catch {
+      say(`The link couldn’t be copied. It is ${link}`, { bad: true })
+      return false
+    }
+  }
+  const hide = (sel: Selection) => {
+    setSelection(NOTHING)
+    void actions.hide(sel)
   }
   const askErase = (sel: Selection) => setDialog({ kind: 'erase', selection: sel, files: picked.files, folders: picked.folders })
   const askEmpty = async () => {
@@ -408,14 +478,17 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       [
         ...(one ? [{ key: 'open', label: 'Open', icon: isFolderKey(one) ? FolderOpenIcon : EyeIcon, shortcut: 'Enter', onSelect: () => openKey(one) }] : []),
         { key: 'download', label: 'Download', icon: ArrowDownTrayIcon, onSelect: () => void download(sel) },
-        ...(one ? [{ key: 'rename', label: 'Rename', icon: PencilSquareIcon, shortcut: 'F2', off: lockedOut, onSelect: () => setRenaming(one) }] : []),
+        { key: 'share', label: 'Share', icon: UserPlusIcon, off: notMineToShare, onSelect: () => share(sel) },
+        ...(one ? [{ key: 'link', label: 'Copy link', icon: LinkIcon, onSelect: () => void copyLink(linkTo(one)) }] : []),
+        ...(query.view === 'shared' ? [{ key: 'hide', label: 'Remove from my list', icon: EyeSlashIcon, onSelect: () => hide(sel) }] : []),
       ],
       [
+        ...(one ? [{ key: 'rename', label: 'Rename', icon: PencilSquareIcon, shortcut: 'F2', off: lockedOut, onSelect: () => setRenaming(one) }] : []),
         { key: 'move', label: 'Move to…', icon: FolderArrowDownIcon, off: lockedOut, onSelect: () => setDialog({ kind: 'move', selection: sel }) },
-        ...(folderOpen ? [{ key: 'group', label: 'New folder with selection', icon: FolderPlusIcon, off: lockedOut, onSelect: () => setDialog({ kind: 'newFolder', selection: sel }) }] : []),
+        ...(addable ? [{ key: 'group', label: 'New folder with selection', icon: FolderPlusIcon, off: lockedOut, onSelect: () => setDialog({ kind: 'newFolder', selection: sel }) }] : []),
         { key: 'cut', label: 'Cut', icon: ScissorsIcon, shortcut: ctrl('X'), off: lockedOut, onSelect: cutNow },
         ...(picked.files > 0 ? [{ key: 'pin', label: picked.allPinned ? 'Unpin' : 'Pin', icon: picked.allPinned ? BookmarkSlashIcon : BookmarkIcon, off: lockedOut, onSelect: () => pin(sel) }] : []),
-        ...(item && !folderOpen ? [{ key: 'show', label: 'Show in folder', icon: FolderOpenIcon, onSelect: () => router.push(`/media-library?${new URLSearchParams({ folder: item.folderId ?? TOP, show: item.itemId })}`) }] : []),
+        ...(item && !folderOpen && (item.folderId || item.mine || status.canManage) ? [{ key: 'show', label: 'Show in folder', icon: FolderOpenIcon, onSelect: () => router.push(`/media-library?${new URLSearchParams({ folder: item.folderId ?? TOP, show: item.itemId })}`) }] : []),
         { key: 'details', label: 'Details', icon: InformationCircleIcon, onSelect: () => (item && screen.width < 1280 ? setDialog({ kind: 'details', item }) : setLook({ details: true })) },
       ],
       [{ key: 'trash', label: 'Delete', icon: TrashIcon, danger: true, shortcut: 'Delete', off: lockedOut, onSelect: () => trash(sel) }],
@@ -423,9 +496,9 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   }
   const emptyItems = (): MenuItem[][] => [
     ...(inTrash ? [] : [[
-      { key: 'folder', label: 'New folder', icon: FolderPlusIcon, off: folderOpen && !missing ? null : 'Open a folder first', onSelect: () => setDialog({ kind: 'newFolder', selection: null }) },
-      { key: 'files', label: 'Upload files', icon: DocumentArrowUpIcon, off: mayAdd ? null : folderOpen ? 'The library is full' : 'Open a folder first', onSelect: () => filePicker.current?.click() },
-      ...(folderUpload ? [{ key: 'folderUp', label: 'Upload folder', icon: ArrowUpTrayIcon, off: mayAdd ? null : folderOpen ? 'The library is full' : 'Open a folder first', onSelect: () => folderPicker.current?.click() }] : []),
+      { key: 'folder', label: 'New folder', icon: FolderPlusIcon, off: whyNot, onSelect: () => setDialog({ kind: 'newFolder', selection: null }) },
+      { key: 'files', label: 'Upload files', icon: DocumentArrowUpIcon, off: mayAdd ? null : whyNot ?? 'The library is full', onSelect: () => filePicker.current?.click() },
+      ...(folderUpload ? [{ key: 'folderUp', label: 'Upload folder', icon: ArrowUpTrayIcon, off: mayAdd ? null : whyNot ?? 'The library is full', onSelect: () => folderPicker.current?.click() }] : []),
       ...(cut ? [{ key: 'paste', label: `Paste ${cut.what}`, icon: ClipboardIcon, shortcut: ctrl('V'), onSelect: paste }] : []),
     ]]),
     [
@@ -440,7 +513,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   useEffect(() => {
     if (!asked) return
     setAsked(null)
-    if (asked.key === null) setMenu({ x: asked.x, y: asked.y, label: path[path.length - 1]?.name ?? VIEWS.find((v) => v.value === query.view)?.label ?? 'All files', groups: emptyItems() })
+    if (asked.key === null) setMenu({ x: asked.x, y: asked.y, label: path[path.length - 1]?.name ?? VIEWS.find((v) => v.value === query.view)?.label ?? home, groups: emptyItems() })
     else {
       const one = picked.count === 1 ? asked.key : null
       setMenu({ x: asked.x, y: asked.y, label: one ? cards[indexOf.get(one) ?? -1]?.name ?? itemAt(one)?.name ?? '' : `${picked.count.toLocaleString('en-CA')} selected`, groups: menuItems(selection, one) })
@@ -479,7 +552,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     },
     canDrop: (drop) => {
       const to = idOfDrop(drop)
-      return heldNow.current !== null && !isInside(all, to, heldNow.current.folders) && !(folderOpen && to === query.folder)
+      return heldNow.current !== null && mayAddTo(all, to, status) && !isInside(all, to, heldNow.current.folders) && !(folderOpen && to === query.folder)
     },
     onDrop: (drop) => {
       const from = heldNow.current?.selection
@@ -619,10 +692,13 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
 
   // "Show in folder": loads as far as the file, and selects it.
   const show = get('show')
+  const opening = get('open') === '1' // a copied link to a file
   const { loadUntil, now } = list
   const showing = useRef<string | null>(null)
   const revealNow = useRef<(key: MediaKey) => void>(() => {})
+  const openNow = useRef<(key: MediaKey) => void>(() => {})
   useEffect(() => {
+    openNow.current = openKey
     revealNow.current = (key) => { const i = indexOf.get(key); if (i !== undefined) reveal(i, true) }
   })
   useEffect(() => {
@@ -630,14 +706,15 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     showing.current = `${placeKey}${show}`
     void loadUntil((have) => have.some((i) => i.itemId === show)).then((found) => {
       if (placeNow.current !== placeKey) return
-      setParams({ show: null })
+      setParams({ show: null, open: null })
       showing.current = null
       if (!found || !now().items.some((i) => i.itemId === show)) { sayRef.current('That file isn’t in this folder any more.'); return }
       setSelection(selectOnly(itemKey(show)))
       setCurrentKey(itemKey(show))
+      if (opening) openNow.current(itemKey(show))
       requestAnimationFrame(() => requestAnimationFrame(() => revealNow.current(itemKey(show))))
     })
-  }, [show, list.loading, loadUntil, now, placeKey, setParams])
+  }, [show, opening, list.loading, loadUntil, now, placeKey, setParams])
 
   // ─── On a phone, the bar at the bottom ───
   const phone = screen.width < 640
@@ -651,15 +728,15 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
 
   const subject: Subject = picked.count > 1 || selection.all
     ? { kind: 'many', files: picked.files, folders: picked.folders, bytes: picked.bytes, photos: pickedItems.filter((i) => i.thumbUrl) }
-    : pickedItems[0] ? { kind: 'file', item: pickedItems[0], where: folderPathLabel(all, pickedItems[0].folderId) }
-    : pickedFolders[0] ? { kind: 'folder', name: pickedFolders[0].name, by: pickedFolders[0].createdBy.name, where: folderPathLabel(all, pickedFolders[0].parentId), summary: folderSummary }
+    : pickedItems[0] ? { kind: 'file', item: pickedItems[0], where: placeOf(all, pickedItems[0], status) }
+    : pickedFolders[0] ? { kind: 'folder', name: pickedFolders[0].name, by: pickedFolders[0].createdBy.name, where: placeOf(all, { folderId: pickedFolders[0].parentId, mine: pickedFolders[0].mine }, status), summary: folderSummary, shared: pickedFolders[0].shared, sharedBy: pickedFolders[0].sharedBy, sharedAt: pickedFolders[0].sharedAt }
     : { kind: 'none', name: path[path.length - 1]?.name ?? 'Details' }
   const onRename = useRef(rename)
   useEffect(() => { onRename.current = rename })
   const renameCell = useCallback((key: MediaKey, name: string | null) => onRename.current(key, name), [])
 
   const filtering = Boolean(query.q || query.type || query.by)
-  const sortable = !inTrash && query.view !== 'recent'
+  const sortable = !inTrash && query.view !== 'recent' && query.view !== 'shared'
   const sortBy = (sort: MediaSort) => setParams({ sort, dir: query.sort === sort ? (query.dir === 'asc' ? 'desc' : 'asc') : null })
   const heading = (label: string, sort: MediaSort | null, key: string) => (
     <span key={key} role="columnheader" aria-sort={sort && query.sort === sort ? (query.dir === 'asc' ? 'ascending' : 'descending') : undefined} className="min-w-0">
@@ -670,7 +747,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
         : <span className="text-xs font-semibold text-slate-600">{label}</span>}
     </span>
   )
-  const COLUMN: Record<Column, [string, MediaSort | null]> = { taken: ['Date taken', 'taken'], added: ['Date added', 'added'], size: ['Size', 'size'], person: ['Added by', 'person'], deleted: ['Deleted', null] }
+  const COLUMN: Record<Column, [string, MediaSort | null]> = { taken: ['Date taken', 'taken'], added: ['Date added', 'added'], size: ['Size', 'size'], person: ['Added by', 'person'], sharedBy: ['Shared by', null], deleted: ['Deleted', null] }
   const crumb = (label: string, here: boolean, onGo: () => void, drop?: string): ReactNode => (here
     ? <span aria-current="page" className="max-w-[16rem] truncate px-2 py-1.5 font-semibold text-slate-900">{label}</span>
     : <button type="button" onClick={onGo} data-drop={drop} className="max-w-[12rem] cursor-pointer truncate rounded-lg border border-transparent px-2 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-cyan-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 data-[over=true]:border-cyan-500 data-[over=true]:bg-cyan-50 data-[over=true]:ring-1 data-[over=true]:ring-cyan-500">{label}</button>)
@@ -689,6 +766,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       ]
     }
     return [
+      item('share', 'Share', <UserPlusIcon className="h-5 w-5" />, () => share(selection), notMineToShare),
       item('move', 'Move', <FolderArrowDownIcon className="h-5 w-5" />, () => setDialog({ kind: 'move', selection }), lockedOut),
       item('download', 'Download', <ArrowDownTrayIcon className="h-5 w-5" />, () => void download(selection)),
       ...(picked.files > 0 ? [item('pin', picked.allPinned ? 'Unpin' : 'Pin', picked.allPinned ? <BookmarkSlashIcon className="h-5 w-5" /> : <BookmarkIcon className="h-5 w-5" />, () => pin(selection), lockedOut)] : []),
@@ -703,13 +781,15 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">Media Library</h1>
           <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-600">
             <UserGroupIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            Every staff member with access to the Media Library sees every folder.
+            {status.canManage ? 'You see everything in the library, whoever added it.'
+              : status.canOwn ? 'You see what you add and what is shared with you. School admins can see everything here, including what you add.'
+              : 'You see what is shared with you. School admins can see everything here, including what you add.'}
           </p>
         </div>
-        <StorageBar status={status} />
+        {status.canOwn && <StorageBar status={status} />}
       </header>
 
-      {storage.level !== 'ok' && (
+      {storage.level !== 'ok' && status.canOwn && (
         <p role="status" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${storage.level === 'full' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           {storage.level === 'full'
             ? 'The library is full, so nothing more can be added. Delete files and empty the trash to make room.'
@@ -719,13 +799,13 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
 
       <div className="flex items-start gap-6">
         <div data-scroll className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] w-52 shrink-0 overflow-y-auto pb-4 lg:block">
-          <FolderTree folders={all} query={query} open={openFolders} onToggle={toggleFolder} onGo={go} />
+          <FolderTree folders={all} status={status} query={query} open={openFolders} onToggle={toggleFolder} onGo={go} />
         </div>
 
         <div className="min-w-0 flex-1">
           {/* Narrower than a computer: the tree's places as a row. Folders are opened in the list. */}
           <nav aria-label="Places" className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 py-1 lg:hidden">
-            {[{ view: '', label: 'All files', icon: FolderOpenIcon }, ...PLACES].map(({ view, label, icon: Icon }) => (
+            {[...(status.canOwn ? [{ view: '', label: home, icon: FolderOpenIcon }] : []), { view: 'shared', label: SHARED_NAME, icon: UserGroupIcon }, ...PLACES].map(({ view, label, icon: Icon }) => (
               <button key={label} type="button" aria-current={query.view === view ? 'page' : undefined} onClick={() => (view ? go({ view }) : go({ folder: null }))}
                 className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${query.view === view ? 'border-cyan-600 bg-cyan-50 text-cyan-900' : 'border-slate-200 bg-white text-slate-700'}`}>
                 <Icon className="h-4 w-4" aria-hidden="true" />{label}
@@ -750,11 +830,13 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
               <div className="flex min-h-12 items-center gap-2">
                 <nav aria-label="Folder" className="min-w-0 flex-1 overflow-x-auto">
                   <ol className="flex items-center gap-0.5 whitespace-nowrap text-sm">
-                    <li className="flex">{crumb('All files', folderOpen && !query.folder, () => go({ folder: null }), TOP)}</li>
-                    {(query.view || query.q ? [{ folderId: '', name: query.q ? 'Search in every folder' : VIEWS.find((v) => v.value === query.view)!.label }] : path).map((f, i, way) => (
+                    <li className="flex">{!status.canOwn || comesFromSharing(path, status)
+                      ? crumb(SHARED_NAME, query.view === 'shared', () => go({ view: 'shared' }))
+                      : crumb(home, folderOpen && !query.folder, () => go({ folder: null }), TOP)}</li>
+                    {(query.view === 'shared' && !status.canOwn ? [] : query.view || query.q ? [{ folderId: '', name: query.q ? 'Search in every folder' : VIEWS.find((v) => v.value === query.view)!.label }] : path).map((f, i, way) => (
                       <li key={f.folderId} className="flex min-w-0 items-center gap-0.5">
                         <ChevronRightIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                        {crumb(f.name, i === way.length - 1, () => go({ folder: f.folderId }), f.folderId)}
+                        {crumb(f.name, i === way.length - 1, () => go({ folder: f.folderId }), all.find((x) => x.folderId === f.folderId)?.canAdd ? f.folderId : undefined)}
                       </li>
                     ))}
                   </ol>
@@ -762,7 +844,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
                 {total > 0 && <Button type="button" variant="secondary" className="whitespace-nowrap max-sm:!px-3" onClick={() => void everything()}>Select all</Button>}
                 {inTrash
                   ? status.canManage && total > 0 && <Button type="button" variant="danger" className="whitespace-nowrap" onClick={() => void askEmpty()}>Empty trash</Button>
-                  : (
+                  : (addable || status.canOwn) && (
                     <MenuButton
                       label="New" trigger={<><PlusIcon className="h-4 w-4" />New</>}
                       triggerClassName="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
@@ -778,7 +860,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           {inTrash ? (
             <p className="mb-4 text-sm text-slate-600">
               Deleted files stay here for {status.trashDays} days, then they are erased for good. Until then they count toward the storage limit.
-              {!status.canManage && ' You see the files you added or deleted.'}
+              {!status.canManage && ' You see what you added or deleted.'}
             </p>
           ) : (
             <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -814,7 +896,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           {/* Presses on the space around the files belong to them too: a box can start there. */}
           <div
             data-surface onPointerDown={pointer.onPointerDown} onClick={onClick} onDoubleClick={onDoubleClick} onContextMenu={onContextMenu} onDragStart={(e) => e.preventDefault()}
-            className={`relative -mx-3 min-h-[55vh] select-none rounded-2xl px-3 pb-24 pt-1 [-webkit-touch-callout:none] ${dropping === 'page' && folderOpen ? 'bg-cyan-50 outline-dashed outline-2 -outline-offset-2 outline-cyan-600' : ''}`}
+            className={`relative -mx-3 min-h-[55vh] select-none rounded-2xl px-3 pb-24 pt-1 [-webkit-touch-callout:none] ${dropping === 'page' && addable ? 'bg-cyan-50 outline-dashed outline-2 -outline-offset-2 outline-cyan-600' : ''}`}
           >
             {listView && total > 0 && !list.loading && (
               <div role="row" className="grid items-center gap-2 border-b border-slate-200 px-1" style={{ gridTemplateColumns: listColumns(columns) }}>
@@ -823,13 +905,13 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
             )}
             <MediaGrid
               grid={grid} boxEl={pointer.boxEl} layout={layout} view={look.view} folders={cards} items={items} total={total} drops={!inTrash} selection={selection} selecting={selecting}
-              cut={cut?.place === placeKey ? cut.selection : null} current={current} renaming={renaming} columns={columns} onRename={renameCell} onSeen={onSeen} onWidth={setWidth}
+              cut={cut?.place === placeKey ? cut.selection : null} current={current} renaming={renaming} columns={columns} onRename={renameCell} onSeen={onSeen} onWidth={setWidth} hereShared={path[path.length - 1]?.shared ?? null}
             />
             {list.loading && <div className="flex justify-center py-16" role="status" aria-label="Loading files"><Spinner size="lg" /></div>}
             {list.error && (items.length === 0
               ? (
-                <EmptyState icon={PhotoIcon} title={missing ? 'This folder isn’t here any more' : list.error} action={missing
-                  ? <Button type="button" variant="secondary" onClick={() => go({ folder: null })}>Go to all files</Button>
+                <EmptyState icon={PhotoIcon} title={missing ? 'This folder isn’t here any more' : list.error} description={missing ? 'It was moved, deleted or is no longer shared with you.' : undefined} action={missing
+                  ? <Button type="button" variant="secondary" onClick={() => go(status.canOwn ? { folder: null } : { view: 'shared' })}>Go to {status.canOwn ? home : SHARED_NAME}</Button>
                   : <Button type="button" variant="secondary" onClick={() => void list.reload()}>Try again</Button>} />
               )
               : <div className="sticky bottom-24 mx-auto w-fit"><Button type="button" variant="secondary" onClick={() => void loadMore()}>{list.error} Try again</Button></div>)}
@@ -838,6 +920,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
               : inTrash ? cards.length === 0 && <EmptyState icon={TrashIcon} title="The trash is empty" />
               : query.view === 'recent' ? <EmptyState icon={PhotoIcon} title="Nothing added in the last 30 days" />
               : query.view === 'pinned' ? <EmptyState icon={BookmarkIcon} title="Nothing pinned" description="Pin the files people look for most, and they are all here." />
+              : query.view === 'shared' ? cards.length === 0 && <EmptyState icon={UserGroupIcon} title="Nothing here" description="What other staff share with you shows here, the newest first." />
+              : cards.length === 0 && !addable ? <EmptyState icon={PhotoIcon} title="Nothing here yet" />
               : cards.length === 0 && (
                 <EmptyState
                   icon={PhotoIcon} className="rounded-2xl border-2 border-dashed border-slate-300 bg-white" title="Nothing here yet"
@@ -849,7 +933,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
 
         {look.details && !inTrash && (
           <div className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] w-72 shrink-0 overflow-y-auto xl:block">
-            <DetailsPanel subject={subject} onEdit={subject.kind === 'file' && canEdit(subject.item) ? (item) => setDialog({ kind: 'details', item }) : null} onClose={() => setLook({ details: false })} />
+            <DetailsPanel subject={subject} onEdit={subject.kind === 'file' && canEdit(subject.item) ? (item) => setDialog({ kind: 'details', item }) : null}
+              onShare={selecting && !notMineToShare ? () => share(selection) : null} onClose={() => setLook({ details: false })} />
           </div>
         )}
       </div>
@@ -861,7 +946,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       )}
       {dropping && (
         <p className="pointer-events-none fixed inset-x-0 bottom-8 z-40 mx-auto w-fit max-w-[90vw] truncate rounded-full bg-cyan-800 px-5 py-2.5 text-sm font-semibold text-white shadow-xl">
-          {dropping === 'folder' ? 'Drop to add to this folder' : folderOpen ? `Drop to add to ${folderPathLabel(all, query.folder)}` : 'Drop on a folder at the left'}
+          {dropping === 'folder' ? 'Drop to add to this folder' : addable ? `Drop to add to ${folderPathLabel(all, query.folder, home)}` : whyNot === 'Open a folder first' ? 'Drop on a folder at the left' : `${whyNot}`}
         </p>
       )}
       {held && createPortal(
@@ -880,7 +965,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
 
       {dialog?.kind === 'newFolder' && (
         <FolderNameDialog
-          where={folderPathLabel(all, query.folder)} detail={dialog.selection ? `${what} will move into it` : undefined} onClose={() => setDialog(null)}
+          where={folderPathLabel(all, query.folder, home)} detail={dialog.selection ? `${what} will move into it` : undefined} onClose={() => setDialog(null)}
           onSave={async (name) => {
             const sel = dialog.selection
             if (sel) {
@@ -897,7 +982,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       )}
       {dialog?.kind === 'details' && (
         <DetailsDialog
-          key={dialog.item.itemId} item={dialog.item} where={folderPathLabel(all, dialog.item.folderId)} editable={canEdit(dialog.item)} onClose={() => setDialog(null)}
+          key={dialog.item.itemId} item={dialog.item} where={placeOf(all, dialog.item, status)} editable={canEdit(dialog.item)} onClose={() => setDialog(null)}
+          onShare={dialog.item.canShare ? () => setDialog({ kind: 'share', target: { itemIds: [dialog.item.itemId], folderIds: [] }, what: '1 file', link: linkTo(itemKey(dialog.item.itemId)) }) : null}
           onSave={(patch) => void actions.change(dialog.item, patch)}
           onMakePreview={dialog.item.kind === 'photo' && !dialog.item.hasPreview && canEdit(dialog.item) ? async () => {
             const item = await makePreview(dialog.item)
@@ -909,6 +995,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       )}
       {dialog?.kind === 'move' && (
         <MoveDialog
+          top={status.canOwn ? home : null}
           title={`Move ${what}`} folders={all} moving={new Set(pickedCards.map((c) => c.folderId))} from={folderOpen ? query.folder : undefined} onClose={() => setDialog(null)}
           onNewFolder={async (name, parentId) => { const folder = await createMediaFolder(name, parentId); await loadFolders(); return folder }}
           onMove={(to) => move(dialog.selection, to)}
@@ -928,6 +1015,13 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           {countOf(dialog)}{dialog.folders > 0 ? ', with everything inside,' : ''} will be erased for good, for everyone{dialog.kind === 'empty' ? ', whoever added them' : ''}. This can’t be undone.
         </ConfirmDialog>
       )}
+      {dialog?.kind === 'share' && (
+        <ShareDialog
+          target={dialog.target} what={dialog.what} onCopy={dialog.link ? () => copyLink(dialog.link!, true) : null} onClose={() => setDialog(null)}
+          onChanged={() => { void list.refresh(); void loadFolders() }}
+        />
+      )}
+      {actions.asking && <AudienceDialog {...actions.asking} onConfirm={actions.asking.go} onClose={actions.stopAsking} />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
     </div>
   )

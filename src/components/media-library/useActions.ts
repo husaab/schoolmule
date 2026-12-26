@@ -4,12 +4,13 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { canChange, isFolderOpen, stemOf } from '@/lib/media/library'
+import { audienceOf, canChange, isFolderOpen, stemOf } from '@/lib/media/library'
 import { insertItems, removeItems, replaceItem } from '@/lib/media/listState'
 import { folderKey, isFolderKey, isSelected, itemKey, targetOf, type Selection } from '@/lib/media/selection'
 import { doneLine, leftLine, undoneLine } from '@/lib/media/words'
-import { actOnMedia, undoMediaChange, updateMediaFolder, updateMediaItem } from '@/services/mediaLibraryService'
-import type { MediaAction, MediaFolder, MediaItem, MediaLibraryStatus, MediaQuery } from '@/services/types/mediaLibrary'
+import { isApiError } from '@/services/apiClient'
+import { actOnMedia, hideSharedMedia, undoMediaChange, unhideSharedMedia, updateMediaFolder, updateMediaItem } from '@/services/mediaLibraryService'
+import type { MediaAction, MediaAudienceChange, MediaFolder, MediaItem, MediaLibraryStatus, MediaQuery, MediaTarget } from '@/services/types/mediaLibrary'
 import { useMediaJobsStore } from '@/store/useMediaJobsStore'
 import type { Message } from './UndoMessage'
 import type { ItemsState, MediaItems } from './useMediaItems'
@@ -26,6 +27,8 @@ interface Input {
   status: MediaLibraryStatus
   refreshStatus: () => void
 }
+/** A move that lets people in or shuts them out, waiting for a yes. */
+export interface Asking { change: MediaAudienceChange; photos: boolean; to: string; go: () => void }
 export interface MoveTo { toFolderId?: string | null; name: string; newFolder?: { name: string; parentId: string | null } }
 
 export function useActions(input: Input) {
@@ -33,15 +36,16 @@ export function useActions(input: Input) {
   const now = useRef(input)
   useEffect(() => { now.current = input })
   const [message, setMessage] = useState<Message | null>(null)
+  const [asking, setAsking] = useState<Asking | null>(null)
   const count = useRef(0)
   /** What Ctrl+Z takes back, the last one last. */
   const stack = useRef<string[]>([])
 
   const undoRef = useRef<(changeId?: string) => Promise<void>>(async () => {})
-  const say = useCallback((text: string, extra: { more?: string | null; bad?: boolean; changeId?: string | null } = {}) => {
-    const { changeId, ...rest } = extra
+  const say = useCallback((text: string, extra: { more?: string | null; bad?: boolean; changeId?: string | null; onUndo?: () => void } = {}) => {
+    const { changeId, onUndo, ...rest } = extra
     if (changeId) stack.current.push(changeId)
-    setMessage({ id: (count.current += 1), text, ...rest, undo: changeId ? () => void undoRef.current(changeId) : undefined })
+    setMessage({ id: (count.current += 1), text, ...rest, undo: changeId ? () => void undoRef.current(changeId) : onUndo })
   }, [])
   const fresh = useCallback(() => Promise.all([now.current.list.refresh(), now.current.loadFolders()]), [])
 
@@ -60,11 +64,17 @@ export function useActions(input: Input) {
   }, [say, fresh])
   useEffect(() => { undoRef.current = undo }, [undo])
 
-  const elsewhere = useCallback(async (action: MediaAction, selection: Selection, madeIn: MediaQuery, to?: MoveTo) => {
+  /** Saved first and shown after: a move from out of sight, or one that may change who can see something. */
+  const carefully = useCallback(async function move(target: MediaTarget, to: MoveTo, photos: boolean, confirmed = false): Promise<void> {
+    if (confirmed) say('Moving…')
     try {
-      const done = await useMediaJobsStore.getState().watch(DOING[action], actOnMedia(action, targetOf(selection, madeIn), { toFolderId: to?.toFolderId ?? null }))
-      say(doneLine(action, done, { to: to?.name }), { more: leftLine(done), changeId: done.changeId })
+      const done = await useMediaJobsStore.getState().watch(DOING.move, actOnMedia('move', target, { ...(to.newFolder ? { newFolder: to.newFolder } : { toFolderId: to.toFolderId ?? null }), confirmed }))
+      say(doneLine('move', done, { photos, to: to.name }), { more: leftLine(done), changeId: done.changeId })
     } catch (err) {
+      if (isApiError(err) && err.code === 'WHO_CAN_SEE') {
+        setAsking({ change: err.data as MediaAudienceChange, photos, to: to.name, go: () => void move(target, to, photos, true) })
+        return
+      }
       say(messageOf(err), { bad: true })
     }
     await fresh()
@@ -73,19 +83,25 @@ export function useActions(input: Input) {
   const act = useCallback(async (action: MediaAction, selection: Selection, to?: MoveTo, madeIn?: MediaQuery): Promise<void> => {
     const { list, status, folders, setFolders, refreshStatus } = now.current
     // Pasted: the selection was made in another folder, which isn't on screen.
-    if (madeIn) return elsewhere(action, selection, madeIn, to)
+    if (madeIn) return carefully(targetOf(selection, madeIn), to!, false)
     const { query } = now.current
     const place = JSON.stringify(query)
     const same = () => JSON.stringify(now.current.query) === place
     // Set in stone here: what is selected or arrives later has no part in it.
     const target = targetOf(selection, query)
-    const allowed = (thing: { mine: boolean }) => action === 'restore' || canChange(thing, status)
+    const allowed = (thing: { mine: boolean; canEdit?: boolean }) => action === 'restore' || canChange(thing, status)
     const picked = list.now().items.filter((i) => isSelected(selection, itemKey(i.itemId)) && allowed(i))
     const ids = new Set(picked.map((i) => i.itemId))
     const deleted = list.now().deleted.filter((f) => isSelected(selection, folderKey(f.folderId)) && allowed(f))
     const inPlace = query.view || query.q ? [] : folders.filter((f) => f.parentId === query.folder)
     const folderIds = new Set((selection.all ? inPlace.filter((f) => isSelected(selection, folderKey(f.folderId))) : folders.filter((f) => selection.keys.has(folderKey(f.folderId)))).filter(allowed).map((f) => f.folderId))
     const photos = !selection.all && ![...selection.keys].some(isFolderKey) && picked.length > 0 && picked.every((i) => i.kind === 'photo')
+
+    if (action === 'move') {
+      const there = audienceOf(folders, to!.newFolder ? to!.newFolder.parentId : to!.toFolderId ?? null)
+      const from = [...picked.map((i) => i.folderId), ...folders.filter((f) => folderIds.has(f.folderId)).map((f) => f.parentId), ...(selection.all ? [query.folder] : [])]
+      if (from.some((id) => audienceOf(folders, id) !== there)) return carefully(target, to!, photos)
+    }
 
     const leaves = action === 'trash' || action === 'restore' || action === 'erase' || (action === 'move' && isFolderOpen(query)) || (action === 'unpin' && query.view === 'pinned')
     // Everything is loaded or goes: nothing is left to wait for.
@@ -117,7 +133,7 @@ export function useActions(input: Input) {
       say(messageOf(err), { bad: true })
       await fresh()
     }
-  }, [say, fresh, elsewhere])
+  }, [say, fresh, carefully])
 
   /** Name, caption or date of one file. */
   const change = useCallback(async (item: MediaItem, patch: { name?: string; caption?: string; takenAt?: string | null }) => {
@@ -129,7 +145,7 @@ export function useActions(input: Input) {
     }, query))
     try {
       const { changeId, ...saved } = await updateMediaItem(item.itemId, patch)
-      now.current.list.edit((s) => replaceItem(s, saved, now.current.query))
+      now.current.list.edit((s) => replaceItem(s, { ...saved, sharedAt: item.sharedAt, sharedBy: item.sharedBy }, now.current.query))
       say(changeId ? `Renamed to ${saved.name}` : 'Saved', { changeId })
     } catch (err) {
       now.current.list.edit((s) => replaceItem(s, item, now.current.query))
@@ -151,5 +167,18 @@ export function useActions(input: Input) {
     }
   }, [say])
 
-  return { message, closeMessage: useCallback(() => setMessage(null), []), say, act, undo, change, renameFolder }
+  /** Off this person's own Shared with me. Their access stays, and nobody else's list changes. */
+  const hide = useCallback(async (selection: Selection) => {
+    try {
+      const ids = await hideSharedMedia(targetOf(selection, now.current.query))
+      await fresh()
+      say('Removed from your list. You still have access, and nobody else’s list changed.', {
+        onUndo: () => void unhideSharedMedia(ids).then(fresh).then(() => say('Undone'), (err) => say(messageOf(err), { bad: true })),
+      })
+    } catch (err) {
+      say(messageOf(err), { bad: true })
+    }
+  }, [say, fresh])
+
+  return { message, closeMessage: useCallback(() => setMessage(null), []), say, act, undo, change, renameFolder, hide, asking, stopAsking: useCallback(() => setAsking(null), []) }
 }

@@ -4,7 +4,8 @@
 
 import apiClient from './apiClient'
 import type {
-  MediaAction, MediaDone, MediaDownload, MediaFolder, MediaItem, MediaLibraryStatus, MediaLink, MediaPage, MediaPerson, MediaQuery, MediaSummary, MediaTarget,
+  MediaAction, MediaDone, MediaDownload, MediaFolder, MediaItem, MediaLevel, MediaLibraryOff, MediaLibraryStatus, MediaLink, MediaOpened, MediaPage, MediaPerson, MediaQuery,
+  MediaSharing, MediaStaff, MediaSummary, MediaTarget,
   MediaTrash, MediaUndone, MediaUploadStart,
 } from './types/mediaLibrary'
 
@@ -14,11 +15,11 @@ const read = async <T>(path: string): Promise<T> => (await apiClient<Envelope<T>
 const send = async <T>(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<T> =>
   (await apiClient<Envelope<T>>(`${base}${path}`, { method, body })).data
 
-export const getMediaStatus = () => read<MediaLibraryStatus | { enabled: false }>('/status')
+export const getMediaStatus = () => read<MediaLibraryStatus | MediaLibraryOff>('/status')
 
 export const listMediaFolders = () => read<MediaFolder[]>('/folders')
 export const createMediaFolder = (name: string, parentId: string | null) => send<MediaFolder>('/folders', 'POST', { name, parentId })
-export const updateMediaFolder = (folderId: string, patch: { name?: string; parentId?: string | null }) =>
+export const updateMediaFolder = (folderId: string, patch: { name: string }) =>
   send<MediaFolder & { changeId: string | null }>(`/folders/${folderId}`, 'PATCH', patch)
 /** The folders of a folder being uploaded, made where they aren't there yet: an id for each path, in order. */
 export const ensureMediaFolders = async (parentId: string | null, paths: string[][]) =>
@@ -36,7 +37,7 @@ const placeParams = (query: Pick<MediaQuery, 'view' | 'folder' | 'q' | 'type' | 
 }
 export const listMediaItems = (query: MediaQuery, cursor: string | null = null, limit?: number) => {
   const params = placeParams(query)
-  params.set('sort', query.sort)
+  if (query.sort !== 'shared') params.set('sort', query.sort)
   params.set('dir', query.dir)
   if (limit) params.set('limit', String(limit))
   if (cursor) params.set('cursor', cursor)
@@ -80,10 +81,32 @@ export const countMediaPlace = (place: Pick<MediaQuery, 'view' | 'folder' | 'q' 
 export const countMediaFolders = (folderIds: string[]) => read<MediaSummary>(`/selection?folders=${folderIds.join(',')}`)
 export const listMediaDownload = (target: MediaTarget) => send<MediaDownload[]>('/manifest', 'POST', target)
 
-/** One request however many files; `newFolder` makes the folder and moves into it. */
-export const actOnMedia = (action: MediaAction, target: MediaTarget, to: { toFolderId?: string | null; newFolder?: { name: string; parentId: string | null } } = {}) =>
+/**
+ * One request however many files; `newFolder` makes the folder and moves into it.
+ * A move that changes who can see something answers WHO_CAN_SEE until `confirmed`.
+ */
+export const actOnMedia = (action: MediaAction, target: MediaTarget, to: { toFolderId?: string | null; newFolder?: { name: string; parentId: string | null }; confirmed?: boolean } = {}) =>
   send<MediaDone>('/actions', 'POST', { action, ...target, ...to })
 export const undoMediaChange = (changeId: string) => send<MediaUndone>(`/changes/${changeId}/undo`, 'POST')
 export const getMediaTrash = (before: string | null = null) => read<MediaTrash>(`/trash${before ? `?before=${encodeURIComponent(before)}` : ''}`)
 /** Only what was there at `asOf`, the moment it was counted. */
 export const emptyMediaTrash = (asOf: string) => send<{ files: number }>(`/trash?asOf=${encodeURIComponent(asOf)}`, 'DELETE')
+
+// ─── Sharing ───
+
+export const listMediaStaff = () => read<MediaStaff[]>('/staff')
+export const getMediaSharing = (target: MediaTarget) => send<MediaSharing>('/sharing/look', 'POST', target)
+/** Gives access and tells each person once. */
+export const shareMedia = (target: MediaTarget, share: { userIds: string[]; everyone: boolean; level: MediaLevel; message: string }) =>
+  send<{ window: MediaSharing; people: number; left: number }>('/sharing/add', 'POST', { ...target, ...share })
+/** `userId` null is all staff; `level` null takes the access away. */
+export const changeMediaAccess = (target: MediaTarget, userId: string | null, level: MediaLevel | null) =>
+  send<{ window: MediaSharing }>('/sharing/change', 'POST', { ...target, userId, level })
+/** Whether the link works for any staff member, or only for the people added. */
+export const setMediaLink = (target: MediaTarget, open: boolean) => send<{ window: MediaSharing }>('/sharing/link', 'POST', { ...target, open })
+/** Off this person's own Shared with me; nobody else's changes. */
+export const hideSharedMedia = async (target: MediaTarget) => (await send<{ ids: string[] }>('/shared/hide', 'POST', target)).ids
+export const unhideSharedMedia = (ids: string[]) => send<null>('/shared/unhide', 'POST', { ids })
+/** Looking changes nothing; entering keeps the access that a link for any staff member gives. */
+export const lookAtMediaLink = (link: { folder: string } | { file: string }) => read<MediaOpened>(`/open?${new URLSearchParams(link)}`)
+export const enterMediaLink = (link: { folder: string } | { file: string }) => send<MediaOpened>('/open', 'POST', link)

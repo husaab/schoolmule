@@ -3,13 +3,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon, UserPlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { FolderIcon } from '@heroicons/react/24/solid'
 import { Button } from '@/components/shared/modalKit'
-import { countOf } from '@/lib/media/words'
+import { ADMINS_SEE, countOf, sharedLine } from '@/lib/media/words'
 import { formatSize } from '@/lib/media/library'
 import { countMediaFolders } from '@/services/mediaLibraryService'
-import type { MediaItem, MediaSummary } from '@/services/types/mediaLibrary'
+import type { MediaItem, MediaShared, MediaSummary } from '@/services/types/mediaLibrary'
 import { Picture } from './MediaTile'
 
 /** What some folders hold, asked a moment after they were selected. */
@@ -27,7 +27,7 @@ export function useFolderSummary(folderIds: string[]): MediaSummary | null {
 export type Subject =
   | { kind: 'none'; name: string }
   | { kind: 'file'; item: MediaItem; where: string }
-  | { kind: 'folder'; name: string; by: string; where: string; summary: MediaSummary | null }
+  | { kind: 'folder'; name: string; by: string; where: string; summary: MediaSummary | null; shared: MediaShared | null; sharedBy: string | null; sharedAt: string | null }
   | { kind: 'many'; files: number; folders: number; bytes: number | null; photos: MediaItem[] }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })
@@ -37,7 +37,13 @@ const taken = (item: MediaItem) => {
   return new Date(`${item.takenAt.slice(0, 19)}Z`).toLocaleString('en-CA', { timeZone: 'UTC', dateStyle: 'medium', ...(!midnight && { timeStyle: 'short' }) })
 }
 
-export default function DetailsPanel({ subject, onEdit, onClose }: { subject: Subject; onEdit: ((item: MediaItem) => void) | null; onClose: () => void }) {
+/** Who can see it, and who shared it with this person. */
+export const sharingFacts = (thing: { shared: MediaShared | null; sharedBy: string | null; sharedAt: string | null }): [string, string][] => [
+  ['Who can see it', thing.shared ? `${sharedLine(thing.shared)}. ${ADMINS_SEE}` : 'Only the person who added it and school admins'],
+  ...(thing.sharedAt ? [['Shared with you', `${when(thing.sharedAt)}${thing.sharedBy ? `, by ${thing.sharedBy}` : ''}`] as [string, string]] : []),
+]
+
+export default function DetailsPanel({ subject, onEdit, onShare, onClose }: { subject: Subject; onEdit: ((item: MediaItem) => void) | null; onShare: (() => void) | null; onClose: () => void }) {
   const facts: [string, string][] = subject.kind === 'file' ? [
     ['Date taken', taken(subject.item)],
     ['Added', when(subject.item.addedAt)],
@@ -45,10 +51,12 @@ export default function DetailsPanel({ subject, onEdit, onClose }: { subject: Su
     ['Size', formatSize(subject.item.sizeBytes)],
     ...(subject.item.width && subject.item.height ? [['Dimensions', `${subject.item.width} × ${subject.item.height}`] as [string, string]] : []),
     ['Folder', subject.where],
+    ...sharingFacts(subject.item),
   ] : subject.kind === 'folder' ? [
     ['Holds', subject.summary ? (subject.summary.allFiles === 0 ? 'No files' : `${countOf({ files: subject.summary.allFiles, folders: 0 })}, ${formatSize(subject.summary.bytes)}`) : 'Counting…'],
     ['Made by', subject.by],
     ['In', subject.where],
+    ...sharingFacts(subject),
   ] : subject.kind === 'many' ? [
     ['Selected', countOf(subject)],
     ['Total size', subject.bytes === null ? 'Counting…' : formatSize(subject.bytes)],
@@ -73,7 +81,8 @@ export default function DetailsPanel({ subject, onEdit, onClose }: { subject: Su
           {facts.map(([label, value]) => <div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="break-words text-sm text-slate-800">{value}</dd></div>)}
         </dl>
       )}
-      {subject.kind === 'file' && onEdit && <Button type="button" variant="secondary" className="mt-4 w-full" onClick={() => onEdit(subject.item)}><PencilSquareIcon className="h-4 w-4" />Edit details</Button>}
+      {onShare && <Button type="button" variant="secondary" className="mt-4 w-full" onClick={onShare}><UserPlusIcon className="h-4 w-4" />Share</Button>}
+      {subject.kind === 'file' && onEdit && <Button type="button" variant="secondary" className="mt-2 w-full" onClick={() => onEdit(subject.item)}><PencilSquareIcon className="h-4 w-4" />Edit details</Button>}
     </aside>
   )
 }

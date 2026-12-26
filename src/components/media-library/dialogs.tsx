@@ -3,11 +3,13 @@
 'use client'
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { FolderArrowDownIcon, FolderIcon, FolderPlusIcon, MagnifyingGlassIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { EyeIcon, FolderArrowDownIcon, FolderIcon, FolderPlusIcon, MagnifyingGlassIcon, PencilSquareIcon, TrashIcon, UserPlusIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, FieldRow, inputClass, ModalBody, ModalFooter, ModalHeader, RecordFacts, textareaClass } from '@/components/shared/modalKit'
 import { CAPTION_MAX, folderPathLabel, formatSize, moveTargets, stemOf } from '@/lib/media/library'
-import type { MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
+import { audienceLines } from '@/lib/media/words'
+import type { MediaAudienceChange, MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
+import { sharingFacts } from './DetailsPanel'
 
 const messageOf = (err: unknown) => (err instanceof Error && err.message ? err.message : 'That didn’t work. Try again.')
 
@@ -59,14 +61,15 @@ export function FolderNameDialog({ where, detail, onSave, onClose }: { where: st
   )
 }
 
-/** Name, caption and date of one file; read only for a file someone else added. */
-export function DetailsDialog({ item, where, editable, onSave, onMakePreview, onClose }: {
+/** Name, caption and date of one file; read only for someone who may only view it. */
+export function DetailsDialog({ item, where, editable, onSave, onMakePreview, onShare, onClose }: {
   item: MediaItem
   where: string
   editable: boolean
   /** Shows at once and saves behind it. */
   onSave: (patch: { name?: string; caption?: string; takenAt?: string | null }) => void
   onMakePreview: (() => Promise<unknown>) | null
+  onShare: (() => void) | null
   onClose: () => void
 }) {
   const ext = item.name.slice(stemOf(item.name).length)
@@ -118,7 +121,7 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
           ) : (
             <>
               {item.caption && <p className="whitespace-pre-line text-sm text-slate-700">{item.caption}</p>}
-              <p className="text-sm text-slate-500">{item.addedBy.name} added this file, so only they or someone who manages the library can change it.</p>
+              <p className="text-sm text-slate-500">You can view and download this file, but not change it.</p>
             </>
           )}
           <RecordFacts facts={[
@@ -126,7 +129,9 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
             { label: 'Added', value: new Date(item.addedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) },
             { label: 'Size', value: item.width && item.height ? `${formatSize(item.sizeBytes)}, ${item.width} × ${item.height}` : formatSize(item.sizeBytes) },
             { label: 'Folder', value: where },
+            ...sharingFacts(item).map(([label, value]) => ({ label, value })),
           ]} />
+          {onShare && <Button type="button" variant="secondary" onClick={onShare}><UserPlusIcon className="h-4 w-4" />Share</Button>}
           {onMakePreview && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
               <p className="min-w-0 flex-1 text-sm text-slate-600">This photo has no preview. The original is safe.</p>
@@ -145,8 +150,10 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
 }
 
 /** Where to: the top level or any folder, found by its name, or a new one. Does all that dragging does. */
-export function MoveDialog({ title, folders, moving, from, onMove, onNewFolder, onClose }: {
+export function MoveDialog({ title, folders, moving, from, top, onMove, onNewFolder, onClose }: {
   title: string
+  /** What the top level is called; null for someone who can't put things there. */
+  top: string | null
   folders: MediaFolder[]
   /** Folders being moved: they and what is inside them aren't offered. */
   moving: ReadonlySet<string>
@@ -161,20 +168,23 @@ export function MoveDialog({ title, folders, moving, from, onMove, onNewFolder, 
   const [making, setMaking] = useState<string | null>(null)
   const { busy, error, run } = useAction(() => setMaking(null))
   const find = search.trim().toLowerCase()
-  const parent = to === undefined ? (from ?? null) : to
+  const asked = to === undefined ? (from ?? null) : to
+  const mayAdd = (id: string | null) => (id === null ? top !== null : Boolean(folders.find((f) => f.folderId === id)?.canAdd))
+  const parentName = asked ? folders.find((f) => f.folderId === asked)?.name ?? top : top
   const make = () => {
     const name = making?.trim()
-    if (name) void run(async () => { setTo((await onNewFolder(name, parent)).folderId); setSearch('') })
+    if (name) void run(async () => { setTo((await onNewFolder(name, asked)).folderId); setSearch('') })
   }
   const option = (id: string | null, name: string, depth: number, path?: string) => {
     const here = id === from
+    const off = here || !mayAdd(id)
     return (
       <li key={id ?? 'top'}>
-        <label className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm ${here ? 'text-slate-400' : 'cursor-pointer text-slate-700 hover:bg-slate-50'} ${to === id ? 'bg-cyan-50 font-medium text-cyan-800' : ''}`} style={{ paddingLeft: 12 + Math.min(depth, 8) * 18 }}>
-          <input type="radio" name="move-to" className="accent-cyan-600" checked={to === id} disabled={here} onChange={() => setTo(id)} />
+        <label className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm ${off ? 'text-slate-500' : 'cursor-pointer text-slate-700 hover:bg-slate-50'} ${to === id ? 'bg-cyan-50 font-medium text-cyan-800' : ''}`} style={{ paddingLeft: 12 + Math.min(depth, 8) * 18 }}>
+          <input type="radio" name="move-to" className="accent-cyan-600" checked={to === id} disabled={off} onChange={() => setTo(id)} />
           <FolderIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0"><span className="block truncate">{name}</span>{path && <span className="block truncate text-xs font-normal text-slate-500">in {path}</span>}</span>
-          {here && <span className="shrink-0 text-xs">(here now)</span>}
+          {off && <span className="shrink-0 text-xs">{here ? '(here now)' : '(view only)'}</span>}
         </label>
       </li>
     )
@@ -190,12 +200,12 @@ export function MoveDialog({ title, folders, moving, from, onMove, onNewFolder, 
           <input type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search folders" aria-label="Search folders" className={`${inputClass} pl-9`} />
         </div>
         <ul aria-label="Folders" className="h-[38vh] overflow-y-auto rounded-xl border border-slate-200 p-1">
-          {!find && option(null, 'All files (top level)', 0)}
+          {!find && top && option(null, `${top} (top level)`, 0)}
           {found.map(({ folder, depth }) => option(folder.folderId, folder.name, find ? 0 : depth + 1, find && folder.parentId ? folderPathLabel(folders, folder.parentId) : undefined))}
           {find && found.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">No folder has that name.</li>}
         </ul>
         {making === null
-          ? <Button type="button" variant="secondary" onClick={() => setMaking('')}><FolderPlusIcon className="h-4 w-4" />New folder in {parent ? folders.find((f) => f.folderId === parent)?.name ?? 'All files' : 'All files'}</Button>
+          ? mayAdd(asked) && <Button type="button" variant="secondary" onClick={() => setMaking('')}><FolderPlusIcon className="h-4 w-4" />New folder in {parentName}</Button>
           : (
             <div className="flex items-center gap-2">
               <input autoFocus value={making} maxLength={120} onChange={(e) => setMaking(e.target.value)} aria-label="Name of the new folder" placeholder="Name of the new folder" className={inputClass}
@@ -208,6 +218,20 @@ export function MoveDialog({ title, folders, moving, from, onMove, onNewFolder, 
       <ModalFooter>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         <Button type="button" disabled={to === undefined} onClick={() => { onClose(); onMove(to ?? null) }}>Move here</Button>
+      </ModalFooter>
+    </Modal>
+  )
+}
+
+/** Said before a move that changes who can see something. */
+export function AudienceDialog({ change, photos, to, onConfirm, onClose }: { change: MediaAudienceChange; photos: boolean; to: string; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Modal isOpen onClose={onClose} closeOnEscape ariaLabel="This changes who can see them" style="w-full max-w-md">
+      <ModalHeader title={`Move to ${to}?`} icon={EyeIcon} />
+      <ModalBody><ConfirmBody>{audienceLines(change, photos).map((l) => <span key={l} className="block">{l}</span>)}</ConfirmBody></ModalBody>
+      <ModalFooter>
+        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" autoFocus onClick={() => { onClose(); onConfirm() }}>Move</Button>
       </ModalFooter>
     </Modal>
   )

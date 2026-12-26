@@ -8,7 +8,8 @@ import { memo, useEffect, useLayoutEffect, useState, type RefObject } from 'reac
 import { CheckIcon, MinusIcon } from '@heroicons/react/24/solid'
 import { rowsBetween, type Layout } from '@/lib/media/grid'
 import { folderKey, itemKey, isSelected, type MediaKey, type Selection } from '@/lib/media/selection'
-import type { MediaItem } from '@/services/types/mediaLibrary'
+import { sharedLine } from '@/lib/media/words'
+import type { MediaItem, MediaShared } from '@/services/types/mediaLibrary'
 import { FileCell, FolderCell, listColumns, type Column, type FolderCard } from './MediaTile'
 
 interface Props {
@@ -31,12 +32,14 @@ interface Props {
   /** The last cell on screen, so more can be loaded in time. */
   onSeen: (last: number) => void
   onWidth: (width: number) => void
+  /** Who sees the open folder: a file in it with the same people needs no mark of its own. */
+  hereShared: MediaShared | null
 }
 
 /** Drawn above and below the screen, so a quick scroll finds rows there. */
 const MARGIN = 700
 
-function MediaGrid({ grid, boxEl, layout, view, folders, items, total, drops, selection, selecting, cut, current, renaming, columns, onRename, onSeen, onWidth }: Props) {
+function MediaGrid({ grid, boxEl, layout, view, folders, items, total, drops, selection, selecting, cut, current, renaming, columns, onRename, onSeen, onWidth, hereShared }: Props) {
   const [range, setRange] = useState({ first: 0, end: 0 })
 
   useLayoutEffect(() => {
@@ -118,7 +121,7 @@ function MediaGrid({ grid, boxEl, layout, view, folders, items, total, drops, se
                   ? <div key={index} className="flex h-full items-center gap-3 border-b border-slate-100 bg-white px-4"><span className="h-8 w-8 rounded-md bg-slate-200/70" /><span className="h-3 w-40 rounded bg-slate-200/70" /></div>
                   : <div key={index} className="flex h-full flex-col"><span className="block min-h-0 flex-1 rounded-xl bg-slate-200/70" /><span className="mx-1.5 my-3 h-3 w-2/3 rounded bg-slate-200/70" /></div>
               }
-              return <FileCell key={item.itemId} item={item} {...shared(itemKey(item.itemId), index)} />
+              return <FileCell key={item.itemId} item={item} mark={sharedLine(item.shared) !== sharedLine(hereShared)} {...shared(itemKey(item.itemId), index)} />
             })}
           </div>
         )

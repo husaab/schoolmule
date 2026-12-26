@@ -26,6 +26,7 @@ const runKey = (run: Pick<MediaRun, 'pinned' | 'day'>): string => (run.pinned ? 
 const sortValue = (item: MediaItem, query: MediaQuery): string | number => {
   if (query.view === 'trash') return new Date(item.deletedAt ?? 0).getTime()
   switch (query.sort) {
+    case 'shared': return new Date(item.sharedAt ?? 0).getTime()
     // Without a date of its own a file sorts by when it was added; the clock isn't sent, so it goes last in its day.
     case 'taken': return item.takenAt ?? `${item.takenDay}T23:59:59`
     case 'added': return new Date(item.addedAt).getTime()
@@ -98,6 +99,7 @@ export function belongs(item: MediaItem, query: MediaQuery): boolean {
   if (query.by && item.addedBy.userId !== query.by) return false
   if (query.view === 'trash') return item.deletedAt !== null
   if (query.view === 'pinned') return item.pinned
+  if (query.view === 'shared') return item.sharedAt !== null
   if (query.view === 'recent') return true
   return !query.q && item.folderId === query.folder
 }

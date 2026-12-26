@@ -5,12 +5,13 @@
 
 import { memo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { EllipsisVerticalIcon } from '@heroicons/react/24/outline'
-import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, FolderIcon, PhotoIcon } from '@heroicons/react/24/solid'
+import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, FolderIcon, PhotoIcon, UserGroupIcon } from '@heroicons/react/24/solid'
 import { dateLine, formatSize, stemOf } from '@/lib/media/library'
-import type { MediaItem } from '@/services/types/mediaLibrary'
+import { sharedLine } from '@/lib/media/words'
+import type { MediaItem, MediaShared } from '@/services/types/mediaLibrary'
 
 /** A folder as the page shows it: an open one, a search's, or the trash's. */
-export interface FolderCard { folderId: string; name: string; by: string; detail: string | null }
+export interface FolderCard { folderId: string; name: string; by: string; detail: string | null; shared: MediaShared | null; sharedBy: string | null; drop: boolean }
 
 interface Shared {
   dataKey: string
@@ -26,8 +27,8 @@ interface Shared {
   onRename: (name: string | null) => void
   columns: Column[]
 }
-export type Column = 'taken' | 'added' | 'size' | 'person' | 'deleted'
-export const COLUMN_WIDTH: Record<Column, string> = { taken: '9rem', added: '9rem', size: '5.5rem', person: '9rem', deleted: '9rem' }
+export type Column = 'taken' | 'added' | 'size' | 'person' | 'sharedBy' | 'deleted'
+export const COLUMN_WIDTH: Record<Column, string> = { taken: '9rem', added: '9rem', size: '5.5rem', person: '9rem', sharedBy: '9rem', deleted: '9rem' }
 export const listColumns = (columns: Column[]) => `2.75rem 2.25rem minmax(0,1fr) ${columns.map((c) => COLUMN_WIDTH[c]).join(' ')} 2.75rem`
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-CA', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' })
@@ -87,6 +88,12 @@ const More = ({ name, current, className = '' }: { name: string; current: boolea
   </button>
 )
 
+/** That other people can see it; who, on hover. */
+const SharedMark = ({ shared }: { shared: MediaShared | null }) => (shared
+  ? <span title={sharedLine(shared)!} className="shrink-0 text-slate-400"><UserGroupIcon className="h-4 w-4" aria-hidden="true" /></span>
+  : null)
+const spoken = (thing: { shared: MediaShared | null }) => (thing.shared ? `. ${sharedLine(thing.shared)}` : '')
+
 export function FileIcon({ kind, className }: { kind: MediaItem['kind']; className: string }) {
   const Icon = kind === 'photo' ? PhotoIcon : kind === 'pdf' ? DocumentTextIcon : DocumentIcon
   return <Icon className={className} aria-hidden="true" />
@@ -119,16 +126,16 @@ const Cell = ({ dataKey, index, selected, current, faded, className, label, drop
   </div>
 )
 
-export const FileCell = memo(function FileCell({ item, ...p }: Shared & { item: MediaItem }) {
-  const label = `${item.name}. ${item.caption ? `${item.caption}. ` : ''}${dateLine(item)}, by ${item.addedBy.name}${item.pinned ? '. Pinned' : ''}`
+export const FileCell = memo(function FileCell({ item, mark, ...p }: Shared & { item: MediaItem; mark: boolean }) {
+  const label = `${item.name}. ${item.caption ? `${item.caption}. ` : ''}${dateLine(item)}, by ${item.addedBy.name}${item.pinned ? '. Pinned' : ''}${spoken(item)}`
   if (p.view === 'list') {
     const cell: Record<Column, string> = {
-      taken: item.takenAt ? shortDay(item.takenDay) : '', added: shortDay(item.addedDay), size: formatSize(item.sizeBytes), person: item.addedBy.name,
+      taken: item.takenAt ? shortDay(item.takenDay) : '', added: shortDay(item.addedDay), size: formatSize(item.sizeBytes), person: item.addedBy.name, sharedBy: item.sharedBy ?? '',
       deleted: item.deletedAt ? new Date(item.deletedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) : '',
     }
     return (
       <Cell {...p} label={label} className={`grid h-full items-center gap-2 border-b border-slate-100 px-1 text-sm ${p.selected ? 'bg-cyan-50' : 'bg-white hover:bg-slate-50'}`}>
-        <ListLine {...p} name={item.name} icon={<Picture item={item} small />} pinned={item.pinned} keepEnding cells={p.columns.map((c) => cell[c])} />
+        <ListLine {...p} name={item.name} icon={<Picture item={item} small />} pinned={item.pinned} shared={mark ? item.shared : null} keepEnding cells={p.columns.map((c) => cell[c])} />
       </Cell>
     )
   }
@@ -139,8 +146,12 @@ export const FileCell = memo(function FileCell({ item, ...p }: Shared & { item: 
       {item.pinned && (
         <span title="Pinned" className="pointer-events-none absolute right-2 top-2 rounded-full bg-white/95 p-1 text-amber-700 shadow-sm"><BookmarkIcon className="h-3.5 w-3.5" aria-hidden="true" /></span>
       )}
-      <span className="flex h-9 shrink-0 items-center pl-1.5">
+      {item.sharedBy && (
+        <span className="pointer-events-none absolute bottom-11 left-2 right-2 flex"><span className="truncate rounded-full bg-white/95 px-2 py-0.5 text-xs text-slate-700 shadow-sm">By {item.sharedBy}</span></span>
+      )}
+      <span className="flex h-9 shrink-0 items-center gap-1 pl-1.5">
         <Name name={p.renaming ? item.name : item.caption || item.name} keepEnding renaming={p.renaming} onRename={p.onRename} className="min-w-0 flex-1 truncate text-xs text-slate-700" />
+        {!p.renaming && mark && <SharedMark shared={item.shared} />}
         {!p.renaming && <More name={item.name} current={p.current} />}
       </span>
     </Cell>
@@ -148,12 +159,12 @@ export const FileCell = memo(function FileCell({ item, ...p }: Shared & { item: 
 })
 
 export const FolderCell = memo(function FolderCell({ folder, drop, ...p }: Shared & { folder: FolderCard; drop: boolean }) {
-  const label = `Folder ${folder.name}${folder.detail ? `, ${folder.detail}` : ''}`
-  const target = drop ? folder.folderId : undefined
+  const label = `Folder ${folder.name}${folder.detail ? `, ${folder.detail}` : ''}${spoken(folder)}`
+  const target = drop && folder.drop ? folder.folderId : undefined
   if (p.view === 'list') {
     return (
       <Cell {...p} label={label} drop={target} className={`grid h-full items-center gap-2 border-b border-slate-100 px-1 text-sm ${p.selected ? 'bg-cyan-50' : 'bg-white hover:bg-slate-50'} ${DROP}`}>
-        <ListLine {...p} name={folder.name} icon={<FolderIcon className="h-5 w-5 text-cyan-700" aria-hidden="true" />} pinned={false} keepEnding={false} cells={p.columns.map((c) => (c === 'person' ? folder.by : c === 'deleted' ? folder.detail ?? '' : ''))} />
+        <ListLine {...p} name={folder.name} icon={<FolderIcon className="h-5 w-5 text-cyan-700" aria-hidden="true" />} pinned={false} shared={folder.shared} keepEnding={false} cells={p.columns.map((c) => (c === 'person' ? folder.by : c === 'sharedBy' ? folder.sharedBy ?? '' : c === 'deleted' ? folder.detail ?? '' : ''))} />
       </Cell>
     )
   }
@@ -167,12 +178,13 @@ export const FolderCell = memo(function FolderCell({ folder, drop, ...p }: Share
         <Name name={folder.name} keepEnding={false} renaming={p.renaming} onRename={p.onRename} className="block truncate text-sm font-medium text-slate-800" />
         {folder.detail && !p.renaming && <span className="block truncate text-xs text-slate-500">{folder.detail}</span>}
       </span>
+      {!p.renaming && <SharedMark shared={folder.shared} />}
       {!p.renaming && <More name={folder.name} current={p.current} className="mr-1" />}
     </Cell>
   )
 })
 
-function ListLine({ name, icon, pinned, keepEnding, cells, selected, selecting, current, renaming, onRename }: Shared & { name: string; icon: ReactNode; pinned: boolean; keepEnding: boolean; cells: string[] }) {
+function ListLine({ name, icon, pinned, shared, keepEnding, cells, selected, selecting, current, renaming, onRename }: Shared & { name: string; icon: ReactNode; pinned: boolean; shared: MediaShared | null; keepEnding: boolean; cells: string[] }) {
   return (
     <>
       <Tick name={name} selected={selected} always={selecting} current={current} className="" />
@@ -180,6 +192,7 @@ function ListLine({ name, icon, pinned, keepEnding, cells, selected, selecting, 
       <span className="flex min-w-0 items-center gap-1.5">
         <Name name={name} keepEnding={keepEnding} renaming={renaming} onRename={onRename} className="truncate font-medium text-slate-800" />
         {pinned && <BookmarkIcon className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-label="Pinned" />}
+        <SharedMark shared={shared} />
       </span>
       {cells.map((text, i) => <span key={i} className="truncate text-xs text-slate-600">{text}</span>)}
       <More name={name} current={current} />
