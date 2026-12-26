@@ -53,3 +53,14 @@ Web `/media-library`: breadcrumb, folders, grid with day headings, toolbar (sear
 ## Not in this version
 
 Videos, sharing with families, previews of Office files and PDFs in the grid.
+
+## The Drive experience (2026-12-25, second round)
+
+From `docs/prompts/media-library-drive-experience.md`.
+
+- **Select all is a place, not a list.** `GET /selection?all=1&…` counts what a folder, search or view holds and returns `asOf`. The action sends the same place back with `asOf` and the few things taken out again. The server works out the ids once, under locks, at the start: a photo added a second later isn't in it.
+- **A part that isn't allowed doesn't stop the rest.** The answer says how many were left and why. Only when nothing could be done is it an error.
+- **Undo** is a row per change (`media_library_changes`) with what moved and from where. It puts back only what is still where the change left it.
+- **No drag library.** `@dnd-kit/core` was considered. It needs every draggable and target mounted and measured when the drag starts; here only the rows on screen exist, tree folders open mid-drag, and a box has to begin with the same press. One small pointer state machine does all three, with the positions worked out by arithmetic.
+- **The list keeps its full height** from the first page: the server sends how many files stand under each day (`outline`), and what isn't loaded is a grey box.
+- **Touch**: press and hold, then run a finger over photos. Everything else is in the bar at the bottom and the three-dot menu.

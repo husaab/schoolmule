@@ -13,7 +13,9 @@ import { useMuleyStore } from '@/store/useMuleyStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useImpersonationStore } from '@/store/useImpersonationStore'
 import { useTourStore } from '@/store/useTourStore'
+import { useCornerStore } from '@/store/useCornerStore'
 import { useMuleyLauncher } from '@/hooks/useMuleyLauncher'
+import { placeLauncher } from '@/lib/muley/launcher'
 import { muleyVisible } from '@/lib/muley/visibility'
 import { muleyTone } from './tone'
 
@@ -59,6 +61,14 @@ export default function MuleyHost() {
     if (store.open) store.setOpen(true)
   }, [visible])
 
+  // What else sits along the bottom keeps clear of the button (MuleyPanel says the same for itself).
+  const tucked = spot.tucked && !touring
+  useEffect(() => {
+    if (open && visible) return
+    const { x, y } = placeLauncher(spot, area)
+    useCornerStore.getState().setMuley(visible && !tucked ? { left: x, top: y, right: x + area.size, bottom: y + area.size } : null)
+  }, [open, visible, tucked, spot, area])
+
   if (!visible) return null
 
   const firstName = (user.fullName || user.username || '').trim().split(/\s+/)[0] || null
@@ -74,7 +84,7 @@ export default function MuleyHost() {
         <MuleyLauncher
           spot={spot}
           area={area}
-          tucked={spot.tucked && !touring}
+          tucked={tucked}
           tone={tone}
           focusRef={launcher}
           onOpen={() => useMuleyStore.getState().setOpen(true)}

@@ -160,8 +160,12 @@ A photo and file drive the school's staff share: `/media-library` (permission `m
 - **Space**: `used_bytes` is kept by triggers and counts pending files and the trash. An upload that would pass the limit is refused under a row lock.
 - **Trash**: 30 days, then `services/media/cleanup.js` (Railway only) erases; pending rows go after 48 hours. A trigger queues the stored objects of every deleted row, so any way of deleting a row removes its files.
 - **Upload queue**: `lib/media/uploadQueue.ts` is shared word for word with the app; each side gives it a `device` (read the date, make the copies, send, wait for the network). It lives in `store/useMediaUploadsStore.ts` and shows in the shell's `UploadTray`, so it goes on while the person visits other pages.
+- **Works like Google Drive** (spec: `docs/superpowers/specs/2026-12-25-media-library-design.md`, "The Drive experience"). The rules are pure and shared word for word with the app: `lib/media/selection.ts` (some keys, or everything less some), `listState.ts` (the loaded files, what a change does to them, headings over what isn't loaded), `grid.ts` (where every cell stands: virtual rows, box select, arrow keys), `words.ts` (every sentence). `components/media-library/useActions.ts` shows a change first and saves it after; put it back and say why when it fails.
+- **Bulk actions are one request** (`POST /actions`). "Select all" sends the place, its filters and the moment it was counted (`asOf`), never ids, so a file added later is left alone. The server does what the person may do and answers what was `left`, `why`, and what was `gone`. Undo is `POST /changes/:id/undo` and takes back exactly what that change did (`media_library_changes`, kept 2 days).
+- **Dragging** is our own pointer code (`usePointer.ts`), not `@dnd-kit`: a box and a drag start with the same press, and only the rows on screen exist. The browser's drag events are only ever files from the computer (`useFileDrop.ts`), so moving and uploading can't be confused. Drop targets carry `data-drop`.
+- **The bottom of the screen** is shared: the upload panel, the Undo message, the phone's selection bar and Muley keep clear of each other through `store/useCornerStore.ts` and `lib/media/corner.ts`. Anything new that is fixed at the bottom should too.
 - **Limit per file**: 100 MB in the bucket, but the smaller of `MEDIA_LIBRARY_MAX_MB` (default 50) and the Supabase project's global limit. Raise both together.
-- Migration: `media_library_migration.sql`. Tests: `mediaLibrary.routes.test.js`, `lib/media/*.test.ts`.
+- Migrations: `media_library_migration.sql`, `media_library_drive_migration.sql`. Tests: `mediaLibrary.routes.test.js`, `lib/media/*.test.ts`.
 
 ## Custom Types (Enums)
 

@@ -996,3 +996,7 @@ body {
   .tour-fade, .tour-pop, .tour-ring, .tour-ring-soft, .tour-nudge, .tour-check { animation: none !important }
   .tour-glide { transition: none !important }
 }
+
+/* ── The Media Library: while something is dragged, boxed or run over with a finger ── */
+html[data-media-drag], html[data-media-drag] * { user-select: none !important; -webkit-user-select: none !important }
+html[data-media-drag="drag"] * { cursor: grabbing !important }

@@ -1,13 +1,12 @@
-// The Media Library's dialogs: name a folder, a file's details, move, delete,
-// and a download on its way.
+// The Media Library's dialogs: name a folder, a file's details, where to move
+// to, and erasing for good.
 'use client'
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDownTrayIcon, FolderArrowDownIcon, FolderIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { FolderArrowDownIcon, FolderIcon, FolderPlusIcon, MagnifyingGlassIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, FieldRow, inputClass, ModalBody, ModalFooter, ModalHeader, RecordFacts, textareaClass } from '@/components/shared/modalKit'
-import { CAPTION_MAX, formatSize, moveTargets, stemOf } from '@/lib/media/library'
-import { downloadZip } from '@/lib/media/download'
+import { CAPTION_MAX, folderPathLabel, formatSize, moveTargets, stemOf } from '@/lib/media/library'
 import type { MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
 
 const messageOf = (err: unknown) => (err instanceof Error && err.message ? err.message : 'That didn’t work. Try again.')
@@ -32,9 +31,9 @@ function useAction(onClose: () => void) {
 
 const Problem = ({ children }: { children: ReactNode }) => (children ? <p role="alert" className="text-sm text-rose-700">{children}</p> : null)
 
-/** New folder, or a new name for one. */
-export function FolderNameDialog({ folder, where, onSave, onClose }: { folder: MediaFolder | null; where: string; onSave: (name: string) => Promise<unknown>; onClose: () => void }) {
-  const [name, setName] = useState(folder?.name ?? '')
+/** A name for a new folder. */
+export function FolderNameDialog({ where, detail, onSave, onClose }: { where: string; detail?: string; onSave: (name: string) => Promise<unknown>; onClose: () => void }) {
+  const [name, setName] = useState('')
   const { busy, error, run } = useAction(onClose)
   const id = useId()
   const submit = (e: FormEvent) => {
@@ -42,9 +41,9 @@ export function FolderNameDialog({ folder, where, onSave, onClose }: { folder: M
     if (name.trim()) void run(() => onSave(name.trim()))
   }
   return (
-    <Modal isOpen onClose={onClose} closeOnEscape ariaLabel={folder ? 'Rename folder' : 'New folder'} style="w-full max-w-md">
+    <Modal isOpen onClose={onClose} closeOnEscape ariaLabel="New folder" style="w-full max-w-md">
       <form onSubmit={submit}>
-        <ModalHeader title={folder ? 'Rename folder' : 'New folder'} subtitle={folder ? undefined : `In ${where}`} icon={FolderIcon} />
+        <ModalHeader title="New folder" subtitle={detail ?? `In ${where}`} icon={FolderIcon} />
         <ModalBody>
           <Field label="Name" htmlFor={id}>
             <input id={id} autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className={inputClass} />
@@ -53,7 +52,7 @@ export function FolderNameDialog({ folder, where, onSave, onClose }: { folder: M
         </ModalBody>
         <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={busy} disabled={!name.trim()}>{folder ? 'Rename' : 'Create folder'}</Button>
+          <Button type="submit" loading={busy} disabled={!name.trim()}>Create folder</Button>
         </ModalFooter>
       </form>
     </Modal>
@@ -65,7 +64,8 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
   item: MediaItem
   where: string
   editable: boolean
-  onSave: (patch: { name?: string; caption?: string; takenAt?: string | null }) => Promise<unknown>
+  /** Shows at once and saves behind it. */
+  onSave: (patch: { name?: string; caption?: string; takenAt?: string | null }) => void
   onMakePreview: (() => Promise<unknown>) | null
   onClose: () => void
 }) {
@@ -86,7 +86,8 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
     const after = date ? `${date}T${clock || '00:00'}` : ''
     // An untouched date keeps the photo's own seconds and time zone.
     if (after !== before) patch.takenAt = after ? `${after}:00` : null
-    void run(async () => { if (Object.keys(patch).length) await onSave(patch) })
+    if (Object.keys(patch).length) onSave(patch)
+    onClose()
   }
 
   return (
@@ -143,50 +144,76 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
   )
 }
 
-/** Where to: the top level or any folder. */
-export function MoveDialog({ title, folders, moving, from, onMove, onClose }: {
+/** Where to: the top level or any folder, found by its name, or a new one. Does all that dragging does. */
+export function MoveDialog({ title, folders, moving, from, onMove, onNewFolder, onClose }: {
   title: string
   folders: MediaFolder[]
-  /** The folder being moved: it and what is inside it aren't offered. */
-  moving: string | null
-  from: string | null
-  onMove: (folderId: string | null) => Promise<unknown>
+  /** Folders being moved: they and what is inside them aren't offered. */
+  moving: ReadonlySet<string>
+  /** Where everything already is; undefined when it comes from several places. */
+  from: string | null | undefined
+  onMove: (folderId: string | null) => void
+  onNewFolder: (name: string, parentId: string | null) => Promise<MediaFolder>
   onClose: () => void
 }) {
   const [to, setTo] = useState<string | null | undefined>(undefined)
-  const { busy, error, run } = useAction(onClose)
-  const option = (id: string | null, name: string, depth: number) => {
+  const [search, setSearch] = useState('')
+  const [making, setMaking] = useState<string | null>(null)
+  const { busy, error, run } = useAction(() => setMaking(null))
+  const find = search.trim().toLowerCase()
+  const parent = to === undefined ? (from ?? null) : to
+  const make = () => {
+    const name = making?.trim()
+    if (name) void run(async () => { setTo((await onNewFolder(name, parent)).folderId); setSearch('') })
+  }
+  const option = (id: string | null, name: string, depth: number, path?: string) => {
     const here = id === from
     return (
       <li key={id ?? 'top'}>
         <label className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm ${here ? 'text-slate-400' : 'cursor-pointer text-slate-700 hover:bg-slate-50'} ${to === id ? 'bg-cyan-50 font-medium text-cyan-800' : ''}`} style={{ paddingLeft: 12 + Math.min(depth, 8) * 18 }}>
           <input type="radio" name="move-to" className="accent-cyan-600" checked={to === id} disabled={here} onChange={() => setTo(id)} />
           <FolderIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">{name}</span>
+          <span className="min-w-0"><span className="block truncate">{name}</span>{path && <span className="block truncate text-xs font-normal text-slate-500">in {path}</span>}</span>
           {here && <span className="shrink-0 text-xs">(here now)</span>}
         </label>
       </li>
     )
   }
+  const rows = moveTargets(folders, moving)
+  const found = find ? rows.filter((r) => r.folder.name.toLowerCase().includes(find)) : rows
   return (
     <Modal isOpen onClose={onClose} closeOnEscape ariaLabel={title} style="w-full max-w-md">
       <ModalHeader title={title} icon={FolderArrowDownIcon} />
-      <ModalBody>
-        <ul className="max-h-[45vh] overflow-y-auto rounded-xl border border-slate-200 p-1">
-          {option(null, 'Media Library (top level)', 0)}
-          {moveTargets(folders, moving).map(({ folder, depth }) => option(folder.folderId, folder.name, depth + 1))}
+      <ModalBody className="!space-y-3">
+        <div className="relative">
+          <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input type="search" autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search folders" aria-label="Search folders" className={`${inputClass} pl-9`} />
+        </div>
+        <ul aria-label="Folders" className="h-[38vh] overflow-y-auto rounded-xl border border-slate-200 p-1">
+          {!find && option(null, 'All files (top level)', 0)}
+          {found.map(({ folder, depth }) => option(folder.folderId, folder.name, find ? 0 : depth + 1, find && folder.parentId ? folderPathLabel(folders, folder.parentId) : undefined))}
+          {find && found.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">No folder has that name.</li>}
         </ul>
+        {making === null
+          ? <Button type="button" variant="secondary" onClick={() => setMaking('')}><FolderPlusIcon className="h-4 w-4" />New folder in {parent ? folders.find((f) => f.folderId === parent)?.name ?? 'All files' : 'All files'}</Button>
+          : (
+            <div className="flex items-center gap-2">
+              <input autoFocus value={making} maxLength={120} onChange={(e) => setMaking(e.target.value)} aria-label="Name of the new folder" placeholder="Name of the new folder" className={inputClass}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); make() } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMaking(null) } }} />
+              <Button type="button" loading={busy} disabled={!making.trim()} onClick={make}>Create</Button>
+            </div>
+          )}
         <Problem>{error}</Problem>
       </ModalBody>
       <ModalFooter>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button type="button" loading={busy} disabled={to === undefined} onClick={() => void run(() => onMove(to ?? null))}>Move here</Button>
+        <Button type="button" disabled={to === undefined} onClick={() => { onClose(); onMove(to ?? null) }}>Move here</Button>
       </ModalFooter>
     </Modal>
   )
 }
 
-/** Yes or no, for deleting, erasing and emptying the trash. */
+/** Yes or no, before erasing for good. */
 export function ConfirmDialog({ title, action, children, onConfirm, onClose }: { title: string; action: string; children: ReactNode; onConfirm: () => Promise<unknown>; onClose: () => void }) {
   const { busy, error, run } = useAction(onClose)
   return (
@@ -199,55 +226,6 @@ export function ConfirmDialog({ title, action, children, onConfirm, onClose }: {
       <ModalFooter>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         <Button type="button" variant="danger" loading={busy} onClick={() => void run(onConfirm)}>{action}</Button>
-      </ModalFooter>
-    </Modal>
-  )
-}
-
-/** Several originals on their way into a zip on this computer. */
-export function DownloadDialog({ items, onClose }: { items: MediaItem[]; onClose: () => void }) {
-  const [done, setDone] = useState(0)
-  const [result, setResult] = useState<{ error?: string; missing: string[] } | null>(null)
-
-  useEffect(() => {
-    const stop = new AbortController()
-    // A tick later, so React's development double mount doesn't start it twice.
-    const start = setTimeout(() => {
-      downloadZip(items, setDone, stop.signal).then(
-        ({ missing }) => { if (missing.length) setResult({ missing }); else onClose() },
-        (err) => { if (!stop.signal.aborted) setResult({ error: messageOf(err), missing: [] }) },
-      )
-    })
-    return () => { clearTimeout(start); stop.abort() }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one download per opening
-  }, [])
-
-  const percent = Math.round((done / items.length) * 100)
-  return (
-    <Modal isOpen onClose={onClose} hideClose ariaLabel="Download" style="w-full max-w-md">
-      <ModalHeader title={result ? 'Download finished' : `Downloading ${items.length} files`} subtitle="The originals, in a zip file" icon={ArrowDownTrayIcon} />
-      <ModalBody>
-        {result ? (
-          <>
-            {result.error && <Problem>{result.error}</Problem>}
-            {result.missing.length > 0 && (
-              <div className="text-sm text-slate-700">
-                <p>{result.missing.length === 1 ? 'One file' : `${result.missing.length} files`} couldn’t be downloaded. The rest are saved.</p>
-                <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5">{result.missing.map((name, i) => <li key={`${name}${i}`}>{name}</li>)}</ul>
-              </div>
-            )}
-          </>
-        ) : (
-          <div>
-            <p className="mb-2 text-sm text-slate-600" role="status">{done < items.length ? `${done} of ${items.length} ready` : 'Putting the zip together'}</p>
-            <div role="progressbar" aria-label="Download" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-cyan-600 transition-[width]" style={{ width: `${percent}%` }} />
-            </div>
-          </div>
-        )}
-      </ModalBody>
-      <ModalFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>{result ? 'Close' : 'Cancel'}</Button>
       </ModalFooter>
     </Modal>
   )

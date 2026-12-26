@@ -1,70 +1,188 @@
-// One file in the library's grid: its thumbnail, a tick box and its name.
+// One file or folder in the library, as a tile or as a line of the list. It
+// only draws: presses are read from `data-key` and `data-act` by the page
+// (MediaLibrary), so thousands of them share one set of handlers.
 'use client'
 
-import { memo, useState, type MouseEvent } from 'react'
-import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, PhotoIcon } from '@heroicons/react/24/solid'
-import { dateLine } from '@/lib/media/library'
+import { memo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { EllipsisVerticalIcon } from '@heroicons/react/24/outline'
+import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, FolderIcon, PhotoIcon } from '@heroicons/react/24/solid'
+import { dateLine, formatSize, stemOf } from '@/lib/media/library'
 import type { MediaItem } from '@/services/types/mediaLibrary'
 
-interface Props {
-  item: MediaItem
+/** A folder as the page shows it: an open one, a search's, or the trash's. */
+export interface FolderCard { folderId: string; name: string; by: string; detail: string | null }
+
+interface Shared {
+  dataKey: string
+  index: number
+  view: 'grid' | 'list'
   selected: boolean
-  /** Something is ticked: a press ticks instead of opening. */
   selecting: boolean
-  onOpen: (item: MediaItem) => void
-  onSelect: (item: MediaItem, range: boolean) => void
+  /** Cut, waiting to be pasted. */
+  faded: boolean
+  /** The one the arrow keys are on. */
+  current: boolean
+  renaming: boolean
+  onRename: (name: string | null) => void
+  columns: Column[]
+}
+export type Column = 'taken' | 'added' | 'size' | 'person' | 'deleted'
+export const COLUMN_WIDTH: Record<Column, string> = { taken: '9rem', added: '9rem', size: '5.5rem', person: '9rem', deleted: '9rem' }
+export const listColumns = (columns: Column[]) => `2.75rem 2.25rem minmax(0,1fr) ${columns.map((c) => COLUMN_WIDTH[c]).join(' ')} 2.75rem`
+
+const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-CA', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' })
+
+const RING = 'outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
+const DROP = 'data-[over=true]:border-cyan-500 data-[over=true]:bg-cyan-50 data-[over=true]:ring-2 data-[over=true]:ring-cyan-500'
+
+/** The name, or a box to change it. The ending of a file's name stays as it is. */
+function Name({ name, keepEnding, renaming, onRename, className }: { name: string; keepEnding: boolean; renaming: boolean; onRename: Shared['onRename']; className: string }) {
+  if (!renaming) return <span className={className} title={name}>{name}</span>
+  return <RenameBox name={name} keepEnding={keepEnding} onRename={onRename} />
+}
+function RenameBox({ name, keepEnding, onRename }: { name: string; keepEnding: boolean; onRename: Shared['onRename'] }) {
+  const stem = keepEnding ? stemOf(name) : name
+  const [value, setValue] = useState(stem)
+  const [over, setOver] = useState(false)
+  const done = (save: boolean) => {
+    if (over) return
+    setOver(true)
+    onRename(save && value.trim() && value.trim() !== stem ? value.trim() : null)
+  }
+  const key = (e: KeyboardEvent) => {
+    e.stopPropagation()
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Enter') { e.preventDefault(); done(true) }
+    if (e.key === 'Escape') { e.preventDefault(); done(false) }
+  }
+  return (
+    <input
+      autoFocus value={value} maxLength={keepEnding ? 200 : 120} aria-label={`New name for ${name}`}
+      onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value)} onKeyDown={key} onBlur={() => done(true)}
+      className="h-8 w-full min-w-0 select-text rounded-md border border-cyan-500 bg-white px-2 text-sm text-slate-900 outline-none ring-2 ring-cyan-200"
+    />
+  )
 }
 
-function Placeholder({ item }: { item: MediaItem }) {
-  const Icon = item.kind === 'photo' ? PhotoIcon : item.kind === 'pdf' ? DocumentTextIcon : DocumentIcon
+function Tick({ name, selected, always, current, className }: { name: string; selected: boolean; always: boolean; current: boolean; className: string }) {
+  return (
+    <button
+      type="button" role="checkbox" aria-checked={selected} aria-label={`Select ${name}`} data-act="tick" tabIndex={current ? 0 : -1}
+      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+        always ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'} ${className}`}
+    >
+      <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-500 bg-white/90 text-transparent'}`}>
+        <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    </button>
+  )
+}
+
+const More = ({ name, current, className = '' }: { name: string; current: boolean; className?: string }) => (
+  <button
+    type="button" aria-haspopup="menu" aria-label={`Options for ${name}`} title="Options" data-act="menu" tabIndex={current ? 0 : -1}
+    className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${className}`}
+  >
+    <EllipsisVerticalIcon className="h-5 w-5" aria-hidden="true" />
+  </button>
+)
+
+export function FileIcon({ kind, className }: { kind: MediaItem['kind']; className: string }) {
+  const Icon = kind === 'photo' ? PhotoIcon : kind === 'pdf' ? DocumentTextIcon : DocumentIcon
+  return <Icon className={className} aria-hidden="true" />
+}
+
+export function Picture({ item, small = false }: { item: MediaItem; small?: boolean }) {
+  const [broken, setBroken] = useState<string | null>(null)
+  const thumb = item.thumbUrl && item.thumbUrl !== broken ? item.thumbUrl : null
+  if (thumb) {
+    // eslint-disable-next-line @next/next/no-img-element -- a signed storage link, already the right size
+    return <img src={thumb} alt="" decoding="async" draggable={false} onError={() => setBroken(thumb)} className="h-full w-full object-cover" />
+  }
+  if (small) return <FileIcon kind={item.kind} className="h-5 w-5 text-slate-400" />
   return (
     <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
-      <Icon className="h-10 w-10" aria-hidden="true" />
+      <FileIcon kind={item.kind} className="h-10 w-10" />
       <span className="text-xs font-medium uppercase text-slate-500">{item.name.split('.').pop()}</span>
       {item.kind === 'photo' && <span className="text-xs text-slate-500">No preview</span>}
     </span>
   )
 }
 
-function MediaTile({ item, selected, selecting, onOpen, onSelect }: Props) {
-  const [broken, setBroken] = useState<string | null>(null)
-  const thumb = item.thumbUrl && item.thumbUrl !== broken ? item.thumbUrl : null
-  const press = (e: MouseEvent) => (selecting || e.shiftKey ? onSelect(item, e.shiftKey) : onOpen(item))
+type CellProps = Shared & { className: string; label: string; drop?: string; children: ReactNode }
+const Cell = ({ dataKey, index, selected, current, faded, className, label, drop, children }: CellProps) => (
+  <div
+    role="gridcell" aria-selected={selected} aria-label={label} tabIndex={current ? 0 : -1} data-key={dataKey} data-index={index} data-drop={drop}
+    className={`group relative cursor-default ${RING} ${faded ? 'opacity-45' : ''} ${className}`}
+  >
+    {children}
+  </div>
+)
+
+export const FileCell = memo(function FileCell({ item, ...p }: Shared & { item: MediaItem }) {
+  const label = `${item.name}. ${item.caption ? `${item.caption}. ` : ''}${dateLine(item)}, by ${item.addedBy.name}${item.pinned ? '. Pinned' : ''}`
+  if (p.view === 'list') {
+    const cell: Record<Column, string> = {
+      taken: item.takenAt ? shortDay(item.takenDay) : '', added: shortDay(item.addedDay), size: formatSize(item.sizeBytes), person: item.addedBy.name,
+      deleted: item.deletedAt ? new Date(item.deletedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) : '',
+    }
+    return (
+      <Cell {...p} label={label} className={`grid h-full items-center gap-2 border-b border-slate-100 px-1 text-sm ${p.selected ? 'bg-cyan-50' : 'bg-white hover:bg-slate-50'}`}>
+        <ListLine {...p} name={item.name} icon={<Picture item={item} small />} pinned={item.pinned} keepEnding cells={p.columns.map((c) => cell[c])} />
+      </Cell>
+    )
+  }
   return (
-    <li className="group relative min-w-0">
-      <button
-        type="button"
-        onClick={press}
-        aria-label={`${selecting ? (selected ? 'Unselect' : 'Select') : 'Open'} ${item.name}. ${item.caption ? `${item.caption}. ` : ''}${dateLine(item)}, by ${item.addedBy.name}${item.pinned ? '. Pinned' : ''}`}
-        className={`block aspect-square w-full cursor-pointer overflow-hidden rounded-xl bg-slate-200/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 ${selected ? 'ring-2 ring-cyan-600 ring-offset-2' : ''}`}
-      >
-        {thumb ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a signed storage link, already the right size
-          <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(thumb)} className="h-full w-full object-cover" />
-        ) : <Placeholder item={item} />}
-      </button>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={selected}
-        aria-label={`Select ${item.name}`}
-        onClick={(e) => onSelect(item, e.shiftKey)}
-        className={`absolute left-0 top-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-          selected || selecting ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
-        }`}
-      >
-        <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 shadow-sm ${selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-white bg-slate-900/30 text-transparent'}`}>
-          <CheckIcon className="h-4 w-4" aria-hidden="true" />
-        </span>
-      </button>
+    <Cell {...p} label={label} className={`flex h-full flex-col rounded-xl ${p.selected ? 'bg-cyan-50 ring-2 ring-cyan-600' : ''}`}>
+      <span className={`block min-h-0 flex-1 overflow-hidden bg-slate-200/70 transition-[margin,border-radius] duration-100 ${p.selected ? 'mx-2 mt-2 rounded-lg' : 'rounded-xl'}`}><Picture item={item} /></span>
+      <Tick name={item.name} selected={p.selected} always={p.selecting} current={p.current} className="absolute left-0.5 top-0.5" />
       {item.pinned && (
-        <span title="Pinned" className="pointer-events-none absolute right-2 top-2 rounded-full bg-white/95 p-1 text-amber-700 shadow-sm">
-          <BookmarkIcon className="h-4 w-4" aria-hidden="true" />
-        </span>
+        <span title="Pinned" className="pointer-events-none absolute right-2 top-2 rounded-full bg-white/95 p-1 text-amber-700 shadow-sm"><BookmarkIcon className="h-3.5 w-3.5" aria-hidden="true" /></span>
       )}
-      <p className="mt-1.5 truncate px-0.5 text-xs text-slate-600" title={item.name}>{item.caption || item.name}</p>
-    </li>
+      <span className="flex h-9 shrink-0 items-center pl-1.5">
+        <Name name={p.renaming ? item.name : item.caption || item.name} keepEnding renaming={p.renaming} onRename={p.onRename} className="min-w-0 flex-1 truncate text-xs text-slate-700" />
+        {!p.renaming && <More name={item.name} current={p.current} />}
+      </span>
+    </Cell>
+  )
+})
+
+export const FolderCell = memo(function FolderCell({ folder, drop, ...p }: Shared & { folder: FolderCard; drop: boolean }) {
+  const label = `Folder ${folder.name}${folder.detail ? `, ${folder.detail}` : ''}`
+  const target = drop ? folder.folderId : undefined
+  if (p.view === 'list') {
+    return (
+      <Cell {...p} label={label} drop={target} className={`grid h-full items-center gap-2 border-b border-slate-100 px-1 text-sm ${p.selected ? 'bg-cyan-50' : 'bg-white hover:bg-slate-50'} ${DROP}`}>
+        <ListLine {...p} name={folder.name} icon={<FolderIcon className="h-5 w-5 text-cyan-700" aria-hidden="true" />} pinned={false} keepEnding={false} cells={p.columns.map((c) => (c === 'person' ? folder.by : c === 'deleted' ? folder.detail ?? '' : ''))} />
+      </Cell>
+    )
+  }
+  return (
+    <Cell {...p} label={label} drop={target} className={`flex h-full items-center rounded-xl border ${p.selected ? 'border-cyan-600 bg-cyan-50 ring-1 ring-cyan-600' : 'border-slate-200 bg-white hover:border-cyan-300'} ${DROP}`}>
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+        <FolderIcon className={`h-6 w-6 text-cyan-700 ${p.selecting ? 'opacity-0' : 'group-hover:opacity-0 group-focus-visible:opacity-0'}`} aria-hidden="true" />
+        <Tick name={folder.name} selected={p.selected} always={p.selecting} current={p.current} className="absolute inset-0" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <Name name={folder.name} keepEnding={false} renaming={p.renaming} onRename={p.onRename} className="block truncate text-sm font-medium text-slate-800" />
+        {folder.detail && !p.renaming && <span className="block truncate text-xs text-slate-500">{folder.detail}</span>}
+      </span>
+      {!p.renaming && <More name={folder.name} current={p.current} className="mr-1" />}
+    </Cell>
+  )
+})
+
+function ListLine({ name, icon, pinned, keepEnding, cells, selected, selecting, current, renaming, onRename }: Shared & { name: string; icon: ReactNode; pinned: boolean; keepEnding: boolean; cells: string[] }) {
+  return (
+    <>
+      <Tick name={name} selected={selected} always={selecting} current={current} className="" />
+      <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md bg-slate-100">{icon}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Name name={name} keepEnding={keepEnding} renaming={renaming} onRename={onRename} className="truncate font-medium text-slate-800" />
+        {pinned && <BookmarkIcon className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-label="Pinned" />}
+      </span>
+      {cells.map((text, i) => <span key={i} className="truncate text-xs text-slate-600">{text}</span>)}
+      <More name={name} current={current} />
+    </>
   )
 }
-
-export default memo(MediaTile)

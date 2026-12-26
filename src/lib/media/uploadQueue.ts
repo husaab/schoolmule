@@ -37,6 +37,8 @@ export interface UploadRow {
   itemId: string | null
   /** It is in the library, but the picture couldn't be made. */
   noPreview: boolean
+  /** A small picture for the list, once there is one. */
+  thumb: string | null
 }
 
 export interface PickedFile { name: string; size: number; type?: string | null }
@@ -51,6 +53,8 @@ export interface QueueDevice<F extends PickedFile, B> {
   /** Never throws: a photo that can't be drawn has `copies: null`. */
   prepare: (file: F, key: string) => Promise<Prepared<B>>
   original: (file: F) => B
+  /** An address that shows the thumbnail while the file is on its way. `release` lets go of it. */
+  picture?: (key: string, thumb: B) => string | null
   /** Sends one object. Rejects with SendError; `passing` when the network is to blame. */
   send: (what: { id: string; body: B; ticket: Extract<MediaTicket, { stored: false }>; onProgress: (part: number) => void; signal: AbortSignal }) => Promise<void>
   /** Resolves when there is a network, or when stopped. */
@@ -79,7 +83,17 @@ const DROPPED = 'The connection dropped.'
 const ACTIVE: UploadStatus[] = ['checking', 'waiting', 'preparing', 'uploading']
 export const isActive = (row: UploadRow): boolean => ACTIVE.includes(row.status)
 
-export interface QueueSummary { total: number; done: number; failed: number; active: number; asking: number; progress: number }
+export interface QueueSummary {
+  total: number
+  done: number
+  failed: number
+  active: number
+  asking: number
+  progress: number
+  /** Bytes in all, and gone already. */
+  bytes: number
+  sent: number
+}
 export function summarize(rows: UploadRow[]): QueueSummary {
   let bytes = 0
   let sent = 0
@@ -93,14 +107,19 @@ export function summarize(rows: UploadRow[]): QueueSummary {
     bytes += row.size
     sent += row.size * (row.status === 'done' ? 1 : row.progress)
   }
-  return { total: rows.length, ...count, progress: bytes > 0 ? sent / bytes : 0 }
+  return { total: rows.length, ...count, bytes, sent, progress: bytes > 0 ? sent / bytes : 0 }
 }
+
+export interface UploadPlace { folderId: string | null; label: string }
+export type UploadRules = Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes'>
 
 export interface UploadsState<F extends PickedFile> {
   rows: UploadRow[]
   /** The network is away and something is waiting for it. */
   offline: boolean
-  add: (files: F[], to: { folderId: string | null; label: string }, rules: Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes'>) => Promise<void>
+  add: (files: F[], to: UploadPlace, rules: UploadRules) => Promise<void>
+  /** Files for several folders at once: a whole folder with the ones in it. */
+  addAll: (groups: { files: F[]; to: UploadPlace }[], rules: UploadRules) => Promise<void>
   /** One answer for every file that is already there. */
   answerDuplicates: (answer: 'skip' | 'keep') => void
   retry: (key: string) => void
@@ -172,6 +191,7 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
         if (signal.aborted) return
         const copies = prepared?.copies ?? null
         const total = row.size + (copies ? copies.view.bytes + copies.thumb.bytes : 0)
+        if (copies && device.picture) patch(key, { thumb: device.picture(key, copies.thumb.body) }, false)
 
         await patiently(async () => {
           const start = await startMediaUpload({
@@ -205,7 +225,7 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
           // A refusal says more than a drop.
           if (lost.length) throw lost.find((err) => err instanceof SendError && !err.passing) ?? lost[0]
           const item = await finishMediaUpload(start.itemId)
-          patch(key, { status: 'done', progress: 1, noPreview: !item.hasPreview })
+          patch(key, { status: 'done', progress: 1, noPreview: !item.hasPreview, thumb: item.thumbUrl })
           forget(key)
           listeners.forEach((listener) => listener(item))
         }, signal)
@@ -238,41 +258,48 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
       rows: [],
       offline: false,
 
-      add: async (picked, to, rules) => {
-        const rows = picked.map((file): UploadRow => {
-          const key = device.newKey()
-          const problem = pickProblem(file, rules)
-          if (!problem) files.set(key, file)
-          return {
-            key, name: file.name, size: file.size, type: file.type ?? '', folderId: to.folderId, folderLabel: to.label, takenAt: null, takenOffset: null,
-            status: problem ? 'failed' : 'checking', progress: 0, error: problem, canRetry: false, itemId: null, noPreview: false,
-          }
-        })
+      add: (picked, to, rules) => get().addAll([{ files: picked, to }], rules),
+      addAll: async (groups, rules) => {
+        const batches = groups.map(({ files: picked, to }) => ({
+          to,
+          rows: picked.map((file): UploadRow => {
+            const key = device.newKey()
+            const problem = pickProblem(file, rules)
+            if (!problem) files.set(key, file)
+            return {
+              key, name: file.name, size: file.size, type: file.type ?? '', folderId: to.folderId, folderLabel: to.label, takenAt: null, takenOffset: null,
+              status: problem ? 'failed' : 'checking', progress: 0, error: problem, canRetry: false, itemId: null, noPreview: false, thumb: null,
+            }
+          }),
+        }))
         // The same files already on their way to the same folder count as duplicates too.
-        const seen = new Set(get().rows.filter((r) => r.folderId === to.folderId && r.status !== 'failed').map((r) => sameFileKey(r)))
-        set((s) => ({ rows: [...s.rows, ...rows] }))
+        const seenIn = new Map(batches.map(({ to }) => [to.folderId, new Set(get().rows.filter((r) => r.folderId === to.folderId && r.status !== 'failed').map((r) => sameFileKey(r)))]))
+        set((s) => ({ rows: [...s.rows, ...batches.flatMap((b) => b.rows)] }))
         save()
-        const good = rows.filter((r) => r.status === 'checking')
-        for (let i = 0; i < good.length; i += DUPLICATE_BATCH) {
-          const batch = good.slice(i, i + DUPLICATE_BATCH)
-          const dates = new Map<string, PhotoDate>()
-          for (const row of batch) {
-            const file = files.get(row.key)
-            if (file && isPhotoFile(file)) dates.set(row.key, await device.readDate(file).catch(() => ({ takenAt: null, takenOffset: null })))
+        for (const { to, rows } of batches) {
+          const seen = seenIn.get(to.folderId)!
+          const good = rows.filter((r) => r.status === 'checking')
+          for (let i = 0; i < good.length; i += DUPLICATE_BATCH) {
+            const batch = good.slice(i, i + DUPLICATE_BATCH)
+            const dates = new Map<string, PhotoDate>()
+            for (const row of batch) {
+              const file = files.get(row.key)
+              if (file && isPhotoFile(file)) dates.set(row.key, await device.readDate(file).catch(() => ({ takenAt: null, takenOffset: null })))
+            }
+            const dated = batch.map((r) => ({ ...r, ...dates.get(r.key) }))
+            // Can't ask right now: go on. The worst case is a second copy, never a lost file.
+            const there = new Set(await findMediaDuplicates(to.folderId, dated.map((r) => ({ key: r.key, name: r.name, mimeType: r.type, sizeBytes: r.size, takenAt: r.takenAt }))).catch(() => []))
+            const next = new Map(dated.map((r): [string, UploadRow] => {
+              const same = sameFileKey(r)
+              const duplicate = there.has(r.key) || seen.has(same)
+              seen.add(same)
+              return [r.key, { ...r, status: duplicate ? 'duplicate' : 'waiting' }]
+            }))
+            // Only rows still on the list: one may have been taken off meanwhile.
+            set((s) => ({ rows: s.rows.map((r) => next.get(r.key) ?? r) }))
+            save()
+            run()
           }
-          const dated = batch.map((r) => ({ ...r, ...dates.get(r.key) }))
-          // Can't ask right now: go on. The worst case is a second copy, never a lost file.
-          const there = new Set(await findMediaDuplicates(to.folderId, dated.map((r) => ({ key: r.key, name: r.name, mimeType: r.type, sizeBytes: r.size, takenAt: r.takenAt }))).catch(() => []))
-          const next = new Map(dated.map((r): [string, UploadRow] => {
-            const same = sameFileKey(r)
-            const duplicate = there.has(r.key) || seen.has(same)
-            seen.add(same)
-            return [r.key, { ...r, status: duplicate ? 'duplicate' : 'waiting' }]
-          }))
-          // Only rows still on the list: one may have been taken off meanwhile.
-          set((s) => ({ rows: s.rows.map((r) => next.get(r.key) ?? r) }))
-          save()
-          run()
         }
       },
 
@@ -320,7 +347,7 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
         const known = new Set(get().rows.map((r) => r.key))
         const back = saved.filter(({ row }) => !known.has(row.key))
         back.forEach(({ row, file }) => files.set(row.key, file))
-        set((s) => ({ rows: [...s.rows, ...back.map(({ row }): UploadRow => (['duplicate', 'failed'].includes(row.status) ? row : { ...row, status: 'waiting', progress: 0 }))] }))
+        set((s) => ({ rows: [...s.rows, ...back.map(({ row }): UploadRow => ({ ...row, thumb: null, ...(!['duplicate', 'failed'].includes(row.status) && { status: 'waiting', progress: 0 }) }))] }))
         run()
       },
       onAdded: (listener) => {

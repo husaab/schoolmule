@@ -135,4 +135,17 @@ describe('the upload queue', () => {
     expect(second.getState().rows).toHaveLength(1)
     expect(second.getState().rows[0]).toMatchObject({ key: 'k1', status: 'done' })
   })
+
+  it('sends a whole folder’s files each to its own folder, and shows their pictures', async () => {
+    device.picture = vi.fn((key: string) => `blob:${key}`)
+    api.finishMediaUpload.mockImplementation(async (itemId: string) => ({ itemId, hasPreview: true, thumbUrl: `https://t/${itemId}` }))
+    const use = make()
+    const pictures = new Set<string | null>()
+    use.subscribe((s) => s.rows.forEach((r) => pictures.add(r.thumb)))
+    await use.getState().addAll([{ files: [jpg('a.jpg')], to: { folderId: 'f1', label: 'Trip' } }, { files: [jpg('a.jpg'), jpg('b.jpg')], to: { folderId: 'f2', label: 'Trip / Day 1' } }], RULES)
+    await settled(use)
+    expect(use.getState().rows.map((r) => [r.name, r.folderId, r.status])).toEqual([['a.jpg', 'f1', 'done'], ['a.jpg', 'f2', 'done'], ['b.jpg', 'f2', 'done']])
+    expect(api.findMediaDuplicates.mock.calls.map(([to]) => to)).toEqual(['f1', 'f2'])
+    expect([...pictures]).toEqual(expect.arrayContaining(['blob:k1', 'https://t/item-k1']))
+  })
 })

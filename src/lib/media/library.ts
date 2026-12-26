@@ -2,7 +2,7 @@
 // The Media Library's rules that need no screen: folders, day headings, what
 // may be added, names and sizes. Pure; the server checks everything again.
 
-import type { MediaFolder, MediaItem, MediaKind, MediaLibraryStatus, MediaQuery, MediaSort } from '@/services/types/mediaLibrary'
+import type { MediaFolder, MediaItem, MediaKind, MediaLibraryStatus, MediaQuery, MediaSort, MediaView } from '@/services/types/mediaLibrary'
 
 export const CAPTION_MAX = 500
 /** The top level in the address bar: a bare address would bring back the last folder. */
@@ -13,6 +13,12 @@ export const SORTS: { value: MediaSort; label: string; asc: string; desc: string
   { value: 'added', label: 'Date added', asc: 'Oldest first', desc: 'Newest first' },
   { value: 'name', label: 'Name', asc: 'A to Z', desc: 'Z to A' },
   { value: 'size', label: 'Size', asc: 'Smallest first', desc: 'Largest first' },
+  { value: 'person', label: 'Added by', asc: 'A to Z', desc: 'Z to A' },
+]
+export const VIEWS: { value: Exclude<MediaView, ''>; label: string }[] = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'pinned', label: 'Pinned' },
+  { value: 'trash', label: 'Trash' },
 ]
 export const KINDS: { value: MediaKind; label: string }[] = [
   { value: 'photo', label: 'Photos' },
@@ -22,18 +28,23 @@ export const KINDS: { value: MediaKind; label: string }[] = [
 
 /** What the page's filters ask for. Anything unknown falls back. */
 export function readMediaQuery(get: (key: string) => string): MediaQuery {
-  const sort = SORTS.find((s) => s.value === get('sort'))?.value ?? 'taken'
+  const view = VIEWS.find((v) => v.value === get('view'))?.value ?? ''
+  const sort = view === 'recent' ? 'added' : (SORTS.find((s) => s.value === get('sort'))?.value ?? 'taken')
   const dir = get('dir')
   const folder = get('folder')
   return {
-    folder: folder && folder !== TOP ? folder : null,
-    q: get('q').trim(),
-    type: KINDS.find((k) => k.value === get('type'))?.value ?? '',
-    by: get('by'),
+    view,
+    folder: !view && folder && folder !== TOP ? folder : null,
+    q: view ? '' : get('q').trim(),
+    type: view === 'trash' ? '' : (KINDS.find((k) => k.value === get('type'))?.value ?? ''),
+    by: view === 'trash' ? '' : get('by'),
     sort,
-    dir: dir === 'asc' || dir === 'desc' ? dir : sort === 'name' ? 'asc' : 'desc',
+    dir: view === 'recent' ? 'desc' : dir === 'asc' || dir === 'desc' ? dir : sort === 'name' || sort === 'person' ? 'asc' : 'desc',
   }
 }
+
+/** The open folder itself: not a search, not Recent, Pinned or the trash. Files are added here, and only here pinned ones lead. */
+export const isFolderOpen = (query: Pick<MediaQuery, 'view' | 'q'>): boolean => !query.view && !query.q
 
 // ─── Folders ───
 
@@ -52,15 +63,19 @@ export function folderPath(folders: MediaFolder[], folderId: string | null): Med
 }
 
 export const folderPathLabel = (folders: MediaFolder[], folderId: string | null): string =>
-  folderPath(folders, folderId).map((f) => f.name).join(' / ') || 'Media Library'
+  folderPath(folders, folderId).map((f) => f.name).join(' / ') || 'All files'
 
 export interface FolderRow { folder: MediaFolder; depth: number }
-/** Every folder a file or `moving` may go into, as an indented list. A folder can't go inside itself. */
-export function moveTargets(folders: MediaFolder[], moving: string | null = null): FolderRow[] {
+/** Whether `folderId` is one of `movingIds` or inside one: nothing may be dropped there. */
+export function isInside(folders: MediaFolder[], folderId: string | null, movingIds: ReadonlySet<string>): boolean {
+  return folderPath(folders, folderId).some((f) => movingIds.has(f.folderId))
+}
+/** Every folder something may go into, as an indented list. A folder can't go inside itself. */
+export function moveTargets(folders: MediaFolder[], moving: ReadonlySet<string> = new Set()): FolderRow[] {
   const rows: FolderRow[] = []
   const walk = (parentId: string | null, depth: number) => {
     for (const folder of childFolders(folders, parentId)) {
-      if (folder.folderId === moving) continue
+      if (moving.has(folder.folderId)) continue
       rows.push({ folder, depth })
       walk(folder.folderId, depth + 1)
     }
@@ -73,25 +88,8 @@ export function moveTargets(folders: MediaFolder[], moving: string | null = null
 
 export const canChange = (thing: { mine: boolean }, status: Pick<MediaLibraryStatus, 'canManage'> | null): boolean => thing.mine || Boolean(status?.canManage)
 
-/** An item's place in a list grouped by day. Name and size sorts have no headings. */
-export interface DayGroup { key: string; label: string | null; items: MediaItem[] }
-
 export const dayLabel = (day: string): string =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-
-/** Pinned files first in a group of their own, then a group per day when sorted by a date. Keeps the server's order. */
-export function groupItems(items: MediaItem[], sort: MediaSort, searching = false): DayGroup[] {
-  const groups: DayGroup[] = []
-  for (const item of items) {
-    const pinned = item.pinned && !searching
-    const day = sort === 'taken' ? item.takenDay : sort === 'added' ? item.addedDay : null
-    const key = pinned ? 'pinned' : (day ?? 'all')
-    const last = groups[groups.length - 1]
-    if (last?.key === key) last.items.push(item)
-    else groups.push({ key, label: pinned ? 'Pinned' : day && dayLabel(day), items: [item] })
-  }
-  return groups
-}
 
 const time = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)

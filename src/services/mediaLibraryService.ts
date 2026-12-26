@@ -4,7 +4,8 @@
 
 import apiClient from './apiClient'
 import type {
-  MediaAction, MediaFolder, MediaItem, MediaLibraryStatus, MediaLink, MediaPage, MediaPerson, MediaQuery, MediaTrash, MediaUploadStart,
+  MediaAction, MediaDone, MediaDownload, MediaFolder, MediaItem, MediaLibraryStatus, MediaLink, MediaPage, MediaPerson, MediaQuery, MediaSummary, MediaTarget,
+  MediaTrash, MediaUndone, MediaUploadStart,
 } from './types/mediaLibrary'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -18,20 +19,32 @@ export const getMediaStatus = () => read<MediaLibraryStatus | { enabled: false }
 export const listMediaFolders = () => read<MediaFolder[]>('/folders')
 export const createMediaFolder = (name: string, parentId: string | null) => send<MediaFolder>('/folders', 'POST', { name, parentId })
 export const updateMediaFolder = (folderId: string, patch: { name?: string; parentId?: string | null }) =>
-  send<MediaFolder>(`/folders/${folderId}`, 'PATCH', patch)
+  send<MediaFolder & { changeId: string | null }>(`/folders/${folderId}`, 'PATCH', patch)
+/** The folders of a folder being uploaded, made where they aren't there yet: an id for each path, in order. */
+export const ensureMediaFolders = async (parentId: string | null, paths: string[][]) =>
+  (await send<{ folderIds: string[] }>('/folders/ensure', 'POST', { parentId, paths })).folderIds
 
-export const listMediaItems = (query: MediaQuery, cursor: string | null = null) => {
-  const params = new URLSearchParams({ sort: query.sort, dir: query.dir })
-  if (query.q) params.set('q', query.q)
+/** Which files a place holds, as the server reads it. */
+const placeParams = (query: Pick<MediaQuery, 'view' | 'folder' | 'q' | 'type' | 'by'>) => {
+  const params = new URLSearchParams()
+  if (query.view) params.set('view', query.view)
+  else if (query.q) params.set('q', query.q)
   else if (query.folder) params.set('folder', query.folder)
   if (query.type) params.set('type', query.type)
   if (query.by) params.set('by', query.by)
+  return params
+}
+export const listMediaItems = (query: MediaQuery, cursor: string | null = null, limit?: number) => {
+  const params = placeParams(query)
+  params.set('sort', query.sort)
+  params.set('dir', query.dir)
+  if (limit) params.set('limit', String(limit))
   if (cursor) params.set('cursor', cursor)
   return read<MediaPage>(`/items?${params}`)
 }
 export const listMediaPeople = () => read<MediaPerson[]>('/people')
 export const updateMediaItem = (itemId: string, patch: { name?: string; caption?: string; takenAt?: string | null; takenOffset?: number | null }) =>
-  send<MediaItem>(`/items/${itemId}`, 'PATCH', patch)
+  send<MediaItem & { changeId: string | null }>(`/items/${itemId}`, 'PATCH', patch)
 /** `view`: what the viewer shows. `original`: the untouched file. */
 export const getMediaLink = (itemId: string, of: 'view' | 'original') => read<MediaLink>(`/items/${itemId}/link?of=${of}`)
 export const getMediaLinks = (itemIds: string[]) => send<MediaLink[]>('/links', 'POST', { itemIds })
@@ -61,7 +74,16 @@ export const findMediaDuplicates = (
   files: { key: string; name: string; mimeType: string; sizeBytes: number; takenAt: string | null }[],
 ) => send<string[]>('/duplicates', 'POST', { folderId, files })
 
-export const actOnMedia = (action: MediaAction, what: { itemIds?: string[]; folderIds?: string[]; toFolderId?: string | null }) =>
-  send<null>('/actions', 'POST', { action, ...what })
+/** "Select all": what the whole place comes to now. */
+export const countMediaPlace = (place: Pick<MediaQuery, 'view' | 'folder' | 'q' | 'type' | 'by'>) => read<MediaSummary>(`/selection?all=1&${placeParams(place)}`)
+/** What some folders hold, with everything inside them. */
+export const countMediaFolders = (folderIds: string[]) => read<MediaSummary>(`/selection?folders=${folderIds.join(',')}`)
+export const listMediaDownload = (target: MediaTarget) => send<MediaDownload[]>('/manifest', 'POST', target)
+
+/** One request however many files; `newFolder` makes the folder and moves into it. */
+export const actOnMedia = (action: MediaAction, target: MediaTarget, to: { toFolderId?: string | null; newFolder?: { name: string; parentId: string | null } } = {}) =>
+  send<MediaDone>('/actions', 'POST', { action, ...target, ...to })
+export const undoMediaChange = (changeId: string) => send<MediaUndone>(`/changes/${changeId}/undo`, 'POST')
 export const getMediaTrash = (before: string | null = null) => read<MediaTrash>(`/trash${before ? `?before=${encodeURIComponent(before)}` : ''}`)
-export const emptyMediaTrash = () => send<{ files: number }>('/trash', 'DELETE')
+/** Only what was there at `asOf`, the moment it was counted. */
+export const emptyMediaTrash = (asOf: string) => send<{ files: number }>(`/trash?asOf=${encodeURIComponent(asOf)}`, 'DELETE')

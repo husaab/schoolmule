@@ -16,6 +16,8 @@ import MuleyNotice from './MuleyNotice'
 import { useMuleyStore } from '@/store/useMuleyStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useMuleyPanelSize } from '@/hooks/useMuleyPanelSize'
+import { useScreen } from '@/hooks/useScreen'
+import { useCornerStore } from '@/store/useCornerStore'
 import { can, isFullAdmin } from '@/lib/permissions'
 import { muleyTone } from './tone'
 import { pageContextFor, pageLabel, startersFor } from '@/lib/muley/pageContext'
@@ -89,6 +91,18 @@ export default function MuleyPanel({ pathname, search = '', firstName, side = 'r
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const wasStreaming = useRef(false)
   const [size, setSize] = useMuleyPanelSize(user.id)
+  // Where it stands, for what else sits along the bottom (the Media Library's
+  // uploads). On a phone it is a sheet over everything.
+  const screen = useScreen()
+  useEffect(() => {
+    const { setMuley } = useCornerStore.getState()
+    const { width, height } = screen
+    if (width < 768) return setMuley(null)
+    if (size === 'full') return setMuley({ left: width - 420, top: 0, right: width, bottom: height })
+    const gap = width >= 1024 ? 24 : 16
+    const left = side === 'left' ? pageLeft + gap : width - gap - 380
+    setMuley({ left, top: height - gap - Math.min(640, height - (gap === 24 ? 48 : 32)), right: left + 380, bottom: height - gap })
+  }, [screen, size, side, pageLeft])
   // The phone sheet: where it stopped, and where its top is while a finger drags it.
   const panelRef = useRef<HTMLElement>(null)
   const [sheet, setSheet] = useState<SheetStop>('tall')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
-import { dateLine, folderPath, formatSize, freeName, groupItems, moveTargets, pickProblem, readMediaQuery, storageState, zipParts } from './library'
+import { dateLine, folderPath, formatSize, freeName, isInside, moveTargets, pickProblem, readMediaQuery, storageState, zipParts } from './library'
 
 const folder = (folderId: string, parentId: string | null): MediaFolder => ({ folderId, parentId, name: folderId.toUpperCase(), createdBy: { userId: 'u', name: 'U' }, mine: true })
 const item = (itemId: string, over: Partial<MediaItem> = {}) => ({ itemId, pinned: false, takenDay: '2026-05-01', addedDay: '2026-06-01', takenAt: null, ...over }) as MediaItem
@@ -13,18 +13,13 @@ describe('folders', () => {
     expect(folderPath([folder('x', 'y'), folder('y', 'x')], 'x')).toHaveLength(2)
   })
   it('never offers a folder itself or what is inside it', () => {
-    expect(moveTargets(FOLDERS, 'b').map((r) => r.folder.folderId)).toEqual(['a', 'd'])
+    expect(moveTargets(FOLDERS, new Set(['b'])).map((r) => r.folder.folderId)).toEqual(['a', 'd'])
+    expect([null, 'a', 'b', 'c', 'd'].map((to) => isInside(FOLDERS, to, new Set(['b'])))).toEqual([false, false, true, true, false])
     expect(moveTargets(FOLDERS).map((r) => r.depth)).toEqual([0, 1, 2, 0])
   })
 })
 
 describe('the list', () => {
-  it('puts pinned files first and a heading on each day', () => {
-    const items = [item('p', { pinned: true }), item('1'), item('2'), item('3', { takenDay: '2026-04-30' })]
-    expect(groupItems(items, 'taken').map((g) => [g.label, g.items.length])).toEqual([['Pinned', 1], ['Friday, May 1, 2026', 2], ['Thursday, April 30, 2026', 1]])
-    expect(groupItems(items, 'name').map((g) => g.label)).toEqual(['Pinned', null])
-    expect(groupItems(items, 'taken', true)).toHaveLength(2)
-  })
   it('says taken or added', () => {
     expect(dateLine(item('1', { takenAt: '2026-05-01T15:05:00' }))).toBe('Taken May 1, 2026, 3:05 p.m.')
     expect(dateLine(item('1', { takenAt: '2026-05-01T00:00:00' }))).toBe('Taken May 1, 2026')
@@ -32,8 +27,11 @@ describe('the list', () => {
   })
   it('reads the address bar, and falls back on anything odd', () => {
     const q = (s: string) => { const p = new URLSearchParams(s); return readMediaQuery((k) => p.get(k) ?? '') }
-    expect(q('')).toEqual({ folder: null, q: '', type: '', by: '', sort: 'taken', dir: 'desc' })
+    expect(q('')).toEqual({ view: '', folder: null, q: '', type: '', by: '', sort: 'taken', dir: 'desc' })
     expect(q('folder=top&sort=name')).toMatchObject({ folder: null, sort: 'name', dir: 'asc' })
+    // Recent is by date added whatever is asked, and a view has no folder of its own.
+    expect(q('view=recent&folder=x&sort=name&dir=asc&q=z')).toEqual({ view: 'recent', folder: null, q: '', type: '', by: '', sort: 'added', dir: 'desc' })
+    expect(q('view=trash&type=pdf')).toMatchObject({ view: 'trash', type: '' })
     expect(q('sort=nope&dir=up&type=video')).toMatchObject({ sort: 'taken', dir: 'desc', type: '' })
   })
 })
