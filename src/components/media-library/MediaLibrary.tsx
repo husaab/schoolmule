@@ -27,8 +27,8 @@ import { downloadOne } from '@/lib/media/download'
 import { mediaLinkPath } from '@/lib/media/links'
 import { layoutGrid, step, type Arrow } from '@/lib/media/grid'
 import {
-  canChange, childFolders, comesFromSharing, dateLine, folderPath, folderPathLabel, formatSize, homeName, isFolderOpen, isInside, KINDS, mayAddTo, placeOf, readMediaQuery, SHARED_NAME, sharedFolders,
-  SORTS, storageState, TOP, topFolders, VIEWS,
+  canChange, checkUpload, childFolders, comesFromSharing, dateLine, folderPath, folderPathLabel, formatSize, homeName, isFolderOpen, isInside, KINDS, mayAddTo, placeOf, readMediaQuery, SHARED_NAME, sharedFolders,
+  SORTS, storageState, TOP, topFolders, VIEWS, type UploadCheck,
 } from '@/lib/media/library'
 import { belongs, insertItems, replaceItem, sectionsOf, totalOf } from '@/lib/media/listState'
 import { makePreview } from '@/lib/media/makePreview'
@@ -36,9 +36,10 @@ import { foldersFor, readFolderInput, readPasted, type PickedGroup } from '@/lib
 import {
   folderKey, idOf, isEmpty, isFolderKey, isSelected, itemKey, NOTHING, selectAll, selectedCount, selectOnly, selectRange, selectTouched, setMany, targetOf, toggle, type MediaKey, type Selection,
 } from '@/lib/media/selection'
-import { countOf } from '@/lib/media/words'
+import { isActive } from '@/lib/media/uploadQueue'
+import { countOf, videoLength } from '@/lib/media/words'
 import type { ViewerFile } from '@/lib/mediaViewer'
-import { countMediaPlace, createMediaFolder, emptyMediaTrash, ensureMediaFolders, getMediaLink, listMediaDownload, listMediaFolders, listMediaPeople } from '@/services/mediaLibraryService'
+import { countMediaPlace, createMediaFolder, emptyMediaTrash, ensureMediaFolders, getMediaLink, listMediaDownload, listMediaFolders, listMediaPeople, lookAtMediaItems, retryMediaVideo } from '@/services/mediaLibraryService'
 import type { MediaFolder, MediaItem, MediaLibraryStatus, MediaPerson, MediaSort, MediaTarget } from '@/services/types/mediaLibrary'
 import { useCornerStore } from '@/store/useCornerStore'
 import { useMediaJobsStore } from '@/store/useMediaJobsStore'
@@ -46,7 +47,7 @@ import { mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore'
 import { useMediaUploadsStore } from '@/store/useMediaUploadsStore'
 import { useUserStore } from '@/store/useUserStore'
 import DetailsPanel, { useFolderSummary, type Subject } from './DetailsPanel'
-import { AudienceDialog, ConfirmDialog, DetailsDialog, FolderNameDialog, MoveDialog } from './dialogs'
+import { AudienceDialog, BigUploadDialog, ConfirmDialog, DetailsDialog, FolderNameDialog, MoveDialog } from './dialogs'
 import FolderTree, { PLACES } from './FolderTree'
 import MediaGrid from './MediaGrid'
 import { listColumns, Picture, type Column, type FolderCard } from './MediaTile'
@@ -70,6 +71,7 @@ type Dialog =
   | { kind: 'empty'; files: number; folders: number; asOf: string }
   | { kind: 'share'; target: MediaTarget; what: string; link: string | null }
   | { kind: 'shortcuts' }
+  | { kind: 'bigUpload'; check: UploadCheck; groups: PickedGroup[]; to: string | null }
 
 /** How often an open page asks whether what it may show has changed, and how soon its picture links (an hour at most) are renewed. */
 const ASK_MS = 20_000
@@ -291,11 +293,16 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   const [folderUpload, setFolderUpload] = useState(false)
   useEffect(() => { setFolderUpload('webkitdirectory' in HTMLInputElement.prototype && !window.matchMedia('(pointer: coarse)').matches) }, [])
 
-  const upload = async (groups: PickedGroup[], to: string | null) => {
+  const upload = async (groups: PickedGroup[], to: string | null, asked = false) => {
     const count = groups.reduce((n, g) => n + g.files.length, 0)
     const paths = foldersFor(groups)
     if (count === 0 && paths.length === 0) return
     if (storage.level === 'full') { say('The library is full. Delete files and empty the trash to make room.', { bad: true }); return }
+    if (!asked) {
+      const waiting = useMediaUploadsStore.getState().rows.reduce((sum, r) => sum + (isActive(r) && !r.itemId ? r.size : 0), 0)
+      const check = checkUpload(groups.flatMap((g) => g.files), status, waiting)
+      if (!check.fits || check.big) { setDialog({ kind: 'bigUpload', check, groups, to }); return }
+    }
     try {
       const ids = new Map<string, string>()
       for (let i = 0; i < paths.length; i += 1000) {
@@ -343,6 +350,17 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     return () => { stop(); clearTimeout(timer) }
   }, [query, edit])
 
+  // A video being made ready: asked about until it plays.
+  const preparing = items.filter((i) => i.video?.state === 'preparing').slice(0, 50).map((i) => i.itemId).join(',')
+  useEffect(() => {
+    if (!preparing || inTrash) return
+    const timer = setInterval(() => {
+      if (document.hidden) return
+      void lookAtMediaItems(preparing.split(',')).then((now) => now.filter((i) => i.video?.state !== 'preparing').forEach((i) => edit((s) => replaceItem(s, i, query))), () => {})
+    }, 8000)
+    return () => clearInterval(timer)
+  }, [preparing, inTrash, edit, query])
+
   // The next page before the end of what is loaded comes near; far down, bigger ones.
   const { loadMore, next } = list
   const seen = useRef(0)
@@ -356,16 +374,18 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   // ─── Opening ───
   const { open, append, close, viewer } = useMediaViewer()
   const canEdit = (item: MediaItem) => !inTrash && canChange(item, status)
-  const viewable = (item: MediaItem) => !inTrash && (item.kind === 'pdf' || (item.kind === 'photo' && item.hasPreview))
+  const viewable = (item: MediaItem) => !inTrash && (item.kind === 'pdf' || (item.kind === 'photo' && item.hasPreview) || (item.kind === 'video' && item.video?.state !== 'failed'))
   const viewerFile = (item: MediaItem): ViewerFile => ({
     id: item.itemId,
     name: item.name,
     // What opens is the JPEG copy, whatever the photo is.
     mimeType: item.kind === 'pdf' ? 'application/pdf' : 'image/jpeg',
+    kind: item.kind === 'video' ? 'video' : undefined,
+    poster: item.kind === 'video' ? item.thumbUrl : undefined,
     fileName: item.kind === 'pdf' ? item.name : 'photo.jpg',
-    resolve: async () => (await getMediaLink(item.itemId, 'view')).url,
+    resolve: () => getMediaLink(item.itemId, 'view'),
     caption: item.caption,
-    facts: `${dateLine(item)} · by ${item.addedBy.name}`,
+    facts: `${dateLine(item)} · by ${item.addedBy.name}${item.video?.durationMs ? ` · ${videoLength(item.video.durationMs)}` : ''}`,
     onDownload: () => void downloadOne(item.itemId).catch((err) => say(messageOf(err, 'The file couldn’t be downloaded'), { bad: true })),
     onEdit: canEdit(item) ? () => { close(); setDialog({ kind: 'details', item }) } : undefined,
   })
@@ -925,7 +945,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
               : cards.length === 0 && (
                 <EmptyState
                   icon={PhotoIcon} className="rounded-2xl border-2 border-dashed border-slate-300 bg-white" title="Nothing here yet"
-                  description="Drop photos, PDFs, Office files or a whole folder on this page, or choose New. Photos keep their full quality."
+                  description="Drop photos, videos, PDFs, Office files or a whole folder on this page, or choose New. Photos and videos keep their full quality."
                 />
               ))}
           </div>
@@ -991,6 +1011,10 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
             else void list.refresh()
             refreshStatus()
           } : null}
+          onRetryVideo={dialog.item.video?.state === 'failed' && canEdit(dialog.item) ? async () => {
+            const item = await retryMediaVideo(dialog.item.itemId)
+            edit((s) => replaceItem(s, item, query))
+          } : null}
         />
       )}
       {dialog?.kind === 'move' && (
@@ -1022,6 +1046,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
         />
       )}
       {actions.asking && <AudienceDialog {...actions.asking} onConfirm={actions.asking.go} onClose={actions.stopAsking} />}
+      {dialog?.kind === 'bigUpload' && <BigUploadDialog check={dialog.check} onStart={() => void upload(dialog.groups, dialog.to, true)} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
     </div>
   )

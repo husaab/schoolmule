@@ -5,9 +5,9 @@
 
 import { memo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { EllipsisVerticalIcon } from '@heroicons/react/24/outline'
-import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, FolderIcon, PhotoIcon, UserGroupIcon } from '@heroicons/react/24/solid'
+import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, FilmIcon, FolderIcon, PhotoIcon, PlayIcon, UserGroupIcon } from '@heroicons/react/24/solid'
 import { dateLine, formatSize, stemOf } from '@/lib/media/library'
-import { sharedLine } from '@/lib/media/words'
+import { sharedLine, videoLength, videoLine } from '@/lib/media/words'
 import type { MediaItem, MediaShared } from '@/services/types/mediaLibrary'
 
 /** A folder as the page shows it: an open one, a search's, or the trash's. */
@@ -95,7 +95,7 @@ const SharedMark = ({ shared }: { shared: MediaShared | null }) => (shared
 const spoken = (thing: { shared: MediaShared | null }) => (thing.shared ? `. ${sharedLine(thing.shared)}` : '')
 
 export function FileIcon({ kind, className }: { kind: MediaItem['kind']; className: string }) {
-  const Icon = kind === 'photo' ? PhotoIcon : kind === 'pdf' ? DocumentTextIcon : DocumentIcon
+  const Icon = kind === 'photo' ? PhotoIcon : kind === 'video' ? FilmIcon : kind === 'pdf' ? DocumentTextIcon : DocumentIcon
   return <Icon className={className} aria-hidden="true" />
 }
 
@@ -112,6 +112,7 @@ export function Picture({ item, small = false }: { item: MediaItem; small?: bool
       <FileIcon kind={item.kind} className="h-10 w-10" />
       <span className="text-xs font-medium uppercase text-slate-500">{item.name.split('.').pop()}</span>
       {item.kind === 'photo' && <span className="text-xs text-slate-500">No preview</span>}
+      {videoLine(item) && <span className="px-3 text-center text-xs text-slate-600">{videoLine(item)}</span>}
     </span>
   )
 }
@@ -127,7 +128,7 @@ const Cell = ({ dataKey, index, selected, current, faded, className, label, drop
 )
 
 export const FileCell = memo(function FileCell({ item, mark, ...p }: Shared & { item: MediaItem; mark: boolean }) {
-  const label = `${item.name}. ${item.caption ? `${item.caption}. ` : ''}${dateLine(item)}, by ${item.addedBy.name}${item.pinned ? '. Pinned' : ''}${spoken(item)}`
+  const label = `${item.name}. ${item.caption ? `${item.caption}. ` : ''}${dateLine(item)}, by ${item.addedBy.name}${item.kind === 'video' ? `. Video${item.video?.durationMs ? `, ${videoLength(item.video.durationMs)}` : ''}${videoLine(item) ? `. ${videoLine(item)}` : ''}` : ''}${item.pinned ? '. Pinned' : ''}${spoken(item)}`
   if (p.view === 'list') {
     const cell: Record<Column, string> = {
       taken: item.takenAt ? shortDay(item.takenDay) : '', added: shortDay(item.addedDay), size: formatSize(item.sizeBytes), person: item.addedBy.name, sharedBy: item.sharedBy ?? '',
@@ -146,8 +147,13 @@ export const FileCell = memo(function FileCell({ item, mark, ...p }: Shared & { 
       {item.pinned && (
         <span title="Pinned" className="pointer-events-none absolute right-2 top-2 rounded-full bg-white/95 p-1 text-amber-700 shadow-sm"><BookmarkIcon className="h-3.5 w-3.5" aria-hidden="true" /></span>
       )}
+      {item.video?.state === 'ready' && (
+        <span className="pointer-events-none absolute bottom-11 right-2 flex items-center gap-1 rounded-md bg-slate-900/80 px-1.5 py-0.5 text-xs font-medium tabular-nums text-white">
+          <PlayIcon className="h-3 w-3" aria-hidden="true" />{item.video.durationMs !== null && videoLength(item.video.durationMs)}
+        </span>
+      )}
       {item.sharedBy && (
-        <span className="pointer-events-none absolute bottom-11 left-2 right-2 flex"><span className="truncate rounded-full bg-white/95 px-2 py-0.5 text-xs text-slate-700 shadow-sm">By {item.sharedBy}</span></span>
+        <span className={`pointer-events-none absolute bottom-11 left-2 flex ${item.kind === 'video' ? 'right-20' : 'right-2'}`}><span className="truncate rounded-full bg-white/95 px-2 py-0.5 text-xs text-slate-700 shadow-sm">By {item.sharedBy}</span></span>
       )}
       <span className="flex h-9 shrink-0 items-center gap-1 pl-1.5">
         <Name name={p.renaming ? item.name : item.caption || item.name} keepEnding renaming={p.renaming} onRename={p.onRename} className="min-w-0 flex-1 truncate text-xs text-slate-700" />

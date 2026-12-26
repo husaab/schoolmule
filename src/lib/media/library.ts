@@ -23,6 +23,7 @@ export const VIEWS: { value: Exclude<MediaView, ''>; label: string }[] = [
 ]
 export const KINDS: { value: MediaKind; label: string }[] = [
   { value: 'photo', label: 'Photos' },
+  { value: 'video', label: 'Videos' },
   { value: 'pdf', label: 'PDFs' },
   { value: 'document', label: 'Office files' },
 ]
@@ -147,24 +148,40 @@ export const formatSize = (bytes: number): string => {
 const extensionOf = (name: string): string => /\.[a-z0-9]+$/i.exec(name)?.[0].toLowerCase() ?? ''
 export const stemOf = (name: string): string => name.slice(0, name.length - extensionOf(name).length) || name
 
-/** Why a picked file can't be added, or null. */
-export function pickProblem(file: { name: string; size: number; type?: string | null }, rules: Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes'>): string | null {
+const PHOTO = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif']
+const VIDEO = ['.mp4', '.mov', '.m4v', '.webm']
+// A phone's photo or video can come without an ending; the server names it from its type.
+const isOf = (endings: string[], type: RegExp) => (file: { name: string; type?: string | null }): boolean => {
   const ext = extensionOf(file.name)
-  // A phone's photo can come without an ending; the server names it from its type.
-  if (ext ? !rules.accept.includes(ext) : !/^(image\/|application\/pdf)/.test(file.type ?? '')) {
-    return /^video\//.test(file.type ?? '') || ['.mov', '.mp4', '.m4v', '.avi'].includes(ext)
-      ? 'Videos can’t be added yet.'
-      : 'This kind of file can’t be added. Use photos, PDFs or Office files.'
+  return ext ? endings.includes(ext) : type.test(file.type ?? '')
+}
+export const isPhotoFile = isOf(PHOTO, /^image\//)
+export const isVideoFile = isOf(VIDEO, /^video\//)
+
+/** Why a picked file can't be added, or null. */
+export function pickProblem(file: { name: string; size: number; type?: string | null }, rules: Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes' | 'maxVideoBytes'>): string | null {
+  const ext = extensionOf(file.name)
+  if (ext ? !rules.accept.includes(ext) : !/^(image\/|video\/|application\/pdf)/.test(file.type ?? '')) {
+    return /^video\//.test(file.type ?? '') || ['.avi', '.mkv', '.wmv', '.mpg', '.mpeg', '.3gp', '.flv'].includes(ext)
+      ? 'This kind of video can’t be added. Use MP4, MOV, M4V or WebM.'
+      : 'This kind of file can’t be added. Use photos, videos, PDFs or Office files.'
   }
   if (file.size === 0) return 'This file is empty.'
-  if (file.size > rules.maxFileBytes) return `This file is ${formatSize(file.size)}. The largest is ${formatSize(rules.maxFileBytes)}.`
+  const video = isVideoFile(file)
+  const most = video ? rules.maxVideoBytes : rules.maxFileBytes
+  if (file.size > most) return `This ${video ? 'video' : 'file'} is ${formatSize(file.size)}. The largest is ${formatSize(most)}.`
   return null
 }
 
-const PHOTO = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif']
-export const isPhotoFile = (file: { name: string; type?: string | null }): boolean => {
-  const ext = extensionOf(file.name)
-  return ext ? PHOTO.includes(ext) : /^image\//.test(file.type ?? '')
+/** This much at once is asked about first. */
+export const BIG_UPLOAD = 500 * 1024 * 1024
+export interface UploadCheck { files: number; videos: number; bytes: number; left: number; fits: boolean; big: boolean }
+/** What a batch comes to before any of it is sent. `queued`: bytes still waiting in the upload panel, which the server hasn't counted yet. */
+export function checkUpload(files: { name: string; size: number; type?: string | null }[], status: Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes' | 'maxVideoBytes' | 'usedBytes' | 'limitBytes'>, queued = 0): UploadCheck {
+  const good = files.filter((f) => !pickProblem(f, status))
+  const bytes = good.reduce((sum, f) => sum + f.size, 0)
+  const left = Math.max(0, status.limitBytes - status.usedBytes - queued)
+  return { files: good.length, videos: good.filter(isVideoFile).length, bytes, left, fits: bytes <= left, big: bytes >= BIG_UPLOAD }
 }
 
 /** What makes two files the same one: name, size and the date taken. */

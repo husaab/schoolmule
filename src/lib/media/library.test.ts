@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
 import { mediaLinkPath, openedPath, readMediaLink } from './links'
-import { audienceOf, comesFromSharing, dateLine, folderPath, formatSize, freeName, isInside, mayAddTo, moveTargets, placeOf, pickProblem, readMediaQuery, sharedFolders, storageState, topFolders, zipParts } from './library'
+import { audienceOf, checkUpload, comesFromSharing, dateLine, folderPath, formatSize, freeName, isInside, mayAddTo, moveTargets, placeOf, pickProblem, readMediaQuery, sharedFolders, storageState, topFolders, zipParts } from './library'
 
 const folder = (folderId: string, parentId: string | null, over: Partial<MediaFolder> = {}): MediaFolder => ({
   folderId, parentId, name: folderId.toUpperCase(), createdBy: { userId: 'u', name: 'U' }, mine: true, canAdd: true, canEdit: true, canShare: true, shared: null, audience: '', sharedAt: null, sharedBy: null, ...over,
@@ -69,19 +69,30 @@ describe('the list', () => {
     // Recent is by date added whatever is asked, and a view has no folder of its own.
     expect(q('view=recent&folder=x&sort=name&dir=asc&q=z')).toEqual({ view: 'recent', folder: null, q: '', type: '', by: '', sort: 'added', dir: 'desc' })
     expect(q('view=trash&type=pdf')).toMatchObject({ view: 'trash', type: '' })
-    expect(q('sort=nope&dir=up&type=video')).toMatchObject({ sort: 'taken', dir: 'desc', type: '' })
+    expect(q('sort=nope&dir=up&type=film')).toMatchObject({ sort: 'taken', dir: 'desc', type: '' })
+    expect(q('type=video').type).toBe('video')
   })
 })
 
 describe('files', () => {
-  const rules = { accept: ['.jpg', '.heic', '.pdf'], maxFileBytes: 1000 }
+  const rules = { accept: ['.jpg', '.heic', '.pdf', '.mov'], maxFileBytes: 1000, maxVideoBytes: 5000 }
   it('says why one can’t be added', () => {
     expect(pickProblem({ name: 'a.JPG', size: 5 }, rules)).toBeNull()
     expect(pickProblem({ name: 'image', size: 5, type: 'image/heic' }, rules)).toBeNull()
-    expect(pickProblem({ name: 'a.mov', size: 5 }, rules)).toMatch(/Videos/)
+    expect(pickProblem({ name: 'a.MOV', size: 4000 }, rules)).toBeNull()
+    expect(pickProblem({ name: 'IMG_1', size: 4000, type: 'video/quicktime' }, rules)).toBeNull()
+    expect(pickProblem({ name: 'a.mov', size: 6000 }, rules)).toMatch(/This video is 6 KB. The largest is 5 KB/)
+    expect(pickProblem({ name: 'a.avi', size: 5 }, rules)).toMatch(/Use MP4/)
     expect(pickProblem({ name: 'a.svg', size: 5 }, rules)).toMatch(/kind/)
     expect(pickProblem({ name: 'a.jpg', size: 0 }, rules)).toMatch(/empty/)
     expect(pickProblem({ name: 'a.jpg', size: 2000 }, rules)).toMatch(/largest is/)
+  })
+  it('says what a batch comes to, and whether it fits', () => {
+    const status = { ...rules, maxVideoBytes: 2 * 1024 ** 3, limitBytes: 3 * 1024 ** 3, usedBytes: 1024 ** 3 }
+    const film = { name: 'a.mov', size: 1024 ** 3 }
+    expect(checkUpload([{ name: 'a.jpg', size: 5 }, { name: 'b.exe', size: 5 }], status)).toMatchObject({ files: 1, videos: 0, bytes: 5, fits: true, big: false })
+    expect(checkUpload([film], status)).toMatchObject({ videos: 1, fits: true, big: true, left: 2 * 1024 ** 3 })
+    expect(checkUpload([film, film], status, 1)).toMatchObject({ fits: false })
   })
   it('sizes, zips and names', () => {
     expect([formatSize(10), formatSize(1536), formatSize(53687091200), formatSize(1.25 * 1024 ** 3)]).toEqual(['10 B', '2 KB', '50 GB', '1.3 GB'])

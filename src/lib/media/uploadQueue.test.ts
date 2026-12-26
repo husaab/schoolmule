@@ -7,7 +7,7 @@ import { ApiError } from '@/services/apiClient'
 import { createUploadQueue, SendError, summarize, type QueueDevice } from './uploadQueue'
 
 type Fake = { name: string; size: number; type?: string }
-const RULES = { accept: ['.jpg', '.pdf'], maxFileBytes: 1000 }
+const RULES = { accept: ['.jpg', '.pdf'], maxFileBytes: 1000, maxVideoBytes: 5000 }
 const HERE = { folderId: null, label: 'Media Library' }
 const jpg = (name: string): Fake => ({ name, size: 100, type: 'image/jpeg' })
 const ticket = { stored: false, resumable: {}, put: {} }
@@ -73,6 +73,26 @@ describe('the upload queue', () => {
     expect(device.send.mock.calls.map(([a]) => a.body)).toEqual(['a.jpg', 'v', 't', 'a.jpg'])
     expect(device.untilOnline).toHaveBeenCalledTimes(1)
     expect(use.getState().offline).toBe(false)
+  })
+
+  it('a large video outlasts any number of drops as long as it gets further each time, and is never drawn', async () => {
+    const use = make()
+    let tries = 0
+    device.send.mockImplementation(async ({ onProgress }: { onProgress: (p: number) => void }) => {
+      tries += 1
+      onProgress(tries / 20)
+      if (tries < 20) throw new SendError('The connection dropped.', true)
+    })
+    await use.getState().add([{ name: 'film.mov', size: 4000 }], HERE, { ...RULES, accept: ['.mov'] })
+    await vi.waitFor(() => expect(use.getState().rows[0].status).toBe('done'), 5000)
+    expect(tries).toBe(20)
+    expect(device.prepare).not.toHaveBeenCalled()
+    // One that never gets anywhere is given up.
+    tries = 0
+    device.send.mockImplementation(async () => { tries += 1; throw new SendError('The connection dropped.', true) })
+    await use.getState().add([{ name: 'other.mov', size: 4000 }], HERE, { ...RULES, accept: ['.mov'] })
+    await vi.waitFor(() => expect(use.getState().rows[1].status).toBe('failed'), 5000)
+    expect(tries).toBe(6)
   })
 
   it('stops after a refusal, says why, and tries again when asked', async () => {

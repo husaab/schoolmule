@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaDone } from '@/services/types/mediaLibrary'
-import { addSample, audienceLines, countOf, doneLine, leftLine, secondsLeft, sharedLine, timeLeft, undoneLine, uploadTitle, type Sample } from './words'
+import { addSample, audienceLines, countOf, doneLine, leftLine, secondsLeft, sharedLine, timeLeft, undoneLine, uploadQuestion, uploadTitle, videoLength, videoLine, type Sample } from './words'
 
 const done = (over: Partial<MediaDone> = {}): MediaDone => ({ changeId: 'c', files: 12, folders: 0, left: { files: 0, folders: 0 }, why: null, gone: 0, ...over })
 const up = (over: object) => ({ total: 0, done: 0, failed: 0, active: 0, asking: 0, ...over })
@@ -43,5 +43,19 @@ describe('what it says', () => {
     // Files taken off the list: start over rather than count backwards.
     expect(addSample(s, { at: 31_000, sent: 5 })).toHaveLength(1)
     expect([timeLeft(null), timeLeft(20), timeLeft(180), timeLeft(4000)]).toEqual(['', 'Less than a minute left', 'About 3 minutes left', 'About 1 hour left'])
+  })
+})
+
+describe('videos', () => {
+  it('says how long one is and what it is waiting for', () => {
+    expect([400, 7000, 750_000, 3_723_000].map(videoLength)).toEqual(['0:00', '0:07', '12:30', '1:02:03'])
+    expect(videoLine({ video: null })).toBeNull()
+    expect(videoLine({ video: { state: 'ready', durationMs: 5 } })).toBeNull()
+    expect(videoLine({ video: { state: 'preparing', durationMs: null } })).toBe('Getting this video ready')
+  })
+  it('asks about a large upload and refuses one with no room', () => {
+    const check = { files: 1, videos: 1, bytes: 1024 ** 3, left: 5 * 1024 ** 3, fits: true, big: true }
+    expect(uploadQuestion(check)).toEqual({ title: 'Upload 1 GB?', text: '1 video, 1 GB in all. The library has 5 GB left.' })
+    expect(uploadQuestion({ ...check, files: 3, left: 100, fits: false }).text).toMatch(/^3 files need 1 GB, and the library has 100 B left/)
   })
 })

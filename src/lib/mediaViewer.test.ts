@@ -53,6 +53,14 @@ describe('viewerItems', () => {
   })
 })
 
+describe('videos', () => {
+  it('are shown only where the page says this viewer plays them', () => {
+    const file = { id: 'v', name: 'Assembly.mp4', mimeType: 'video/mp4' }
+    expect(viewerItems([file])).toEqual([])
+    expect(viewerItems([{ ...file, kind: 'video' as const }]).map((i) => i.kind)).toEqual(['video'])
+  })
+})
+
 describe('threadFiles', () => {
   const resolve = vi.fn(async (id: string) => `https://fresh.test/${id}`)
 

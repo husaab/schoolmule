@@ -26,9 +26,11 @@ import {
 import Modal from '@/components/shared/modal'
 import { Button } from '@/components/shared/modalKit'
 import Spinner from '@/components/Spinner'
-import { counterLabel, downloadUrl, stepIndex, type ViewerItem } from '@/lib/mediaViewer'
+import { counterLabel, downloadUrl, readLink, stepIndex, type ViewerItem } from '@/lib/mediaViewer'
+import { isApiError } from '@/services/apiClient'
 import { fitSize, turnedSize, type Size } from '@/lib/zoomMath'
 import PdfPages from './PdfPages'
+import VideoPlayer, { type VideoPlace } from './VideoPlayer'
 import { useZoomPan } from './useZoomPan'
 
 const TOOL =
@@ -36,7 +38,7 @@ const TOOL =
 const ZOOM_STEP = 1.5
 const MAX_PDF_ZOOM = 3
 
-type Loaded = { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error' }
+type Loaded = { status: 'loading' } | { status: 'ready'; url: string; poster?: string | null } | { status: 'error'; why?: string }
 
 /**
  * The address to show. A link already at hand is used until it fails, then a
@@ -55,11 +57,16 @@ function useItemUrl(item: ViewerItem) {
     }
     setState({ id: target.id, loaded: { status: 'loading' } })
     target.resolve().then(
-      (url) => {
+      (got) => {
+        const { url, poster } = readLink(got)
         known.current.set(target.id, url)
-        setState((s) => (s?.id === target.id ? { id: target.id, loaded: { status: 'ready', url } } : s))
+        setState((s) => (s?.id === target.id ? { id: target.id, loaded: { status: 'ready', url, poster } } : s))
       },
-      () => setState((s) => (s?.id === target.id ? { id: target.id, loaded: { status: 'error' } } : s)),
+      (err) => {
+        // A video that isn't ready yet says so itself.
+        const why = isApiError(err) && err.code === 'NOT_READY' ? err.message : undefined
+        setState((s) => (s?.id === target.id ? { id: target.id, loaded: { status: 'error', why } } : s))
+      },
     )
   }
 
@@ -152,8 +159,11 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
   const item = items[index]
   const turns = turnsById[item.id] ?? 0
   const isImage = item.kind === 'image'
+  const isVideo = item.kind === 'video'
+  const [places] = useState(() => new Map<string, VideoPlace>())
+  const videoKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null)
   // A computer's PDF frame has its own zoom and rotate; ours would do nothing to it.
-  const ownTools = isImage || !finePointer
+  const ownTools = isImage || (!isVideo && !finePointer)
   const { loaded, onBroken, retry } = useItemUrl(item)
   const url = loaded.status === 'ready' ? loaded.url : null
 
@@ -165,6 +175,9 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
     const next = stepIndex(index, direction, items.length)
     if (next === index) return
     setCameFrom(direction)
+    // Coming back to a video later never starts it by itself.
+    const place = places.get(item.id)
+    if (place) places.set(item.id, { ...place, playing: false })
     setIndex(next)
     setPdfZoom(1)
   }
@@ -184,6 +197,7 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
 
   useEffect(() => {
     keyHandlerRef.current = (e) => {
+      if (videoKeys.current?.(e)) { e.preventDefault(); return }
       if (e.key === 'ArrowRight') go(1)
       else if (e.key === 'ArrowLeft') go(-1)
       else if (ownTools && (e.key === '+' || e.key === '=')) zoomIn()
@@ -196,8 +210,10 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
   // Into the viewer on opening, back to what was pressed on closing.
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    closeRef.current?.focus({ preventScroll: true })
+    // On a video, Space must play it rather than press Close.
+    ;(isVideo ? stageRef.current : closeRef.current)?.focus({ preventScroll: true })
     return () => opener?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening
   }, [])
 
   // The next picture along is usually already a thumbnail in the page, so this costs little.
@@ -234,8 +250,9 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
         <div className="relative min-h-0 flex-1 bg-slate-100">
           <div
             ref={stageRef}
+            tabIndex={-1}
             {...(isImage ? zoom.handlers : {})}
-            className={`absolute inset-0 select-none overflow-hidden ${isImage ? 'touch-none' : ''} ${
+            className={`absolute inset-0 select-none overflow-hidden outline-none ${isImage ? 'touch-none' : ''} ${
               !isImage ? '' : zoom.gesturing && zoom.view.scale > 1 ? 'cursor-grabbing' : zoom.view.scale > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
             }`}
           >
@@ -248,11 +265,11 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
             {loaded.status === 'error' && (
               <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
                 <p className="text-sm text-slate-600">
-                  {item.resolve ? "This file couldn't be opened." : 'The link to this file has expired. Close this and reload the page to see it.'}
+                  {item.resolve ? loaded.why ?? "This file couldn't be opened." : 'The link to this file has expired. Close this and reload the page to see it.'}
                 </p>
                 {item.resolve && (
                   <Button type="button" variant="secondary" onClick={retry} onPointerDown={(e) => e.stopPropagation()}>
-                    Try again
+                    {loaded.why ? 'Check again' : 'Try again'}
                   </Button>
                 )}
               </div>
@@ -297,7 +314,13 @@ function ViewerBody({ items, startId, onClose, onNearEnd, keyHandlerRef }: Media
               </motion.div>
             )}
 
-            {url && !isImage &&
+            {url && isVideo && (
+              <div className="h-full w-full sm:px-[4.5rem]">
+                <VideoPlayer key={item.id} url={url} poster={(loaded.status === 'ready' && loaded.poster) || item.poster} name={item.name} places={places} id={item.id} onBroken={onBroken} keysRef={videoKeys} />
+              </div>
+            )}
+
+            {url && !isImage && !isVideo &&
               (finePointer ? (
                 <iframe key={url} src={url} title={item.name} className="mx-auto h-full w-full bg-white sm:w-[calc(100%-9rem)]" />
               ) : (

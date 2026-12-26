@@ -9,7 +9,11 @@ import type { Attachment as ClassworkAttachment } from '@/services/types/classwo
 import type { Message } from '@/services/types/messaging'
 import type { PatchNote } from '@/services/types/patchNote'
 
-export type ViewerKind = 'image' | 'pdf'
+export type ViewerKind = 'image' | 'pdf' | 'video'
+
+/** An address, and for a video its large still. */
+export interface FileLink { url: string; poster?: string | null }
+export const readLink = (got: string | FileLink): FileLink => (typeof got === 'string' ? { url: got } : got)
 
 /** One file as a surface knows it. */
 export interface ViewerFile {
@@ -17,12 +21,16 @@ export interface ViewerFile {
   /** What the viewer calls it. */
   name: string
   mimeType?: string | null
+  /** A video this viewer plays. Left out elsewhere: a classwork video keeps its own window. */
+  kind?: 'video'
+  /** The still a video shows until it is played. */
+  poster?: string | null
   /** The file's real name, when `name` is a title: its extension, and what a download is called. */
   fileName?: string | null
   /** An address already at hand. Signed links last an hour, so this one may be dead. */
   url?: string | null
   /** Asks the server for a fresh address. Left out when there is no such endpoint. */
-  resolve?: () => Promise<string>
+  resolve?: () => Promise<string | FileLink>
   /** Shown under the file: what someone wrote about it, and one quiet line (its date, who added it). */
   caption?: string | null
   facts?: string | null
@@ -32,7 +40,7 @@ export interface ViewerFile {
   onEdit?: () => void
 }
 
-export interface ViewerItem extends ViewerFile {
+export interface ViewerItem extends Omit<ViewerFile, 'kind'> {
   kind: ViewerKind
 }
 
@@ -45,8 +53,8 @@ export function viewerKind(file: Pick<ViewerFile, 'name' | 'mimeType' | 'fileNam
 export function viewerItems(files: ViewerFile[], { pdfs = true }: { pdfs?: boolean } = {}): ViewerItem[] {
   const items: ViewerItem[] = []
   for (const file of files) {
-    const kind = viewerKind(file)
-    if (kind === 'image' || (kind === 'pdf' && pdfs)) items.push({ ...file, kind })
+    const kind = file.kind ?? viewerKind(file)
+    if (kind === 'image' || kind === 'video' || (kind === 'pdf' && pdfs)) items.push({ ...file, kind })
   }
   return items
 }

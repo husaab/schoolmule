@@ -3,11 +3,11 @@
 'use client'
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { EyeIcon, FolderArrowDownIcon, FolderIcon, FolderPlusIcon, MagnifyingGlassIcon, PencilSquareIcon, TrashIcon, UserPlusIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, EyeIcon, FolderArrowDownIcon, FolderIcon, FolderPlusIcon, MagnifyingGlassIcon, PencilSquareIcon, TrashIcon, UserPlusIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, FieldRow, inputClass, ModalBody, ModalFooter, ModalHeader, RecordFacts, textareaClass } from '@/components/shared/modalKit'
-import { CAPTION_MAX, folderPathLabel, formatSize, moveTargets, stemOf } from '@/lib/media/library'
-import { audienceLines } from '@/lib/media/words'
+import { CAPTION_MAX, folderPathLabel, formatSize, moveTargets, stemOf, type UploadCheck } from '@/lib/media/library'
+import { audienceLines, uploadQuestion, videoLength } from '@/lib/media/words'
 import type { MediaAudienceChange, MediaFolder, MediaItem } from '@/services/types/mediaLibrary'
 import { sharingFacts } from './DetailsPanel'
 
@@ -62,13 +62,14 @@ export function FolderNameDialog({ where, detail, onSave, onClose }: { where: st
 }
 
 /** Name, caption and date of one file; read only for someone who may only view it. */
-export function DetailsDialog({ item, where, editable, onSave, onMakePreview, onShare, onClose }: {
+export function DetailsDialog({ item, where, editable, onSave, onMakePreview, onRetryVideo, onShare, onClose }: {
   item: MediaItem
   where: string
   editable: boolean
   /** Shows at once and saves behind it. */
   onSave: (patch: { name?: string; caption?: string; takenAt?: string | null }) => void
   onMakePreview: (() => Promise<unknown>) | null
+  onRetryVideo: (() => Promise<unknown>) | null
   onShare: (() => void) | null
   onClose: () => void
 }) {
@@ -98,6 +99,13 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
       <form onSubmit={submit}>
         <ModalHeader title="Details" subtitle={item.name} icon={PencilSquareIcon} />
         <ModalBody>
+          {item.video?.state === 'preparing' && <p className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600">Getting this video ready to play. You can download the original meanwhile.</p>}
+          {item.video?.state === 'failed' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+              <p className="min-w-0 flex-1 text-sm text-slate-600">This video couldn’t be made ready to play. The original is safe, and you can download it.</p>
+              {onRetryVideo && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(onRetryVideo)}>Try again</Button>}
+            </div>
+          )}
           {editable ? (
             <>
               <Field label="Name" htmlFor={`${id}n`}>
@@ -128,6 +136,7 @@ export function DetailsDialog({ item, where, editable, onSave, onMakePreview, on
             { label: 'Added by', value: item.addedBy.name },
             { label: 'Added', value: new Date(item.addedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) },
             { label: 'Size', value: item.width && item.height ? `${formatSize(item.sizeBytes)}, ${item.width} × ${item.height}` : formatSize(item.sizeBytes) },
+            ...(item.video?.durationMs ? [{ label: 'Length', value: videoLength(item.video.durationMs) }] : []),
             { label: 'Folder', value: where },
             ...sharingFacts(item).map(([label, value]) => ({ label, value })),
           ]} />
@@ -250,6 +259,24 @@ export function ConfirmDialog({ title, action, children, onConfirm, onClose }: {
       <ModalFooter>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         <Button type="button" variant="danger" loading={busy} onClick={() => void run(onConfirm)}>{action}</Button>
+      </ModalFooter>
+    </Modal>
+  )
+}
+
+/** What a large upload comes to, before any of it is sent; or that it doesn't fit. */
+export function BigUploadDialog({ check, onStart, onClose }: { check: UploadCheck; onStart: () => void; onClose: () => void }) {
+  const { title, text } = uploadQuestion(check)
+  return (
+    <Modal isOpen onClose={onClose} closeOnEscape ariaLabel={title} style="w-full max-w-md">
+      <ModalHeader title={title} icon={ArrowUpTrayIcon} tone={check.fits ? undefined : 'warning'} />
+      <ModalBody>
+        <p className="text-sm text-slate-600">{text}</p>
+        {check.fits && <p className="text-sm text-slate-600">This can take a while. Keep the tab open until it’s done; if the connection drops, it goes on from where it was.</p>}
+      </ModalBody>
+      <ModalFooter>
+        <Button type="button" variant="secondary" onClick={onClose}>{check.fits ? 'Cancel' : 'Close'}</Button>
+        {check.fits && <Button type="button" onClick={() => { onClose(); onStart() }}>Upload</Button>}
       </ModalFooter>
     </Modal>
   )

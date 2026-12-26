@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { PencilSquareIcon, UserPlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { FolderIcon } from '@heroicons/react/24/solid'
 import { Button } from '@/components/shared/modalKit'
-import { ADMINS_SEE, countOf, sharedLine } from '@/lib/media/words'
+import { ADMINS_SEE, countOf, sharedLine, videoLength } from '@/lib/media/words'
 import { formatSize } from '@/lib/media/library'
 import { countMediaFolders } from '@/services/mediaLibraryService'
 import type { MediaItem, MediaShared, MediaSummary } from '@/services/types/mediaLibrary'
@@ -50,6 +50,7 @@ export default function DetailsPanel({ subject, onEdit, onShare, onClose }: { su
     ['Added by', subject.item.addedBy.name],
     ['Size', formatSize(subject.item.sizeBytes)],
     ...(subject.item.width && subject.item.height ? [['Dimensions', `${subject.item.width} × ${subject.item.height}`] as [string, string]] : []),
+    ...(subject.item.video?.durationMs ? [['Length', videoLength(subject.item.video.durationMs)] as [string, string]] : []),
     ['Folder', subject.where],
     ...sharingFacts(subject.item),
   ] : subject.kind === 'folder' ? [

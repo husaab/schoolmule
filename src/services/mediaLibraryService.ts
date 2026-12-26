@@ -43,6 +43,8 @@ export const listMediaItems = (query: MediaQuery, cursor: string | null = null, 
   if (cursor) params.set('cursor', cursor)
   return read<MediaPage>(`/items?${params}`)
 }
+/** Some files as they are now, at most 50. */
+export const lookAtMediaItems = (itemIds: string[]) => read<MediaItem[]>(`/items/look?ids=${itemIds.join(',')}`)
 export const listMediaPeople = () => read<MediaPerson[]>('/people')
 export const updateMediaItem = (itemId: string, patch: { name?: string; caption?: string; takenAt?: string | null; takenOffset?: number | null }) =>
   send<MediaItem & { changeId: string | null }>(`/items/${itemId}`, 'PATCH', patch)
@@ -69,6 +71,8 @@ export const startMediaPreview = (itemId: string, copies: { view: number; thumb:
   send<MediaUploadStart>(`/items/${itemId}/preview`, 'POST', { copies })
 export const finishMediaPreview = (itemId: string, paths: { view: string; thumb: string }) =>
   send<MediaItem>(`/items/${itemId}/preview/finish`, 'POST', { paths })
+/** Prepares a video again after it couldn't be made ready to play. */
+export const retryMediaVideo = (itemId: string) => send<MediaItem>(`/items/${itemId}/retry-video`, 'POST')
 /** The keys of the files already in the folder: same name, size and date taken. */
 export const findMediaDuplicates = (
   folderId: string | null,

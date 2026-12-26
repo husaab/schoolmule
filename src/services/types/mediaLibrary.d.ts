@@ -1,6 +1,6 @@
 // services/types/mediaLibrary.d.ts: the Media Library, /api/media-library.
 
-export type MediaKind = 'photo' | 'pdf' | 'document'
+export type MediaKind = 'photo' | 'video' | 'pdf' | 'document'
 
 export interface MediaLibraryStatus {
   enabled: boolean
@@ -13,6 +13,8 @@ export interface MediaLibraryStatus {
   usedBytes: number
   limitBytes: number
   maxFileBytes: number
+  /** The largest video it takes. */
+  maxVideoBytes: number
   /** Endings it takes: ".jpg", ".pdf", … */
   accept: string[]
   trashDays: number
@@ -80,6 +82,8 @@ export interface MediaItem {
   sharedBy: string | null
   /** False for a photo whose copies couldn't be made: it shows a placeholder. */
   hasPreview: boolean
+  /** Only for a video. It plays once `ready`; its original can be downloaded all along. */
+  video: { state: 'preparing' | 'ready' | 'failed'; durationMs: number | null } | null
   thumbUrl: string | null
   deletedAt: string | null
 }
@@ -136,6 +140,8 @@ export interface MediaLink {
   url: string
   name: string
   sizeBytes: number
+  /** With a video: its large still. */
+  poster?: string | null
 }
 
 export interface MediaTrashFolder { folderId: string; name: string; deletedAt: string; files: number; mine: boolean }

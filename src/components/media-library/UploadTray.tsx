@@ -7,13 +7,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon, DocumentIcon, FolderOpenIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ChevronDownIcon, ChevronUpIcon, DocumentIcon, FilmIcon, FolderOpenIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { CheckCircleIcon, ExclamationCircleIcon } from '@heroicons/react/24/solid'
 import Modal from '@/components/shared/modal'
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import { useScreen } from '@/hooks/useScreen'
 import { cornerPlace } from '@/lib/media/corner'
-import { formatSize, TOP } from '@/lib/media/library'
+import { formatSize, isVideoFile, TOP } from '@/lib/media/library'
 import { isActive, summarize, type UploadRow } from '@/lib/media/uploadQueue'
 import { addSample, secondsLeft, timeLeft, uploadTitle, type Sample } from '@/lib/media/words'
 import { useCornerStore } from '@/store/useCornerStore'
@@ -54,12 +54,12 @@ function Ring({ value, label }: { value: number; label: string }) {
 
 function Row({ row, onShow }: { row: UploadRow; onShow: (row: UploadRow) => void }) {
   const { retry, remove } = useMediaUploadsStore.getState()
-  const line = row.error ?? (row.noPreview ? 'Added without a preview' : `${STATE[row.status]} · ${formatSize(row.size)}`)
+  const line = row.error ?? (row.noPreview ? 'Added without a preview' : row.status === 'done' && isVideoFile(row) ? 'Added. Getting it ready to play' : `${STATE[row.status]} · ${formatSize(row.size)}`)
   return (
     <>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-slate-400">
         {/* eslint-disable-next-line @next/next/no-img-element -- made on this computer, or a signed storage link */}
-        {row.thumb ? <img src={row.thumb} alt="" className="h-full w-full object-cover" /> : <DocumentIcon className="h-5 w-5" aria-hidden="true" />}
+        {row.thumb ? <img src={row.thumb} alt="" className="h-full w-full object-cover" /> : isVideoFile(row) ? <FilmIcon className="h-5 w-5" aria-hidden="true" /> : <DocumentIcon className="h-5 w-5" aria-hidden="true" />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm text-slate-800" title={row.name}>{row.name}</p>

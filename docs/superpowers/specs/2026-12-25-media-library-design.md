@@ -52,7 +52,7 @@ Web `/media-library`: breadcrumb, folders, grid with day headings, toolbar (sear
 
 ## Not in this version
 
-Videos, sharing with families, previews of Office files and PDFs in the grid.
+Previews of Office files and PDFs in the grid. (Videos came on 2026-12-26, below.)
 
 ## The Drive experience (2026-12-25, second round)
 
@@ -75,3 +75,10 @@ From `docs/prompts/media-library-sharing-and-videos.md`. Until then everyone wit
 - **A link is not a password.** It names a folder or file, and the server decides. Opening an "any staff member" link writes a share, so the office sees who has it and can take it away one by one; turning the link off takes away everyone who came by it.
 - **Status by polling, not push**: a small request each minute from the sidebar, only where the school has a library.
 - **Undo and Trash** follow the same rules as of the moment they are used: an Undo doesn't bring back access that was taken away since.
+
+## Videos (2026-12-26)
+
+- **A copy that plays everywhere.** iPhones record HEVC, which many browsers can't play. The original is never touched; a worker makes an H.264/AAC MP4 (at most 1080p, upright, no location) and a still.
+- **A worker of its own.** Converting takes a lot of processor time and disk, so it runs as a separate Railway service, one video at a time, never beside the API. Jobs are rows (`media_library_jobs`): a run that dies is picked up again, three tries, then "couldn't be made ready" with Try again.
+- **In the app the player is a web view** around one `<video>`. It needs no native module, so it came with an over-the-air update.
+- **Large uploads** go in 6 MB pieces that can be picked up again, on the web (tus-js-client) and in the app (`platform/mediaPieces.ts`, which writes the upload's address down so a closed app goes on).

@@ -2,7 +2,8 @@
 // What the Media Library says: how many of what, what an action did, how an
 // upload is going. The same on the web and in the app. Pure.
 
-import type { MediaAction, MediaAudienceChange, MediaDone, MediaLevel, MediaShared, MediaUndone } from '@/services/types/mediaLibrary'
+import type { MediaAction, MediaAudienceChange, MediaDone, MediaItem, MediaLevel, MediaShared, MediaUndone } from '@/services/types/mediaLibrary'
+import { formatSize, type UploadCheck } from './library'
 
 const number = (n: number) => n.toLocaleString('en-CA')
 
@@ -34,6 +35,26 @@ export function doneLine(action: MediaAction, done: MediaDone, { photos = false,
     case 'restore': return `${what} restored`
     default: return `${countOf({ files: done.files + (done.inside ?? 0), folders: done.folders }, photos)} erased for good`
   }
+}
+
+// ─── Videos ───
+
+/** "0:07", "12:30", "1:02:03". */
+export function videoLength(ms: number): string {
+  const all = Math.max(0, Math.round(ms / 1000))
+  const [h, m, s] = [Math.floor(all / 3600), Math.floor((all % 3600) / 60), all % 60]
+  return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s).padStart(2, '0')}`
+}
+/** What stands on a video that can't be played: null once it can. */
+export const videoLine = (item: Pick<MediaItem, 'video'>): string | null =>
+  (!item.video || item.video.state === 'ready' ? null : item.video.state === 'failed' ? 'Couldn’t be made ready to play' : 'Getting this video ready')
+
+/** The question before a large upload, or word that it doesn't fit. */
+export function uploadQuestion({ files, videos, bytes, left, fits }: UploadCheck): { title: string; text: string } {
+  const what = videos === files ? `${number(files)} ${files === 1 ? 'video' : 'videos'}` : `${number(files)} ${files === 1 ? 'file' : 'files'}`
+  return fits
+    ? { title: `Upload ${formatSize(bytes)}?`, text: `${what}, ${formatSize(bytes)} in all. The library has ${formatSize(left)} left.` }
+    : { title: 'Not enough room', text: `${what} ${files === 1 ? 'needs' : 'need'} ${formatSize(bytes)}, and the library has ${formatSize(left)} left. Nothing was uploaded. Choose fewer, or delete files and empty the trash.` }
 }
 
 // ─── Sharing ───

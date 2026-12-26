@@ -111,7 +111,7 @@ export function summarize(rows: UploadRow[]): QueueSummary {
 }
 
 export interface UploadPlace { folderId: string | null; label: string }
-export type UploadRules = Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes'>
+export type UploadRules = Pick<MediaLibraryStatus, 'accept' | 'maxFileBytes' | 'maxVideoBytes'>
 
 export interface UploadsState<F extends PickedFile> {
   rows: UploadRow[]
@@ -156,14 +156,15 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
       if (file) device.release?.(key, file)
     }
 
-    /** Asks until it works: a drop or a busy server passes, a refusal doesn't. */
-    const patiently = async <T,>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> => {
+    /** Asks until it works: a drop or a busy server passes, a refusal doesn't. A try that got further (`moved`) starts the count again, so a large video outlasts any number of drops. */
+    const patiently = async <T,>(ask: () => Promise<T>, signal: AbortSignal, moved: () => boolean): Promise<T> => {
       for (let tries = 1; ; tries += 1) {
         try {
           return await ask()
         } catch (err) {
           if (signal.aborted) throw err
           const passing = isApiError(err) ? err.status === 429 || err.status >= 500 : !(err instanceof SendError) || err.passing
+          if (moved()) tries = 1
           if (!passing || tries >= TRIES) throw err
           set({ offline: true })
           await device.untilOnline(signal)
@@ -193,6 +194,9 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
         const total = row.size + (copies ? copies.view.bytes + copies.thumb.bytes : 0)
         if (copies && device.picture) patch(key, { thumb: device.picture(key, copies.thumb.body) }, false)
 
+        // The furthest it has got, in bytes, and at the last look.
+        let furthest = 0
+        let before = 0
         await patiently(async () => {
           const start = await startMediaUpload({
             clientKey: key, folderId: row.folderId, fileName: row.name, mimeType: row.type, sizeBytes: row.size,
@@ -214,7 +218,9 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
           const sent = new Map<MediaPart, number>()
           const arrived = (part: MediaPart, bytes: number) => {
             sent.set(part, bytes)
-            if (!signal.aborted) patch(key, { progress: Math.min(0.99, [...sent.values()].reduce((sum, n) => sum + n, 0) / total) }, false)
+            const gone = [...sent.values()].reduce((sum, n) => sum + n, 0)
+            furthest = Math.max(furthest, gone)
+            if (!signal.aborted) patch(key, { progress: Math.min(0.99, gone / total) }, false)
           }
           const results = await Promise.allSettled(parts.map(async ({ part, body, bytes }) => {
             const ticket = start.uploads[part]
@@ -225,10 +231,10 @@ export function createUploadQueue<F extends PickedFile, B>(device: QueueDevice<F
           // A refusal says more than a drop.
           if (lost.length) throw lost.find((err) => err instanceof SendError && !err.passing) ?? lost[0]
           const item = await finishMediaUpload(start.itemId)
-          patch(key, { status: 'done', progress: 1, noPreview: !item.hasPreview, thumb: item.thumbUrl })
+          patch(key, { status: 'done', progress: 1, noPreview: item.kind === 'photo' && !item.hasPreview, thumb: item.thumbUrl })
           forget(key)
           listeners.forEach((listener) => listener(item))
-        }, signal)
+        }, signal, () => { const on = furthest > before; before = furthest; return on })
       } catch (err) {
         if (signal.aborted) return
         const refused = isApiError(err)
