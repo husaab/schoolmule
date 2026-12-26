@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import {
   ArrowDownIcon, ArrowDownTrayIcon, ArrowsUpDownIcon, ArrowUpIcon, ArrowUturnLeftIcon, ArrowUpTrayIcon, BookmarkIcon, BookmarkSlashIcon, CheckCircleIcon, ChevronRightIcon,
-  ClipboardIcon, CommandLineIcon, EyeSlashIcon, LinkIcon, UserPlusIcon, DocumentArrowUpIcon, EllipsisHorizontalIcon, EyeIcon, FolderArrowDownIcon, FolderOpenIcon, FolderPlusIcon, InformationCircleIcon, ListBulletIcon,
+  ClipboardIcon, CommandLineIcon, EyeSlashIcon, LinkIcon, UserPlusIcon, DocumentArrowUpIcon, EllipsisHorizontalIcon, HeartIcon, EyeIcon, FolderArrowDownIcon, FolderOpenIcon, FolderPlusIcon, InformationCircleIcon, ListBulletIcon,
   MagnifyingGlassIcon, PencilSquareIcon, PhotoIcon, PlusIcon, ScissorsIcon, Squares2X2Icon, TrashIcon, UserGroupIcon, XMarkIcon,
 } from '@heroicons/react/24/outline'
 import MenuButton from '@/components/shared/MenuButton'
@@ -24,6 +24,7 @@ import { useMediaView } from '@/hooks/useMediaView'
 import { useScreen } from '@/hooks/useScreen'
 import { cornerPlace } from '@/lib/media/corner'
 import { downloadOne } from '@/lib/media/download'
+import { reviewLine } from '@/lib/media/albums'
 import { mediaLinkPath } from '@/lib/media/links'
 import { layoutGrid, step, type Arrow } from '@/lib/media/grid'
 import {
@@ -46,6 +47,7 @@ import { useMediaJobsStore } from '@/store/useMediaJobsStore'
 import { mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore'
 import { useMediaUploadsStore } from '@/store/useMediaUploadsStore'
 import { useUserStore } from '@/store/useUserStore'
+import FamiliesDialog from './FamiliesDialog'
 import DetailsPanel, { useFolderSummary, type Subject } from './DetailsPanel'
 import { AudienceDialog, BigUploadDialog, ConfirmDialog, DetailsDialog, FolderNameDialog, MoveDialog } from './dialogs'
 import FolderTree, { PLACES } from './FolderTree'
@@ -70,6 +72,7 @@ type Dialog =
   | { kind: 'erase'; selection: Selection; files: number; folders: number }
   | { kind: 'empty'; files: number; folders: number; asOf: string }
   | { kind: 'share'; target: MediaTarget; what: string; link: string | null }
+  | { kind: 'families'; folder: { folderId: string; name: string } }
   | { kind: 'shortcuts' }
   | { kind: 'bigUpload'; check: UploadCheck; groups: PickedGroup[]; to: string | null }
 
@@ -173,7 +176,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     if ((query.view && !sharedView) || query.type || query.by) return []
     const here = sharedView ? sharedFolders(all) : query.q ? all.filter((f) => list.folderIds.includes(f.folderId)) : query.folder ? childFolders(all, query.folder) : topFolders(all, status)
     return here.map((f) => ({
-      folderId: f.folderId, name: f.name, by: f.createdBy.name, shared: f.shared, sharedBy: sharedView ? f.sharedBy : null, drop: f.canAdd,
+      folderId: f.folderId, name: f.name, by: f.createdBy.name, shared: f.shared, families: f.families, sharedBy: sharedView ? f.sharedBy : null, drop: f.canAdd,
       detail: sharedView ? f.sharedBy && `Shared by ${f.sharedBy}` : query.q && f.parentId ? `in ${folderPathLabel(all, f.parentId)}` : null,
     }))
   }, [inTrash, list.deleted, list.folderIds, all, query, status])
@@ -272,6 +275,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     window.scrollTo(0, 0)
   }
   const path = folderPath(all, query.folder)
+  const here = folderOpen ? path[path.length - 1] : undefined
+  const album = [...path].reverse().find((f) => f.families?.own)
   const missing = Boolean(query.folder) && folders !== null && path.length === 0
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(new Set())
   // The way to the open folder is open in the tree.
@@ -451,6 +456,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     const one = picked.count === 1 && !sel.all ? [...sel.keys][0] : null
     setDialog({ kind: 'share', target: targetOf(sel, query), what, link: one && linkTo(one) })
   }
+  /** Sharing with families is its own window, apart from sharing with staff. */
+  const openFamilies = (folderId: string) => { const folder = all.find((f) => f.folderId === folderId); if (folder) setDialog({ kind: 'families', folder }) }
   const linkTo = (key: MediaKey) => `${window.location.origin}${mediaLinkPath(isFolderKey(key) ? { folder: idOf(key) } : { file: idOf(key) })}`
   const copyLink = async (link: string, quiet = false): Promise<boolean> => {
     try {
@@ -499,6 +506,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
         ...(one ? [{ key: 'open', label: 'Open', icon: isFolderKey(one) ? FolderOpenIcon : EyeIcon, shortcut: 'Enter', onSelect: () => openKey(one) }] : []),
         { key: 'download', label: 'Download', icon: ArrowDownTrayIcon, onSelect: () => void download(sel) },
         { key: 'share', label: 'Share', icon: UserPlusIcon, off: notMineToShare, onSelect: () => share(sel) },
+        ...(status.families && one && isFolderKey(one) ? [{ key: 'families', label: all.find((f) => f.folderId === idOf(one))?.families?.own ? 'Families can see this…' : 'Share with families', icon: HeartIcon, onSelect: () => openFamilies(idOf(one)) }] : []),
         ...(one ? [{ key: 'link', label: 'Copy link', icon: LinkIcon, onSelect: () => void copyLink(linkTo(one)) }] : []),
         ...(query.view === 'shared' ? [{ key: 'hide', label: 'Remove from my list', icon: EyeSlashIcon, onSelect: () => hide(sel) }] : []),
       ],
@@ -509,6 +517,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
         { key: 'cut', label: 'Cut', icon: ScissorsIcon, shortcut: ctrl('X'), off: lockedOut, onSelect: cutNow },
         ...(picked.files > 0 ? [{ key: 'pin', label: picked.allPinned ? 'Unpin' : 'Pin', icon: picked.allPinned ? BookmarkSlashIcon : BookmarkIcon, off: lockedOut, onSelect: () => pin(sel) }] : []),
         ...(item && !folderOpen && (item.folderId || item.mine || status.canManage) ? [{ key: 'show', label: 'Show in folder', icon: FolderOpenIcon, onSelect: () => router.push(`/media-library?${new URLSearchParams({ folder: item.folderId ?? TOP, show: item.itemId })}`) }] : []),
+        ...(status.families && !selection.all && pickedCards.length === 0 && pickedItems.some((i) => i.families && i.families !== 'shown') ? [{ key: 'famShow', label: 'Show to families', icon: HeartIcon, onSelect: () => void actions.setFamilies(pickedItems.filter((i) => i.families && i.families !== 'shown'), 'shown') }] : []),
+        ...(status.families && !selection.all && pickedCards.length === 0 && pickedItems.some((i) => i.families && i.families !== 'hidden') ? [{ key: 'famHide', label: 'Hide from families', icon: EyeSlashIcon, onSelect: () => void actions.setFamilies(pickedItems.filter((i) => i.families && i.families !== 'hidden'), 'hidden') }] : []),
         { key: 'details', label: 'Details', icon: InformationCircleIcon, onSelect: () => (item && screen.width < 1280 ? setDialog({ kind: 'details', item }) : setLook({ details: true })) },
       ],
       [{ key: 'trash', label: 'Delete', icon: TrashIcon, danger: true, shortcut: 'Delete', off: lockedOut, onSelect: () => trash(sel) }],
@@ -749,7 +759,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   const subject: Subject = picked.count > 1 || selection.all
     ? { kind: 'many', files: picked.files, folders: picked.folders, bytes: picked.bytes, photos: pickedItems.filter((i) => i.thumbUrl) }
     : pickedItems[0] ? { kind: 'file', item: pickedItems[0], where: placeOf(all, pickedItems[0], status) }
-    : pickedFolders[0] ? { kind: 'folder', name: pickedFolders[0].name, by: pickedFolders[0].createdBy.name, where: placeOf(all, { folderId: pickedFolders[0].parentId, mine: pickedFolders[0].mine }, status), summary: folderSummary, shared: pickedFolders[0].shared, sharedBy: pickedFolders[0].sharedBy, sharedAt: pickedFolders[0].sharedAt }
+    : pickedFolders[0] ? { kind: 'folder', name: pickedFolders[0].name, by: pickedFolders[0].createdBy.name, where: placeOf(all, { folderId: pickedFolders[0].parentId, mine: pickedFolders[0].mine }, status), summary: folderSummary, shared: pickedFolders[0].shared, sharedBy: pickedFolders[0].sharedBy, sharedAt: pickedFolders[0].sharedAt, families: pickedFolders[0].families }
     : { kind: 'none', name: path[path.length - 1]?.name ?? 'Details' }
   const onRename = useRef(rename)
   useEffect(() => { onRename.current = rename })
@@ -877,6 +887,13 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           <input ref={filePicker} type="file" multiple hidden accept={status.accept.join(',')} aria-label="Files to upload" onChange={(e) => { addHere([{ path: [], files: [...(e.target.files ?? [])] }]); e.target.value = '' }} />
           <input ref={folderPicker} type="file" hidden aria-label="Folder to upload" {...{ webkitdirectory: '' }} onChange={(e) => { addHere(readFolderInput([...(e.target.files ?? [])])); e.target.value = '' }} />
 
+          {here?.families && !query.q && (
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950">
+              <HeartIcon className="h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
+              <p className="min-w-0 flex-1"><span className="font-semibold">Families can see this</span>: {here.families.who}, as “{here.families.title}”.{here.families.waiting > 0 && ` ${reviewLine(here.families.waiting)}.`}</p>
+              {status.families && album && <Button type="button" variant="secondary" onClick={() => openFamilies(album.folderId)}>{here.families.waiting > 0 ? 'Review' : 'Manage'}</Button>}
+            </div>
+          )}
           {inTrash ? (
             <p className="mb-4 text-sm text-slate-600">
               Deleted files stay here for {status.trashDays} days, then they are erased for good. Until then they count toward the storage limit.
@@ -1044,6 +1061,9 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           target={dialog.target} what={dialog.what} onCopy={dialog.link ? () => copyLink(dialog.link!, true) : null} onClose={() => setDialog(null)}
           onChanged={() => { void list.refresh(); void loadFolders() }}
         />
+      )}
+      {dialog?.kind === 'families' && (
+        <FamiliesDialog key={dialog.folder.folderId} folder={dialog.folder} onClose={() => setDialog(null)} onChanged={() => { void list.refresh(); void loadFolders() }} />
       )}
       {actions.asking && <AudienceDialog {...actions.asking} onConfirm={actions.asking.go} onClose={actions.stopAsking} />}
       {dialog?.kind === 'bigUpload' && <BigUploadDialog check={dialog.check} onStart={() => void upload(dialog.groups, dialog.to, true)} onClose={() => setDialog(null)} />}

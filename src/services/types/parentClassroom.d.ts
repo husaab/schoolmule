@@ -77,10 +77,12 @@ export interface NotificationPrefs {
   summaryFrequency: SummaryFrequency;
   summaryDow: SummaryDay;
   missingAlerts: boolean;
+  /** An email when the school shares a photo album. Absent from an older server. */
+  photoAlbums?: boolean;
   schoolDefaultDow: SummaryDay;
 }
 
 /** What a PUT may carry: any of these; the rest keep their saved value. `summaryDow: null` follows the school's day. */
-export type NotificationPrefsChange = Partial<Pick<NotificationPrefs, 'weeklySummary' | 'summaryFrequency' | 'missingAlerts'>> & {
+export type NotificationPrefsChange = Partial<Pick<NotificationPrefs, 'weeklySummary' | 'summaryFrequency' | 'missingAlerts' | 'photoAlbums'>> & {
   summaryDow?: SummaryDay | null;
 };

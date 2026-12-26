@@ -23,7 +23,7 @@ export const updateSchool = async (code: string, patch: { name?: string; showOnS
 export const moveSchool = async (code: string, direction: 'up' | 'down') =>
   (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/move`, { method: 'POST', body: { direction } })).data
 
-export const setSchoolMediaLibrary = async (code: string, patch: { enabled?: boolean; limitGb?: number }) =>
+export const setSchoolMediaLibrary = async (code: string, patch: { enabled?: boolean; familiesEnabled?: boolean; limitGb?: number }) =>
   (await apiClient<Envelope<SchoolMediaLibrary>>(`${at(code)}/media-library`, { method: 'PATCH', body: patch })).data
 
 export const deleteSchool = async (code: string) =>

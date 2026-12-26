@@ -7,9 +7,10 @@ import { PencilSquareIcon, UserPlusIcon, XMarkIcon } from '@heroicons/react/24/o
 import { FolderIcon } from '@heroicons/react/24/solid'
 import { Button } from '@/components/shared/modalKit'
 import { ADMINS_SEE, countOf, sharedLine, videoLength } from '@/lib/media/words'
+import { itemFamilies } from '@/lib/media/albums'
 import { formatSize } from '@/lib/media/library'
 import { countMediaFolders } from '@/services/mediaLibraryService'
-import type { MediaItem, MediaShared, MediaSummary } from '@/services/types/mediaLibrary'
+import type { AlbumState, MediaFamilies, MediaItem, MediaShared, MediaSummary } from '@/services/types/mediaLibrary'
 import { Picture } from './MediaTile'
 
 /** What some folders hold, asked a moment after they were selected. */
@@ -27,7 +28,7 @@ export function useFolderSummary(folderIds: string[]): MediaSummary | null {
 export type Subject =
   | { kind: 'none'; name: string }
   | { kind: 'file'; item: MediaItem; where: string }
-  | { kind: 'folder'; name: string; by: string; where: string; summary: MediaSummary | null; shared: MediaShared | null; sharedBy: string | null; sharedAt: string | null }
+  | { kind: 'folder'; name: string; by: string; where: string; summary: MediaSummary | null; shared: MediaShared | null; sharedBy: string | null; sharedAt: string | null; families?: MediaFamilies | null }
   | { kind: 'many'; files: number; folders: number; bytes: number | null; photos: MediaItem[] }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })
@@ -38,8 +39,9 @@ const taken = (item: MediaItem) => {
 }
 
 /** Who can see it, and who shared it with this person. */
-export const sharingFacts = (thing: { shared: MediaShared | null; sharedBy: string | null; sharedAt: string | null }): [string, string][] => [
+export const sharingFacts = (thing: { shared: MediaShared | null; sharedBy: string | null; sharedAt: string | null; families?: MediaFamilies | AlbumState | null }): [string, string][] => [
   ['Who can see it', thing.shared ? `${sharedLine(thing.shared)}. ${ADMINS_SEE}` : 'Only the person who added it and school admins'],
+  ...(thing.families ? [['Families', typeof thing.families === 'string' ? itemFamilies(thing.families)! : `Families can see this: ${thing.families.who}, as “${thing.families.title}”`] as [string, string]] : []),
   ...(thing.sharedAt ? [['Shared with you', `${when(thing.sharedAt)}${thing.sharedBy ? `, by ${thing.sharedBy}` : ''}`] as [string, string]] : []),
 ]
 

@@ -25,10 +25,14 @@ export interface ObserveSchool {
 
 export interface SchoolMediaLibrary {
   enabled: boolean
+  /** Folders may be shared with families. */
+  familiesEnabled: boolean
   limitBytes: number
   usedBytes: number
   /** Estimated from the links handed out this month (UTC). */
   downloadsThisMonth: number
+  /** Of that, what families looked at and saved. */
+  familyDownloadsThisMonth: number
 }
 
 export type Honorific = 'Mr.' | 'Ms.' | 'Mrs.' | 'Dr.'

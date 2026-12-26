@@ -18,6 +18,7 @@ const GB = 1024 ** 3
 function Body({ school, media, onClose, onChanged }: { school: ObserveSchool; media: SchoolMediaLibrary; onClose: () => void; onChanged: () => void }) {
   const notify = useNotificationStore((s) => s.showNotification)
   const [enabled, setEnabled] = useState(media.enabled)
+  const [families, setFamilies] = useState(media.familiesEnabled)
   const [limit, setLimit] = useState(String(Math.round((media.limitBytes / GB) * 10) / 10))
   const [saving, setSaving] = useState(false)
   const limitGb = Number(limit)
@@ -26,7 +27,7 @@ function Body({ school, media, onClose, onChanged }: { school: ObserveSchool; me
   const save = async () => {
     setSaving(true)
     try {
-      await setSchoolMediaLibrary(school.code, { enabled, limitGb })
+      await setSchoolMediaLibrary(school.code, { enabled, familiesEnabled: families, limitGb })
       notify(`Media Library saved for ${school.name}`, 'success')
       onChanged()
       onClose()
@@ -44,12 +45,20 @@ function Body({ school, media, onClose, onChanged }: { school: ObserveSchool; me
         <RecordFacts facts={[
           { label: 'Storage used', value: formatSize(media.usedBytes) },
           { label: 'Downloads this month', value: `about ${formatSize(media.downloadsThisMonth)}` },
+          { label: 'Of that, by families', value: `about ${formatSize(media.familyDownloadsThisMonth)}` },
         ]} />
         <label className="flex cursor-pointer items-start gap-3">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-cyan-600" />
           <span>
             <span className="block text-sm font-medium text-slate-800">On for this school</span>
             <span className="block text-xs text-slate-500">Staff with the Media Library permission see it in their menu. Turning it off hides it and keeps every file.</span>
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={families} onChange={(e) => setFamilies(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-cyan-600" />
+          <span>
+            <span className="block text-sm font-medium text-slate-800">Sharing with families</span>
+            <span className="block text-xs text-slate-500">Whoever manages the library can share a folder as a photo album. Turning it off hides every album from parents at once; turning it on again brings them back.</span>
           </span>
         </label>
         <Field label="Storage limit (GB)" htmlFor="media-limit" hint="Uploads stop at the limit. Nothing is ever deleted to make room.">

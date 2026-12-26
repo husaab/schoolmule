@@ -15,14 +15,15 @@ export const FREQUENCIES: { value: SummaryFrequency; label: string }[] = [
   { value: 'daily', label: 'Daily' },
 ]
 
-/** What the form edits: the four choices, as saved. */
-export type PrefsDraft = Pick<NotificationPrefs, 'weeklySummary' | 'summaryFrequency' | 'summaryDow' | 'missingAlerts'>
+/** What the form edits: the choices, as saved. */
+export type PrefsDraft = Pick<NotificationPrefs, 'weeklySummary' | 'summaryFrequency' | 'summaryDow' | 'missingAlerts' | 'photoAlbums'>
 
 export const draftOf = (prefs: NotificationPrefs): PrefsDraft => ({
   weeklySummary: prefs.weeklySummary,
   summaryFrequency: prefs.summaryFrequency,
   summaryDow: prefs.summaryDow,
   missingAlerts: prefs.missingAlerts,
+  photoAlbums: prefs.photoAlbums,
 })
 
 /**
@@ -36,6 +37,7 @@ export function changeFor(draft: PrefsDraft, saved: NotificationPrefs): Notifica
   if (draft.summaryFrequency !== saved.summaryFrequency) change.summaryFrequency = draft.summaryFrequency
   if (draft.summaryFrequency === 'weekly' && draft.summaryDow !== saved.summaryDow) change.summaryDow = draft.summaryDow
   if (draft.missingAlerts !== saved.missingAlerts) change.missingAlerts = draft.missingAlerts
+  if (draft.photoAlbums !== saved.photoAlbums) change.photoAlbums = draft.photoAlbums
   return change
 }
 
@@ -64,5 +66,7 @@ export const SUMMARY_BLURB =
   "A short email about your children's classes: what's missing, new grades and feedback, what's due, and notes from the teachers."
 
 export const ALERT_BLURB = 'An email when work is missing, so it can be handed in.'
+
+export const ALBUMS_BLURB = 'An email when the school shares photos and videos with you. Turned off, new albums still show in Photos.'
 
 export const ANNOUNCEMENTS_NOTE = 'Announcements always arrive right away.'

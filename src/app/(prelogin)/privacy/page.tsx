@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated 27 November 2026">
+    <LegalPage title="Privacy Policy" updated="Last updated 26 December 2026">
       <p>
         SchoolMule is school administration software used by schools to manage student
         records, attendance, grades, report cards and registration forms. This policy
@@ -30,6 +30,7 @@ export default function PrivacyPolicyPage() {
         <li><strong>Academic records</strong> — assessments, grades, attendance, report card comments and progress reports.</li>
         <li><strong>Accounts</strong> — for staff, families and, where a school turns on the student portal, students: name, email address, role and a password stored only as a hash.</li>
         <li><strong>Classwork</strong> — where a school uses the student portal: work students turn in, quiz answers, and messages between students and teachers.</li>
+        <li><strong>Photos, videos and files</strong> — what staff add to the school&apos;s Media Library. The original is kept as it was added, which can include the date and place the camera recorded.</li>
         <li><strong>Form submissions</strong> — the answers families give on registration and other forms a school publishes.</li>
       </ul>
 
@@ -58,6 +59,19 @@ export default function PrivacyPolicyPage() {
         with another.</strong> Each school&apos;s records are isolated, and staff accounts can
         only reach the school they belong to.
       </p>
+
+      <h2>Photos and videos shared with families</h2>
+      <p>
+        A school can share photos and videos of students with families, as albums in the parent
+        portal. The school decides what is shared, and whether with the whole school, some grades
+        or some classes. It is responsible for having the permission it needs for the students shown.
+      </p>
+      <ul>
+        <li>Parents and guardians see an album only while their child is in the grades or classes it is shared with. Students and the public have no access.</li>
+        <li>Families are given copies. Before a photo or video can be opened or saved by a family, we remove the place it was taken and the camera&apos;s details from the copy.</li>
+        <li>A parent can save a photo or video. The school can hide one or stop sharing an album at any time, but can&apos;t take back what a family has already saved.</li>
+        <li>We count how much is downloaded, to run the service. We do not analyse photos or videos to recognise people, and we do not use them to train AI.</li>
+      </ul>
 
       <h2>Google user data</h2>
       <p>

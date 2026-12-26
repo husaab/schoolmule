@@ -73,6 +73,8 @@ import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
 import { VIEW_WEBSITE_HREF } from '@/lib/websiteVisit'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
 import { PARENT_SHOP_PATH, shopEntryShows } from '@/lib/parentShop'
+import { PARENT_PHOTOS_PATH, parentAlbumsOwner, useParentAlbumsStore } from '@/store/useParentAlbumsStore'
+import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { parentShopOwner, useParentShopStore } from '@/store/useParentShopStore'
 
 interface NavLink {
@@ -98,6 +100,8 @@ const parentLinks: NavLink[] = [
   { href: '/parent/classes', label: 'Classes', icon: AcademicCapIcon },
   { href: '/parent/grades', label: 'Grades', icon: BookOpenIcon },
   { href: '/parent/messages', label: 'Messages', icon: InboxIcon },
+  // Photo albums the school shared with them: shown while there is one (useParentAlbumsStore).
+  { href: PARENT_PHOTOS_PATH, label: 'Photos', icon: PhotoIcon },
   { href: '/parent/attendance', label: 'Attendance', icon: ClipboardDocumentCheckIcon },
   { href: '/parent/calendar', label: 'Calendar', icon: CalendarDaysIcon },
   { href: '/parent/feedback', label: 'Feedback', icon: ChatBubbleLeftRightIcon },
@@ -181,8 +185,11 @@ const Sidebar = () => {
   // The shop's entry: the server's answer for this very account (never the last one's).
   const parentShopShows = useParentShopStore((st) => st.owner === parentShopOwner(user) && shopEntryShows(st.shop));
   const loadParentShop = useParentShopStore((st) => st.load);
+  const yearId = useSchoolYearStore((st) => st.selectedYearId);
+  const parentHasAlbums = useParentAlbumsStore((st) => st.owner === parentAlbumsOwner(user, yearId) && (st.albums?.length ?? 0) > 0);
+  const loadParentAlbums = useParentAlbumsStore((st) => st.load);
   const familyLinks = parentLinks.filter((l) =>
-    (l.href !== '/parent/staff' || !staffDirectoryHidden) && (l.href !== PARENT_SHOP_PATH || parentShopShows));
+    (l.href !== '/parent/staff' || !staffDirectoryHidden) && (l.href !== PARENT_SHOP_PATH || parentShopShows) && (l.href !== PARENT_PHOTOS_PATH || parentHasAlbums));
   const parentMain: NavLink[] = meetingParentEvents.length
     ? [familyLinks[0], { href: '/parent/meetings', label: 'Meetings', icon: ClockIcon }, ...familyLinks.slice(1)]
     : familyLinks;
@@ -222,6 +229,9 @@ const Sidebar = () => {
   useEffect(() => {
     if (user?.role === 'PARENT' && user.id) void loadParentShop();
   }, [user?.role, user?.id, user?.school, loadParentShop]);
+  useEffect(() => {
+    if (user?.role === 'PARENT' && user.id) void loadParentAlbums();
+  }, [user?.role, user?.id, user?.school, yearId, loadParentAlbums, pathname]);
 
   useEffect(() => {
     if (user?.id && canMedia) void loadMedia();

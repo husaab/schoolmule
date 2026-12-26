@@ -82,3 +82,13 @@ From `docs/prompts/media-library-sharing-and-videos.md`. Until then everyone wit
 - **A worker of its own.** Converting takes a lot of processor time and disk, so it runs as a separate Railway service, one video at a time, never beside the API. Jobs are rows (`media_library_jobs`): a run that dies is picked up again, three tries, then "couldn't be made ready" with Try again.
 - **In the app the player is a web view** around one `<video>`. It needs no native module, so it came with an over-the-air update.
 - **Large uploads** go in 6 MB pieces that can be picked up again, on the web (tus-js-client) and in the app (`platform/mediaPieces.ts`, which writes the upload's address down so a closed app goes on).
+
+## Sharing with families (2026-12-26)
+
+- **Tables** (`media_library_families_migration.sql`, additive): `media_library_albums` (one per folder: title, message, cover, who it is for, school year, shared and stopped times) and `media_library_album_items` (shown, waiting or hidden, per file). `family_path` on a file is the copy families download.
+- **Why a list of items** and not "whatever is in the folder": a photo added in a hurry must never reach families by itself. The list also makes hiding one photo possible without deleting it.
+- **Staff API** (`/api/media-library/albums`, `media.manage`, 404 while the school's switch is off): audience, count families, look, items, share, edit, review, tell, stop. "Approve all" sends `asOf`, so a photo added while someone reviews still waits.
+- **Parent API** (`/api/parent-portal/albums`): albums, one album a page at a time, and a link for one item (`view` or `download`). Everything not for them is the same 404.
+- **HEIC**: Windows and many Android phones can't open it, so families download a JPEG. Quality 92 measured 0.995 SSIM against the original at about twice its size; 95 gained 0.001.
+- **Stopping** ends access on the server at once. A link already handed out works until it expires: up to an hour for a picture on screen, ten minutes for a download, and longer than the film for a video.
+- **Downloads count** in `media_library_downloads.family_bytes`, shown in Observe → Schools. An Observe alert goes out when the month's estimate passes 70% of the allowance.

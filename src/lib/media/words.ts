@@ -3,6 +3,7 @@
 // upload is going. The same on the web and in the app. Pure.
 
 import type { MediaAction, MediaAudienceChange, MediaDone, MediaItem, MediaLevel, MediaShared, MediaUndone } from '@/services/types/mediaLibrary'
+import { familyLines } from './albums'
 import { formatSize, type UploadCheck } from './library'
 
 const number = (n: number) => n.toLocaleString('en-CA')
@@ -86,7 +87,7 @@ export function audienceLines(change: MediaAudienceChange, photos = false): stri
   const lines: string[] = []
   if (change.more > 0) lines.push(`${number(change.more)} more ${change.more === 1 ? 'person' : 'people'} will be able to see ${what}.`)
   if (change.fewer > 0) lines.push(`${people(change.fewer)} will no longer be able to see ${change.more > 0 ? (one ? 'it' : 'them') : what}.`)
-  return lines
+  return [...lines, ...familyLines(change)]
 }
 
 export const undoneLine = (undone: MediaUndone): string =>

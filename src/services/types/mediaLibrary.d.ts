@@ -6,6 +6,8 @@ export interface MediaLibraryStatus {
   enabled: boolean
   /** Holds media.manage: sees and may change everything, whoever added it. */
   canManage: boolean
+  /** May share folders with families: manages the library, and the school's own switch is on. */
+  families?: boolean
   /** May keep files and folders of their own. Without it they only have what is shared with them. */
   canOwn: boolean
   /** Changes whenever what they may see or do does. */
@@ -31,6 +33,10 @@ export interface MediaPerson {
 /** Who else can see something: by name, or all staff. Admins always can. */
 export interface MediaShared { everyone: boolean; names: string[]; more: number }
 
+/** `waiting`: new items nobody has approved or hidden yet. */
+export interface MediaFamilies { title: string; who: string; own: boolean; waiting: number }
+export type AlbumState = 'waiting' | 'shown' | 'hidden'
+
 export interface MediaFolder {
   folderId: string
   parentId: string | null
@@ -44,6 +50,8 @@ export interface MediaFolder {
   /** May share it and change who has access. */
   canShare: boolean
   shared: MediaShared | null
+  /** The album families see it in: shared itself (`own`), or inside one that is. */
+  families?: MediaFamilies | null
   /** Folders with the same one let in the same people. '' lets in nobody else. */
   audience: string
   /** Shared with this person and still on their list: when, and by whom. */
@@ -77,6 +85,8 @@ export interface MediaItem {
   canEdit: boolean
   canShare: boolean
   shared: MediaShared | null
+  /** In a folder shared with families: seen by them, waiting for a yes, or hidden. */
+  families?: AlbumState | null
   /** In Shared with me: when, and by whom. */
   sharedAt: string | null
   sharedBy: string | null
@@ -220,10 +230,61 @@ export interface MediaSharing {
   link: 'people' | 'staff' | 'mixed'
   people: MediaAccess[]
 }
-/** What a move would change, said before it happens. */
-export interface MediaAudienceChange { more: number; fewer: number; files: number; folders: number }
+/** What a move or a delete would change, said before it happens. `families`: what they would no longer see. */
+export interface MediaAudienceChange { more: number; fewer: number; files: number; folders: number; families?: { files: number; albums: number } }
 /** Where a copied link leads. */
 export interface MediaOpened { folderId: string | null; itemId: string | null; atTop: boolean }
 
 /** One file of a download, and the folders it sits in. */
 export interface MediaDownload { itemId: string; name: string; sizeBytes: number; path: string[] }
+
+// ─── Albums: a folder shared with families ───
+
+export type AlbumScope = 'school' | 'grade' | 'class'
+export interface AlbumAudience { scope: AlbumScope; grades: string[]; classIds: string[] }
+export interface AlbumAudienceOptions {
+  grades: { grade: string; students: number }[]
+  classes: { classId: string; label: string; students: number }[]
+}
+/** `cannot`: families where nobody has an account, so nobody can open the album yet. */
+export interface AlbumFamilies { students: number; families: number; cannot: number }
+
+export interface FolderAlbum extends AlbumAudience {
+  title: string
+  message: string | null
+  coverItemId: string | null
+  who: string
+  withSubfolders: boolean
+  /** False once it was stopped: the rest is how it last was. */
+  shared: boolean
+  sharedAt: string
+  toldAt: string | null
+  /** Asked to tell families, and waiting for the copies. */
+  telling: boolean
+}
+/** The Share with families window. */
+export interface AlbumLook {
+  folderId: string
+  name: string
+  album: FolderAlbum | null
+  withSubfolders: boolean
+  /** The moment it was counted. */
+  asOf: string
+  /** Photos and videos in the folder itself, and in the folders inside it. */
+  here: number
+  inside: number
+  /** Files families are never shown. */
+  others: number
+  /** Both kinds of what the album takes in, whatever their state. */
+  photos: number
+  videos: number
+  counts: Record<AlbumState, number>
+  /** Approved, and their copies for families aren't made yet. */
+  preparing: number
+  /** With an approval: how many changed. */
+  files?: number
+}
+export interface AlbumItem extends MediaItem { state: AlbumState }
+export interface AlbumPage { items: AlbumItem[]; next: string | null }
+export interface AlbumText { title: string; message: string; coverItemId: string | null }
+export interface AlbumShare extends AlbumText, AlbumAudience { withSubfolders: boolean; hideIds: string[]; /** Hidden last time, and to be seen now. */ showIds: string[]; asOf: string; tell: boolean }

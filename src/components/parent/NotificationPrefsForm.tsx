@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import LoadError from '@/components/classroom/LoadError'
 import { useLoad } from '@/hooks/useLoad'
 import {
+  ALBUMS_BLURB,
   ALERT_BLURB,
   ANNOUNCEMENTS_NOTE,
   FREQUENCIES,
@@ -46,6 +47,7 @@ const applyChange = (saved: NotificationPrefs, change: NotificationPrefsChange):
   if (change.weeklySummary !== undefined) edits.weeklySummary = change.weeklySummary
   if (change.summaryFrequency !== undefined) edits.summaryFrequency = change.summaryFrequency
   if (change.missingAlerts !== undefined) edits.missingAlerts = change.missingAlerts
+  if (change.photoAlbums !== undefined) edits.photoAlbums = change.photoAlbums
   if (change.summaryDow !== undefined) edits.summaryDow = change.summaryDow ?? saved.schoolDefaultDow
   return edits
 }
@@ -203,6 +205,12 @@ export default function NotificationPrefsForm({ autoSet = null, onAutoSetDone }:
       <section className="rounded-[18px] border border-stone-200 bg-white p-5 sm:p-6">
         <Switch id="pref-missing" label="Missing-work alerts" hint={ALERT_BLURB} checked={draft.missingAlerts} onChange={(missingAlerts) => set({ missingAlerts })} />
       </section>
+
+      {draft.photoAlbums !== undefined && (
+        <section className="rounded-[18px] border border-stone-200 bg-white p-5 sm:p-6">
+          <Switch id="pref-albums" label="Photo albums" hint={ALBUMS_BLURB} checked={draft.photoAlbums} onChange={(photoAlbums) => set({ photoAlbums })} />
+        </section>
+      )}
 
       <p className="text-sm text-stone-600">{ANNOUNCEMENTS_NOTE}</p>
 

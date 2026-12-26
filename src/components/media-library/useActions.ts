@@ -4,12 +4,14 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { albumsAbove, things, touchesFamilies } from '@/lib/media/albums'
 import { audienceOf, canChange, isFolderOpen, stemOf } from '@/lib/media/library'
 import { insertItems, removeItems, replaceItem } from '@/lib/media/listState'
 import { folderKey, isFolderKey, isSelected, itemKey, targetOf, type Selection } from '@/lib/media/selection'
 import { doneLine, leftLine, undoneLine } from '@/lib/media/words'
 import { isApiError } from '@/services/apiClient'
 import { actOnMedia, hideSharedMedia, undoMediaChange, unhideSharedMedia, updateMediaFolder, updateMediaItem } from '@/services/mediaLibraryService'
+import { reviewAlbum } from '@/services/mediaAlbumsService'
 import type { MediaAction, MediaAudienceChange, MediaFolder, MediaItem, MediaLibraryStatus, MediaQuery, MediaTarget } from '@/services/types/mediaLibrary'
 import { useMediaJobsStore } from '@/store/useMediaJobsStore'
 import type { Message } from './UndoMessage'
@@ -27,8 +29,8 @@ interface Input {
   status: MediaLibraryStatus
   refreshStatus: () => void
 }
-/** A move that lets people in or shuts them out, waiting for a yes. */
-export interface Asking { change: MediaAudienceChange; photos: boolean; to: string; go: () => void }
+/** A move that lets people in or shuts them out, or a delete of what families see, waiting for a yes. `to` null is the trash. */
+export interface Asking { change: MediaAudienceChange; photos: boolean; to: string | null; go: () => void }
 export interface MoveTo { toFolderId?: string | null; name: string; newFolder?: { name: string; parentId: string | null } }
 
 export function useActions(input: Input) {
@@ -64,15 +66,18 @@ export function useActions(input: Input) {
   }, [say, fresh])
   useEffect(() => { undoRef.current = undo }, [undo])
 
-  /** Saved first and shown after: a move from out of sight, or one that may change who can see something. */
-  const carefully = useCallback(async function move(target: MediaTarget, to: MoveTo, photos: boolean, confirmed = false): Promise<void> {
-    if (confirmed) say('Moving…')
+  /** Saved first and shown after: a move from out of sight, or anything that may change who can see something. `to` null is the trash. */
+  const carefully = useCallback(async function change(target: MediaTarget, to: MoveTo | null, photos: boolean, confirmed = false): Promise<void> {
+    const action = to ? 'move' : 'trash'
+    if (confirmed) say(`${DOING[action]}…`)
     try {
-      const done = await useMediaJobsStore.getState().watch(DOING.move, actOnMedia('move', target, { ...(to.newFolder ? { newFolder: to.newFolder } : { toFolderId: to.toFolderId ?? null }), confirmed }))
-      say(doneLine('move', done, { photos, to: to.name }), { more: leftLine(done), changeId: done.changeId })
+      const done = await useMediaJobsStore.getState().watch(DOING[action], actOnMedia(action, target, { ...(to && (to.newFolder ? { newFolder: to.newFolder } : { toFolderId: to.toFolderId ?? null })), confirmed }))
+      // Into an album: families wait for someone's yes.
+      const arrived = to && !to.newFolder && now.current.folders.find((f) => f.folderId === to.toFolderId)?.families ? 'Families see new photos and videos there once you approve them.' : null
+      say(doneLine(action, done, { photos, to: to?.name }), { more: [leftLine(done), arrived].filter(Boolean).join(' ') || null, changeId: done.changeId })
     } catch (err) {
       if (isApiError(err) && err.code === 'WHO_CAN_SEE') {
-        setAsking({ change: err.data as MediaAudienceChange, photos, to: to.name, go: () => void move(target, to, photos, true) })
+        setAsking({ change: err.data as MediaAudienceChange, photos, to: to?.name ?? null, go: () => void change(target, to, photos, true) })
         return
       }
       say(messageOf(err), { bad: true })
@@ -97,7 +102,11 @@ export function useActions(input: Input) {
     const folderIds = new Set((selection.all ? inPlace.filter((f) => isSelected(selection, folderKey(f.folderId))) : folders.filter((f) => selection.keys.has(folderKey(f.folderId)))).filter(allowed).map((f) => f.folderId))
     const photos = !selection.all && ![...selection.keys].some(isFolderKey) && picked.length > 0 && picked.every((i) => i.kind === 'photo')
 
+    // Families may see some of it, or will: the server says what changes for them.
+    const forFamilies = touchesFamilies(folders, picked, folderIds) || (selection.all !== null && folders.some((f) => f.families))
+    if (action === 'trash' && forFamilies) return carefully(target, null, photos)
     if (action === 'move') {
+      if (forFamilies || folders.find((f) => f.folderId === (to!.newFolder ? to!.newFolder.parentId : to!.toFolderId))?.families) return carefully(target, to!, photos)
       const there = audienceOf(folders, to!.newFolder ? to!.newFolder.parentId : to!.toFolderId ?? null)
       const from = [...picked.map((i) => i.folderId), ...folders.filter((f) => folderIds.has(f.folderId)).map((f) => f.parentId), ...(selection.all ? [query.folder] : [])]
       if (from.some((id) => audienceOf(folders, id) !== there)) return carefully(target, to!, photos)
@@ -159,13 +168,25 @@ export function useActions(input: Input) {
     to(name)
     try {
       const { changeId } = await updateMediaFolder(folder.folderId, { name })
-      say(`Renamed to ${name}`, { changeId })
+      say(`Renamed to ${name}`, { changeId, more: folder.families?.own ? `Families still see the title “${folder.families.title}”.` : null })
       await loadFolders()
     } catch (err) {
       to(folder.name)
       say(messageOf(err), { bad: true })
     }
   }, [say])
+
+  /** Shows files to families or hides them, in every album they are in. */
+  const setFamilies = useCallback(async (picked: MediaItem[], state: 'shown' | 'hidden') => {
+    const albums = new Map(picked.flatMap((i) => albumsAbove(now.current.folders, i.folderId).map((f) => [f.folderId, f])))
+    try {
+      for (const id of albums.keys()) await reviewAlbum(id, state, { itemIds: picked.map((i) => i.itemId) })
+      say(state === 'shown' ? `Families can see ${things(picked.length)}` : `${things(picked.length)} hidden from families`)
+    } catch (err) {
+      say(messageOf(err), { bad: true })
+    }
+    await fresh()
+  }, [say, fresh])
 
   /** Off this person's own Shared with me. Their access stays, and nobody else's list changes. */
   const hide = useCallback(async (selection: Selection) => {
@@ -180,5 +201,5 @@ export function useActions(input: Input) {
     }
   }, [say, fresh])
 
-  return { message, closeMessage: useCallback(() => setMessage(null), []), say, act, undo, change, renameFolder, hide, asking, stopAsking: useCallback(() => setAsking(null), []) }
+  return { message, closeMessage: useCallback(() => setMessage(null), []), say, act, undo, change, renameFolder, hide, setFamilies, asking, stopAsking: useCallback(() => setAsking(null), []) }
 }
