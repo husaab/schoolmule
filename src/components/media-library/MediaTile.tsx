@@ -3,7 +3,7 @@
 // (MediaLibrary), so thousands of them share one set of handlers.
 'use client'
 
-import { memo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { EllipsisVerticalIcon } from '@heroicons/react/24/outline'
 import { BookmarkIcon, CheckIcon, DocumentIcon, DocumentTextIcon, EyeSlashIcon, FilmIcon, FolderIcon, HeartIcon, PhotoIcon, PlayIcon, UserGroupIcon } from '@heroicons/react/24/solid'
 import { familyBadge, itemFamilies, reviewLine } from '@/lib/media/albums'
@@ -37,18 +37,45 @@ const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStrin
 const RING = 'outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
 const DROP = 'data-[over=true]:border-cyan-500 data-[over=true]:bg-cyan-50 data-[over=true]:ring-2 data-[over=true]:ring-cyan-500'
 
-/** The name, or a box to change it. The ending of a file's name stays as it is. */
-function Name({ name, keepEnding, renaming, onRename, className }: { name: string; keepEnding: boolean; renaming: boolean; onRename: Shared['onRename']; className: string }) {
-  if (!renaming) return <span className={className} title={name}>{name}</span>
+/** The name, or a box to change it. `caption`: shown instead of the name, and a click on it doesn't rename. */
+function Name({ name, caption, keepEnding, renaming, onRename, className }: { name: string; caption?: string | null; keepEnding: boolean; renaming: boolean; onRename: Shared['onRename']; className: string }) {
+  if (!renaming) return <span className={className} title={caption || name} data-name={caption ? undefined : ''}>{caption || name}</span>
   return <RenameBox name={name} keepEnding={keepEnding} onRename={onRename} />
 }
-function RenameBox({ name, keepEnding, onRename }: { name: string; keepEnding: boolean; onRename: Shared['onRename'] }) {
+/** How wide the box gets for a name its own place is too narrow for, and about what a letter and the padding take. */
+const BOX_WIDTH = 288
+const LETTER = 8
+const PADDING = 24
+/** Opens over what is around it when the whole name needs the room. A file's ending is shown and stays as it is. */
+export function RenameBox({ name, keepEnding, onRename }: { name: string; keepEnding: boolean; onRename: Shared['onRename'] }) {
   const stem = keepEnding ? stemOf(name) : name
   const [value, setValue] = useState(stem)
-  const [over, setOver] = useState(false)
+  const over = useRef(false)
+  const spot = useRef<HTMLSpanElement>(null)
+  const box = useRef<HTMLSpanElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const letters = value.length + name.length - stem.length
+  useLayoutEffect(() => {
+    const place = () => {
+      const at = spot.current!.getBoundingClientRect()
+      const page = spot.current!.closest('[data-surface]')?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth }
+      const width = Math.min(letters * LETTER + PADDING > at.width ? Math.max(at.width, BOX_WIDTH) : at.width, page.right - page.left)
+      box.current!.style.width = `${width}px`
+      box.current!.style.left = `${Math.max(page.left, Math.min(at.left, page.right - width)) - at.left}px`
+      const el = field.current!
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [value, letters])
+  // Not on its own: that would run before the box has its size.
+  useLayoutEffect(() => { field.current!.focus(); field.current!.select() }, [])
+
   const done = (save: boolean) => {
-    if (over) return
-    setOver(true)
+    if (over.current) return
+    over.current = true
     onRename(save && value.trim() && value.trim() !== stem ? value.trim() : null)
   }
   const key = (e: KeyboardEvent) => {
@@ -58,11 +85,19 @@ function RenameBox({ name, keepEnding, onRename }: { name: string; keepEnding: b
     if (e.key === 'Escape') { e.preventDefault(); done(false) }
   }
   return (
-    <input
-      autoFocus value={value} maxLength={keepEnding ? 200 : 120} aria-label={`New name for ${name}`}
-      onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value)} onKeyDown={key} onBlur={() => done(true)}
-      className="h-8 w-full min-w-0 select-text rounded-md border border-cyan-500 bg-white px-2 text-sm text-slate-900 outline-none ring-2 ring-cyan-200"
-    />
+    <span ref={spot} className="relative block h-8 w-full min-w-0">
+      <span
+        ref={box} data-still onMouseDown={(e) => { if (e.target !== field.current) e.preventDefault() }}
+        className="absolute top-0 flex items-end rounded-md border border-cyan-500 bg-white text-sm text-slate-900 shadow-lg ring-2 ring-cyan-200"
+      >
+        <textarea
+          ref={field} rows={1} value={value} maxLength={keepEnding ? 200 : 120} aria-label={`New name for ${name}`}
+          onChange={(e) => setValue(e.target.value.replace(/[\r\n]+/g, ' '))} onKeyDown={key} onBlur={() => done(true)}
+          className="block min-w-0 flex-1 cursor-text select-text resize-none overflow-hidden bg-transparent px-2 py-1.5 leading-5 outline-none [overflow-wrap:anywhere]"
+        />
+        {name.length > stem.length && <span className="shrink-0 py-1.5 pr-2 leading-5 text-slate-500">{name.slice(stem.length)}</span>}
+      </span>
+    </span>
   )
 }
 
@@ -134,10 +169,10 @@ export function Picture({ item, small = false }: { item: MediaItem; small?: bool
 }
 
 type CellProps = Shared & { className: string; label: string; drop?: string; children: ReactNode }
-const Cell = ({ dataKey, index, selected, current, faded, className, label, drop, children }: CellProps) => (
+const Cell = ({ dataKey, index, selected, current, faded, renaming, className, label, drop, children }: CellProps) => (
   <div
     role="gridcell" aria-selected={selected} aria-label={label} tabIndex={current ? 0 : -1} data-key={dataKey} data-index={index} data-drop={drop}
-    className={`group relative cursor-default ${RING} ${faded ? 'opacity-45' : ''} ${className}`}
+    className={`group relative cursor-default ${RING} ${faded ? 'opacity-45' : ''} ${renaming ? 'z-20' : ''} ${className}`}
   >
     {children}
   </div>
@@ -173,7 +208,7 @@ export const FileCell = memo(function FileCell({ item, mark, ...p }: Shared & { 
         <span className={`pointer-events-none absolute bottom-11 left-2 flex ${item.kind === 'video' ? 'right-20' : 'right-2'}`}><span className="truncate rounded-full bg-white/95 px-2 py-0.5 text-xs text-slate-700 shadow-sm">By {item.sharedBy}</span></span>
       )}
       <span className="flex h-9 shrink-0 items-center gap-1 pl-1.5">
-        <Name name={p.renaming ? item.name : item.caption || item.name} keepEnding renaming={p.renaming} onRename={p.onRename} className="min-w-0 flex-1 truncate text-xs text-slate-700" />
+        <Name name={item.name} caption={item.caption} keepEnding renaming={p.renaming} onRename={p.onRename} className="min-w-0 flex-1 truncate text-xs text-slate-700" />
         {!p.renaming && mark && <SharedMark shared={item.shared} />}
         {!p.renaming && <More name={item.name} current={p.current} />}
       </span>

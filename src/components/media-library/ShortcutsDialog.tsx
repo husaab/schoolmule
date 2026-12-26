@@ -14,7 +14,7 @@ const list = (): [string, [string, string][]][] => [
     [ctrl('A'), 'Select everything here'], ['Esc', 'Clear the selection'],
   ]],
   ['Files and folders', [
-    ['Enter or Space', 'Open'], ['F2', 'Rename'], ['Delete', 'Move to Trash'], [`${ctrl('X')}, then ${ctrl('V')}`, 'Cut, then move here'],
+    ['Enter or Space', 'Open'], ['F2, or click a selected name', 'Rename'], ['Delete', 'Move to Trash'], [`${ctrl('X')}, then ${ctrl('V')}`, 'Cut, then move here'],
     [ctrl('V'), 'Add a copied picture'], [ctrl('Z'), 'Undo'], [isMac() ? '⌃ + click' : 'Shift + F10', 'Open the menu'],
   ]],
   ['The page', [['/', 'Search'], [ctrl('/'), 'Show this list']]],

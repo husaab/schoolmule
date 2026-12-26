@@ -51,6 +51,7 @@ import FamiliesDialog from './FamiliesDialog'
 import DetailsPanel, { useFolderSummary, type Subject } from './DetailsPanel'
 import { AudienceDialog, BigUploadDialog, ConfirmDialog, DetailsDialog, FolderNameDialog, MoveDialog } from './dialogs'
 import FolderTree, { PLACES } from './FolderTree'
+import CrumbBox from './CrumbBox'
 import MediaGrid from './MediaGrid'
 import { listColumns, Picture, type Column, type FolderCard } from './MediaTile'
 import PointMenu, { type MenuAt, type MenuItem } from './PointMenu'
@@ -116,6 +117,8 @@ export default function MediaLibrary() {
 }
 
 const BAR_BUTTON = 'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-700 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-40'
+/** Between a click on a selected name and its box: long enough for a second click to open it instead. */
+const RENAME_MS = 500
 const TOGGLE = 'inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border text-slate-600 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
 
 function Library({ userId, status, refreshStatus }: { userId: string | null | undefined; status: MediaLibraryStatus; refreshStatus: () => void }) {
@@ -202,6 +205,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   const [selection, setSelection] = useState<Selection>(NOTHING)
   const [currentKey, setCurrentKey] = useState<MediaKey | null>(null)
   const [renaming, setRenaming] = useState<MediaKey | null>(null)
+  /** The open folder, while its name above the files is being changed. */
+  const [naming, setNaming] = useState<string | null>(null)
   const [at, setAt] = useState(placeKey)
   // Another folder or filter lets go of it: nothing out of sight is ever changed.
   if (at !== placeKey) {
@@ -595,10 +600,19 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   })
   const { grid, readClick, reveal, touching } = pointer
 
+  const renameSoon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Anything done in between means something else was wanted.
+  useEffect(() => {
+    const stop = () => clearTimeout(renameSoon.current)
+    const events = ['pointerdown', 'keydown', 'wheel'] as const
+    for (const name of events) window.addEventListener(name, stop, { capture: true, passive: true })
+    return () => { stop(); for (const name of events) window.removeEventListener(name, stop, { capture: true }) }
+  }, [])
+
   const onClick = (e: MouseEvent<HTMLElement>) => {
     const by = readClick(e)
     const target = e.target as HTMLElement
-    if (!by || target.closest('input')) return
+    if (!by || target.closest('input, [data-still]')) return
     const act_ = target.closest<HTMLElement>('[data-act]')
     const key = target.closest<HTMLElement>('[data-key]')?.dataset.key
     if (act_?.dataset.act === 'day') { void pickDay(act_.dataset.day!); return }
@@ -616,16 +630,22 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     if (e.shiftKey) setSelection(selectRange(selection, order, key, tick || e.ctrlKey || e.metaKey))
     else if (tick || e.ctrlKey || e.metaKey || (by === 'touch' && selecting)) setSelection(toggle(selection, key))
     else if (by === 'touch') openKey(key)
-    else setSelection(selectOnly(key))
+    else {
+      // A click on the name of what was already selected renames it, unless a second click makes it "open".
+      if (target.closest('[data-name]') && e.detail === 1 && picked.count === 1 && !selection.all && isSelected(selection, key) && !inTrash && !lockedOut) {
+        renameSoon.current = setTimeout(() => setRenaming(key), RENAME_MS)
+      }
+      setSelection(selectOnly(key))
+    }
   }
   const onDoubleClick = (e: MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement
     const key = target.closest<HTMLElement>('[data-key]')?.dataset.key
-    if (key && !touching() && !target.closest('button, input') && !e.ctrlKey && !e.metaKey && !e.shiftKey) openKey(key)
+    if (key && !touching() && !target.closest('button, input, [data-still]') && !e.ctrlKey && !e.metaKey && !e.shiftKey) openKey(key)
   }
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement
-    if (target.closest('input')) return
+    if (target.closest('input, [data-still]')) return
     e.preventDefault()
     // A finger's long press selects; the three dots are its menu.
     if (touching()) return
@@ -778,8 +798,12 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     </span>
   )
   const COLUMN: Record<Column, [string, MediaSort | null]> = { taken: ['Date taken', 'taken'], added: ['Date added', 'added'], size: ['Size', 'size'], person: ['Added by', 'person'], sharedBy: ['Shared by', null], deleted: ['Deleted', null] }
-  const crumb = (label: string, here: boolean, onGo: () => void, drop?: string): ReactNode => (here
-    ? <span aria-current="page" className="max-w-[16rem] truncate px-2 py-1.5 font-semibold text-slate-900">{label}</span>
+  const crumb = (label: string, last: boolean, onGo: () => void, drop?: string): ReactNode => (last
+    ? here && canChange(here, status)
+      ? naming === here.folderId
+        ? <CrumbBox name={label} onRename={(name) => { setNaming(null); if (name) void actions.renameFolder(here, name) }} />
+        : <button type="button" aria-current="page" aria-label={`${label}. Rename this folder`} title={`Rename ${label}`} onClick={() => setNaming(here.folderId)} className="max-w-[16rem] cursor-text truncate rounded-lg border border-transparent px-2 py-1.5 font-semibold text-slate-900 hover:border-slate-300 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">{label}</button>
+      : <span aria-current="page" className="max-w-[16rem] truncate px-2 py-1.5 font-semibold text-slate-900">{label}</span>
     : <button type="button" onClick={onGo} data-drop={drop} className="max-w-[12rem] cursor-pointer truncate rounded-lg border border-transparent px-2 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-cyan-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 data-[over=true]:border-cyan-500 data-[over=true]:bg-cyan-50 data-[over=true]:ring-1 data-[over=true]:ring-cyan-500">{label}</button>)
   const actionButtons = (compact: boolean) => {
     const item = (key: string, label: string, icon: ReactNode, onPress: () => void, off: string | null = null, danger = false) => (
