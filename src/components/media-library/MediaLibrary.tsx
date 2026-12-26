@@ -734,7 +734,8 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
           </nav>
 
           <div className="sticky top-20 z-30 -mx-2 mb-3 bg-slate-50 px-2 py-2">
-            {selecting ? (
+            {/* While dragging out of a folder, the way back up is here to drop on. */}
+            {selecting && !(held && (query.folder || !folderOpen)) ? (
               <div role="toolbar" aria-label="Selected" className="flex min-h-12 items-center gap-1 rounded-2xl bg-cyan-100/70 px-1.5">
                 <button type="button" onClick={() => setSelection(NOTHING)} aria-label="Clear the selection" title="Clear (Esc)" className={BAR_BUTTON}><XMarkIcon className="h-5 w-5" /></button>
                 <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 sm:flex-none">
