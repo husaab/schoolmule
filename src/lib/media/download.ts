@@ -15,8 +15,10 @@ async function fetchFile(url: string, signal?: AbortSignal): Promise<Blob> {
   for (let tries = 1; ; tries += 1) {
     try {
       const response = await fetch(url, { signal })
-      if (!response.ok) throw new Error(`Storage answered ${response.status}`)
-      return await response.blob()
+      if (response.ok) return await response.blob()
+      // Not there, or not allowed: asking again won't change that.
+      if (response.status < 500 && response.status !== 429) tries = 3
+      throw new Error(`Storage answered ${response.status}`)
     } catch (err) {
       if (signal?.aborted || tries >= 3) throw err
       await new Promise((resolve) => setTimeout(resolve, 1000 * tries))

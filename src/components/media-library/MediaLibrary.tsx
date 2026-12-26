@@ -181,8 +181,9 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
     count: selectedCount(selection),
     folders: selection.all ? selection.all.folders - [...selection.keys].filter(isFolderKey).length : pickedCards.length,
     files: selection.all ? selection.all.files - [...selection.keys].filter((k) => !isFolderKey(k)).length : selection.keys.size - pickedCards.length,
+    // A folder taken out again: what is inside it isn't known here, so no size.
     bytes: selection.all
-      ? selection.all.bytes - [...selection.keys].reduce((sum, k) => sum + (isFolderKey(k) ? 0 : itemAt(k)?.sizeBytes ?? 0), 0)
+      ? [...selection.keys].some(isFolderKey) ? null : selection.all.bytes - [...selection.keys].reduce((sum, k) => sum + (itemAt(k)?.sizeBytes ?? 0), 0)
       : pickedCards.length && !inTrash && !folderSummary ? null : pickedItems.reduce((sum, i) => sum + i.sizeBytes, folderSummary?.bytes ?? 0),
     allPinned: selection.all ? selection.all.allPinned : pickedItems.length > 0 && pickedItems.every((i) => i.pinned),
   }
