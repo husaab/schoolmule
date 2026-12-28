@@ -189,7 +189,7 @@ export default function SubjectHeadingsTab() {
                 </div>
               </div>
             ))}
-            <button type="button" onClick={() => setSection(i, { subjects: [...section.subjects, emptySubject()] })} className="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-800">
+            <button type="button" onClick={() => setSection(i, { subjects: [...section.subjects, emptySubject()] })} className="inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-accent hover:text-accent-strong">
               <PlusIcon className="h-4 w-4" /> Add subject
             </button>
           </div>

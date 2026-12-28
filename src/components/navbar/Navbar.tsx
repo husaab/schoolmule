@@ -1,109 +1,44 @@
 'use client'
-import { FC, useState, useEffect } from 'react';
-import Link from 'next/link';
-import NavLinks from './navlinks/Navlinks';
+// The bar at the top of a phone or a small tablet: the menu, the school, help,
+// messages and Muley. From lg there is no bar. The sidebar holds all of it,
+// and each page's own title row is at the top (shell/PageHeader). It is still
+// mounted there, because the messages button runs the unread poll.
+
+import { FC } from 'react';
 import { Bars3Icon } from '@heroicons/react/24/outline';
 import { useSidebarStore } from '@/store/useSidebarStore';
 import { useUserStore } from '@/store/useUserStore';
 import { userSchoolName } from '@/lib/schoolUtils';
 import SchoolLogo from '@/components/branding/SchoolLogo';
-import SchoolYearSelector from './SchoolYearSelector';
-import PastYearBanner from './PastYearBanner';
-import ScheduleMenu from '@/components/schedulePlanner/ScheduleMenu';
 import InboxBell from '@/components/messaging/InboxBell';
-import ViewSwitcher from './ViewSwitcher';
-import Avatar from '@/components/avatar/Avatar';
 import HelpMenu from '@/components/tours/HelpMenu';
+import AskMuley from '@/components/muley/AskMuley';
+import { usePastYear } from '@/hooks/useSchoolYears';
 
 const NavBar: FC = () => {
-  const [scrolled, setScrolled] = useState<boolean>(false);
-  const { toggleSidebar } = useSidebarStore();
+  const toggleSidebar = useSidebarStore((s) => s.toggleSidebar);
   const user = useUserStore((state) => state.user);
-
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.pageYOffset > 10);
-    handleScroll();
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  const past = usePastYear();
 
   return (
-    <>
-      <nav
-        className={`
-          fixed top-0 right-0 left-0 lg:left-72 z-[55]
-          transition-all duration-300 ease-out
-          ${scrolled
-            ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-100'
-            : 'bg-white border-b border-slate-100'
-          }
-        `}
+    <nav aria-label="Top" className="fixed inset-x-0 top-0 z-[55] flex h-14 items-center gap-1 border-b border-line bg-white px-1.5 lg:hidden print:hidden">
+      <button
+        type="button"
+        onClick={toggleSidebar}
+        className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-600 transition-colors hover:bg-fill hover:text-slate-900"
+        aria-label="Menu"
       >
-        <div className="flex justify-between items-center h-20 px-4 lg:px-8">
-          {/* Mobile: Hamburger + School Name */}
-          <div className="flex items-center gap-4">
-            <button
-              onClick={toggleSidebar}
-              className="lg:hidden p-2.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-              aria-label="Toggle sidebar"
-            >
-              <Bars3Icon className="h-6 w-6" />
-            </button>
-
-            {/* School Identity — logo mark + name / page context */}
-            <div className="hidden sm:flex items-center gap-3">
-              <SchoolLogo schoolCode={user?.school ?? null} logoUrl={user?.schoolLogoUrl} name={user?.schoolName} size={52} />
-              <div>
-                <h1 className="text-lg font-semibold text-slate-900">
-                  {(user && userSchoolName(user)) || 'SchoolMule'}
-                </h1>
-                {/* Portal label; becomes the view switcher for staff who are also parents */}
-                <ViewSwitcher variant="label" />
-              </div>
-            </div>
-          </div>
-
-          {/* Right Side - Actions & User */}
-          <div className="flex items-center gap-3">
-            {/* Past-year indicator (inline so it never overlaps page content) */}
-            <PastYearBanner />
-
-            {/* Tours, Help & Support and Contact */}
-            <HelpMenu />
-
-            {/* Messages — reachable from every page, for every role */}
-            <InboxBell />
-
-            {/* Today's schedule — reachable from every page */}
-            <ScheduleMenu />
-
-            {/* Desktop School Year Selector */}
-            <div className="hidden lg:block">
-              <SchoolYearSelector />
-            </div>
-
-            {/* Desktop Nav Links */}
-            <div className="hidden lg:block">
-              <NavLinks />
-            </div>
-
-            {/* User Avatar (Mobile) */}
-            <Link
-              href="/settings"
-              aria-label="Account settings"
-              className="lg:hidden rounded-full transition-shadow hover:shadow-md"
-            >
-              <Avatar
-                name={user?.fullName || user?.username || 'You'}
-                avatar={user?.avatar}
-                photoUrl={user?.photoUrl}
-                size={36}
-              />
-            </Link>
-          </div>
-        </div>
-      </nav>
-    </>
+        <Bars3Icon className="h-6 w-6" />
+      </button>
+      <SchoolLogo schoolCode={user?.school ?? null} logoUrl={user?.schoolLogoUrl} name={user?.schoolName} size={32} />
+      <div className="ml-1.5 min-w-0 flex-1">
+        <p className="truncate text-sm font-medium leading-5 text-slate-900">{(user && userSchoolName(user)) || 'SchoolMule'}</p>
+        {past && <p className="truncate text-xs leading-4 text-amber-700">{past.label}{past.note && `, ${past.note}`}</p>}
+      </div>
+      <HelpMenu />
+      <InboxBell />
+      <AskMuley variant="icon" />
+    </nav>
   );
 };
 

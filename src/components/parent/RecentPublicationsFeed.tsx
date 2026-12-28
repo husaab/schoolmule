@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRightIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import PageSection, { sectionRow } from '@/components/shell/PageSection'
 import { getRecentPublications, markPublicationsSeen } from '@/services/parentPortalService'
 import { RecentPublicationItem } from '@/services/types/parentPortal'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
-import { gradeTextColor } from './childColors'
+import { useSelectedChildStore } from '@/store/useSelectedChildStore'
 import ChildAvatar from './ChildAvatar'
 import { ModifiedChip } from './ModifiedChip'
 
@@ -20,45 +20,26 @@ const formatRelativeDate = (iso: string) => {
   return then.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
 }
 
-const FeedRow: React.FC<{ item: RecentPublicationItem; showChild: boolean }> = ({
-  item,
-  showChild,
-}) => {
-  return (
-    <li className="flex items-center gap-3 py-3">
-      {showChild && (
-        <span className="flex flex-shrink-0" title={item.childName}>
-          <ChildAvatar studentId={item.studentId} name={item.childName} size={32} />
+const FeedRow: React.FC<{ item: RecentPublicationItem }> = ({ item }) => (
+  <li>
+    <Link href="/parent/grades" onClick={() => useSelectedChildStore.getState().selectChild(item.studentId)} className={sectionRow}>
+      <ChildAvatar studentId={item.studentId} name={item.childName} size={32} />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-sm text-slate-900 ${item.isNew ? 'font-semibold' : 'font-medium'}`}>{item.assessmentName}</span>
+        <span className="block truncate text-xs text-slate-500">
+          {item.childName.split(' ')[0]} · {item.subject} · {formatRelativeDate(item.publishedAt)}
         </span>
-      )}
-
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-slate-800 truncate">
-          {showChild && (
-            <span className="text-slate-500">{item.childName.split(' ')[0]} · </span>
-          )}
-          <span className="text-slate-500">{item.subject} — </span>
-          <span className="font-medium">{item.assessmentName}</span>
-        </p>
-        <p className="text-xs text-slate-400">{formatRelativeDate(item.publishedAt)}</p>
-      </div>
-
-      <div className="flex items-center gap-2 flex-shrink-0">
-        {item.isNew && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-700">
-            New
-          </span>
-        )}
-        {item.modified && <ModifiedChip />}
-        {item.includesModified && <ModifiedChip text="Includes modified" />}
-        <span className={`text-sm font-semibold ${gradeTextColor(item.pct)}`}>{item.pct}%</span>
-      </div>
-    </li>
-  )
-}
+      </span>
+      {item.modified && <ModifiedChip />}
+      {item.includesModified && <ModifiedChip text="Includes modified" />}
+      {item.isNew && <span className="text-xs font-medium text-amber-800">New</span>}
+      <span className="shrink-0 font-display text-base font-semibold tabular-nums text-slate-900">{item.pct}%</span>
+    </Link>
+  </li>
+)
 
 /**
- * "Recently published" — the parent's what's-new surface.
+ * "New grades": the first thing on the parent home.
  *
  * Self-fetching so the dashboard doesn't have to thread its state through,
  * and it marks everything seen once per load: the NEW badges are there to
@@ -113,57 +94,26 @@ const RecentPublicationsFeed: React.FC<{ limit?: number }> = ({ limit = 8 }) => 
     }
   }, [limit, selectedYearId])
 
-  const showChild = new Set(items.map((i) => i.studentId)).size > 1
-
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-5 mb-8">
-      <div className="flex items-center justify-between gap-3 mb-1">
-        <div className="flex items-center gap-2">
-          <SparklesIcon className="w-4 h-4 text-amber-500" />
-          <h2 className="text-sm font-semibold text-slate-900">Recently Published</h2>
-        </div>
-        {newCount > 0 && (
-          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">
-            {newCount} new
-          </span>
-        )}
-      </div>
-
+    <PageSection
+      title="New grades"
+      meta={newCount > 0 ? `${newCount} new` : undefined}
+      more={items.length > 0 ? { href: '/parent/grades', label: 'All grades' } : undefined}
+    >
       {loading ? (
-        <ul className="divide-y divide-stone-100">
-          {[0, 1, 2].map((i) => (
-            <li key={i} className="py-3">
-              <div className="h-4 bg-stone-100 rounded animate-pulse w-2/3" />
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-2 py-1">
+          {[0, 1, 2].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />)}
+        </div>
       ) : error ? (
-        <p className="text-sm text-rose-600 py-3">{error}</p>
+        <p className="py-3 text-sm text-rose-700">{error}</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-slate-500 py-3">
-          No marks have been published yet. You&rsquo;ll see new grades here as teachers share them.
-        </p>
+        <p className="py-3 text-sm text-slate-500">No grades yet. They show here as teachers share them.</p>
       ) : (
-        <>
-          <ul className="divide-y divide-stone-100">
-            {items.map((item) => (
-              <FeedRow
-                key={`${item.studentId}-${item.assessmentId}`}
-                item={item}
-                showChild={showChild}
-              />
-            ))}
-          </ul>
-          <Link
-            href="/parent/grades"
-            className="mt-3 inline-flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-800 group"
-          >
-            View all in Grades
-            <ArrowRightIcon className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-          </Link>
-        </>
+        <ul>
+          {items.map((item) => <FeedRow key={`${item.studentId}-${item.assessmentId}`} item={item} />)}
+        </ul>
       )}
-    </div>
+    </PageSection>
   )
 }
 

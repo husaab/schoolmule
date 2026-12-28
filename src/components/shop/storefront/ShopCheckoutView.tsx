@@ -387,7 +387,7 @@ function Checkout({ shop }: { shop: PublicShop }) {
           </Section>
         </div>
 
-        <aside className={`${card} space-y-4 p-5 sm:p-6 lg:sticky lg:top-24`} aria-label="Your order">
+        <aside className={`${card} space-y-4 p-5 sm:p-6 lg:sticky lg:top-[calc(var(--page-bar)+1rem)]`} aria-label="Your order">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Your order · {itemsLabel(cartCount(cart))}</h2>
             <Link href={shopHref(slug, 'cart')} className={`${textLink} inline-flex min-h-11 items-center text-sm sm:min-h-0`}>Edit cart</Link>

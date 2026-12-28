@@ -172,7 +172,7 @@ const BulkDownloadReportModal: React.FC<BulkDownloadReportModalProps> = ({
               aria-valuenow={progress}
             >
               <div
-                className="h-full rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 transition-all duration-200"
+                className="h-full rounded-xl bg-accent transition-all duration-200"
                 style={{ width: `${percent}%` }}
               />
             </div>

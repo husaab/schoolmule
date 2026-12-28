@@ -250,7 +250,7 @@ const TeachersTab: React.FC<TeachersTabProps> = ({ teachers, onChanged }) => {
         </p>
         <button
           onClick={startAdd}
-          className="flex items-center gap-1 px-3 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+          className="flex items-center gap-1 px-3 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition cursor-pointer"
         >
           <PlusIcon className="h-4 w-4" /> Add teacher
         </button>
@@ -396,7 +396,7 @@ const TeachersTab: React.FC<TeachersTabProps> = ({ teachers, onChanged }) => {
                   onClick={() => toggleDay(i + 1)}
                   className={`px-2.5 py-1 rounded text-xs font-medium border transition cursor-pointer ${
                     form.allowedDays.includes(i + 1)
-                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      ? 'bg-accent text-white border-cyan-600'
                       : 'bg-white text-gray-500 border-gray-300'
                   }`}
                 >
@@ -463,7 +463,7 @@ const TeachersTab: React.FC<TeachersTabProps> = ({ teachers, onChanged }) => {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+            className="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Saving…' : 'Save teacher'}
           </button>

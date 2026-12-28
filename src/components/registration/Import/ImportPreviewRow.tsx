@@ -113,7 +113,7 @@ export default function ImportPreviewRow({ row, onDecision, onPickMatch, pickedM
         <div className="px-4 pb-3 pl-[4.75rem] space-y-2">
           {needsMatchChoice && (
             <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">
+              <p className="text-xs font-medium text-slate-500 mb-1.5">
                 Which existing student?
               </p>
               <div className="space-y-1">
@@ -138,7 +138,7 @@ export default function ImportPreviewRow({ row, onDecision, onPickMatch, pickedM
 
           {moreErrors.length > 0 && (
             <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">
+              <p className="text-xs font-medium text-slate-500 mb-1.5">
                 Fix these on the submission, then import again
               </p>
               <ul className="space-y-0.5">
@@ -151,7 +151,7 @@ export default function ImportPreviewRow({ row, onDecision, onPickMatch, pickedM
 
           {extras.length > 0 && (
             <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">
+              <p className="text-xs font-medium text-slate-500 mb-1.5">
                 Custom fields that would be saved
               </p>
               <div className="space-y-0.5">
@@ -167,7 +167,7 @@ export default function ImportPreviewRow({ row, onDecision, onPickMatch, pickedM
 
           {row.diff.length > 0 && (
             <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1.5">
+              <p className="text-xs font-medium text-slate-500 mb-1.5">
                 {row.diff.length} field{row.diff.length === 1 ? '' : 's'} would be filled in
               </p>
               <div className="space-y-0.5">

@@ -5,7 +5,7 @@
 // Back link) always opens the Stream, so a link that needs another tab
 // passes it through classHref. An archived class still opens, with a note
 // and Unarchive for those who may edit it. Grades uses the whole page width
-// under a slimmer header (UX review E1); the other tabs keep a reading width.
+// (UX review E1); the other tabs keep a reading width.
 'use client'
 
 import { Suspense, useState, type ComponentType } from 'react'
@@ -16,7 +16,7 @@ import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
 import BackLink from '@/components/shared/BackLink'
 import ClassIdentityModal from '@/components/classes/identity/ClassIdentityModal'
-import ClassHeader from '@/components/classes/page/ClassHeader'
+import ClassHeader, { ClassHeaderSlot, ClassStreamBanner } from '@/components/classes/page/ClassHeader'
 import ClassTabs from '@/components/classes/page/ClassTabs'
 import { useClassPage } from '@/components/classes/page/useClassPage'
 import type { ClassTabProps } from '@/components/classes/page/tabs'
@@ -44,7 +44,7 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
   <>
     <Navbar />
     <Sidebar />
-    <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">{children}</main>
+    <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">{children}</main>
   </>
 )
 
@@ -56,6 +56,7 @@ function ClassPageContent() {
   const showNotification = useNotificationStore((s) => s.showNotification)
   const [identityOpen, setIdentityOpen] = useState(false)
   const [unarchiving, setUnarchiving] = useState(false)
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
 
   // A tab owns its own params (sub, q, topic…): switching tabs starts clean.
   const selectTab = (next: ClassTab) => {
@@ -103,7 +104,7 @@ function ClassPageContent() {
               )}
               <BackLink
                 to="/classes"
-                className="rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2.5 font-medium text-white hover:from-cyan-600 hover:to-teal-600"
+                className="rounded-xl bg-accent px-5 py-2.5 font-medium text-white hover:bg-accent-strong"
               >
                 Back to Classes
               </BackLink>
@@ -138,11 +139,11 @@ function ClassPageContent() {
 
   return (
     <Shell>
-      <ClassHeader data={data} compact={fullWidth}>
-        <ClassTabs active={tab} hrefFor={(t) => classHref(classId, t)} onSelect={selectTab} />
+      <ClassHeader data={data} slotRef={setHeaderSlot}>
+        <ClassTabs variant="line" active={tab} hrefFor={(t) => classHref(classId, t)} onSelect={selectTab} />
       </ClassHeader>
 
-      <div className={`px-6 pb-12 lg:px-8 ${fullWidth ? 'pt-5' : 'max-w-[1180px] pt-7'}`}>
+      <div className={`px-4 pb-12 lg:px-8 ${fullWidth ? 'pt-3' : 'max-w-[1180px] pt-5'}`}>
         {cls.archivedAt && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-[18px] py-3.5">
             <p className="flex items-center gap-2.5 text-sm text-amber-900">
@@ -163,6 +164,8 @@ function ClassPageContent() {
           </div>
         )}
 
+        {tab === 'stream' && <ClassStreamBanner data={data} />}
+        <ClassHeaderSlot.Provider value={headerSlot}>
         <Body
           key={classId}
           classId={classId}
@@ -171,6 +174,7 @@ function ClassPageContent() {
           patchClass={patchClass}
           onChangeBanner={canEdit ? () => setIdentityOpen(true) : undefined}
         />
+        </ClassHeaderSlot.Provider>
       </div>
 
       {canEdit && (
@@ -191,7 +195,7 @@ function ClassPageContent() {
 
 export default function ClassPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ClassPageContent />
     </Suspense>
   )

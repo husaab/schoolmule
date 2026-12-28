@@ -61,7 +61,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
         </div>
       </div>
 
-      <div className="relative flex flex-col gap-5 border-b border-slate-100 bg-gradient-to-br from-cyan-50 via-white to-teal-50 py-6 pl-5 pr-14 sm:pl-6 md:flex-row md:items-center md:justify-between md:pr-16">
+      <div className="relative flex flex-col gap-5 border-b border-slate-100 bg-side py-6 pl-5 pr-14 sm:pl-6 md:flex-row md:items-center md:justify-between md:pr-16">
         <div ref={sentinel} className="pointer-events-none absolute inset-x-0 bottom-14 h-px" />
         <div className="flex min-w-0 items-center gap-4">
           <Avatar student name={student.name} avatar={avatar} photoUrl={student.photoUrl} size={64} className="shadow-sm ring-4 ring-white" />
@@ -73,7 +73,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
                 {gradeLabel}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2 py-1 text-sm text-slate-600 ring-1 ring-slate-200">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">OEN</span>
+                <span className="text-xs font-semibold text-slate-500">OEN</span>
                 <span className="font-mono">{clean(student.oen) ?? '—'}</span>
               </span>
               {archived && (
@@ -110,7 +110,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
               {onEdit && (
                 <button
                   onClick={onEdit}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition-all hover:bg-accent-strong"
                 >
                   <PencilIcon className="h-4 w-4" />
                   Edit

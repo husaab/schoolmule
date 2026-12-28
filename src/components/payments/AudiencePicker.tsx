@@ -20,7 +20,7 @@ interface Props {
 }
 
 const chip = (active: boolean) =>
-  `rounded-full px-3 py-1 text-xs font-medium transition-colors ${active ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+  `rounded-full px-3 py-1 text-xs font-medium transition-colors ${active ? 'bg-accent text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
 
 export default function AudiencePicker({ roster, rosterError, target, onChange, alreadyOn }: Props) {
   const [query, setQuery] = useState('');

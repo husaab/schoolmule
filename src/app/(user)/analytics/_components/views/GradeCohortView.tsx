@@ -99,10 +99,10 @@ const GradeCohortView: React.FC<GradeCohortViewProps> = ({ overview, params, aiP
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in-up">
-        <StatCard label="Cohort Average" value={s ? `${s.avg}%` : '—'} icon={ChartBarIcon} color="from-cyan-500 to-cyan-600" delta={diff} deltaLabel="vs compared term" />
-        <StatCard label="Cohort Median" value={s ? `${s.median}%` : '—'} icon={PresentationChartLineIcon} color="from-teal-500 to-teal-600" />
-        <StatCard label="Students" value={cohort.studentCount} icon={UserGroupIcon} color="from-blue-500 to-blue-600" />
-        <StatCard label="Spread (σ)" value={s ? `${s.stdDev}` : '—'} icon={ArrowsUpDownIcon} color="from-violet-500 to-violet-600" sub={s ? `Range ${s.min}%–${s.max}%` : undefined} />
+        <StatCard label="Cohort Average" value={s ? `${s.avg}%` : '—'} icon={ChartBarIcon} delta={diff} deltaLabel="vs compared term" />
+        <StatCard label="Cohort Median" value={s ? `${s.median}%` : '—'} icon={PresentationChartLineIcon} />
+        <StatCard label="Students" value={cohort.studentCount} icon={UserGroupIcon} />
+        <StatCard label="Spread (σ)" value={s ? `${s.stdDev}` : '—'} icon={ArrowsUpDownIcon} sub={s ? `Range ${s.min}%–${s.max}%` : undefined} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

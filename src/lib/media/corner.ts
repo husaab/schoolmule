@@ -1,6 +1,6 @@
 // src/lib/media/corner.ts
 // Where the upload panel and the Undo message sit along the bottom, clear of
-// Muley's button or panel wherever that is. Pure.
+// Muley's panel while it is open. Pure.
 
 export interface Rect { left: number; top: number; right: number; bottom: number }
 export interface CornerInput {

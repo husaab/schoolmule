@@ -9,7 +9,7 @@ import { REPORT_CARDS } from '@/components/reports/reportDocs'
 
 export default function ReportCardsPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ReportRoster doc={REPORT_CARDS} />
     </Suspense>
   )

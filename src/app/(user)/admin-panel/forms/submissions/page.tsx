@@ -20,6 +20,7 @@ import {
   PencilSquareIcon,
   TagIcon,
 } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const statusConfig: Record<string, { label: string; bg: string; text: string; dot: string }> = {
   published: { label: 'Published', bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-400' },
@@ -77,33 +78,25 @@ function SubmissionsContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-5xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Form Submissions</h1>
-              <p className="text-slate-500 mt-1">Select a form to view and manage its submissions</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/admin-panel/forms/statuses"
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 border border-slate-200 rounded-xl transition-colors"
-                title="Add or rename the statuses used across your forms"
-              >
-                <TagIcon className="w-4 h-4" />
-                Statuses
-              </Link>
-              <Link
-                href="/admin-panel/forms"
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-xl transition-colors shadow-sm"
-              >
-                <PlusIcon className="w-4 h-4" />
-                Build a Form
-              </Link>
-            </div>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Form Submissions"
+          back={<AdminBackLink />}
+          actions={(
+            <Link href="/admin-panel/forms/statuses" className={headerButton} title="Add or rename the statuses used across your forms">
+              <TagIcon className="h-4 w-4" />
+              Statuses
+            </Link>
+          )}
+          primary={(
+            <Link href="/admin-panel/forms" className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" />
+              Build a Form
+            </Link>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-5xl`}>
+          <p className={PAGE_LEAD}>Choose a form to see its submissions.</p>
 
           {/* Loading */}
           {loading && (
@@ -188,7 +181,7 @@ function SubmissionsContent() {
                             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         ) : (
-                          <div className="absolute inset-0 bg-gradient-to-br from-cyan-50 via-slate-50 to-slate-100 flex items-center justify-center">
+                          <div className="absolute inset-0 bg-side flex items-center justify-center">
                             <InboxStackIcon className="w-8 h-8 text-slate-300" />
                           </div>
                         )}
@@ -259,7 +252,7 @@ function SubmissionsContent() {
 
 export default function SubmissionsPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <SubmissionsContent />
     </Suspense>
   );

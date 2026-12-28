@@ -228,7 +228,7 @@ function RedirectLoopNotice() {
         <div className="flex flex-col gap-3">
           <button
             onClick={signOut}
-            className="w-full py-3 px-4 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all cursor-pointer"
+            className="w-full py-3 px-4 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all cursor-pointer"
           >
             Sign out
           </button>

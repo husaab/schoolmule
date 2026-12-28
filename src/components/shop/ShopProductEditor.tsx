@@ -27,7 +27,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArchiveBoxIcon,
-  ArrowLeftIcon,
   ArrowUturnLeftIcon,
   CheckIcon,
   DocumentDuplicateIcon,
@@ -112,8 +111,9 @@ import BundleItems from './BundleItems'
 import ProductOptions from './ProductOptions'
 import ProductPhotos from './ProductPhotos'
 import WhoCanBuy from './WhoCanBuy'
-import { BundleChip, ErrorBanner, FieldError, ShopPage, SmallSpinner, StatusChip, invalidClass, shopCard } from './shopUi'
+import { BundleChip, ErrorBanner, FieldError, invalidClass, ShopBack, shopCard, ShopPage, SmallSpinner, StatusChip } from './shopUi'
 import { CopyButton, ViewLink, absoluteUrl } from './CopyLink'
+import PageHeader from '@/components/shell/PageHeader'
 
 const LIST_HREF = '/admin-panel/shop/products'
 const SETTINGS_HREF = '/admin-panel/shop/settings'
@@ -130,7 +130,7 @@ interface SaveErrors {
 }
 const NO_ERRORS: SaveErrors = { fields: {}, sizes: null, items: null, general: null }
 
-const sectionTitle = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400'
+const sectionTitle = 'text-xs font-semibold text-slate-500'
 
 export default function ShopProductEditor({ productId }: { productId: string }) {
   const router = useRouter()
@@ -210,13 +210,11 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
   const dirty = Boolean(product && details && sizes && items && (detailsDirty(details, product) || partsDirty))
   const guard = useLeaveGuard(dirty || uploadsPending > 0)
 
+  const back = <ShopBack href={LIST_HREF}>Products</ShopBack>
+
   if (!product || !details || !sizes || !items) {
     return (
-      <ShopPage width="max-w-6xl">
-        <Link href={LIST_HREF} className="inline-flex items-center gap-1.5 self-start text-sm text-slate-500 hover:text-cyan-600">
-          <ArrowLeftIcon className="h-4 w-4" />
-          Back to products
-        </Link>
+      <ShopPage header={<PageHeader title={loadError?.missing ? 'Product not found' : 'Product'} back={back} />}>
         {loadError ? (
           <div className={shopCard}>
             <EmptyState
@@ -431,10 +429,19 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     }
   }
 
-  // Duplicate and Archive are buttons beside it; the menu keeps what can't be undone.
-  const moreItems: KebabItem[] = product.canDelete
-    ? [{ key: 'delete', label: 'Delete', icon: TrashIcon, tone: 'danger', onSelect: askDelete }]
-    : []
+  const moreItems: KebabItem[] = [
+    {
+      key: 'duplicate',
+      label: 'Duplicate',
+      icon: DocumentDuplicateIcon,
+      // The copy is made from what's saved.
+      onSelect: () => (dirty ? notify('Save your changes first: the copy is made from what’s saved.', 'info') : void duplicate()),
+    },
+    product.status === 'archived'
+      ? { key: 'restore', label: 'Restore to drafts', icon: ArrowUturnLeftIcon, onSelect: () => void restore() }
+      : { key: 'archive', label: 'Archive', icon: ArchiveBoxIcon, onSelect: askArchive },
+    ...(product.canDelete ? [{ key: 'delete', label: 'Delete', icon: TrashIcon, tone: 'danger' as const, separatorBefore: true, onSelect: askDelete }] : []),
+  ]
 
   const shopPath = settings?.shopPath ?? null
   const checklist = bundle ? bundleChecklist(product.saleProblems) : saleChecklist(product.saleProblems)
@@ -463,56 +470,45 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
     )
 
   return (
-    <ShopPage width="max-w-6xl">
-      <div data-shop-editor className={`flex flex-col gap-5 ${dirty || saving ? 'pb-20 lg:pb-0' : ''}`}>
-        <Link href={LIST_HREF} className="inline-flex items-center gap-1.5 self-start text-sm text-slate-500 hover:text-cyan-600">
-          <ArrowLeftIcon className="h-4 w-4" />
-          Back to products
-        </Link>
-
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 max-w-full">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="min-w-0 break-words text-2xl font-bold text-slate-900">{product.name}</h1>
+    <ShopPage
+      header={(
+        <PageHeader
+          title={product.name}
+          meta={(
+            <span className="flex flex-wrap items-center gap-2">
               {bundle && <BundleChip />}
               <StatusChip product={product} />
-            </div>
-            {product.status === 'draft' && <p className="mt-1 text-sm text-slate-500">{NOT_IN_SHOP_YET}</p>}
-            {inBundles.length > 0 && (
-              <p className="mt-1 text-sm text-slate-500">
-                <GiftIcon className="mr-1 inline h-4 w-4 align-[-3px] text-amber-500" aria-hidden="true" />
-                {inBundlesLabel(inBundles)}:{' '}
-                {inBundles.map((b, i) => (
-                  <React.Fragment key={b.productId}>
-                    {i > 0 && ', '}
-                    <Link href={productEditorHref(b.productId)} className="font-medium text-cyan-700 hover:underline">{b.name}</Link>
-                  </React.Fragment>
-                ))}
-              </p>
-            )}
-          </div>
-          <div className="flex max-w-full flex-wrap items-center gap-2">
-            {product.status === 'active' && shopPath && (
-              <>
-                <ViewLink path={productShopPath(shopPath, product.productId)} label="View in shop" />
-                <CopyButton text={absoluteUrl(productShopPath(shopPath, product.productId))} />
-              </>
-            )}
-            <Button variant="secondary" onClick={() => void duplicate()} disabled={dirty || statusBusy} title={dirty ? 'Save your changes first: the copy is made from what’s saved.' : undefined}>
-              <DocumentDuplicateIcon className="h-4 w-4" />Duplicate
-            </Button>
-            {product.status === 'archived' ? (
-              <Button variant="secondary" onClick={() => void restore()} disabled={statusBusy}>
-                <ArrowUturnLeftIcon className="h-4 w-4" />Restore to drafts
-              </Button>
-            ) : (
-              <Button variant="secondary" onClick={askArchive} disabled={statusBusy}>
-                <ArchiveBoxIcon className="h-4 w-4" />Archive
-              </Button>
-            )}
-            <KebabMenu label={`More for ${product.name}`} items={moreItems} busy={statusBusy} />
-          </div>
-        </div>
+              {product.status === 'draft' && NOT_IN_SHOP_YET}
+            </span>
+          )}
+          back={back}
+          actions={(
+            <>
+              {product.status === 'active' && shopPath && (
+                <>
+                  <ViewLink path={productShopPath(shopPath, product.productId)} label="View in shop" header />
+                  <CopyButton text={absoluteUrl(productShopPath(shopPath, product.productId))} header />
+                </>
+              )}
+              <KebabMenu label={`More for ${product.name}`} items={moreItems} busy={statusBusy} />
+            </>
+          )}
+        />
+      )}
+    >
+      <div data-shop-editor className={`flex flex-col gap-5 ${dirty || saving ? 'pb-20 lg:pb-0' : ''}`}>
+        {inBundles.length > 0 && (
+          <p className="text-sm text-slate-500">
+            <GiftIcon className="mr-1 inline h-4 w-4 align-[-3px] text-amber-500" aria-hidden="true" />
+            {inBundlesLabel(inBundles)}:{' '}
+            {inBundles.map((b, i) => (
+              <React.Fragment key={b.productId}>
+                {i > 0 && ', '}
+                <Link href={productEditorHref(b.productId)} className="font-medium text-cyan-700 hover:underline">{b.name}</Link>
+              </React.Fragment>
+            ))}
+          </p>
+        )}
 
         <ErrorBanner message={errors.general} />
 
@@ -717,7 +713,7 @@ export default function ShopProductEditor({ productId }: { productId: string }) 
           </div>
 
           {/* Before it can go on sale */}
-          <aside className={`${shopCard} space-y-4 p-5 lg:sticky lg:top-24`} aria-labelledby="sec-ready">
+          <aside className={`${shopCard} space-y-4 p-5 lg:sticky lg:top-[calc(var(--page-bar)+1rem)]`} aria-labelledby="sec-ready">
             <h2 id="sec-ready" className={sectionTitle}>Before it can go on sale</h2>
             <ul className="space-y-2.5">
               {checklist.map((item) => (

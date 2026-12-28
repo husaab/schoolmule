@@ -37,6 +37,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ExclamationTriangleIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { AskMuleyInBar } from '@/components/muley/AskMuley'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import DeleteItemModal from '@/components/classes/classwork/DeleteItemModal'
@@ -773,26 +774,27 @@ export default function ItemForm({ classId, kind, page, classwork, item, default
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="sticky top-0 z-20 flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-8">
+    <div className="flex min-h-screen flex-col bg-white">
+      <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-white px-4 py-2 sm:px-8">
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href={backHref}
             aria-label="Close"
             onClick={onLeaveClick}
             data-leave-handled="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-fill"
           >
             <XMarkIcon className="h-5 w-5" strokeWidth={2} />
           </Link>
           <KindTile kind={kind} shape="square" size={36} />
           <div className="flex min-w-0 flex-col">
-            <h1 className="truncate text-lg font-semibold text-slate-900">{heading}</h1>
+            <h1 className="truncate font-display text-lg font-semibold text-slate-900">{heading}</h1>
             <span className="truncate text-[13px] text-slate-500">{scheduledLine ? `${subline} · ${scheduledLine}` : subline}</span>
           </div>
         </div>
         <div className="flex items-center gap-2.5">
           {autosaveText}
+          <AskMuleyInBar />
           {actions}
         </div>
       </header>

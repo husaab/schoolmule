@@ -286,7 +286,7 @@ export default function PaymentsLedger({ stripeConnected, online }: Props) {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm tabular-nums">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">For</th>
                       <th className="px-5 py-3">Student</th>

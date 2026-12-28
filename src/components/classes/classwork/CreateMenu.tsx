@@ -84,7 +84,7 @@ export default function CreateMenu({ classId, topicId = null, onNewTopic, onCopy
         onClick={() => (open ? close() : setOpen(true))}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-[18px] py-[11px] text-[15px] font-medium text-white shadow-sm transition-colors hover:from-cyan-600 hover:to-teal-600"
+        className="flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-[18px] py-[11px] text-[15px] font-medium text-white transition-colors hover:bg-accent-strong"
       >
         <PlusIcon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
         Create

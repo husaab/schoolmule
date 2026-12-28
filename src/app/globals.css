@@ -87,6 +87,93 @@
   --font-display: var(--font-outfit), system-ui, sans-serif;
 }
 
+/* ==========================================================================
+   The app (signed-in pages, and the public pages families are sent to)
+
+   One short list of values, named by job. Reach for these first in the app:
+     bg-accent / hover:bg-accent-strong / text-on-accent   the one main button
+     bg-accent-soft                                        what is selected
+     text-accent-strong                                    links
+     bg-side, bg-fill, border-line                         sidebar, quiet fills, hairlines
+     bg-deep                                               large brand panels
+   No gradients in the app: white on the old cyan to teal one read at 2.4:1.
+
+   The slate and cyan ramps, and the shades of green, amber and red that carry
+   white text, are retuned for the app only, further down
+   (:root:has([data-app])), so every existing class follows. The marketing
+   website and Observe keep Tailwind's own.
+   ========================================================================== */
+
+@theme {
+  --color-accent: #0e7490;
+  --color-accent-strong: #0b5f77;
+  --color-accent-soft: #e0f1f5;
+  --color-on-accent: #ffffff;
+  --color-side: #f2f5f6;
+  --color-fill: #edf1f3;
+  --color-line: #e1e7ea;
+  --color-deep: #0a3542;
+}
+
+@theme inline {
+  /* w-sidebar, lg:ml-sidebar, lg:left-sidebar: the docked sidebar. */
+  --spacing-sidebar: var(--sidebar-w);
+  /* pt-page-top: what is fixed over the top of a page (the phone bar; nothing from lg up). */
+  --spacing-page-top: var(--page-top);
+  /* top-page-bar: where something sticky inside a page stops, under the phone bar or the page's own stuck title row. */
+  --spacing-page-bar: var(--page-bar);
+}
+
+:root {
+  --sidebar-w: 16rem;
+  --page-top: 3.5rem;
+  --page-bar: 3.5rem;
+}
+@media (min-width: 64rem) {
+  :root {
+    --page-top: 0px;
+    --page-bar: 4rem;
+  }
+}
+
+:root:has([data-app]):not(:has(.observe-root)) {
+  --color-slate-50: #f5f8f9;
+  --color-slate-100: #edf1f3;
+  --color-slate-200: #e1e7ea;
+  --color-slate-300: #c5d0d6;
+  --color-slate-400: #64757f; /* 4.8:1 on white, for the many labels that use it */
+  --color-slate-500: #586973;
+  --color-slate-600: #4b5c66;
+  --color-slate-700: #33444d;
+  --color-slate-800: #1f2f38;
+  --color-slate-900: #12212a;
+
+  --color-cyan-50: #eef8fa;
+  --color-cyan-100: #e0f1f5;
+  --color-cyan-200: #b9dfe8;
+  --color-cyan-300: #84c7d6;
+  --color-cyan-400: #45a6bb;
+  --color-cyan-500: #1a89a3;
+  --color-cyan-600: #0e7490;
+  --color-cyan-700: #0b5f77;
+  --color-cyan-800: #0c4f62;
+  --color-cyan-900: #0d4152;
+
+  /* Shades that carry white text. The other shades are also class colours (lib/classIdentity), so they stay. */
+  --color-emerald-600: #0b7048;
+  --color-emerald-700: #095c3b;
+  --color-amber-600: #a65a02;
+  --color-amber-700: #8f4d00;
+  --color-amber-800: #763f00;
+  --color-rose-600: #b3261e;
+  --color-rose-700: #971d16;
+
+  /* Four corners: 8 for buttons and fields, 12 for cards and menus, 20 for dialogs, and full. */
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1.25rem;
+}
+
 /* Base Styles */
 body {
   background: var(--background);
@@ -968,6 +1055,15 @@ body {
     animation: frozen-head linear both;
     animation-timeline: --frozen-grid;
     animation-range: exit-crossing 0% exit-crossing var(--frozen-travel, 0px);
+  }
+  /* The movement can trail the page by a pixel or two while it scrolls: this
+     keeps a row from showing through between the tabs and the header. */
+  .frozen-grid .frozen-head::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0 auto;
+    height: 4px;
+    background: #fff;
   }
 }
 @keyframes frozen-head {

@@ -156,7 +156,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
           </div>
           <button
             onClick={openCreate}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors cursor-pointer"
           >
             <PlusIcon className="w-4 h-4" />
             Add status
@@ -280,7 +280,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Saving...' : editing ? 'Save changes' : 'Create status'}
           </button>

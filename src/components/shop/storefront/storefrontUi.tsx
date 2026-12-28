@@ -18,7 +18,7 @@ export const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm'
 
 /** The one obvious next step on a page. */
 export const primaryButton =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:from-cyan-700 hover:to-teal-600 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition duration-150 hover:bg-accent-strong active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100'
 
 export const secondaryButton =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition duration-150 hover:border-cyan-200 hover:bg-cyan-50/60 hover:text-cyan-800 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100'
@@ -29,7 +29,7 @@ export const textLink = 'font-medium text-cyan-700 underline-offset-2 hover:text
 export function ProductPhoto({ src, alt = '', className = '', dim = false }: { src: string | null | undefined; alt?: string; className?: string; dim?: boolean }) {
   if (!src) {
     return (
-      <span className={`flex h-full w-full items-center justify-center bg-gradient-to-br from-cyan-50 via-white to-teal-50 text-cyan-300 ${dim ? 'opacity-70' : ''} ${className}`} aria-hidden={alt ? undefined : true} role={alt ? 'img' : undefined} aria-label={alt || undefined}>
+      <span className={`flex h-full w-full items-center justify-center bg-side text-cyan-300 ${dim ? 'opacity-70' : ''} ${className}`} aria-hidden={alt ? undefined : true} role={alt ? 'img' : undefined} aria-label={alt || undefined}>
         <ShoppingBagIcon className="h-1/3 w-1/3" />
       </span>
     )
@@ -45,7 +45,7 @@ export function ItemsCollage({ thumbs, dim = false }: { thumbs: string[]; dim?: 
   if (thumbs.length === 0) return <ProductPhoto src={null} dim={dim} />
   const grid = thumbs.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
   return (
-    <span className={`grid h-full w-full ${grid} gap-1 bg-gradient-to-br from-amber-50 via-white to-cyan-50 p-1 ${dim ? 'opacity-70' : ''}`} aria-hidden="true">
+    <span className={`grid h-full w-full ${grid} gap-1 bg-amber-50 p-1 ${dim ? 'opacity-70' : ''}`} aria-hidden="true">
       {thumbs.slice(0, 4).map((src, i) => (
         <span key={`${src}-${i}`} className={`overflow-hidden rounded-lg bg-white ${thumbs.length === 3 && i === 0 ? 'row-span-2' : ''}`}>
           <ProductPhoto src={src} />

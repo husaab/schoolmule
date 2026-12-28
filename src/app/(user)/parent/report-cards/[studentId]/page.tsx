@@ -17,13 +17,7 @@ import Spinner from '@/components/Spinner'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import ChildAvatar from '@/components/parent/ChildAvatar'
 import { useFilterParams, useRememberedHref } from '@/hooks/useFilterParams'
-import {
-  EyeIcon,
-  ArrowDownTrayIcon,
-  ArrowLeftIcon,
-  DocumentChartBarIcon,
-  DocumentTextIcon,
-} from '@heroicons/react/24/outline'
+import { EyeIcon, ArrowDownTrayIcon, ArrowLeftIcon, DocumentTextIcon } from '@heroicons/react/24/outline'
 
 type ReportCardRow = {
   student_id: string
@@ -176,12 +170,7 @@ const ParentStudentReportCardsContent: React.FC = () => {
   return (
     <ParentPageShell
       title={student ? `${childName}'s Report Cards` : 'Report Cards'}
-      subtitle={
-        student?.student?.grade != null
-          ? `Grade ${student.student.grade} · View and download report cards.`
-          : 'View and download report cards.'
-      }
-      badge={{ icon: DocumentChartBarIcon, label: 'Report Cards' }}
+      meta={student?.student?.grade != null ? `Grade ${student.student.grade}` : undefined}
     >
       <button
         onClick={() => router.push(backHref)}
@@ -308,8 +297,6 @@ const ParentStudentReportCardsPage: React.FC = () => (
     fallback={
       <ParentPageShell
         title="Report Cards"
-        subtitle="View and download report cards."
-        badge={{ icon: DocumentChartBarIcon, label: 'Report Cards' }}
       >
         <div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />
       </ParentPageShell>

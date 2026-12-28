@@ -330,7 +330,7 @@ export function Group({ label, hint, htmlFor, children }: { label: string; hint?
   const Label = htmlFor ? 'label' : 'div';
   return (
     <div className="min-w-0">
-      <Label {...(htmlFor ? { htmlFor } : {})} className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <Label {...(htmlFor ? { htmlFor } : {})} className="mb-1.5 block text-xs font-semibold text-slate-500">
         {label}
       </Label>
       {children}

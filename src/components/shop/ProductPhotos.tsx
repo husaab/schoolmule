@@ -234,7 +234,7 @@ export default function ProductPhotos({ productId, images, options = [], onImage
                 {/* eslint-disable-next-line @next/next/no-img-element -- a photo from the shop's storage */}
                 <img src={image.thumbUrl} alt={image.alt ?? ''} className={`h-full w-full object-cover ${busy ? 'opacity-60' : ''}`} />
                 {i === 0 && (
-                  <span className="absolute left-2 top-2 rounded-full bg-cyan-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">Cover</span>
+                  <span className="absolute left-2 top-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">Cover</span>
                 )}
                 {tied && (
                   <span className="absolute right-2 top-2 max-w-[60%] truncate rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-teal-800 shadow-sm ring-1 ring-teal-200">
@@ -311,7 +311,7 @@ export default function ProductPhotos({ productId, images, options = [], onImage
                     </p>
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/80">
                       <div
-                        className={`h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 transition-all ${u.phase === 'processing' ? 'animate-pulse' : ''}`}
+                        className={`h-full rounded-full bg-accent transition-all ${u.phase === 'processing' ? 'animate-pulse' : ''}`}
                         style={{ width: `${u.phase === 'waiting' ? 0 : Math.max(4, Math.round(u.progress * 100))}%` }}
                       />
                     </div>

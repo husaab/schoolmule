@@ -24,7 +24,8 @@ export default function UserShell({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    // data-app: the app's own colours and corners (globals.css).
+    <div data-app="">
       <Notification />
       <Analytics />
       <ClientErrorReporter />
@@ -39,10 +40,10 @@ export default function UserShell({
         <UploadTray />
         {/* Guided tours: the New card, spotlight steps and the paused pill. */}
         <TourHost />
-        {/* Muley: the button at the bottom right and its panel (hidden unless switched on for the school). */}
+        {/* Muley's panel (hidden unless switched on for the school). Its button is in each page's title row: AskMuley. */}
         <MuleyHost />
       </AuthGuard>
       <ImpersonationBar />
-    </>
+    </div>
   );
 }

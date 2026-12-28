@@ -11,6 +11,8 @@ import { getGradeDisplayName } from '@/lib/schoolUtils'
 import { studentAvatar } from '@/lib/studentAvatar'
 import Avatar from '@/components/avatar/Avatar'
 import Spinner from '@/components/Spinner'
+import { headerButton } from '@/components/shell/PageHeader'
+import EmptyState from '@/components/ui/EmptyState'
 
 interface Props {
   searchTerm: string
@@ -83,15 +85,11 @@ export default function RecentlyDeletedStudents({ searchTerm, gradeFilter, yearK
 
   if (shown.length === 0) {
     return (
-      <div className="text-center py-12">
-        <div className="w-16 h-16 mx-auto mb-4 bg-slate-100 rounded-full flex items-center justify-center">
-          <TrashIcon className="h-8 w-8 text-slate-400" />
-        </div>
-        <h3 className="text-lg font-semibold text-slate-900 mb-2">{students.length === 0 ? 'Nothing deleted' : 'No Matching Students'}</h3>
-        <p className="text-sm text-slate-500">
-          {students.length === 0 ? 'Students you delete this school year show up here, ready to restore.' : 'Try adjusting your search or filters.'}
-        </p>
-      </div>
+      <EmptyState
+        icon={TrashIcon}
+        title={students.length === 0 ? 'Nothing deleted' : 'No students match'}
+        description={students.length === 0 ? 'Students you delete this school year show up here, ready to restore.' : 'Try another name or grade.'}
+      />
     )
   }
 
@@ -100,10 +98,10 @@ export default function RecentlyDeletedStudents({ searchTerm, gradeFilter, yearK
       <p className="text-sm text-slate-500">
         Deleted students are hidden from every list, class, report and portal. Their grades, attendance and report cards are kept.
       </p>
-      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+      <ul className="border-t border-line">
         {shown.map((s) => (
-          <li key={s.studentId} className="flex items-center gap-4 px-4 py-3">
-            <Avatar student name={s.name} avatar={studentAvatar(s)} photoUrl={s.photoUrl ?? null} size={36} />
+          <li key={s.studentId} className="flex min-h-14 items-center gap-2.5 border-b border-line py-1.5">
+            <Avatar student name={s.name} avatar={studentAvatar(s)} photoUrl={s.photoUrl ?? null} size={28} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-slate-900 truncate">{s.name}</p>
               <p className="text-xs text-slate-500">
@@ -116,7 +114,7 @@ export default function RecentlyDeletedStudents({ searchTerm, gradeFilter, yearK
               type="button"
               onClick={() => restore(s)}
               disabled={restoring === s.studentId}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+              className={headerButton}
             >
               <ArrowUturnLeftIcon className="h-4 w-4" />
               {restoring === s.studentId ? 'Restoring…' : 'Restore'}

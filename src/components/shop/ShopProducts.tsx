@@ -76,6 +76,7 @@ import NewProductModal from './NewProductModal'
 import { CopyButton, CopyFallbackModal, ViewLink, absoluteUrl, copyText } from './CopyLink'
 import { BundleChip, MoveButtons, ProductThumb, ShopPage, SmallSpinner, StatusChip, StockSummaryCell, shopCard } from './shopUi'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
+import PageHeader, { headerPrimary } from '@/components/shell/PageHeader'
 
 const editorHref = (productId: string) => `/admin-panel/shop/products/${encodeURIComponent(productId)}`
 
@@ -342,7 +343,7 @@ export default function ShopProducts() {
             {/* Wide screens: a table */}
             <table className="hidden w-full text-sm lg:table">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
                   <th className="px-5 py-3">Product</th>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Price</th>
@@ -398,27 +399,25 @@ export default function ShopProducts() {
   }
 
   return (
-    <ShopPage>
-      <AdminBackLink className="-mb-2 self-start" />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <ShoppingBagIcon className="h-7 w-7 text-cyan-500" />
-            Products
-          </h1>
-          <p className="mt-1 text-slate-500">What your shop sells. Drafts are only visible to staff.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 self-start">
-          {shopPath && (
+    <ShopPage
+      header={(
+        <PageHeader
+          title="Products"
+          back={<AdminBackLink />}
+          actions={shopPath && (
             <>
-              <ViewLink path={shopPath} />
-              <CopyButton text={absoluteUrl(shopPath)} label="Copy shop link" />
+              <ViewLink path={shopPath} header />
+              <CopyButton text={absoluteUrl(shopPath)} label="Copy shop link" header />
             </>
           )}
-          <Button onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" />{onlyBundles ? 'New bundle' : 'New product'}</Button>
-        </div>
-      </div>
-
+          primary={(
+            <button type="button" onClick={() => setCreating(true)} className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" aria-hidden="true" />{onlyBundles ? 'New bundle' : 'New product'}
+            </button>
+          )}
+        />
+      )}
+    >
       {list && list.products.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-2">

@@ -14,11 +14,13 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useAccess } from '@/hooks/useAccess'
 import Card from '@/components/ui/Card'
+import ClosedNotice from '@/components/shell/ClosedNotice'
 import EmptyState from '@/components/ui/EmptyState'
 import SchoolNowList from './SchoolNowList'
 import MiniCalendar from '@/components/calendar/MiniCalendar'
 import {
   SCHOOL_SCHEDULE_PATH,
+  closureLine,
   closureOn,
   isoDayOf,
   periodsAround,
@@ -26,7 +28,8 @@ import {
 } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 
-const SchoolDayPanel: React.FC = () => {
+/** `quietWhenClosed`: the teacher's own day, above, already says so. */
+const SchoolDayPanel: React.FC<{ quietWhenClosed?: boolean }> = ({ quietWhenClosed = false }) => {
   const user = useUserStore((s) => s.user)
   // Links only to pages this account opens (a restricted admin may lack them).
   const { canOpen } = useAccess()
@@ -48,7 +51,7 @@ const SchoolDayPanel: React.FC = () => {
 
   if (!data?.schedule) {
     return (
-      <Card className="mb-6 !bg-gradient-to-br from-cyan-50/80 via-white to-teal-50/60 border-cyan-200/60">
+      <Card className="mb-6 !bg-side">
         <EmptyState
           icon={CalendarDaysIcon}
           iconClassName="text-cyan-500"
@@ -58,7 +61,7 @@ const SchoolDayPanel: React.FC = () => {
             canOpen('/admin-panel/schedule-planner') ? (
               <Link
                 href="/admin-panel/schedule-planner"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-600 text-white text-sm font-medium rounded-xl hover:bg-cyan-700 transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-sm font-medium rounded-xl hover:bg-accent-strong transition"
               >
                 Open the schedule planner
                 <ArrowRightIcon className="h-4 w-4" />
@@ -71,7 +74,17 @@ const SchoolDayPanel: React.FC = () => {
   }
 
   const teachersToday = new Set(sessions.map((s) => s.teacherName)).size
-  const inClassNow = closure ? 0 : periodsAround(sessions, nowMin).now.length
+  const inClassNow = periodsAround(sessions, nowMin).now.length
+
+  // A closed day takes one line.
+  if (closure) {
+    if (quietWhenClosed) return null
+    return (
+      <ClosedNotice className="mb-6">
+        <strong className="font-semibold">School is closed today.</strong> {closureLine(closure, new Date())}.
+      </ClosedNotice>
+    )
+  }
 
   return (
     <Card className="mb-6" flush>
@@ -81,17 +94,13 @@ const SchoolDayPanel: React.FC = () => {
           <p className="text-xs text-slate-500 mt-0.5">{data.schedule.name}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!closure && (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-200 px-3 py-1 text-xs font-medium text-cyan-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-500" />
-                {inClassNow} in class now
-              </span>
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-                {teachersToday} teacher{teachersToday === 1 ? '' : 's'} teaching today
-              </span>
-            </>
-          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-200 px-3 py-1 text-xs font-medium text-cyan-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-500" />
+            {inClassNow} in class now
+          </span>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+            {teachersToday} teacher{teachersToday === 1 ? '' : 's'} teaching today
+          </span>
           <Link
             href={SCHOOL_SCHEDULE_PATH}
             className="flex items-center gap-1 text-sm font-medium text-cyan-700 hover:text-cyan-800 ml-1"
@@ -105,14 +114,7 @@ const SchoolDayPanel: React.FC = () => {
       {/* Who is where on the left; the month on the right, where the card used to run out of things to say. */}
       <div className="grid grid-cols-1 gap-4 px-3 pb-4 pt-2 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6 lg:px-4">
         <div className="min-w-0">
-          {closure ? (
-            <div className="m-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <p className="text-sm font-semibold text-amber-900">School is closed today</p>
-              <p className="text-xs text-amber-700 mt-0.5">{closure.title}</p>
-            </div>
-          ) : (
-            <SchoolNowList sessions={sessions} nowMin={nowMin} />
-          )}
+          <SchoolNowList sessions={sessions} nowMin={nowMin} />
         </div>
         {user.school && (
           <div className="border-t border-slate-100 px-2 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-2">

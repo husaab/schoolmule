@@ -69,10 +69,10 @@ const TotalPointsBanner: React.FC<TotalPointsBannerProps> = ({ totalPoints }) =>
         <div
           className={`h-full rounded-full transition-all duration-300 ${
             complete
-              ? 'bg-gradient-to-r from-emerald-400 to-teal-500'
+              ? 'bg-emerald-600'
               : over
-                ? 'bg-gradient-to-r from-red-400 to-rose-500'
-                : 'bg-gradient-to-r from-amber-400 to-orange-400'
+                ? 'bg-rose-600'
+                : 'bg-amber-500'
           }`}
           style={{ width: `${progressPct}%` }}
         />

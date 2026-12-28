@@ -27,8 +27,10 @@ import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
 import { formatWorkDays } from '@/components/teacherAttendance/WorkDaysControl'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { format, addMonths, subMonths } from 'date-fns'
-import { CalendarDaysIcon, ExclamationTriangleIcon, IdentificationIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import PageHeader, { PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
+import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 
 const HISTORY_LENGTH = 3
 
@@ -148,33 +150,14 @@ function MyAttendanceContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-4 lg:p-8 max-w-3xl mx-auto">
-          {/* Header */}
-          <div className="mb-5">
-            <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-              <CalendarDaysIcon className="w-7 h-7 text-cyan-500" />
-              My Attendance
-            </h1>
-            <p className="text-slate-500 mt-1">
-              Your days, your hours, and when they are paid
-              {partTime && month && (
-                <span className="ml-2 inline-block px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 text-xs font-medium">
-                  You work {formatWorkDays(month.workDays)}
-                </span>
-              )}
-            </p>
-            {/* Staff Attendance managers land here from it; give them the way back. */}
-            {can(user, 'staff_attendance') && (
-              <Link
-                href="/staff-attendance"
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-cyan-300 hover:text-cyan-700 transition-colors"
-              >
-                <IdentificationIcon className="h-4 w-4" />
-                Staff attendance
-              </Link>
-            )}
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="My Attendance"
+          meta={partTime && month ? `You work ${formatWorkDays(month.workDays)}` : undefined}
+          // Staff Attendance managers land here from it; give them the way back.
+          back={can(user, 'staff_attendance') && <Link href="/staff-attendance" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Staff Attendance</Link>}
+        />
+        <div className={`${PAGE_BODY} max-w-3xl`}>
 
           {user.id && <CheckInCard userId={user.id} />}
 
@@ -267,7 +250,7 @@ function MyAttendanceContent() {
 
 export default function MyAttendancePage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <MyAttendanceContent />
     </Suspense>
   )

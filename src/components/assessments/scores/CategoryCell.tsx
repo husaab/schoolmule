@@ -4,11 +4,12 @@
 // item inside is counted, "—" when nothing is graded yet, "Excused" when every
 // item is excused. Its "…" control applies a status to the whole category.
 // Clicking anywhere in the cell (or Enter on its button) opens the category
-// window, where the items inside are scored. Words under the score say what
+// window, where the items inside are scored. Words by the score say what
 // is inside (D15, UX review E1): "Missing work" when anything is missing
 // (flagged, or classwork past due), else "To grade" when classwork inside is
-// turned in or holds a draft, waiting for the teacher. The score is large and
-// coloured by band.
+// turned in or holds a draft, waiting for the teacher. In the category window
+// the score is large and coloured by band; in the class's grid (`quiet`) it is
+// a plain number, so the words are what stands out.
 
 import React, { useState } from 'react'
 import type { AssessmentResult, CellState, ScoreStatus } from '@/lib/gradeEngine'
@@ -36,8 +37,8 @@ interface CategoryCellProps {
   dot?: CategoryDot
   className?: string
   title?: string
-  /** Compact rows: the words sit beside the score instead of under it. */
-  dense?: boolean
+  /** The class's main grid: a plain number with the words beside it. The column's name says what it is out of. */
+  quiet?: boolean
   /** "Leave out of the class average" in the menu (the gradebook's grid only). */
   statsLeftOut?: StatsLeftOutControl
   /** Mark as modified in the menu: it marks each item inside. */
@@ -68,7 +69,7 @@ const CategoryCell: React.FC<CategoryCellProps> = ({
   dot,
   className = '',
   title,
-  dense = false,
+  quiet = false,
   statsLeftOut,
   modified,
 }) => {
@@ -83,6 +84,10 @@ const CategoryCell: React.FC<CategoryCellProps> = ({
     <span className={`inline-block rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset ${pillClass.excused}`}>
       Excused
     </span>
+  ) : quiet ? (
+    <span className={`inline-block w-14 px-2 text-right text-sm tabular-nums ${earned != null ? 'text-slate-900' : 'text-slate-400'}`} title={earned != null ? undefined : 'Nothing graded yet'}>
+      {earned != null ? earned.toFixed(1) : '—'}
+    </span>
   ) : earned != null ? (
     <span className="inline-flex items-baseline gap-1 tabular-nums">
       <span className={`font-display text-lg font-semibold ${scoreTone(result.pct)}`}>{earned.toFixed(1)}</span>
@@ -94,16 +99,16 @@ const CategoryCell: React.FC<CategoryCellProps> = ({
     </span>
   )
   const value = (
-    <span className={`inline-flex items-center px-1 ${dense ? 'flex-row gap-2' : 'flex-col gap-0.5'}`}>
+    <span className={`inline-flex items-center ${quiet ? 'gap-1' : 'flex-col gap-0.5 px-1'}`}>
       {score}
-      {flag && <span className={`text-xs font-medium ${flag.className}`}>{flag.text}</span>}
+      {flag && <span className={`whitespace-nowrap text-xs font-medium ${flag.className}`}>{flag.text}</span>}
       {modified?.effective && <span className="text-xs font-medium text-violet-700">Includes modified</span>}
     </span>
   )
   // An open menu lifts its cell over the grid's frozen header row and pinned columns.
   return (
     <td
-      className={`group relative px-2 py-2 text-center has-[[aria-expanded=true]]:z-50 ${onClick ? 'cursor-pointer' : ''} ${failed ? 'ring-2 ring-inset ring-rose-400' : ''} ${className}`}
+      className={`group relative px-2 has-[[aria-expanded=true]]:z-50 ${quiet ? '' : 'py-2 text-center'} ${onClick ? 'cursor-pointer' : ''} ${failed ? 'ring-2 ring-inset ring-rose-400' : ''} ${className}`}
       onClick={onClick}
       onContextMenu={(e) => {
         if (toggleDisabled || isToggling || window.getSelection()?.toString()) return

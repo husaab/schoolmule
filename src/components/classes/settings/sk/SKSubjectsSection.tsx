@@ -142,7 +142,7 @@ const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, re
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
       <button
         onClick={() => setIsCollapsed((prev) => !prev)}
-        className="w-full flex items-center justify-between px-6 py-4 bg-gradient-to-r from-indigo-500 to-blue-500 text-white cursor-pointer hover:from-indigo-600 hover:to-blue-600 transition-all"
+        className="w-full flex items-center justify-between px-6 py-4 bg-accent text-white cursor-pointer hover:bg-accent-strong transition-all"
       >
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
@@ -169,18 +169,18 @@ const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, re
           ) : (
             <>
               {/* Info Banner */}
-              <div className="flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
-                <AcademicCapIcon className="h-5 w-5 text-indigo-500 flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-indigo-700">
+              <div className="flex items-start gap-3 p-4 bg-accent-soft border border-cyan-200 rounded-xl">
+                <AcademicCapIcon className="h-5 w-5 text-accent flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-accent">
                   <p className="font-medium mb-1">Curriculum-based grading for {getGradeDisplayName(grade)}</p>
-                  <p className="text-indigo-600">SK uses subject-based curriculum standards. To enter ratings for students, open the gradebook.</p>
+                  <p className="text-accent">SK uses subject-based curriculum standards. To enter ratings for students, open the gradebook.</p>
                 </div>
               </div>
 
               {/* Progress Report Subjects */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-teal-500" />
                     Progress Report Subjects
                     <span className="text-xs font-normal normal-case text-slate-400">(E / G / S / NI / NA)</span>
@@ -188,7 +188,7 @@ const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, re
                   {!readOnly && (
                     <button
                       onClick={() => setAddSubjectType('progress_report')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-500 text-white rounded-lg text-xs font-medium hover:bg-teal-600 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent text-white rounded-lg text-xs font-medium hover:bg-accent-strong cursor-pointer transition-colors"
                     >
                       <PlusIcon className="w-3.5 h-3.5" />
                       Add Subject
@@ -201,22 +201,22 @@ const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, re
               {/* Report Card Subjects */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-accent" />
                     Report Card Subjects
                     <span className="text-xs font-normal normal-case text-slate-400">(E / P / DV / EM / NI / NA)</span>
                   </h3>
                   {!readOnly && (
                     <button
                       onClick={() => setAddSubjectType('report_card')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-500 text-white rounded-lg text-xs font-medium hover:bg-indigo-600 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent text-white rounded-lg text-xs font-medium hover:bg-accent cursor-pointer transition-colors"
                     >
                       <PlusIcon className="w-3.5 h-3.5" />
                       Add Subject
                     </button>
                   )}
                 </div>
-                {renderSubjectGroup(skReportCardSubjects, 'bg-indigo-50', 'No report card subjects yet')}
+                {renderSubjectGroup(skReportCardSubjects, 'bg-accent-soft', 'No report card subjects yet')}
               </div>
             </>
           )}

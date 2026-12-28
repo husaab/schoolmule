@@ -64,7 +64,7 @@ export default function PayByPhone({
   return (
     <section
       aria-labelledby="pay-by-phone"
-      className={`flex flex-col gap-4 bg-gradient-to-br from-cyan-50/80 via-white to-teal-50/60 p-5 sm:flex-row sm:items-center sm:p-6 ${front ? 'sm:gap-6' : ''}`}
+      className={`flex flex-col gap-4 bg-side p-5 sm:flex-row sm:items-center sm:p-6 ${front ? 'sm:gap-6' : ''}`}
     >
       <div className={`flex shrink-0 items-center justify-center self-center rounded-2xl border border-cyan-200 bg-white p-2 shadow-sm ${front ? 'h-52 w-52 sm:h-48 sm:w-48' : 'h-32 w-32'}`}>
         {value ? (

@@ -15,7 +15,7 @@ export const clean = (value: string | null | undefined): string | null => {
 
 /** Small uppercase section heading. */
 export const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{children}</h3>
+  <h3 className="text-xs font-semibold text-slate-500">{children}</h3>
 );
 
 /**
@@ -99,7 +99,7 @@ export const GuardianCard = ({
     <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-1.5">
       <div className="flex items-baseline justify-between gap-3 px-3 pt-2 pb-1">
         <span className="text-sm font-semibold text-slate-900">{name ?? 'Not on file'}</span>
-        <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+        <span className="text-xs font-medium text-slate-500">
           {role}
         </span>
       </div>

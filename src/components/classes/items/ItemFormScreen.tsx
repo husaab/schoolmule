@@ -44,7 +44,7 @@ function Notice({ classId, from, children }: { classId: string; from?: 'grades' 
         <div className="mb-6 text-slate-600">{children}</div>
         <Link
           href={from === 'grades' ? classHref(classId, 'grades') : classHref(classId, 'classwork')}
-          className="inline-flex rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2.5 font-medium text-white hover:from-cyan-600 hover:to-teal-600"
+          className="inline-flex rounded-xl bg-accent px-5 py-2.5 font-medium text-white hover:bg-accent-strong"
         >
           {from === 'grades' ? 'Back to Grades' : 'Back to Classwork'}
         </Link>

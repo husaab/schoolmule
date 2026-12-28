@@ -230,7 +230,7 @@ const ClassEnrollStudentModal: React.FC<ClassEnrollStudentModalProps> = ({
             {/* 2c) Scrollable student list with checkboxes */}
             <section className="space-y-3">
               <div className="flex items-baseline justify-between">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="text-xs font-semibold text-slate-500">
                   Not yet enrolled
                 </h3>
                 <p className="text-xs font-medium text-slate-500">

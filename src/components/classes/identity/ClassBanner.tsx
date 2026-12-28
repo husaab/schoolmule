@@ -23,6 +23,8 @@ interface ClassBannerProps {
   eyebrow?: ReactNode
   /** A soft white wash over the left of the art, so the eyebrow and subject never sit on it (the class card). */
   scrim?: boolean
+  /** Far wider than the art (the top of the Stream): our own drawings keep their size at the right. */
+  wide?: boolean
   className?: string
   children?: ReactNode
 }
@@ -35,6 +37,7 @@ export default function ClassBanner({
   metaBackdrop = false,
   eyebrow,
   scrim = false,
+  wide = false,
   className = '',
   children,
 }: ClassBannerProps) {
@@ -48,14 +51,15 @@ export default function ClassBanner({
   }
 
   return (
-    <div className={`relative overflow-hidden ${color.tint} ${color.ink} ${className}`}>
+    <div className={`relative overflow-hidden ${wide ? 'flex items-center' : ''} ${color.tint} ${color.ink} ${className}`}>
       {showImage && (
         // eslint-disable-next-line @next/next/no-img-element -- static SVG or a public school-assets upload
         <img
           ref={watch}
           src={identity.bannerUrl}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-right"
+          // Our own drawings keep their size on a wide banner (their left part is the tint); a photo fills it.
+          className={wide && identity.bannerUrl.endsWith('.svg') ? 'absolute inset-y-0 right-0 h-full w-auto max-w-none' : 'absolute inset-0 h-full w-full object-cover object-right'}
           onError={() => setFailedUrl(identity.bannerUrl)}
         />
       )}

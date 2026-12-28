@@ -2,8 +2,9 @@
 // The class's Grades tab (D10, Teacher-Grades board): today's gradebook,
 // moved into the class. Sub-tabs in the URL (?sub=, Scores is the default):
 // Scores · Assessments & categories · Report card comments · Progress report
-// comments, with the toolbar beside them (the autosave pill and "Create
-// assessment"; the class average sits in the grid's own stats line). Scores
+// comments, with the autosave state beside them and, on Scores, the class at
+// a glance. Create assessment and the ⋯ menu (publish history, and on Scores
+// message parents, export and row height) sit in the class's title row. Scores
 // and both kinds of comments autosave (D17); the pill shows all three, and a
 // sub-tab switch saves first. JK and SK classes show their competency
 // gradebook alone; their skill domains and subjects live in Settings.
@@ -14,6 +15,9 @@ import { useRouter } from 'next/navigation'
 import { ClockIcon, PlusIcon } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import SavedPill from '@/components/gradebook/SavedPill'
+import KebabMenu, { type KebabItem } from '@/components/classes/shared/KebabMenu'
+import { ClassHeaderActions } from '@/components/classes/page/ClassHeader'
+import { headerPrimary } from '@/components/shell/PageHeader'
 import GradebookWorkspace from '@/components/gradebook/workspace/GradebookWorkspace'
 import JKGradebookWorkspace from '@/components/gradebook/workspace/JKGradebookWorkspace'
 import SKGradebookWorkspace from '@/components/gradebook/workspace/SKGradebookWorkspace'
@@ -65,6 +69,7 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
   // The gradebook components take the class as /classes/:id returns it.
   const [loaded, setLoaded] = useState<LoadedClass | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [glance, setGlance] = useState<HTMLElement | null>(null)
   const load = useCallback(() => {
     getClassById(classId).then(
       (res) => setLoaded({ classId, data: res.data, error: null }),
@@ -193,14 +198,24 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
     )
   }
 
+  const history: KebabItem = { key: 'history', label: 'Publish history', icon: ClockIcon, onSelect: () => setHistoryOpen(true) }
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-3">
+      <ClassHeaderActions>
+        <button type="button" onClick={() => void createAssessment()} className={`order-1 ${headerPrimary}`}>
+          <PlusIcon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          Create assessment
+        </button>
+        {/* The score grid has more to offer, and shows the menu itself. */}
+        {sub !== 'scores' && <KebabMenu label="More for grades" items={[history]} className="order-2" />}
+      </ClassHeaderActions>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div
           role="tablist"
           aria-label="Grades"
           onKeyDown={onTabKey}
-          className="flex flex-wrap gap-1.5 rounded-[14px] bg-slate-100 p-1"
+          className="flex max-w-full overflow-x-auto rounded-lg bg-fill p-0.5"
         >
           {GRADES_SUB_IDS.map((id) => {
             const on = id === sub
@@ -213,8 +228,8 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
                 aria-selected={on}
                 tabIndex={on ? 0 : -1}
                 onClick={() => selectSub(id)}
-                className={`cursor-pointer rounded-[10px] px-3.5 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-                  on ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                className={`h-9 cursor-pointer whitespace-nowrap rounded-md px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent lg:h-8 ${
+                  on ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {SUB_LABELS[id]}
@@ -223,24 +238,10 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <SavedPill status={pillStatus} failedCount={failedCount} onRetry={retryAll} onDiscard={discardAll} />
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2"
-          >
-            <ClockIcon className="h-4 w-4" aria-hidden="true" />
-            Publish history
-          </button>
-          <button
-            type="button"
-            onClick={() => void createAssessment()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-cyan-600 px-3.5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2"
-          >
-            <PlusIcon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            Create assessment
-          </button>
+          {/* The score grid's own line: how many students, and the class average. */}
+          <div ref={setGlance} className="empty:hidden" />
         </div>
       </div>
 
@@ -250,6 +251,8 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
             classId={classId}
             classData={classData}
             focusAssessmentId={focusAssessmentId}
+            glanceSlot={glance}
+            menuItems={[history]}
             onFocusHandled={clearFocus}
           />
         )}

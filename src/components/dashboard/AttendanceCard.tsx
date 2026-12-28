@@ -70,7 +70,7 @@ const AttendanceCard: React.FC<AttendanceCardProps> = ({ trend, daysWindow, onWi
           action={
             <Link
               href={attendanceHref(today)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-600 text-white text-sm font-medium rounded-xl hover:bg-cyan-700 transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-sm font-medium rounded-xl hover:bg-accent-strong transition"
             >
               Take attendance
               <ArrowRightIcon className="h-4 w-4" />

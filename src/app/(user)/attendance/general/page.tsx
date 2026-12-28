@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AttendanceRoll from '@/components/attendance/AttendanceRoll';
+import { headerButton } from '@/components/shell/PageHeader';
 import { savedDayFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
 import { getAllStudents } from '@/services/studentService';
 import { getGeneralAttendanceByDate, submitGeneralAttendance } from '@/services/attendanceService';
@@ -48,12 +49,8 @@ function GeneralAttendanceContent() {
     <AttendanceRoll
       key={selectedYearId ?? 'current'}
       title="General Attendance"
-      subtitle="Track daily attendance for all students. Each saved mark also goes into the student's classes that day."
-      extra={
-        <Link href="/attendance/absences" className="mt-1 inline-block text-sm font-medium text-cyan-700 hover:text-cyan-800">
-          See absences and reasons
-        </Link>
-      }
+      note="Each saved mark also goes into the student's classes that day."
+      extra={<Link href="/attendance/absences" className={headerButton}>Absences</Link>}
       loadRoster={loadRoster}
       loadMarks={loadMarks}
       changeTopics={changeTopics}
@@ -70,7 +67,7 @@ export default function GeneralAttendancePage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50 pb-36 sm:pb-28">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white pb-24">
         <Suspense fallback={null}>
           <GeneralAttendanceContent />
         </Suspense>

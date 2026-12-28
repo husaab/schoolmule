@@ -77,6 +77,7 @@ import SentEmailReportModal from '../email/SentEmailReportModal'
 import SingleEmailReportModal from '../email/SingleEmailReportModal'
 import BulkEmailReportModal from '../email/BulkEmailReportModal'
 import type { ReportDoc } from '../reportDocs'
+import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 type Dialog =
   | { kind: 'view'; row: Row; url: string }
@@ -96,7 +97,7 @@ const REPORT_TEMPLATES_PATH = '/admin-panel/report-templates'
 const secondaryButton =
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-50'
 const primaryButton =
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition-all hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
 const bulkButtonBase =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-medium shadow-sm ring-1 ring-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-50'
 const bulkButton = `${bulkButtonBase} text-slate-700 hover:bg-slate-50`
@@ -419,84 +420,71 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
       <Navbar />
       <Sidebar />
 
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-          {/* Header */}
-          <div className="flex flex-col gap-4 min-[1400px]:flex-row min-[1400px]:items-end min-[1400px]:justify-between">
-            <div className="min-w-0">
-              {doc.back && (
-                <BackLink to={doc.back.href} className="mb-2 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">
-                  <ArrowLeftIcon className="h-4 w-4" />
-                  {doc.back.label}
-                </BackLink>
-              )}
-              <h1 className="font-display text-[26px] font-semibold leading-tight text-slate-900 sm:text-[30px]">{doc.title}</h1>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[15px] text-slate-600">
-                <span>{summary}</span>
-                {canOpenPath(REPORT_TEMPLATES_PATH, user) && (
-                  <>
-                    <span aria-hidden="true" className="text-slate-300">
-                      ·
-                    </span>
-                    <Link
-                      href={REPORT_TEMPLATES_PATH}
-                      className="inline-flex items-center gap-1 rounded font-medium text-cyan-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-                    >
-                      <DocumentTextIcon className="h-4 w-4" aria-hidden="true" />
-                      Report templates
-                    </Link>
-                  </>
-                )}
-              </p>
-            </div>
-            {/* A phone stacks them full width; wider screens keep them on one line. */}
-            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <SearchableSelect
-                options={termOptions}
-                value={selectedTerm}
-                onChange={(v) => setParams({ term: v })}
-                placeholder="Select a term"
-                ariaLabel="Term"
-                searchPlaceholder="Find a term"
-                size="sm"
-                className="sm:min-w-[11rem]"
-              />
-              {doc.reportDate && (
-                <label
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 shadow-sm focus-within:ring-2 focus-within:ring-cyan-500"
-                  title="The date printed on JK and SK progress reports"
-                >
-                  <CalendarDaysIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  <span>Report date</span>
-                  <input
-                    type="date"
-                    value={reportDate}
-                    onChange={(e) => setReportDate(e.target.value)}
-                    className="border-0 bg-transparent p-0 text-sm font-medium text-slate-900 focus:outline-none focus:ring-0"
-                  />
-                </label>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title={doc.title}
+          meta={summary}
+          back={doc.back && <BackLink to={doc.back.href} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> {doc.back.label}</BackLink>}
+          actions={(
+            <>
+              {canOpenPath(REPORT_TEMPLATES_PATH, user) && (
+                <Link href={REPORT_TEMPLATES_PATH} className={headerButton}>
+                  <DocumentTextIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  Report templates
+                </Link>
               )}
               <button
                 type="button"
                 onClick={() => setDialog({ kind: 'bulkEmail', preselect: unemailedReports.map((r) => r.student_id || r.studentId || '') })}
                 disabled={!reportsReady || unemailedReports.length === 0}
                 title={unemailedReports.length === 0 ? `Every ${doc.noun} this term has been emailed` : undefined}
-                className={secondaryButton}
+                className={headerButton}
               >
                 <EnvelopeIcon className="h-4 w-4 text-slate-500" />
                 Email families ({unemailedReports.length})
               </button>
-              <button
-                type="button"
-                onClick={() => setDialog({ kind: 'generateMissing' })}
-                disabled={!reportsReady || missingRows.length === 0}
-                title={missingRows.length === 0 ? `Everyone has a ${selectedTerm} ${doc.noun}` : undefined}
-                className={primaryButton}
+            </>
+          )}
+          primary={(
+            <button
+              type="button"
+              onClick={() => setDialog({ kind: 'generateMissing' })}
+              disabled={!reportsReady || missingRows.length === 0}
+              title={missingRows.length === 0 ? `Everyone has a ${selectedTerm} ${doc.noun}` : undefined}
+              className={headerPrimary}
+            >
+              <DocumentPlusIcon className="h-4 w-4" />
+              Generate missing ({missingRows.length})
+            </button>
+          )}
+        />
+        <div className={`${PAGE_BODY} space-y-5`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchableSelect
+              options={termOptions}
+              value={selectedTerm}
+              onChange={(v) => setParams({ term: v })}
+              placeholder="Select a term"
+              ariaLabel="Term"
+              searchPlaceholder="Find a term"
+              size="sm"
+              className="min-w-[11rem]"
+            />
+            {doc.reportDate && (
+              <label
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-600 focus-within:ring-2 focus-within:ring-accent"
+                title="The date printed on JK and SK progress reports"
               >
-                <DocumentPlusIcon className="h-4 w-4" />
-                Generate missing ({missingRows.length})
-              </button>
-            </div>
+                <CalendarDaysIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                <span>Report date</span>
+                <input
+                  type="date"
+                  value={reportDate}
+                  onChange={(e) => setReportDate(e.target.value)}
+                  className="border-0 bg-transparent p-0 text-sm font-medium text-slate-900 focus:outline-none focus:ring-0"
+                />
+              </label>
+            )}
           </div>
 
           {!selectedTerm && !loading && (

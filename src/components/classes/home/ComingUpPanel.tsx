@@ -31,7 +31,7 @@ export default function ComingUpPanel({ rows, classSizes }: ComingUpPanelProps) 
                   className="flex items-start gap-3 rounded-xl px-2 py-1.5 text-slate-900 transition-colors hover:bg-slate-50"
                 >
                   <span className="flex w-11 shrink-0 flex-col rounded-[10px] bg-slate-100 py-1 text-center">
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">{tile.dow}</span>
+                    <span className="text-xs font-semibold text-slate-500">{tile.dow}</span>
                     <span className="font-display text-[17px] font-semibold leading-tight">{tile.day}</span>
                   </span>
                   <span className="flex min-w-0 flex-col gap-0.5">

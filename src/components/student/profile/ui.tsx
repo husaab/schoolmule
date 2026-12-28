@@ -73,7 +73,7 @@ const CELL_PILL: Record<AssessmentCellStatus, [string, string]> = {
 /** The resolved state of one mark, worded like the gradebook and analytics. */
 export const CellStatusPill = ({ status }: { status: AssessmentCellStatus }) => {
   const [label, cls] = CELL_PILL[status]
-  return <span className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase ${cls}`}>{label}</span>
+  return <span className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>
 }
 
 /** A 0–100 bar with an optional tick for the class average. */

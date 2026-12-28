@@ -86,7 +86,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
       label="Attendance"
       value={fmtPct(termAttendance?.pct)}
       icon={ClipboardDocumentCheckIcon}
-      color={attendanceTone(termAttendance?.pct)}
+      tone={attendanceTone(termAttendance?.pct)}
       sub={
         termAttendance && termAttendance.totalDays ? `${termAttendance.absentDays} absent · ${termAttendance.lateDays} late this term` : 'no records this term'
       }
@@ -138,21 +138,18 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                   label="Classes"
                   value={termClasses.length}
                   icon={RectangleStackIcon}
-                  color="from-cyan-500 to-cyan-600"
                   sub={term?.name ?? 'this year'}
                 />
                 <StatCard
                   label="Report cards"
                   value={overview.reports.reportCards.length}
                   icon={DocumentTextIcon}
-                  color="from-teal-500 to-teal-600"
                   sub="generated this year"
                 />
                 <StatCard
                   label="Progress reports"
                   value={overview.reports.progressReports.length}
                   icon={DocumentTextIcon}
-                  color="from-slate-400 to-slate-500"
                   sub="generated this year"
                 />
               </>
@@ -162,7 +159,6 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                   label="Term average"
                   value={fmtPct(detail?.overall.avg)}
                   icon={ChartBarIcon}
-                  color="from-cyan-500 to-cyan-600"
                   delta={delta}
                   deltaLabel="vs the previous term"
                   sub={detail ? `across ${detail.overall.classCount} classes` : 'no graded work yet'}
@@ -172,14 +168,13 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                   label="Missing work"
                   value={detail?.overall.missingCount ?? 0}
                   icon={ExclamationTriangleIcon}
-                  color={(detail?.overall.missingCount ?? 0) >= 3 ? 'from-rose-500 to-rose-600' : 'from-slate-400 to-slate-500'}
+                  tone={(detail?.overall.missingCount ?? 0) >= 3 ? 'bad' : 'neutral'}
                   sub="flagged by teachers · counts as 0"
                 />
                 <StatCard
                   label="Grade percentile"
                   value={detail?.overall.percentileInGrade == null ? '—' : Math.round(detail.overall.percentileInGrade)}
                   icon={PresentationChartLineIcon}
-                  color="from-teal-500 to-teal-600"
                   sub={detail ? `within Grade ${detail.gradeLevel}` : 'needs graded work'}
                 />
               </>

@@ -22,6 +22,7 @@ import { dayShort, instantLabel, joinNames, parseTime, nextRound } from '@/lib/m
 import MeetingPhasePill from '@/components/meetings/office/MeetingPhasePill'
 import ShowMeHow from '@/components/tours/ShowMeHow'
 import { useMeetingsStore } from '@/store/useMeetingsStore'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
 const ListContent: React.FC = () => {
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
@@ -50,19 +51,15 @@ const ListContent: React.FC = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-4xl mx-auto">
-          <AdminBackLink />
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">Parent–Teacher Meetings</h1>
-              <p className="mt-1 text-slate-500">Set the days and hours, then open booking. Every family gets the invitation at the same moment.</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <ShowMeHow tour="meetings-setup" />
-              <Button data-tour="meetings.new" onClick={() => setCreating(true)}><PlusIcon className="h-4 w-4" /> New meetings</Button>
-            </div>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Parent–Teacher Meetings"
+          back={<AdminBackLink />}
+          actions={<ShowMeHow tour="meetings-setup" />}
+          primary={<button type="button" data-tour="meetings.new" onClick={() => setCreating(true)} className={headerPrimary}><PlusIcon className="h-4 w-4" /> New meetings</button>}
+        />
+        <div className={`${PAGE_BODY} max-w-4xl`}>
+          <p className={PAGE_LEAD}>Set the days and hours, then open booking. Every family gets the invitation at the same moment.</p>
 
           {error ? (
             <p className="py-16 text-center text-sm text-slate-500">{error}</p>
@@ -194,7 +191,7 @@ const NewMeetingsModal: React.FC<{
 
 export default function MeetingsListPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ListContent />
     </Suspense>
   )

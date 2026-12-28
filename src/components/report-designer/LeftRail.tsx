@@ -41,7 +41,7 @@ export default function LeftRail() {
             type="button"
             onClick={() => setTab(key)}
             data-testid={`rail-tab-${key}`}
-            className={`-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-xs font-semibold ${tab === key ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+            className={`-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-xs font-semibold ${tab === key ? 'border-accent text-accent' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
           >
             <Icon className="h-4 w-4" /> {label}
           </button>
@@ -86,7 +86,7 @@ function AddPanel() {
                 type="button"
                 onClick={() => add(b.type)}
                 data-testid={`add-block-${b.type}`}
-                className="group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2 py-2 text-left hover:border-indigo-100 hover:bg-indigo-50/60"
+                className="group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2 py-2 text-left hover:border-cyan-200 hover:bg-accent-soft"
               >
                 <BlockGlyph type={b.type} />
                 <span className="min-w-0">
@@ -106,7 +106,7 @@ function AddPanel() {
 }
 
 function BlockGlyph({ type }: { type: BlockType }) {
-  const cls = 'mt-0.5 h-7 w-7 shrink-0 rounded-md border border-slate-200 bg-white p-1 text-indigo-500 group-hover:border-indigo-200';
+  const cls = 'mt-0.5 h-7 w-7 shrink-0 rounded-md border border-slate-200 bg-white p-1 text-accent group-hover:border-cyan-200';
   const bars = (n: number, head = true) => (
     <svg viewBox="0 0 20 20" className={cls}>
       {head && <rect x="2" y="2" width="16" height="3" rx="0.5" fill="currentColor" opacity="0.8" />}
@@ -210,7 +210,7 @@ function LayersPanel() {
 
   const zones: ZoneKey[] = ['firstHeader', 'header', 'firstFooter', 'footer'];
   const rowCls = (on: boolean) =>
-    `group flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs ${on ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`;
+    `group flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs ${on ? 'bg-accent text-white' : 'text-slate-700 hover:bg-slate-100'}`;
 
   return (
     <div className="space-y-3 p-3" data-testid="layers-panel">
@@ -245,7 +245,7 @@ function LayersPanel() {
                   <EyeSlashIcon className={`h-3.5 w-3.5 ${on ? 'text-white' : 'text-amber-500'}`} />
                 </span>
               )}
-              {block.showWhen && !hidden && <span className={`text-[9px] font-bold uppercase ${on ? 'text-indigo-100' : 'text-indigo-500'}`}>rule</span>}
+              {block.showWhen && !hidden && <span className={`text-[9px] font-bold uppercase ${on ? 'text-cyan-500' : 'text-accent'}`}>rule</span>}
               {topLevel && (
                 <span className="flex opacity-0 group-hover:opacity-100">
                   <button type="button" title="Move up" className="rounded p-0.5 hover:bg-black/10" onClick={() => commit(moveBlock(doc, block.id, -1))}>
@@ -372,7 +372,7 @@ function ScalesSection() {
                 );
               })}
               <div className="flex items-center justify-between">
-                <button type="button" className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600" onClick={() => setScales(doc.scales.map((s, j) => (j === si ? { ...s, levels: [...s.levels, { code: '?', label: 'New level' }] } : s)))}>
+                <button type="button" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent" onClick={() => setScales(doc.scales.map((s, j) => (j === si ? { ...s, levels: [...s.levels, { code: '?', label: 'New level' }] } : s)))}>
                   <PlusIcon className="h-3 w-3" /> Add level
                 </button>
                 <button
@@ -390,7 +390,7 @@ function ScalesSection() {
         </div>
       ))}
       <div className="flex flex-wrap gap-1.5">
-        <button type="button" className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50" onClick={() => setScales([...doc.scales, { id: newId('scale'), name: 'New scale', levels: [{ code: 'A', label: 'First level' }] }])} data-testid="add-scale">
+        <button type="button" className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold text-accent hover:bg-accent-soft" onClick={() => setScales([...doc.scales, { id: newId('scale'), name: 'New scale', levels: [{ code: 'A', label: 'First level' }] }])} data-testid="add-scale">
           <PlusIcon className="h-3 w-3" /> New scale
         </button>
         {presets.map((p) => (
@@ -428,7 +428,7 @@ function MarksSection() {
             {GRADES.filter((g) => g !== 'JK' && g !== 'SK').map((g) => {
               const on = (r.grades ?? []).includes(g);
               return (
-                <button key={g} type="button" onClick={() => setRule(i, { grades: on ? (r.grades ?? []).filter((x) => x !== g) : [...(r.grades ?? []), g] })} className={`min-w-[26px] rounded border px-1 text-[11px] font-semibold ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600'}`}>
+                <button key={g} type="button" onClick={() => setRule(i, { grades: on ? (r.grades ?? []).filter((x) => x !== g) : [...(r.grades ?? []), g] })} className={`min-w-[26px] rounded border px-1 text-[11px] font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`}>
                   {g}
                 </button>
               );
@@ -448,7 +448,7 @@ function MarksSection() {
           </Grid>
         </div>
       ))}
-      <button type="button" className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600" onClick={() => set((m) => void m.rules.push({ id: newId('rule'), grades: [], format: 'percent', decimals: 1 }))}>
+      <button type="button" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent" onClick={() => set((m) => void m.rules.push({ id: newId('rule'), grades: [], format: 'percent', decimals: 1 }))}>
         <PlusIcon className="h-3 w-3" /> Add a rule
       </button>
       <Toggle checked={marks.below.enabled} onChange={(v) => set((m) => void (m.below.enabled = v))} label="Print a code below a threshold" />
@@ -484,12 +484,12 @@ function MarksSection() {
           Reset to Ontario bands
         </button>
       </details>
-      <div className="rounded-lg bg-indigo-50/70 p-2.5" data-testid="mark-tester">
-        <div className="mb-1.5 text-[11px] font-semibold text-indigo-900">Try it</div>
+      <div className="rounded-lg bg-accent-soft p-2.5" data-testid="mark-tester">
+        <div className="mb-1.5 text-[11px] font-semibold text-accent-strong">Try it</div>
         <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5">
           <Select value={testGrade} onChange={setTestGrade} options={GRADES.filter((g) => g !== 'JK' && g !== 'SK').map((g) => ({ value: g, label: `Grade ${g}` }))} />
           <NumberInput value={testScore} min={0} max={100} step={0.01} suffix="%" onChange={setTestScore} testId="mark-tester-score" />
-          <span className="min-w-[48px] rounded-md bg-white px-2 py-1 text-center text-sm font-bold text-indigo-700" data-testid="mark-tester-result">
+          <span className="min-w-[48px] rounded-md bg-white px-2 py-1 text-center text-sm font-bold text-accent" data-testid="mark-tester-result">
             {testScore === undefined ? marks.noEvidence : formatMark(testScore, testGrade, marks)}
           </span>
         </div>
@@ -561,7 +561,7 @@ function FieldsSection() {
       ))}
       <button
         type="button"
-        className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600"
+        className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent"
         onClick={() => {
           const taken = new Set(doc.fields.map((f) => f.key));
           setFields([...doc.fields, { key: slug(`Field ${doc.fields.length + 1}`, taken), label: `Field ${doc.fields.length + 1}`, type: 'text' }]);

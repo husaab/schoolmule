@@ -244,7 +244,7 @@ const SyncHistoryModal: React.FC<SyncHistoryModalProps> = ({
             <div className="-mx-6 overflow-x-auto px-6">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
                     <th className="py-2 pr-3 font-semibold">Started</th>
                     <th className="py-2 pr-3 font-semibold">Duration</th>
                     <th className="py-2 pr-3 font-semibold">Trigger</th>

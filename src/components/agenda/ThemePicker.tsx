@@ -32,7 +32,7 @@ export default function ThemePicker({ background, onChange }: Props) {
         className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
         title="Page color of the agenda's generated pages"
       >
-        <SwatchIcon className="w-4 h-4 text-indigo-500" />
+        <SwatchIcon className="w-4 h-4 text-accent" />
         Page color
         <span
           className="w-4 h-4 rounded-full border border-slate-300"
@@ -59,13 +59,13 @@ export default function ThemePicker({ background, onChange }: Props) {
                   <span
                     className={`relative w-10 h-10 rounded-lg border ${
                       current === preset.background
-                        ? 'border-indigo-500 ring-2 ring-indigo-200'
+                        ? 'border-accent ring-2 ring-accent'
                         : 'border-slate-200 group-hover:border-slate-300'
                     }`}
                     style={{ backgroundColor: preset.background }}
                   >
                     {current === preset.background && (
-                      <CheckIcon className="absolute inset-0 m-auto w-4 h-4 text-indigo-600" />
+                      <CheckIcon className="absolute inset-0 m-auto w-4 h-4 text-accent" />
                     )}
                   </span>
                   <span className="text-[10px] text-slate-500">{preset.name}</span>

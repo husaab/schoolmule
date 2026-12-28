@@ -1,23 +1,19 @@
 'use client'
-// Muley on every signed-in page: a round button that opens the panel, at the
-// bottom right until the person drags it elsewhere or tucks it into the edge
-// (MuleyLauncher). Mounted once, in UserShell. It appears only when the
-// server says Muley is switched on for this school and this person's view,
-// and never on sign-in pages, for students, or in an admin's preview.
+// Muley's panel, over every signed-in page. The Ask Muley button that opens it
+// sits in each page's title row (AskMuley). Mounted once, in UserShell. It
+// appears only when the server says Muley is switched on for this school and
+// this person's view, and never on sign-in pages, for students, or in an
+// admin's preview.
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import MuleyLauncher, { useLauncherArea } from './MuleyLauncher'
 import MuleyPanel, { MuleyPresence } from './MuleyPanel'
 import { useMuleyStore } from '@/store/useMuleyStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useImpersonationStore } from '@/store/useImpersonationStore'
-import { useTourStore } from '@/store/useTourStore'
 import { useCornerStore } from '@/store/useCornerStore'
-import { useMuleyLauncher } from '@/hooks/useMuleyLauncher'
-import { placeLauncher } from '@/lib/muley/launcher'
-import { muleyVisible } from '@/lib/muley/visibility'
-import { muleyTone } from './tone'
+import { useMuleyVisible } from '@/hooks/useMuleyVisible'
+import { findTarget } from '@/components/tours/findTarget'
 
 export default function MuleyHost() {
   const pathname = usePathname() || '/'
@@ -28,11 +24,6 @@ export default function MuleyHost() {
   const previewing = useImpersonationStore((s) => Boolean(s.session))
   const open = useMuleyStore((s) => s.open)
   const config = useMuleyStore((s) => s.config)
-  const launcher = useRef<HTMLButtonElement>(null)
-  const [spot, setSpot] = useMuleyLauncher(user.id)
-  const area = useLauncherArea(`${pathname} ${open}`)
-  // A Muley tour starts at the button: tucked away, it comes out for the tour.
-  const touring = useTourStore((s) => s.state.phase === 'running' && s.state.tourId.startsWith('muley'))
 
   const owner = hydrated && user.id && user.role ? `${user.id}:${user.role}` : null
 
@@ -46,7 +37,7 @@ export default function MuleyHost() {
     if (owner && !previewing && !owner.endsWith(':STUDENT')) void store.loadConfig()
   }, [hydrated, owner, previewing])
 
-  const visible = muleyVisible({ pathname, user, previewing, config })
+  const visible = useMuleyVisible()
 
   // Close it where it doesn't belong (a sign-in page, switched off). Before
   // the server has answered, it isn't known yet, so a reload keeps it open.
@@ -61,39 +52,23 @@ export default function MuleyHost() {
     if (store.open) store.setOpen(true)
   }, [visible])
 
-  // What else sits along the bottom keeps clear of the button (MuleyPanel says the same for itself).
-  const tucked = spot.tucked && !touring
+  // What sits along the bottom keeps clear of the open panel (MuleyPanel says where it is); closed, there is nothing in the way.
   useEffect(() => {
-    if (open && visible) return
-    const { x, y } = placeLauncher(spot, area)
-    useCornerStore.getState().setMuley(visible && !tucked ? { left: x, top: y, right: x + area.size, bottom: y + area.size } : null)
-  }, [open, visible, tucked, spot, area])
+    if (!open || !visible) useCornerStore.getState().setMuley(null)
+  }, [open, visible])
 
   if (!visible) return null
 
   const firstName = (user.fullName || user.username || '').trim().split(/\s+/)[0] || null
-  const tone = muleyTone(user.role)
   const close = () => {
     useMuleyStore.getState().setOpen(false)
-    requestAnimationFrame(() => launcher.current?.focus())
+    // Back to the button that is showing: the title row's, or the phone bar's.
+    requestAnimationFrame(() => findTarget('muley.launcher')?.focus())
   }
 
   return (
-    <>
-      {!open && (
-        <MuleyLauncher
-          spot={spot}
-          area={area}
-          tucked={tucked}
-          tone={tone}
-          focusRef={launcher}
-          onOpen={() => useMuleyStore.getState().setOpen(true)}
-          onChange={setSpot}
-        />
-      )}
-      <MuleyPresence open={open}>
-        <MuleyPanel key="muley-panel" pathname={pathname} search={search} firstName={firstName} side={spot.side} pageLeft={area.left} onClose={close} />
-      </MuleyPresence>
-    </>
+    <MuleyPresence open={open}>
+      <MuleyPanel key="muley-panel" pathname={pathname} search={search} firstName={firstName} onClose={close} />
+    </MuleyPresence>
   )
 }

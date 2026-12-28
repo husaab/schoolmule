@@ -154,7 +154,7 @@ export default function PaymentRequestDetailModal({ requestId, online, onClose, 
                   {due && request.stats.open > 0 && <span className={`text-xs font-medium ${DUE_TONE[due.tone]}`}>{due.label}</span>}
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Families settled">
-                  <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-500" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
                 </div>
               </div>
 
@@ -210,14 +210,14 @@ export default function PaymentRequestDetailModal({ requestId, online, onClose, 
               )}
 
               <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Families</h3>
+                <h3 className="text-xs font-semibold text-slate-500">Families</h3>
                 {request.charges.length === 0 ? (
                   <p className="mt-2 text-sm text-slate-500">Nobody is on this request. Send it to a grade, a class or students.</p>
                 ) : (
                   <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
                     <table className="w-full text-sm tabular-nums">
                       <thead>
-                        <tr className="whitespace-nowrap border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <tr className="whitespace-nowrap border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
                           <th className="px-4 py-2.5">Student</th>
                           <th className="px-4 py-2.5">Status</th>
                           <th className="px-4 py-2.5 text-right">Paid</th>

@@ -7,7 +7,7 @@
 // expired, so a new one is fetched and followed straight away).
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { CreditCardIcon, ExclamationTriangleIcon, LinkSlashIcon } from '@heroicons/react/24/outline'
+import { ExclamationTriangleIcon, LinkSlashIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
@@ -24,6 +24,7 @@ import PaymentsCostCard from '@/components/payments/PaymentsCostCard'
 import PaymentsLedger from '@/components/payments/PaymentsLedger'
 import ConfirmActionModal, { type ConfirmRequest } from '@/components/finance/ConfirmActionModal'
 import { errorMessage } from '@/components/finance/format'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const secondaryButton =
   'inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
@@ -181,7 +182,7 @@ function PaymentsContent() {
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <PaymentsCostCard />
             <div className="h-full rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Have these ready</h2>
+              <h2 className="text-xs font-semibold text-slate-500">Have these ready</h2>
               <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-600">
                 {READY_LIST.map((item) => <li key={item}>{item}</li>)}
               </ul>
@@ -203,17 +204,12 @@ function PaymentsContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 lg:p-8">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-              <CreditCardIcon className="h-7 w-7 text-cyan-500" />
-              Payments
-            </h1>
-            <p className="mt-1 text-slate-500">
-              Collect trip fees, book money and other payments online. Money goes straight to your school’s bank account.
-            </p>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader title="Payments" />
+        <div className={`${PAGE_BODY} flex max-w-6xl flex-col gap-5`}>
+          <p className="max-w-[68ch] text-sm text-slate-500">
+            Collect trip fees, book money and other payments online. Money goes straight to your school’s bank account.
+          </p>
           {renderBody()}
           {!loading && !error && connection?.configured && (
             <PaymentsLedger
@@ -230,7 +226,7 @@ function PaymentsContent() {
 
 export default function PaymentsPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <PaymentsContent />
     </Suspense>
   )

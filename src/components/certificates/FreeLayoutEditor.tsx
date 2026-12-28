@@ -342,7 +342,7 @@ export default function FreeLayoutEditor({ design, setup, onChange, name }: Prop
         <div className="flex min-w-0 flex-col gap-4 border-b border-slate-200 p-3 lg:border-b-0 lg:border-r">
           {groups.map((g) => (
             <div key={g.group} className="min-w-0">
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.group}</div>
+              <div className="mb-1.5 text-xs font-semibold text-slate-500">{g.group}</div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
                 {g.items.map((item) => (
                   <button

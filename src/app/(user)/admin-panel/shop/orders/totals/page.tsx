@@ -8,7 +8,7 @@ import ShopItemTotals from '@/components/shop/orders/ShopItemTotals'
 
 export default function ShopItemTotalsPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ShopItemTotals />
     </Suspense>
   )

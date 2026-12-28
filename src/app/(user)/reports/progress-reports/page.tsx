@@ -8,7 +8,7 @@ import { PROGRESS_REPORTS } from '@/components/reports/reportDocs'
 
 export default function ProgressReportsPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ReportRoster doc={PROGRESS_REPORTS} />
     </Suspense>
   )

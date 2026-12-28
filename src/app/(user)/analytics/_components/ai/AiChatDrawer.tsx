@@ -113,7 +113,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ isOpen, onClose }) => {
             className="fixed inset-y-0 right-0 w-full sm:w-[440px] bg-white shadow-2xl z-50 flex flex-col"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-cyan-50 to-teal-50">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-accent-soft">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 inline-flex items-center gap-2">
                   <ChatBubbleLeftRightIcon className="w-5 h-5 text-cyan-500" />
@@ -160,7 +160,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ isOpen, onClose }) => {
                   key={i}
                   className={`max-w-[85%] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
                     m.role === 'user'
-                      ? 'ml-auto bg-cyan-600 text-white rounded-2xl rounded-tr-md'
+                      ? 'ml-auto bg-accent text-white rounded-2xl rounded-tr-md'
                       : 'mr-auto bg-slate-100 text-slate-800 rounded-2xl rounded-tl-md'
                   }`}
                 >
@@ -215,7 +215,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ isOpen, onClose }) => {
                   type="submit"
                   disabled={streaming || !input.trim() || !serializedContext}
                   aria-label="Send message"
-                  className="p-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl shadow-sm hover:from-cyan-600 hover:to-teal-600 disabled:opacity-40 transition-all"
+                  className="p-2.5 bg-accent text-white rounded-xl hover:bg-accent-strong disabled:opacity-40 transition-all"
                 >
                   <PaperAirplaneIcon className="w-4 h-4" />
                 </button>

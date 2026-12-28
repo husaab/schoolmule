@@ -52,6 +52,7 @@ import TemplateThumb from '@/components/report-designer/TemplateThumb';
 import SubjectHeadingsTab from '@/components/report-designer/SubjectHeadingsTab';
 import CommentRulesTab from '@/components/report-designer/CommentRulesTab';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer/ConfirmDialog';
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
 const DOC_LABEL: Record<DocType, string> = { progress_report: 'Progress report', report_card: 'Report card' };
 const gradeName = (g: string, short = false) => (g === 'JK' || g === 'SK' ? g : short ? `Gr ${g}` : `Grade ${g}`);
@@ -67,13 +68,10 @@ function ReportTemplatesContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
-        <div className="mx-auto max-w-6xl p-6 lg:p-8">
-          <AdminBackLink />
-          <div className="mb-6">
-            <h1 className="text-2xl font-semibold text-slate-900">Report templates</h1>
-            <p className="mt-1 text-sm text-slate-500">Design how report cards and progress reports look, choose which one prints for each grade and term, fill in extra fields, group progress report subjects under headings, and set word limits and the review lock for teachers&apos; comments.</p>
-          </div>
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
+        <PageHeader title="Report templates" back={<AdminBackLink />} />
+        <div className={`${PAGE_BODY} max-w-7xl`}>
+          <p className={PAGE_LEAD}>How report cards and progress reports look, and which one prints for each grade and term.</p>
           <div className="mb-6 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:inline-flex">
             {(
               [
@@ -88,7 +86,7 @@ function ReportTemplatesContent() {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium ${tab === key ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
+                className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium ${tab === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
                 data-testid={`tab-${key}`}
                 data-tour={key === 'headings' ? 'reportTemplates.headingsTab' : undefined}
               >
@@ -182,14 +180,14 @@ function TemplatesTab() {
     <div className="space-y-10">
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Your templates</h2>
+          <h2 className="text-sm font-semibold text-slate-500">Your templates</h2>
           <Button onClick={() => setCreateFrom({ mode: 'new', docType: 'progress_report', name: '' })} data-testid="new-template">
             <PlusIcon className="h-4 w-4" /> New template
           </Button>
         </div>
         {data.templates.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <SparklesIcon className="mx-auto h-8 w-8 text-indigo-400" />
+            <SparklesIcon className="mx-auto h-8 w-8 text-slate-400" />
             <p className="mt-2 text-sm font-medium text-slate-800">No templates of your own yet</p>
             <p className="mt-1 text-sm text-slate-500">Your reports print with SchoolMule&apos;s designs below. Customize one to make it yours.</p>
           </div>
@@ -203,7 +201,7 @@ function TemplatesTab() {
       </section>
 
       <section>
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">SchoolMule designs</h2>
+        <h2 className="mb-1 text-sm font-semibold text-slate-500">SchoolMule designs</h2>
         <p className="mb-3 text-sm text-slate-500">These print by default. Customize one to change it — the original stays here.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="default-list">
           {data.defaults.map((d) => (
@@ -308,7 +306,7 @@ function TemplateCard({ t, onRename, onDelete, onDuplicate }: { t: ReportTemplat
     <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`template-card-${t.templateId}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link href={`/admin-panel/report-templates/${t.templateId}`} className="block truncate font-semibold text-slate-900 hover:text-indigo-700">
+          <Link href={`/admin-panel/report-templates/${t.templateId}`} className="block truncate font-semibold text-slate-900 hover:text-accent">
             {t.name}
           </Link>
           <p className="text-xs text-slate-500">{DOC_LABEL[t.docType]}</p>
@@ -323,7 +321,7 @@ function TemplateCard({ t, onRename, onDelete, onDuplicate }: { t: ReportTemplat
         {t.assignedCount > 0 ? `Prints for ${t.assignedCount} rule${t.assignedCount === 1 ? '' : 's'}` : 'Not assigned to any grade yet'} · edited {new Date(t.updatedAt).toLocaleDateString()}
       </p>
       <div className="mt-4 flex items-center gap-1 border-t border-slate-100 pt-3">
-        <Link href={`/admin-panel/report-templates/${t.templateId}`} className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700" data-testid="edit-template">
+        <Link href={`/admin-panel/report-templates/${t.templateId}`} className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-strong" data-testid="edit-template">
           <PencilSquareIcon className="h-3.5 w-3.5" /> Edit
         </Link>
         <button type="button" onClick={onRename} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100" data-testid="rename-template">
@@ -353,7 +351,7 @@ function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomiz
           {DOC_LABEL[d.docType]} · {d.grades.length === 8 ? 'Grades 1–8' : d.grades.join(', ')}
         </p>
       </div>
-      <button type="button" onClick={onCustomize} className="mt-3 rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50" data-testid={`customize-${d.key}`}>
+      <button type="button" onClick={onCustomize} className="mt-3 rounded-lg border border-cyan-200 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft" data-testid={`customize-${d.key}`}>
         Customize
       </button>
     </div>
@@ -463,7 +461,7 @@ function PrintingTab() {
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white" data-testid="coverage-matrix">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
               <th className="px-4 py-2.5">Grade</th>
               {coverage?.terms.map((t) => (
                 <th key={t} className="px-4 py-2.5">
@@ -478,7 +476,7 @@ function PrintingTab() {
                 <td className="px-4 py-2 font-semibold text-slate-700">{gradeName(g)}</td>
                 {coverage?.terms.map((t) => {
                   const c = cell(g, t);
-                  const tone = c?.source === 'assignment' ? 'bg-indigo-50 text-indigo-800' : c?.source === 'default' ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800';
+                  const tone = c?.source === 'assignment' ? 'bg-accent-soft text-accent-strong' : c?.source === 'default' ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800';
                   return (
                     <td key={t} className="px-2 py-1.5">
                       <span className={`block truncate rounded-md px-2 py-1 text-xs ${tone}`} title={c?.source === 'legacy' ? 'The original built-in layout' : c?.name}>
@@ -499,7 +497,7 @@ function PrintingTab() {
       </p>
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Rules</h2>
+        <h2 className="mb-2 text-sm font-semibold text-slate-500">Rules</h2>
         {assignments.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">No rules yet — every grade prints with the SchoolMule design for it.</p>
         ) : (
@@ -542,7 +540,7 @@ function PrintingTab() {
                 {GRADES.map((g) => {
                   const on = (editing.grades ?? []).includes(g);
                   return (
-                    <button key={g} type="button" onClick={() => setEditing({ ...editing, grades: on ? (editing.grades ?? []).filter((x) => x !== g) : [...(editing.grades ?? []), g] })} className={`min-w-[38px] rounded-lg border px-2 py-1 text-xs font-semibold ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600'}`} data-testid={`rule-grade-${g}`}>
+                    <button key={g} type="button" onClick={() => setEditing({ ...editing, grades: on ? (editing.grades ?? []).filter((x) => x !== g) : [...(editing.grades ?? []), g] })} className={`min-w-[38px] rounded-lg border px-2 py-1 text-xs font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`} data-testid={`rule-grade-${g}`}>
                       {g}
                     </button>
                   );
@@ -554,7 +552,7 @@ function PrintingTab() {
                 {(coverage?.terms ?? []).map((t) => {
                   const on = (editing.terms ?? []).includes(t);
                   return (
-                    <button key={t} type="button" onClick={() => setEditing({ ...editing, terms: on ? (editing.terms ?? []).filter((x) => x !== t) : [...(editing.terms ?? []), t] })} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600'}`}>
+                    <button key={t} type="button" onClick={() => setEditing({ ...editing, terms: on ? (editing.terms ?? []).filter((x) => x !== t) : [...(editing.terms ?? []), t] })} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`}>
                       {t}
                     </button>
                   );

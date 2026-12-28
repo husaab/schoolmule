@@ -5,7 +5,7 @@
 // the desktop sidebar and the phone tab bar can both carry the same name and
 // whichever is showing wins.
 
-const NAVBAR_PX = 88 // the fixed top bar, plus a little air
+const NAVBAR_PX = 80 // the page's title row (the phone's bar is shorter), plus a little air
 
 export function findTarget(name: string | null | undefined): HTMLElement | null {
   if (!name || typeof document === 'undefined') return null

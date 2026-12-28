@@ -9,11 +9,11 @@ import LogoutModal from '@/components/logout/logoutModal'
 import DeleteUserModal from '@/components/user/delete/DeleteUserModal'
 import HelpMenu from '@/components/tours/HelpMenu'
 
-export default function StudentTopBar({ title, actions }: { title?: string; actions?: ReactNode }) {
+export default function StudentTopBar({ title, actions }: { title?: ReactNode; actions?: ReactNode }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 md:h-20 md:px-8">
-      <h1 className="min-w-0 truncate text-lg font-semibold text-slate-900">{title}</h1>
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 bg-white px-4 md:h-16 md:px-8">
+      <h1 className="min-w-0 truncate font-display text-xl font-semibold text-slate-900 md:text-2xl">{title}</h1>
       <div className="flex shrink-0 items-center gap-4">
         {actions}
         {/* Tours only: students have no Help & Support page. */}

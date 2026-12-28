@@ -59,7 +59,7 @@ const FilterMenu: React.FC<FilterMenuProps> = ({ label, options, selected, onCha
       >
         {label}
         {active && (
-          <span className="rounded-full bg-cyan-600 px-1.5 text-[11px] font-semibold leading-4 text-white">
+          <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-4 text-white">
             {selected.length}
           </span>
         )}
@@ -92,7 +92,7 @@ const FilterMenu: React.FC<FilterMenuProps> = ({ label, options, selected, onCha
                   >
                     <span
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                        checked ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-300 bg-white'
+                        checked ? 'border-cyan-600 bg-accent text-white' : 'border-slate-300 bg-white'
                       }`}
                     >
                       {checked && <CheckIcon className="h-3 w-3" strokeWidth={3} />}

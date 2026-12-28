@@ -110,7 +110,7 @@ const AssetVersions: React.FC<AssetVersionsProps> = ({ schoolId, assetType, titl
                       type="button"
                       onClick={() => void restore(version.versionId)}
                       disabled={busy}
-                      className="cursor-pointer rounded-md bg-cyan-600 px-3 py-1.5 text-sm text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-cyan-400"
+                      className="cursor-pointer rounded-md bg-accent px-3 py-1.5 text-sm text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-cyan-400"
                     >
                       {busy ? 'Restoring…' : 'Yes, restore'}
                     </button>

@@ -83,7 +83,7 @@ export default function CounterPicker({
         {inOrder > 0 && (
           <span
             key={inOrder}
-            className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none"
+            className="absolute -right-2 -top-2 min-w-6 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none"
             aria-hidden="true"
           >
             {inOrder}
@@ -94,7 +94,7 @@ export default function CounterPicker({
   }
 
   return (
-    <section className={`${shopCard} flex flex-col lg:sticky lg:top-24 lg:max-h-[calc(100vh-7.5rem)]`} aria-labelledby="counter-products">
+    <section className={`${shopCard} flex flex-col lg:sticky lg:top-[calc(var(--page-bar)+1rem)] lg:max-h-[calc(100vh-7.5rem)]`} aria-labelledby="counter-products">
       <div className="space-y-3 border-b border-slate-100 p-4">
         <h2 id="counter-products" className="flex items-center gap-2 text-base font-semibold text-slate-900">
           <TagIcon className="h-5 w-5 text-cyan-500" aria-hidden="true" />
@@ -211,7 +211,7 @@ function ByOptions({ product: p, items, lowAt, full, onAdd }: { product: Counter
           <PlusIcon className="h-4 w-4" aria-hidden="true" />
           {size ? `Add ${size.label}` : next >= 0 ? chooseLabel(p.options[next].name) : 'Not on sale'}
           {inOrder > 0 && (
-            <span key={inOrder} className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none" aria-hidden="true">
+            <span key={inOrder} className="absolute -right-2 -top-2 min-w-6 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none" aria-hidden="true">
               {inOrder}
             </span>
           )}
@@ -270,7 +270,7 @@ function ByItems({ product: p, products, items, lowAt, full, onAdd }: {
         >
           <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
           Choose its items
-          {inOrder > 0 && <span className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm" aria-hidden="true">{inOrder}</span>}
+          {inOrder > 0 && <span className="absolute -right-2 -top-2 min-w-6 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm" aria-hidden="true">{inOrder}</span>}
         </button>
       </div>
     )
@@ -319,7 +319,7 @@ function ByItems({ product: p, products, items, lowAt, full, onAdd }: {
           <PlusIcon className="h-4 w-4" aria-hidden="true" />
           {choices ? (room < 1 ? 'Not enough in stock' : `Add ${p.name}`) : next ? `${chooseLabel(next.options[Math.max(0, firstUnchosen(picks[next.itemId] ?? []))]?.name ?? 'Size')} for ${next.name}` : 'Not available'}
           {inOrder > 0 && (
-            <span key={inOrder} className="absolute -right-2 -top-2 min-w-6 rounded-full bg-cyan-600 px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none" aria-hidden="true">
+            <span key={inOrder} className="absolute -right-2 -top-2 min-w-6 rounded-full bg-accent px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums text-white shadow-sm transition duration-200 starting:scale-125 motion-reduce:transition-none" aria-hidden="true">
               {inOrder}
             </span>
           )}

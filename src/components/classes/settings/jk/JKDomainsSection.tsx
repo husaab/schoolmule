@@ -11,10 +11,9 @@ import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
 import Spinner from '@/components/Spinner'
 import {
   AcademicCapIcon,
-  ChevronDownIcon,
-  ClipboardDocumentListIcon,
-  PlusIcon,
+      PlusIcon,
 } from '@heroicons/react/24/outline'
+import GroupHeading from '@/components/shared/GroupHeading'
 
 interface JKDomainsSectionProps {
   school: string
@@ -85,25 +84,13 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-      <button
-        onClick={() => setIsCollapsed((prev) => !prev)}
-        className="w-full flex items-center justify-between px-6 py-4 bg-gradient-to-r from-purple-500 to-violet-500 text-white cursor-pointer hover:from-purple-600 hover:to-violet-600 transition-all"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-            <ClipboardDocumentListIcon className="w-5 h-5" />
-          </div>
-          <span className="text-lg font-semibold">Skill Domains</span>
-          <span className="px-2 py-0.5 bg-white/20 rounded-full text-sm">
-            {jkProgressDomains.length + jkReportCardDomains.length} domains
-          </span>
-        </div>
-        <ChevronDownIcon
-          className={`w-5 h-5 transform transition-transform duration-200 ${
-            isCollapsed ? '-rotate-90' : 'rotate-0'
-          }`}
-        />
-      </button>
+      <GroupHeading
+        label="Skill Domains"
+        count={`${jkProgressDomains.length + jkReportCardDomains.length} domains`}
+        collapsed={isCollapsed}
+        onToggle={() => setIsCollapsed((prev) => !prev)}
+        className="px-5"
+      />
 
       {!isCollapsed && (
         <div className="p-6 space-y-6">
@@ -125,7 +112,7 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
               {/* Progress Report Domains */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-500" />
                     Progress Report Domains
                     <span className="text-xs font-normal normal-case text-slate-400">(D / B / I / N)</span>
@@ -133,7 +120,7 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
                   {!readOnly && (
                     <button
                       onClick={() => setAddDomainType('progress_report')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-medium hover:bg-emerald-600 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700 cursor-pointer transition-colors"
                     >
                       <PlusIcon className="w-3.5 h-3.5" />
                       Add Domain
@@ -196,7 +183,7 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
               {/* Report Card Domains */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-blue-500" />
                     Report Card Domains
                     <span className="text-xs font-normal normal-case text-slate-400">(BG / DV / NI)</span>

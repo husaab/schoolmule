@@ -19,17 +19,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import {
-  ArrowDownTrayIcon,
-  ChartBarIcon,
-  CheckCircleIcon,
-  GiftIcon,
-  InboxStackIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-  PrinterIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/outline'
+import { CheckCircleIcon, InboxStackIcon, MagnifyingGlassIcon, PlusIcon, PrinterIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import EmptyState from '@/components/ui/EmptyState'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
@@ -66,10 +56,8 @@ import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { LinkField } from '../CopyLink'
 import { Chip, ShopPage, StaffChip, shopCard } from '../shopUi'
-import { HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder, headerButtonClass } from './ordersUi'
-
-const newOrderClass =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 motion-reduce:active:scale-100 sm:min-h-0'
+import { HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder } from './ordersUi'
+import PageHeader, { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const TILE_VALUE: Record<OrderTile['tone'], string> = {
   cyan: 'text-cyan-700',
@@ -201,37 +189,31 @@ export default function ShopOrders() {
   const slipsForTab = slipsHref({ status: tab === 'ready' ? 'ready' : 'new' })
 
   const header = (
-    <>
-      <AdminBackLink className="-mb-2 self-start" />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <InboxStackIcon className="h-7 w-7 text-cyan-500" />
-            Orders
-          </h1>
-          <p className="mt-1 text-slate-500">Hand out what families ordered. Marking an order ready emails the family.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 self-stretch sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:self-start xl:shrink-0 xl:flex-nowrap">
-          <Link href={NEW_ORDER_PATH} className={`${newOrderClass} col-span-2 sm:order-last`}>
-            <PlusIcon className="h-4 w-4" aria-hidden="true" />New order
-          </Link>
-          <HeaderLink href={HANDOUT_PATH} icon={GiftIcon} className="px-2 text-xs sm:px-3.5 sm:text-sm">Hand out</HeaderLink>
-          <HeaderLink href={TOTALS_PATH} icon={ChartBarIcon} className="px-2 text-xs sm:px-3.5 sm:text-sm">Totals by item</HeaderLink>
-          <HeaderLink href={slipsForTab} icon={PrinterIcon} className="px-2 text-xs sm:px-3.5 sm:text-sm">Packing slips</HeaderLink>
-          <button type="button" onClick={() => void exportCsv()} disabled={exporting || !list || list.counts.all === 0} className={`${headerButtonClass} px-2 text-xs sm:px-3.5 sm:text-sm`}>
-            <ArrowDownTrayIcon className={`h-4 w-4 ${exporting ? 'motion-safe:animate-bounce' : ''}`} aria-hidden="true" />
+    <PageHeader
+      title="Orders"
+      back={<AdminBackLink />}
+      actions={(
+        <>
+          <Link href={HANDOUT_PATH} className={headerButton}>Hand out</Link>
+          <Link href={TOTALS_PATH} className={headerButton}>Totals by item</Link>
+          <Link href={slipsForTab} className={headerButton}>Packing slips</Link>
+          <button type="button" onClick={() => void exportCsv()} disabled={exporting || !list || list.counts.all === 0} className={headerButton}>
             {exporting ? 'Exporting…' : 'Export'}
           </button>
-        </div>
-      </div>
-    </>
+        </>
+      )}
+      primary={(
+        <Link href={NEW_ORDER_PATH} className={headerPrimary}>
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />New order
+        </Link>
+      )}
+    />
   )
 
   // ── First load and errors ──
   if (!list) {
     return (
-      <ShopPage>
-        {header}
+      <ShopPage header={header}>
         {error ? (
           <div className={`${shopCard} p-6`}>
             <p role="alert" className="text-sm text-rose-600">{error}</p>
@@ -264,8 +246,7 @@ export default function ShopOrders() {
   // ── A shop with no orders yet ──
   if (list.counts.all === 0) {
     return (
-      <ShopPage>
-        {header}
+      <ShopPage header={header}>
         <div className={shopCard}>
           <EmptyState
             icon={InboxStackIcon}
@@ -348,7 +329,7 @@ export default function ShopOrders() {
         {/* Wide screens: a table */}
         <table className="hidden w-full table-fixed text-sm lg:table">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
               <th className="w-12 py-3 pl-5 pr-1">
                 <input type="checkbox" className={checkbox} checked={allTicked} onChange={toggleAll} aria-label={allTicked ? 'Untick every order' : 'Tick every order shown'} />
               </th>
@@ -435,8 +416,7 @@ export default function ShopOrders() {
   }
 
   return (
-    <ShopPage>
-      {header}
+    <ShopPage header={header}>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => {

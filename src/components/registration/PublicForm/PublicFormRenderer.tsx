@@ -304,7 +304,7 @@ export default function PublicFormRenderer({ form, onReload }: Props) {
           <button
             type="submit"
             disabled={submitting || redirecting || cantPay}
-            className="px-8 py-3 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+            className="px-8 py-3 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
           >
             {redirecting
               ? 'Opening the payment page…'

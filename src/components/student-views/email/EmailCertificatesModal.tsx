@@ -379,7 +379,7 @@ export default function EmailCertificatesModal({
                   className={`px-6 py-2 text-sm font-medium text-white rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed ${
                     loading || selectedStudentIds.length === 0
                       ? 'bg-gray-400'
-                      : 'bg-cyan-600 hover:bg-cyan-700'
+                      : 'bg-accent hover:bg-accent-strong'
                   }`}
                 >
                   {loading ? (

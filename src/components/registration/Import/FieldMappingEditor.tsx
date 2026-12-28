@@ -332,7 +332,7 @@ export default function FieldMappingEditor({ formId, onSaved, onCancel }: Props)
 
                 {assignment?.kind === 'new' && (
                   <div className="mt-3 sm:ml-4 space-y-2 border-l-2 border-cyan-100 pl-4">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                    <p className="text-xs font-medium text-slate-500">
                       New field, on every student
                     </p>
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -370,7 +370,7 @@ export default function FieldMappingEditor({ formId, onSaved, onCancel }: Props)
 
                 {choices && (
                   <div className="mt-3 ml-0 sm:ml-4 pl-4 border-l-2 border-cyan-100 space-y-1.5">
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
+                    <p className="text-xs font-medium text-slate-500 mb-2">
                       Answer → {choices.label}
                     </p>
                     {field.options!.map((opt) => {

@@ -241,7 +241,7 @@ export default function StudentCustomFieldsCard() {
 
         {fields !== null && fields.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-200 px-6 py-10 text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-500 text-white shadow-sm">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white shadow-sm">
               <SquaresPlusIcon className="h-6 w-6" />
             </div>
             <p className="text-sm font-semibold text-slate-800">No custom fields yet</p>

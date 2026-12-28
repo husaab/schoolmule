@@ -44,7 +44,7 @@ export const useSelectedYear = (): SchoolYear | null =>
 // the persist middleware's hydration flag directly via useSyncExternalStore.
 // This avoids a flash of the pre-hydration default ([]/null) and prevents
 // any consumer (selectors, effects) from acting on stale/default state
-// before rehydration completes. Shared by SchoolYearSelector, PastYearBanner,
+// before rehydration completes. Shared by hooks/useSchoolYears,
 // and any page that needs to gate a year-switch effect on hydration.
 export function useYearStoreHydrated() {
   return useSyncExternalStore(

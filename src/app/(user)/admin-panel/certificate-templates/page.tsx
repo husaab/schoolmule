@@ -8,13 +8,11 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowTopRightOnSquareIcon,
-  DocumentDuplicateIcon,
+    DocumentDuplicateIcon,
   PencilSquareIcon,
   PlusIcon,
   StarIcon,
-  TrashIcon,
-} from '@heroicons/react/24/outline';
+  TrashIcon } from '@heroicons/react/24/outline';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import Spinner from '@/components/Spinner';
@@ -26,10 +24,10 @@ import {
   createCertificateTemplate,
   deleteCertificateTemplate,
   listCertificateTemplates,
-  updateCertificateTemplate,
-} from '@/services/certificateTemplateService';
+  updateCertificateTemplate } from '@/services/certificateTemplateService';
 import type { CertificateTemplate, CertificateTemplateList } from '@/services/types/certificateTemplate';
 import { STARTING_LOOKS, copyName } from '@/lib/certificateDesign';
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const BASE = '/admin-panel/certificate-templates';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -113,30 +111,21 @@ export default function CertificateTemplatesPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
-        <div className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
-          <AdminBackLink />
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold text-slate-900">Certificate templates</h1>
-              <p className="mt-1 max-w-2xl text-sm text-slate-500">
-                Design the certificates printed and emailed from Student Views. The default prints everywhere unless a view picks another.
-              </p>
-              <Link
-                href="/student-views"
-                className="mt-2 inline-flex items-center gap-1 rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-              >
-                Open Student Views <ArrowTopRightOnSquareIcon className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <Link
-              href={`${BASE}/new`}
-              data-testid="new-certificate-template"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
-            >
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
+        <PageHeader
+          title="Certificate templates"
+          back={<AdminBackLink />}
+          actions={<Link href="/student-views" className={headerButton}>Open Student Views</Link>}
+          primary={(
+            <Link href={`${BASE}/new`} data-testid="new-certificate-template" className={headerPrimary}>
               <PlusIcon className="h-4 w-4" aria-hidden="true" /> New template
             </Link>
-          </div>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-7xl`}>
+          <p className={PAGE_LEAD}>
+            The certificates printed and emailed from Student Views. The default prints everywhere unless a view picks another.
+          </p>
 
           {!data && !failed && (
             <div className="flex justify-center py-24">

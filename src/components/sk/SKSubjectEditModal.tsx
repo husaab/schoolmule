@@ -154,7 +154,7 @@ export default function SKSubjectEditModal({
       <div className="p-6 space-y-6">
         {/* Subject Name */}
         <div>
-          <label className="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-2">
+          <label className="block text-xs font-medium text-slate-500 mb-2">
             Subject Name
           </label>
           {isEditingSubjectName ? (
@@ -176,7 +176,7 @@ export default function SKSubjectEditModal({
               <button
                 onClick={handleSaveSubjectName}
                 disabled={savingSubjectName || !subjectName.trim()}
-                className="p-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:opacity-50 cursor-pointer transition-colors"
+                className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 cursor-pointer transition-colors"
               >
                 {savingSubjectName ? <Spinner size="sm" /> : <CheckIcon className="w-4 h-4" />}
               </button>
@@ -208,13 +208,13 @@ export default function SKSubjectEditModal({
         {/* Standards List */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <label className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+            <label className="text-xs font-medium text-slate-500">
               Standards ({subject.standards.length})
             </label>
             <button
               onClick={handleStartAddStandard}
               disabled={!!editingStandard}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-medium hover:bg-emerald-600 disabled:opacity-50 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer transition-colors"
             >
               <PlusIcon className="w-3.5 h-3.5" />
               Add Standard
@@ -258,7 +258,7 @@ export default function SKSubjectEditModal({
                     <button
                       onClick={handleSaveStandard}
                       disabled={savingStandard || !editingStandard.name.trim()}
-                      className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-medium hover:bg-emerald-600 disabled:opacity-50 cursor-pointer transition-colors"
+                      className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer transition-colors"
                     >
                       {savingStandard ? 'Saving...' : 'Save'}
                     </button>
@@ -340,7 +340,7 @@ export default function SKSubjectEditModal({
                   <button
                     onClick={handleSaveStandard}
                     disabled={savingStandard || !editingStandard.name.trim()}
-                    className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-medium hover:bg-emerald-600 disabled:opacity-50 cursor-pointer transition-colors"
+                    className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer transition-colors"
                   >
                     {savingStandard ? 'Saving...' : 'Add Standard'}
                   </button>

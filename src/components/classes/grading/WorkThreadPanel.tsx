@@ -224,7 +224,7 @@ export default function WorkThreadPanel({ itemId, studentId, first, includesPare
           type="submit"
           aria-label="Send"
           disabled={inert || sending || !text.trim()}
-          className="flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-cyan-600 text-white transition-colors hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-accent text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
         >
           <PaperAirplaneIcon className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>

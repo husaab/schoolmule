@@ -18,7 +18,7 @@ interface SchoolLogoProps {
 
 /**
  * Tenant brand mark. Renders the school's configured logo when one exists,
- * otherwise an initial-letter avatar using the SchoolMule brand gradient so
+ * otherwise an initial-letter avatar in the SchoolMule teal so
  * every tenant still looks intentional. Reusable across header, login, etc.
  */
 const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40, className = '' }) => {
@@ -30,7 +30,7 @@ const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40,
     return (
       <div
         style={dimensions}
-        className={`flex-shrink-0 flex items-center justify-center rounded-xl bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden ${className}`}
+        className={`flex-shrink-0 flex items-center justify-center rounded-xl bg-white ring-1 ring-line overflow-hidden ${className}`}
       >
         <Image
           src={logoSrc}
@@ -38,7 +38,7 @@ const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40,
           width={size}
           height={size}
           unoptimized
-          className="w-full h-full object-contain p-1"
+          className="w-full h-full object-contain p-0.5"
         />
       </div>
     );
@@ -49,7 +49,7 @@ const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40,
   return (
     <div
       style={dimensions}
-      className={`flex-shrink-0 flex items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-500 text-white font-semibold ${className}`}
+      className={`flex-shrink-0 flex items-center justify-center rounded-xl bg-accent text-white font-semibold ${className}`}
     >
       {initial}
     </div>

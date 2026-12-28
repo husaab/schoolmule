@@ -131,7 +131,7 @@ export default function ShopCartView() {
           )}
         </section>
 
-        <aside className={`${card} space-y-4 p-5 lg:sticky lg:top-24`} aria-label="Summary">
+        <aside className={`${card} space-y-4 p-5 lg:sticky lg:top-[calc(var(--page-bar)+1rem)]`} aria-label="Summary">
           <p className="flex justify-between text-sm text-slate-600">
             <span>{itemsLabel(cartCount(cart))}</span>
             {!confirmed && <span className="text-xs text-slate-400">Updating…</span>}

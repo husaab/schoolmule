@@ -9,7 +9,7 @@
 // turned into once and never back. `?forView=<viewId>` makes the template for
 // one Student View: saving it also has that view print with it.
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { ArrowLeftIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
@@ -34,6 +34,7 @@ import {
 } from '@/services/certificateTemplateService';
 import type { CertificateDesign, CertificateSetup } from '@/services/types/certificateTemplate';
 import { PAPER_LABEL, STARTING_LOOKS, sameDesign } from '@/lib/certificateDesign';
+import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const LIST = '/admin-panel/certificate-templates';
 const NEW_NAME = 'Untitled certificate';
@@ -59,7 +60,6 @@ function CertificateBuilderContent() {
   const [printing, setPrinting] = useState(false);
   // The template being edited: none until a new one is first saved.
   const [savedId, setSavedId] = useState<string | null>(isNew ? null : templateId);
-  const top = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [switching, setSwitching] = useState(false);
   // A template first saved here is already on screen: its new address needs no reload.
@@ -224,36 +224,33 @@ function CertificateBuilderContent() {
   }
 
   return (
-    <Shell wide={!!design.layout}>
-      <div ref={top} className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
-          <input
-            aria-label="Template name"
-            className={`${inputClass} max-w-md !bg-white text-base font-semibold`}
-            value={name}
-            maxLength={100}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <span className="hidden shrink-0 items-center gap-1 text-xs text-slate-500 sm:inline-flex" aria-live="polite">
-            {dirty ? (
-              'Unsaved changes'
-            ) : (
-              <>
-                <CheckCircleIcon className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Saved
-              </>
-            )}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={openPdf} loading={printing}>
-            {!printing && <ArrowTopRightOnSquareIcon className="h-4 w-4" aria-hidden="true" />} Preview PDF
-          </Button>
-          <Button onClick={save} loading={saving} disabled={!dirty} data-testid="save-certificate-template">
-            {savedId ? 'Save changes' : 'Save template'}
-          </Button>
-        </div>
-      </div>
-
+    <Shell
+      wide={!!design.layout}
+      title={(
+        <input
+          aria-label="Template name"
+          className="-ml-2 w-full min-w-0 max-w-md rounded-lg px-2 font-display text-2xl font-semibold text-slate-900 hover:bg-fill focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent"
+          value={name}
+          maxLength={100}
+          onChange={(e) => setName(e.target.value)}
+        />
+      )}
+      meta={(
+        <span className="inline-flex items-center gap-1" aria-live="polite">
+          {dirty ? 'Unsaved changes' : <><CheckCircleIcon className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Saved</>}
+        </span>
+      )}
+      actions={(
+        <button type="button" onClick={openPdf} disabled={printing} className={headerButton}>
+          {printing ? 'Preparing…' : <><ArrowTopRightOnSquareIcon className="h-4 w-4" aria-hidden="true" /> Preview PDF</>}
+        </button>
+      )}
+      primary={(
+        <button type="button" onClick={save} disabled={!dirty || saving} data-testid="save-certificate-template" className={headerPrimary}>
+          {saving ? 'Saving…' : savedId ? 'Save changes' : 'Save template'}
+        </button>
+      )}
+    >
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div role="group" aria-label="How this template is edited" className="inline-flex overflow-hidden rounded-xl border border-slate-200 bg-white">
           <span
@@ -293,7 +290,7 @@ function CertificateBuilderContent() {
       ) : (
       <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4 bg-slate-100 p-4 sm:p-6">
-          <div className="lg:sticky lg:top-24">
+          <div className="lg:sticky lg:top-[calc(var(--page-bar)+1rem)]">
             <CertificatePreview request={{ design }} label={`Preview of ${name || 'the certificate'}`} />
             <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
               <span>{PAPER_LABEL[design.paper]}, landscape</span>
@@ -338,7 +335,7 @@ function CertificateBuilderContent() {
           onUse={(next, title) => {
             setDesign(next);
             if (!savedId && (name.trim() === '' || name === NEW_NAME) && title) setName(title);
-            top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
             notify('Loaded into the builder. Save to keep it.', 'info');
           }}
         />
@@ -349,22 +346,24 @@ function CertificateBuilderContent() {
   );
 }
 
-function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
+interface ShellProps extends Partial<ComponentProps<typeof PageHeader>> {
+  children: ReactNode;
+  wide?: boolean;
+}
+
+function Shell({ children, wide = false, title = 'Certificate template', ...header }: ShellProps) {
   return (
     <>
       <Navbar />
       <Sidebar />
-      <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
+        <PageHeader
+          title={title}
+          back={<Link href={LIST} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Certificate Templates</Link>}
+          {...header}
+        />
         {/* A free layout gets the room: its page sits between two rails. */}
-        <div className={`mx-auto p-4 sm:p-6 lg:p-8 ${wide ? 'max-w-[1500px]' : 'max-w-6xl'}`}>
-          <Link
-            href={LIST}
-            className="mb-4 inline-flex items-center gap-1.5 rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-          >
-            <ArrowLeftIcon className="h-4 w-4" /> Certificate Templates
-          </Link>
-          {children}
-        </div>
+        <div className={`${PAGE_BODY} ${wide ? '' : 'max-w-6xl'}`}>{children}</div>
       </main>
     </>
   );

@@ -9,6 +9,7 @@ import { patchNoteFiles } from '@/lib/mediaViewer';
 import { getPatchNotes } from '@/services/patchNoteService';
 import type { PatchNote } from '@/services/types/patchNote';
 import DOMPurify from 'dompurify';
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 export default function WhatsNewPage() {
   const [notes, setNotes] = useState<PatchNote[]>([]);
@@ -42,16 +43,10 @@ export default function WhatsNewPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-cyan-600 to-teal-600 px-6 lg:px-10 py-8">
-          <h1 className="text-2xl font-bold text-white">What&apos;s New</h1>
-          <p className="text-sm text-white/80 mt-1">
-            Stay up to date with the latest improvements to SchoolMule
-          </p>
-        </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader title="What&apos;s New" />
 
-        <div className="px-6 lg:px-10 py-8">
+        <div className={PAGE_BODY}>
           {loading ? (
             <p className="text-slate-500">Loading...</p>
           ) : notes.length === 0 ? (

@@ -21,19 +21,8 @@
 // Discounts line. No free-hand discounts.
 
 import React, { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import {
-  ArrowLeftIcon,
-  BanknotesIcon,
-  DevicePhoneMobileIcon,
-  ExclamationTriangleIcon,
-  GiftIcon,
-  PencilSquareIcon,
-  ShoppingBagIcon,
-  UserIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/outline'
+import { BanknotesIcon, DevicePhoneMobileIcon, ExclamationTriangleIcon, GiftIcon, PencilSquareIcon, UserIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { Button, Field, inputClass, textareaClass } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { centsToInput, formatCents } from '@/lib/paymentField'
@@ -82,12 +71,13 @@ import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useRememberedHref } from '@/hooks/useFilterParams'
 import { LeaveConfirmModal, useLeaveGuard } from '../LeaveGuard'
-import { ErrorBanner, FieldError, ProductThumb, ShopPage, invalidClass, shopCard } from '../shopUi'
+import { ErrorBanner, FieldError, invalidClass, ProductThumb, ShopBack, shopCard, ShopPage } from '../shopUi'
 import { QuantityStepper, Totals, PhoneActionBar, ButtonSpinner, Placeholder, primaryButton } from '../storefront/storefrontUi'
 import { CodeBox, LineOffNote, LinePrice } from '../storefront/discountParts'
 import CounterPicker from './CounterPicker'
 import CounterWho from './CounterWho'
 import { useCounterQuote } from './useCounterQuote'
+import PageHeader from '@/components/shell/PageHeader'
 
 const option = (on: boolean, off = false) =>
   `relative flex min-h-12 cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 text-left text-sm transition-colors duration-150 motion-reduce:transition-none ${
@@ -268,23 +258,11 @@ export default function CounterOrderScreen() {
     }
   }
 
-  const header = (
-    <div>
-      <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-        <ArrowLeftIcon className="h-4 w-4" /> Orders
-      </Link>
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-        <ShoppingBagIcon className="h-7 w-7 text-cyan-500" aria-hidden="true" />
-        New order
-      </h1>
-      <p className="mt-1 text-slate-500">Selling at the counter. Tap a size to add it, say who it’s for, take payment.</p>
-    </div>
-  )
+  const header = <PageHeader title="New order" back={<ShopBack href={backHref}>Orders</ShopBack>} />
 
   if (loadError && !products) {
     return (
-      <ShopPage>
-        {header}
+      <ShopPage header={header}>
         <div className={`${shopCard} p-6`}>
           <p role="alert" className="text-sm text-rose-600">{loadError}</p>
           <Button variant="secondary" className="mt-3 min-h-11" onClick={() => setTick((t) => t + 1)}>Try again</Button>
@@ -421,8 +399,7 @@ export default function CounterOrderScreen() {
   const paidNow = isPaidNow(draft.pay)
 
   return (
-    <ShopPage>
-      {header}
+    <ShopPage header={header}>
 
       <div data-counter className="grid grid-cols-1 items-start gap-5 pb-28 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:pb-0">
         <CounterPicker products={products} items={items} lowAt={lowAt} full={full} onAdd={add} onAddBundle={addBundleLine} />

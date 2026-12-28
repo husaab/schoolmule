@@ -22,6 +22,7 @@ import { PlusIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 import 'react-quill-new/dist/quill.snow.css';
+import PageHeader, { PAGE_BODY, headerPrimary } from '@/components/shell/PageHeader'
 
 const CATEGORY_OPTIONS: { value: PatchNoteCategory; label: string }[] = [
   { value: 'new_feature', label: 'New Feature' },
@@ -194,23 +195,18 @@ export default function AdminPatchNotesPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-10">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">Patch Notes</h1>
-              <p className="text-sm text-slate-500 mt-1">Manage product updates shown to users</p>
-            </div>
-            <button
-              onClick={openCreate}
-              className="flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:from-cyan-500 hover:to-teal-500 transition-all shadow-sm"
-            >
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Patch Notes"
+          back={<AdminBackLink />}
+          primary={(
+            <button type="button" onClick={openCreate} className={headerPrimary}>
               <PlusIcon className="h-4 w-4" />
               New Patch Note
             </button>
-          </div>
+          )}
+        />
+        <div className={PAGE_BODY}>
 
           {/* Table */}
           {loading ? (
@@ -392,7 +388,7 @@ export default function AdminPatchNotesPage() {
             <button
               onClick={handleSubmit}
               disabled={submitting || preparingImage}
-              className="bg-gradient-to-r from-cyan-600 to-teal-600 text-white px-6 py-2 rounded-lg text-sm font-semibold hover:from-cyan-500 hover:to-teal-500 transition-all disabled:opacity-50"
+              className="bg-accent text-white px-6 py-2 rounded-lg text-sm font-semibold hover:bg-accent-strong transition-all disabled:opacity-50"
             >
               {submitting ? 'Saving...' : editingId ? 'Update' : 'Create'}
             </button>

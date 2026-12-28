@@ -6,7 +6,7 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ChatBubbleLeftRightIcon, MagnifyingGlassIcon, PlusIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
+import { ChatBubbleLeftRightIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
 import MessagesTabs, { useMessagesTab } from '@/components/messaging/MessagesTabs'
 import AdminAnnouncementsTable from '@/components/announcements/AdminAnnouncementsTable'
 import AnnouncementComposerModal from '@/components/announcements/AnnouncementComposerModal'
@@ -24,6 +24,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams'
 import { formatListStamp, isFamilyRole, lastSenderWord, waitingOn } from '@/components/messaging/formatters'
 import { replyReminderBadges, type ReplyReminderTone } from '@/lib/replyReminderBadges'
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
 type StatusFilter = 'open' | 'waiting' | 'resolved'
 const WAITING_HOURS = 48
@@ -258,7 +259,7 @@ const AdminMessagesBody: React.FC = () => {
           <button
             type="button"
             onClick={() => setComposing(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong cursor-pointer"
           >
             <PlusIcon className="h-4 w-4" /> New announcement
           </button>
@@ -283,17 +284,12 @@ const AdminMessagesPage: React.FC = () => (
   <>
     <Navbar />
     <Sidebar />
-    <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-      <div className="p-6 lg:p-8 max-w-[1600px] mx-auto space-y-5">
-        <AdminBackLink className="-mb-1" />
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <ShieldCheckIcon className="h-7 w-7 text-cyan-600" /> All Messages
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Every conversation and every announcement in the school. You can read and step into any thread; you can edit or remove any announcement.
-          </p>
-        </div>
+    <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+      <PageHeader title="All Messages" back={<AdminBackLink />} />
+      <div className={PAGE_BODY}>
+        <p className={PAGE_LEAD}>
+          Every conversation and every announcement in the school. You can read and step into any thread; you can edit or remove any announcement.
+        </p>
         <Suspense fallback={<div className="h-[520px] rounded-2xl border border-slate-200/70 bg-white" />}>
           <AdminMessagesBody />
         </Suspense>

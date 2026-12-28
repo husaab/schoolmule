@@ -244,7 +244,7 @@ export default function ImportEmailsModal({ isOpen, onClose, yearLabel, onSaved,
     <Modal isOpen={isOpen} onClose={close} style="w-full max-w-3xl">
       <ModalHeader title={titles[step]} subtitle={subtitles[step]} icon={step === 'saved' ? CheckCircleIcon : InboxArrowDownIcon} tone={step === 'saved' ? 'success' : 'brand'} />
       <ModalBody>
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Step {stepLabel} of 4</p>
+        <p className="text-xs font-semibold text-slate-500">Step {stepLabel} of 4</p>
         {error && <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-3 text-sm text-rose-800">{error}</p>}
 
         {step === 'source' && (

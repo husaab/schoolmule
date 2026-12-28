@@ -7,6 +7,7 @@ import Sidebar from '@/components/sidebar/Sidebar'
 import { sendSupportTicket, TicketPayload } from '@/services/emailService'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const issueOptions = [
   { label: 'Bug Report',      value: 'bug_report'     },
@@ -43,9 +44,9 @@ export default function SupportPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-64 pt-36 lg:pt-44 bg-gray-50 min-h-screen p-4 lg:p-10">
-        <div className="max-w-3xl mx-auto bg-white p-6 rounded-2xl shadow-md">
-          <h1 className="text-2xl font-semibold mb-4 text-black">Help & Support</h1>
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen">
+        <PageHeader title="Help & Support" />
+        <div className={`${PAGE_BODY} max-w-2xl`}>
           {!submitted ? (
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
@@ -97,7 +98,7 @@ export default function SupportPage() {
 
               <button
                 type="submit"
-                className="inline-block w-full py-2 px-4 bg-cyan-600 cursor-pointer text-white font-semibold rounded-md transform transition duration-200 hover:bg-cyan-700 hover:scale-105"
+                className="inline-block w-full py-2 px-4 bg-accent cursor-pointer text-white font-semibold rounded-md transform transition duration-200 hover:bg-accent-strong hover:scale-105"
               >
                 Submit Ticket
               </button>

@@ -47,6 +47,7 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton } from '@/components/shell/PageHeader'
 
 type Tab = 'pending' | 'declined'
 type RoleFilter = 'ALL' | SignupRole | 'STUDENT'
@@ -237,24 +238,14 @@ const ApprovalsContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-6xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">User Approvals</h1>
-              <p className="text-slate-500 mt-1">
-                People who signed up for your school, and students asking for accounts
-              </p>
-            </div>
-            <Link
-              href="/admin-panel/users"
-              className="text-sm font-medium text-cyan-600 hover:text-cyan-700"
-            >
-              Invite someone instead →
-            </Link>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="User Approvals"
+          back={<AdminBackLink />}
+          actions={<Link href="/admin-panel/users" className={headerButton}>Invite someone instead</Link>}
+        />
+        <div className={PAGE_BODY}>
+          <p className={PAGE_LEAD}>People who signed up for your school, and students asking for accounts.</p>
 
           {/* Stats */}
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -374,19 +365,19 @@ const ApprovalsContent = () => {
                 <table className="w-full">
                   <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_0_#f1f5f9]">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">User</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">User</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">
                         {tab === 'pending' ? 'Signed up as' : 'Role'}
                       </th>
                       {tab === 'pending' && (
-                        <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">
                           Children on file
                         </th>
                       )}
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">
                         {tab === 'pending' ? 'Signed up' : 'Declined'}
                       </th>
-                      <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>
@@ -629,7 +620,7 @@ const ApprovalsContent = () => {
 }
 
 const ApprovalsPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <ApprovalsContent />
   </Suspense>
 )

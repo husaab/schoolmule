@@ -16,6 +16,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { dayShort, joinNames } from '@/lib/meetings'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const MyMeetingsContent: React.FC = () => {
   const user = useUserStore((s) => s.user)
@@ -39,26 +40,22 @@ const MyMeetingsContent: React.FC = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-32 lg:pt-28 min-h-screen bg-slate-50 p-4 lg:p-10">
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">My Meetings</h1>
-              <p className="mt-1 text-slate-500">
-                {event ? `${event.title} · ${joinNames(event.days.map((d) => dayShort(d.date)))}` : 'Parent–teacher meetings'}
-              </p>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="My Meetings"
+          meta={event ? `${event.title} · ${joinNames(event.days.map((d) => dayShort(d.date)))}` : undefined}
+          actions={<ShowMeHow tour="my-meetings" />}
+        />
+        <div className={`${PAGE_BODY} max-w-7xl`}>
+          {events.length > 1 && (
+            <div className="mb-5 flex flex-wrap gap-1.5">
+              {events.map((e) => (
+                <button key={e.eventId} type="button" aria-pressed={e.eventId === event?.eventId} onClick={() => setParams({ event: e.eventId, day: null })} className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ${e.eventId === event?.eventId ? 'bg-accent-soft font-medium text-slate-900' : 'text-slate-600 hover:bg-fill'}`}>
+                  {e.title}
+                </button>
+              ))}
             </div>
-            <ShowMeHow tour="my-meetings" />
-            {events.length > 1 && (
-              <div className="flex gap-2">
-                {events.map((e) => (
-                  <button key={e.eventId} type="button" onClick={() => setParams({ event: e.eventId, day: null })} className={`rounded-full border px-3 py-1.5 text-sm ${e.eventId === event?.eventId ? 'border-cyan-300 bg-cyan-50 text-cyan-800' : 'border-slate-200 bg-white text-slate-600'}`}>
-                    {e.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
           {loading && !loaded ? (
             <div className="flex justify-center py-24"><Spinner size="lg" /></div>
           ) : error ? (

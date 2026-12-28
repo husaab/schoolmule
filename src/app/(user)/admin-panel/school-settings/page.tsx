@@ -19,6 +19,7 @@ import TermDeleteModal from '@/components/terms/delete/termDeleteModal'
 import SchoolYearsSection from '@/components/school-years/SchoolYearsSection'
 import ClassroomSettingsCard from '@/components/studentAccounts/ClassroomSettingsCard'
 import StudentCustomFieldsCard from '@/components/settings/StudentCustomFieldsCard'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const SchoolSettingsPage = () => {
   const router = useRouter()
@@ -234,7 +235,7 @@ const SchoolSettingsPage = () => {
       <>
         <Navbar />
         <Sidebar />
-        <main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen p-4 lg:p-10 text-black">
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen text-black">
           <div className="text-center">
             <p>Loading school settings...</p>
           </div>
@@ -248,7 +249,7 @@ const SchoolSettingsPage = () => {
       <>
         <Navbar />
         <Sidebar />
-        <main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen p-4 lg:p-10 text-black">
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen text-black">
           <div className="text-center">
             <p className="text-red-600">{error}</p>
             <button
@@ -267,12 +268,9 @@ const SchoolSettingsPage = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen p-4 lg:p-10 text-black">
-        <div className="max-w-6xl mx-auto">
-          <AdminBackLink />
-          <div className="mb-6">
-            <h1 className="text-2xl lg:text-3xl font-bold">School Settings</h1>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen text-black">
+        <PageHeader title="School Settings" back={<AdminBackLink />} />
+        <div className={`${PAGE_BODY} max-w-7xl`}>
 
           {/* School Information Section */}
           <div className="bg-white border border-gray-200 rounded-lg shadow-sm mb-6">
@@ -289,7 +287,7 @@ const SchoolSettingsPage = () => {
               {!isEditingSchool && (
                 <button
                   onClick={() => setIsEditingSchool(true)}
-                  className="flex items-center gap-2 px-3 py-1 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+                  className="flex items-center gap-2 px-3 py-1 bg-accent text-white rounded-lg hover:bg-accent-strong transition cursor-pointer"
                 >
                   <PencilIcon className="h-4 w-4" />
                   Edit
@@ -497,7 +495,7 @@ const SchoolSettingsPage = () => {
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+                      className="px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-strong transition cursor-pointer"
                     >
                       Update School Information
                     </button>
@@ -527,7 +525,7 @@ const SchoolSettingsPage = () => {
               </div>
               <button
                 onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-strong transition cursor-pointer"
               >
                 <PlusIcon className="h-5 w-5" />
                 Add Term
@@ -540,7 +538,7 @@ const SchoolSettingsPage = () => {
                   <p className="text-gray-600">No terms have been created yet.</p>
                   <button
                     onClick={() => setShowAddModal(true)}
-                    className="mt-4 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+                    className="mt-4 px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-strong transition cursor-pointer"
                   >
                     Create Your First Term
                   </button>

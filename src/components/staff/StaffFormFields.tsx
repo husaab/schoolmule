@@ -37,7 +37,7 @@ export const AccountPreview: React.FC<{ account: LinkedAccountPreview; note?: st
   const homeroom = homeroomLabel(account.homeroomGrade)
   return (
     <div className="rounded-xl border border-cyan-100 bg-cyan-50/50 px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-cyan-700">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-cyan-700">
         <ArrowPathIcon className="h-3.5 w-3.5" aria-hidden="true" />
         From their account
       </p>

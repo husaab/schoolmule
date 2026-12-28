@@ -14,5 +14,5 @@ export default function LegacyClassEdit() {
   useEffect(() => {
     router.replace(legacyEditRedirect(classId, window.location.hash))
   }, [classId, router])
-  return <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />
+  return <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />
 }

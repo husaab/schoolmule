@@ -68,7 +68,7 @@ const CustomFieldsSection: React.FC<CustomFieldsSectionProps> = ({
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Custom fields</h3>
+        <h3 className="text-xs font-semibold text-slate-500">Custom fields</h3>
         {canManage && fields && fields.length > 0 && (
           <Link
             href="/admin-panel/school-settings#student-custom-fields"

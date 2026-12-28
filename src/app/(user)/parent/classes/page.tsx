@@ -8,7 +8,6 @@
 
 import { Suspense, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { AcademicCapIcon } from '@heroicons/react/24/outline'
 import ParentChildLens from '@/components/parent/classes/ParentChildLens'
 import ParentClassesOverview from '@/components/parent/classes/ParentClassesOverview'
 import EmailPreferencesLink from '@/components/parent/EmailPreferencesLink'
@@ -33,14 +32,10 @@ function ParentClassesContent() {
   // The sidebar loads the children; until it has, a remembered child is not yet known.
   const waitingForChildren = selectedChildId !== ALL_CHILDREN && !child && kids.length === 0
 
-  // The overview carries its own "Email preferences" link beside its heading; the lens has none, so the page does.
   return (
-    // The overview leads with its own "This week in class" heading: the page title stays small (smoke S12).
     <ParentPageShell
-      title="Classes"
-      titleSize={child ? 'page' : 'bar'}
-      badge={{ icon: AcademicCapIcon, label: 'Parent' }}
-      actions={child ? <EmailPreferencesLink /> : undefined}
+      title={child ? 'Classes' : 'This week in class'}
+      actions={<EmailPreferencesLink />}
     >
       {!hydrated || waitingForChildren ? (
         <div className="h-64 animate-pulse rounded-[18px] bg-stone-100" aria-label="Loading" />

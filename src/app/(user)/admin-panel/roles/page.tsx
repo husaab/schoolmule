@@ -31,8 +31,9 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
-const th = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500'
+const th = 'px-4 py-3 text-left text-xs font-semibold text-slate-500'
 
 const iconButton = 'rounded-lg p-2 text-slate-400 transition-colors cursor-pointer'
 
@@ -107,30 +108,26 @@ const RolesPage = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
         {forbidden ? (
           <Forbidden
             title="Full admins only"
             message="Only full admins can manage roles. If you think this is a mistake, ask one of your school's administrators."
           />
         ) : (
-          <div className="p-6 lg:p-8 max-w-6xl mx-auto">
-            <AdminBackLink />
-            {/* Header */}
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Roles &amp; permissions</h1>
-                <p className="text-slate-500 mt-1">Decide what each member of staff can see and do</p>
-              </div>
-              <button
-                onClick={() => setCreating(null)}
-                disabled={!catalog}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 disabled:opacity-60 cursor-pointer"
-              >
-                <PlusIcon className="h-5 w-5" />
+          <>
+          <PageHeader
+            title="Roles &amp; permissions"
+            back={<AdminBackLink />}
+            primary={(
+              <button type="button" onClick={() => setCreating(null)} disabled={!catalog} className={headerPrimary}>
+                <PlusIcon className="h-4 w-4" />
                 New role
               </button>
-            </div>
+            )}
+          />
+          <div className={`${PAGE_BODY} max-w-7xl`}>
+            <p className={PAGE_LEAD}>Decide what each member of staff can see and do.</p>
 
             {/* Stats */}
             <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -326,6 +323,7 @@ const RolesPage = () => {
               )}
             </div>
           </div>
+          </>
         )}
       </main>
 

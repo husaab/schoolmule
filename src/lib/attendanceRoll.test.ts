@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attendanceChanges,
+  bulkMark,
   countChanges,
   countMarks,
   dayFromKey,
@@ -16,6 +17,8 @@ import {
   showsGeneralMark,
   shiftDay,
   toggleMark,
+  undoBulk,
+  unmarkedOf,
   withSavedElsewhere,
 } from './attendanceRoll'
 
@@ -45,6 +48,28 @@ describe('markAll', () => {
       s9: 'LATE',
     })
     expect(before.s1).toBe('ABSENT')
+  })
+})
+
+describe('bulkMark and undoBulk', () => {
+  const before = { s1: 'ABSENT' as const, s2: null, s3: 'PRESENT' as const }
+
+  it('finds who is not marked yet', () => {
+    expect(unmarkedOf(before, ['s1', 's2', 's3', 's4'])).toEqual(['s2', 's4'])
+  })
+
+  it('remembers only the students it changes', () => {
+    expect(bulkMark(before, ['s1', 's2', 's3', 's4'], 'PRESENT')).toEqual({
+      ids: ['s1', 's2', 's4'],
+      status: 'PRESENT',
+      before: { s1: 'ABSENT', s2: null, s4: null },
+    })
+  })
+
+  it('puts everyone back, and keeps a mark given since', () => {
+    const bulk = bulkMark(before, ['s1', 's2', 's3', 's4'], 'PRESENT')
+    const after = { ...markAll(before, bulk.ids, 'PRESENT'), s4: 'LATE' as const }
+    expect(undoBulk(after, bulk)).toEqual({ s1: 'ABSENT', s2: null, s3: 'PRESENT', s4: 'LATE' })
   })
 })
 

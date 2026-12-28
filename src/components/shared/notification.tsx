@@ -33,10 +33,10 @@ const Notification: React.FC = () => {
             className={`
               relative overflow-hidden rounded-xl shadow-2xl backdrop-blur-sm
               ${type === 'success'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                ? 'bg-emerald-600'
                 : type === 'info'
-                  ? 'bg-gradient-to-r from-slate-600 to-slate-700'
-                  : 'bg-gradient-to-r from-red-500 to-rose-500'
+                  ? 'bg-slate-600'
+                  : 'bg-rose-600'
               }
             `}
           >

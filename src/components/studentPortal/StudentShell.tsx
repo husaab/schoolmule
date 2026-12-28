@@ -12,7 +12,7 @@ import { studentTone } from './studentTone'
 
 interface StudentShellProps {
   /** Shown in the top bar. */
-  title?: string
+  title?: ReactNode
   /** Controls on the right of the top bar, before "Not you? Sign out" (a term picker). */
   actions?: ReactNode
   children: ReactNode
@@ -24,10 +24,10 @@ export default function StudentShell({ title, actions, children, wide = false }:
   return (
     <div className={`min-h-screen ${studentTone.page} text-slate-900`}>
       <StudentSidebar />
-      <div className="flex min-h-screen flex-col md:pl-72">
+      <div className="flex min-h-screen flex-col md:pl-64">
         <StudentTopBar title={title} actions={actions} />
         {/* pb-24 keeps the last row clear of the phone tab bar. */}
-        <main className={`w-full flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10 md:pt-8 ${wide ? '' : 'max-w-6xl'}`}>
+        <main className={`w-full flex-1 px-4 pb-24 pt-4 md:px-8 md:pb-10 ${wide ? '' : 'max-w-7xl'}`}>
           {children}
         </main>
       </div>

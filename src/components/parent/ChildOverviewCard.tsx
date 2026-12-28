@@ -63,7 +63,7 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
   const selectChild = useSelectedChildStore((s) => s.selectChild)
 
   return (
-    <div className="h-full bg-white rounded-2xl shadow-sm border border-stone-200/70 p-6">
+    <div className="h-full bg-white rounded-2xl border border-line p-6">
       {/* Child identity */}
       <div className="flex items-center gap-4 mb-6">
         <ChildAvatar studentId={summary.studentId} name={summary.name} size={48} />
@@ -79,8 +79,8 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
       {/* Stat tiles */}
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div className="rounded-xl bg-stone-50 border border-stone-100 p-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
-            Overall Average
+          <p className="mb-1 text-xs text-slate-600">
+            Overall average
           </p>
           <p className={`text-2xl font-bold ${gradeTextColor(summary.overallAvg)}`}>
             {summary.overallAvg != null ? `${summary.overallAvg}%` : '—'}
@@ -105,7 +105,7 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
           )}
         </div>
         <div className="rounded-xl bg-stone-50 border border-stone-100 p-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
+          <p className="mb-1 text-xs text-slate-600">
             Attendance
           </p>
           <p className="text-2xl font-bold text-slate-900">
@@ -121,9 +121,9 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
 
       {/* Latest feedback */}
       {summary.latestFeedback?.comment && (
-        <div className="rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-100 p-4 mb-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-amber-600 mb-1">
-            Latest Teacher Feedback
+        <div className="rounded-xl bg-amber-50 border border-amber-100 p-4 mb-4">
+          <p className="mb-1 text-xs font-medium text-amber-900">
+            Latest teacher feedback
           </p>
           <p className="text-sm text-slate-700 line-clamp-2">
             &ldquo;{summary.latestFeedback.comment}&rdquo;

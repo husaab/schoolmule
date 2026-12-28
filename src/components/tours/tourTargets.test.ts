@@ -33,7 +33,7 @@ const onScreen = new Set([...literal, ...(navUsers.length ? navNames : [])])
 describe('tour targets (web)', () => {
   it('the main nav carries its tour names', () => {
     const where = navUsers.map(({ path }) => relative(SRC, path)).sort()
-    expect(where).toEqual(['components/sidebar/Sidebar.tsx', 'components/studentPortal/StudentBottomNav.tsx', 'components/studentPortal/StudentSidebar.tsx'])
+    expect(where).toEqual(['components/sidebar/rows.tsx', 'components/studentPortal/StudentBottomNav.tsx', 'components/studentPortal/StudentSidebar.tsx'])
   })
 
   for (const tour of allTours()) {

@@ -97,7 +97,7 @@ const StaffCalendarModal: React.FC<StaffCalendarModalProps> = ({
 
   return (
     <Modal isOpen={open} onClose={onClose} size="2xl">
-      <header className="border-b border-slate-100 bg-gradient-to-br from-cyan-50 via-white to-teal-50 px-6 pb-4 pt-5">
+      <header className="border-b border-slate-100 bg-side px-6 pb-4 pt-5">
         {/* pr-10 keeps the title clear of the shared Modal's close button. */}
         <div className="min-w-0 pr-10">
           <h2 className="truncate text-lg font-semibold text-slate-900">{name}</h2>

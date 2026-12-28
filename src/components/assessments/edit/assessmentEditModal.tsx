@@ -30,7 +30,7 @@ interface AssessmentEditModalProps {
 const MicroLabel = ({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) => (
   <label
     htmlFor={htmlFor}
-    className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+    className="mb-1 block text-xs font-semibold text-slate-500"
   >
     {children}
   </label>
@@ -389,7 +389,7 @@ const AssessmentEditModal: React.FC<AssessmentEditModalProps> = ({
           {assessment.isParent && (
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="text-xs font-semibold text-slate-500">
                   Individual assessments
                 </h3>
                 <div className="flex items-center gap-2">

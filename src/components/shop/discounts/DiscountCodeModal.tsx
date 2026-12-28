@@ -51,7 +51,7 @@ function LimitBox({ title, onRemove, children }: { title: string; onRemove: () =
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition duration-150 starting:opacity-0 motion-reduce:transition-none">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
+        <p className="text-xs font-semibold text-slate-500">{title}</p>
         <button type="button" onClick={onRemove} aria-label={`Take away ${title.toLowerCase()}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white hover:text-slate-600">
           <XMarkIcon className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -163,7 +163,7 @@ function CodeForm({ code, codes, products, onClose, onSaved }: {
               spellCheck={false}
               placeholder="WELCOME10"
               aria-invalid={Boolean(errorFor('code'))}
-              className={`${inputClass} font-mono font-semibold uppercase tracking-wider placeholder:font-normal placeholder:normal-case ${invalidClass(Boolean(errorFor('code')))}`}
+              className={`${inputClass} font-mono font-semibold placeholder:font-normal placeholder:normal-case ${invalidClass(Boolean(errorFor('code')))}`}
             />
             <FieldError message={errorFor('code')} />
           </Field>

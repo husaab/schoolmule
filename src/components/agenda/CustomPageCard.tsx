@@ -89,7 +89,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2.5 group hover:border-indigo-200 hover:shadow-sm transition-all ${
+      className={`flex items-center gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2.5 group hover:border-cyan-200 hover:shadow-sm transition-all ${
         isDragging ? 'shadow-lg z-10' : ''
       }`}
     >
@@ -122,7 +122,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
                 setEditing(false);
               }
             }}
-            className="w-full rounded-lg border border-indigo-300 px-1.5 py-0.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            className="w-full rounded-lg border border-cyan-200 px-1.5 py-0.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-accent"
           />
         ) : (
           <button
@@ -165,7 +165,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
           type="button"
           onClick={() => onSplit(page.pageId)}
           title="Split this PDF so pages can be inserted in the middle"
-          className="p-1 rounded-lg text-slate-300 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer transition-colors"
+          className="p-1 rounded-lg text-slate-300 hover:text-accent hover:bg-accent-soft cursor-pointer transition-colors"
         >
           <ScissorsIcon className="w-4 h-4" />
         </button>
@@ -179,7 +179,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
           : 'Page number hidden on this page — click to print it'}
         className={`p-1 rounded-lg cursor-pointer transition-colors ${
           page.showPageNumber
-            ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100'
+            ? 'text-accent bg-accent-soft hover:bg-accent-soft'
             : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100'
         }`}
       >
@@ -196,7 +196,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
             onClick={() => onSetFitMode(page.pageId, 'contain')}
             className={`px-1.5 py-1 cursor-pointer transition-colors ${
               page.fitMode !== 'cover'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-accent text-white'
                 : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
             }`}
           >
@@ -207,7 +207,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
             onClick={() => onSetFitMode(page.pageId, 'cover')}
             className={`px-1.5 py-1 cursor-pointer transition-colors ${
               page.fitMode === 'cover'
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-accent text-white'
                 : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
             }`}
           >
@@ -219,7 +219,7 @@ export default function CustomPageCard({ page, monthOptions, onMove, onRename, o
       <select
         value={anchorValue}
         onChange={(e) => handleAnchorChange(e.target.value)}
-        className="text-xs rounded-lg border border-slate-200 px-1.5 py-1 text-slate-600 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-indigo-400 cursor-pointer"
+        className="text-xs rounded-lg border border-slate-200 px-1.5 py-1 text-slate-600 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
         title="Move to a different section"
       >
         <option value="intro">Intro</option>

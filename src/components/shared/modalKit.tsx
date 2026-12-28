@@ -17,16 +17,9 @@ import React from 'react'
 
 type Tone = 'brand' | 'danger' | 'warning' | 'success' | 'violet'
 
-const headerToneClasses: Record<Tone, string> = {
-  brand: 'from-cyan-50 via-white to-teal-50',
-  danger: 'from-rose-50 via-white to-rose-50/40',
-  warning: 'from-amber-50 via-white to-amber-50/40',
-  success: 'from-emerald-50 via-white to-emerald-50/40',
-  violet: 'from-violet-50 via-white to-purple-50/40',
-}
-
-const iconToneClasses: Record<Tone, string> = {
-  brand: 'bg-gradient-to-br from-cyan-500 to-teal-500 text-white',
+// An ordinary dialog's title does the work, so it shows no icon. A dialog that
+// deletes, warns or confirms keeps one: there the colour says something.
+const iconToneClasses: Record<Exclude<Tone, 'brand'>, string> = {
   danger: 'bg-rose-100 text-rose-600',
   warning: 'bg-amber-100 text-amber-600',
   success: 'bg-emerald-100 text-emerald-600',
@@ -37,7 +30,7 @@ interface ModalHeaderProps {
   title: string
   /** One line on what this modal does or which record it acts on. */
   subtitle?: React.ReactNode
-  /** Heroicon component, rendered in a tinted tile beside the title. */
+  /** Heroicon beside the title, for every tone but brand. */
   icon?: React.ComponentType<{ className?: string }>
   tone?: Tone
   /** Shown at the right of the title, e.g. the grades' Saved pill. */
@@ -45,20 +38,18 @@ interface ModalHeaderProps {
 }
 
 export const ModalHeader = ({ title, subtitle, icon: Icon, tone = 'brand', actions }: ModalHeaderProps) => (
-  <header
-    className={`sticky top-0 z-10 border-b border-slate-100 bg-gradient-to-br px-6 py-5 ${headerToneClasses[tone]}`}
-  >
+  <header className="sticky top-0 z-10 border-b border-line bg-white px-6 py-4">
     {/* pr-10 keeps the title clear of the shared Modal's close button. */}
     <div className="flex flex-wrap items-center gap-3 pr-10">
-      {Icon && (
+      {Icon && tone !== 'brand' && (
         <div
-          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl shadow-sm ${iconToneClasses[tone]}`}
+          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${iconToneClasses[tone]}`}
         >
           <Icon className="h-5 w-5" />
         </div>
       )}
       <div className="min-w-0">
-        <h2 className="truncate text-lg font-semibold text-slate-900">{title}</h2>
+        <h2 className="truncate font-display text-xl font-semibold text-slate-900">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
@@ -80,7 +71,7 @@ export const ModalFooter = ({ children }: { children: React.ReactNode }) => (
   </footer>
 )
 
-/** Groups related fields under a quiet uppercase label. */
+/** Groups related fields under a quiet label. */
 export const FormSection = ({
   label,
   children,
@@ -89,7 +80,7 @@ export const FormSection = ({
   children: React.ReactNode
 }) => (
   <section className="space-y-3">
-    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</h3>
+    <h3 className="text-sm font-semibold text-slate-900">{label}</h3>
     {children}
   </section>
 )
@@ -119,7 +110,7 @@ export const FieldRow = ({ children }: { children: React.ReactNode }) => (
 )
 
 const controlBase =
-  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-60'
+  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
 
 export const inputClass = controlBase
 export const textareaClass = `${controlBase} resize-y`
@@ -127,13 +118,13 @@ export const selectClass = `${controlBase} cursor-pointer`
 
 const variantClasses = {
   primary:
-    'bg-gradient-to-r from-cyan-500 to-teal-500 text-white shadow-sm hover:from-cyan-600 hover:to-teal-600',
+    'bg-accent text-on-accent hover:bg-accent-strong',
   secondary: 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100',
-  danger: 'bg-rose-600 text-white shadow-sm hover:bg-rose-700',
-  warning: 'bg-amber-600 text-white shadow-sm hover:bg-amber-700',
-  success: 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700',
+  danger: 'bg-rose-600 text-white hover:bg-rose-700',
+  warning: 'bg-amber-600 text-white hover:bg-amber-700',
+  success: 'bg-emerald-600 text-white hover:bg-emerald-700',
   violet:
-    'bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-sm hover:from-violet-600 hover:to-purple-600',
+    'bg-violet-600 text-white hover:bg-violet-700',
 } as const
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -214,7 +205,7 @@ export const RecordFacts = ({ facts }: { facts: { label: string; value: React.Re
   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-slate-50 px-4 py-3">
     {facts.map((f) => (
       <div key={f.label}>
-        <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <dt className="text-xs text-slate-500">
           {f.label}
         </dt>
         <dd className="mt-0.5 truncate text-sm text-slate-700">{f.value}</dd>

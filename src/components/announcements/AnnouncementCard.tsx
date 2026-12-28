@@ -118,7 +118,7 @@ const AnnouncementCard: React.FC<Props> = ({ item, attachments = [], expanded, o
               <button
                 type="button"
                 onClick={() => onAck(item.announcementId)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 px-4 py-1.5 text-xs font-semibold text-amber-900 hover:from-amber-100 hover:to-orange-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-1.5 text-xs font-semibold text-amber-900 cursor-pointer"
               >
                 <CheckIcon className="h-4 w-4" /> Got it
               </button>

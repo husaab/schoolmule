@@ -43,7 +43,7 @@ const Row: React.FC<{ r: Receipt; mode?: 'ack' | 'seen' }> = ({ r, mode = 'seen'
 
 const Column: React.FC<{ title: string; titleClass?: string; rows: Receipt[]; empty: string; mode?: 'ack' | 'seen' }> = ({ title, titleClass = 'text-slate-400', rows, empty, mode }) => (
   <div>
-    <p className={`mb-1.5 text-[11px] font-semibold uppercase tracking-wider ${titleClass}`}>
+    <p className={`mb-1.5 text-xs font-semibold ${titleClass}`}>
       {title} · {rows.length}
     </p>
     {rows.length === 0 ? (
@@ -71,7 +71,7 @@ const ReadReceipts: React.FC<Props> = ({ seenCount, audienceCount, ackRequested,
           Seen by {seenCount} of {audienceCount} guardians
         </p>
         <span className="h-1.5 w-40 overflow-hidden rounded-full bg-slate-200">
-          <span className="block h-full bg-gradient-to-r from-cyan-500 to-teal-500" style={{ width: `${pct}%` }} />
+          <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
         </span>
         {ackRequested && (
           <>

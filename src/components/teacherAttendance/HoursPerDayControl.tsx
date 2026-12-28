@@ -72,7 +72,7 @@ const HoursPerDayControl: React.FC<HoursPerDayControlProps> = ({ hoursPerDay, so
       <button
         onClick={() => run(() => onSave(Math.round(value * 100) / 100))}
         disabled={saving || !valid}
-        className="ml-1 px-2.5 py-0.5 rounded-md bg-cyan-600 text-white text-xs font-medium hover:bg-cyan-700 disabled:opacity-50 cursor-pointer"
+        className="ml-1 px-2.5 py-0.5 rounded-md bg-accent text-white text-xs font-medium hover:bg-accent-strong disabled:opacity-50 cursor-pointer"
       >
         Save
       </button>

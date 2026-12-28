@@ -154,7 +154,7 @@ const ResetPasswordPage: FC = () => {
                 <p className="text-slate-600 mb-6">{link.message}</p>
                 <Link
                   href="/login"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300"
                 >
                   Go to sign in
                 </Link>
@@ -172,7 +172,7 @@ const ResetPasswordPage: FC = () => {
                 <button
                   type="button"
                   onClick={checkLink}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300 cursor-pointer"
                 >
                   Try again
                 </button>
@@ -193,7 +193,7 @@ const ResetPasswordPage: FC = () => {
                 </p>
                 <Link
                   href="/forgot-password"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300"
                 >
                   Request New Link
                 </Link>
@@ -219,7 +219,7 @@ const ResetPasswordPage: FC = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center mx-auto mb-6 shadow-lg">
+                    <div className="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center mx-auto mb-6 shadow-lg">
                       <KeyIcon className="w-8 h-8 text-white" />
                     </div>
 
@@ -318,7 +318,7 @@ const ResetPasswordPage: FC = () => {
                   <button
                     type="submit"
                     disabled={loading || newPassword !== confirmPassword}
-                    className="w-full py-3.5 px-4 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="w-full py-3.5 px-4 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {loading ? (
                       <span className="flex items-center justify-center gap-2">

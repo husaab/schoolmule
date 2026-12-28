@@ -45,7 +45,7 @@ function Spinner({ label }: { label: string }) {
 }
 
 const primary =
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:from-cyan-600 hover:to-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-60'
 const secondary =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-60'
 
@@ -163,7 +163,7 @@ function Footer({ entry, onAction, onAsk, streaming, readOnly }: Omit<Props, 'ca
 function Picture({ label, url, tone }: { label: string; url: string | null; tone: 'now' | 'new' }) {
   return (
     <figure className="min-w-0 flex-1">
-      <figcaption className={`mb-1 text-[11px] font-bold uppercase tracking-wide ${tone === 'new' ? 'text-cyan-700' : 'text-slate-500'}`}>{label}</figcaption>
+      <figcaption className={`mb-1 text-xs font-semibold ${tone === 'new' ? 'text-cyan-700' : 'text-slate-500'}`}>{label}</figcaption>
       <div className={`flex h-28 items-center justify-center overflow-hidden rounded-xl border bg-[repeating-conic-gradient(#f8fafc_0_25%,#ffffff_0_50%)] bg-[length:16px_16px] ${tone === 'new' ? 'border-cyan-200' : 'border-slate-200'}`}>
         {url ? (
           // A signed or public storage link: next/image would need every storage host configured.
@@ -216,7 +216,7 @@ export default function MuleyChangeCard({ card, entry, onAction, onAsk, streamin
             <h3 className="font-display text-[15px] font-semibold text-slate-900">{card.title}</h3>
             <p className="text-xs text-slate-500">{[card.subtitle, range].filter(Boolean).join(' · ')}</p>
           </div>
-          {badge && <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${badge.className}`}>{badge.label}</span>}
+          {badge && <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${badge.className}`}>{badge.label}</span>}
         </header>
         <ul className="max-h-[26rem] overflow-auto px-4">
           {card.items.map((item) => <CommentItem key={item.name} item={item} limits={card.limits} />)}
@@ -237,7 +237,7 @@ export default function MuleyChangeCard({ card, entry, onAction, onAsk, streamin
             <h3 className="font-display text-[15px] font-semibold text-slate-900">{card.title}</h3>
             {card.subtitle && <p className="truncate text-xs text-slate-500">{card.subtitle}</p>}
           </div>
-          {badge && <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${badge.className}`}>{badge.label}</span>}
+          {badge && <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${badge.className}`}>{badge.label}</span>}
         </header>
         <div className="flex gap-3 px-4 pb-3">
           <Picture label="Now" url={card.now} tone="now" />
@@ -258,16 +258,16 @@ export default function MuleyChangeCard({ card, entry, onAction, onAsk, streamin
           <h3 className="font-display text-[15px] font-semibold text-slate-900">{card.title}</h3>
           {card.subtitle && <p className="text-xs text-slate-500">{card.subtitle}</p>}
         </div>
-        {badge && <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${badge.className}`}>{badge.label}</span>}
+        {badge && <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${badge.className}`}>{badge.label}</span>}
       </header>
 
       <div className="max-h-72 overflow-auto px-4 pb-2">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th scope="col" className="border-b border-slate-100 py-1.5 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">{studentLabel}</th>
-              <th scope="col" className="border-b border-slate-100 py-1.5 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">{nowLabel}</th>
-              <th scope="col" className="border-b border-slate-100 py-1.5 text-left text-[11px] font-bold uppercase tracking-wide text-cyan-700">{newLabel}</th>
+              <th scope="col" className="border-b border-slate-100 py-1.5 text-left text-xs font-semibold text-slate-500">{studentLabel}</th>
+              <th scope="col" className="border-b border-slate-100 py-1.5 text-left text-xs font-semibold text-slate-500">{nowLabel}</th>
+              <th scope="col" className="border-b border-slate-100 py-1.5 text-left text-xs font-semibold text-cyan-700">{newLabel}</th>
             </tr>
           </thead>
           <tbody>

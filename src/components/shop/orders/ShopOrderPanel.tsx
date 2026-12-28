@@ -100,12 +100,13 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
 import { useUserStore } from '@/store/useUserStore'
 import { CopyButton, CopyChip, ViewLink, absoluteUrl } from '../CopyLink'
-import { BundleChip, Chip, ProductThumb, ShopPage, StaffChip, shopCard } from '../shopUi'
+import { BundleChip, Chip, ProductThumb, ShopBack, shopCard, ShopPage, StaffChip } from '../shopUi'
 import { DiscountRows } from '../storefront/storefrontUi'
 import { LineOffNote, LinePrice } from '../storefront/discountParts'
 import { CancelOrderModal, RecordPaymentModal, SwapSizeModal } from './OrderModals'
 import { HandOverControl, HeaderLink, OrderPaymentChip, OrderStatusChip, Placeholder } from './ordersUi'
 import PayByPhone from './PayByPhone'
+import PageHeader from '@/components/shell/PageHeader'
 
 const ACTION_ICONS: Partial<Record<OrderAction, React.ComponentType<React.SVGProps<SVGSVGElement>>>> = {
   ready: CheckCircleIcon,
@@ -294,20 +295,15 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
     }
   }
 
-  const header = (
-    <Link href={backHref} className="-mb-2 inline-flex items-center gap-1.5 self-start rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-      <ArrowLeftIcon className="h-4 w-4" /> Orders
-    </Link>
-  )
+  const back = <ShopBack href={backHref}>Orders</ShopBack>
 
   if (!order) {
     return (
-      <ShopPage width="max-w-5xl">
-        {header}
+      <ShopPage width="max-w-5xl" header={<PageHeader title={loadError?.notFound ? 'Order not found' : 'Order'} back={back} />}>
         {loadError ? (
           <div className={`${shopCard} p-8 text-center`}>
             <InboxStackIcon className="mx-auto h-10 w-10 text-slate-300" />
-            <h1 className="mt-2 text-lg font-semibold text-slate-900">{loadError.notFound ? 'Order not found' : 'This order didn’t load'}</h1>
+            {!loadError.notFound && <h2 className="mt-2 text-lg font-semibold text-slate-900">This order didn’t load</h2>}
             <p role="alert" className="mt-1 text-sm text-slate-500">
               {loadError.notFound ? 'It may belong to another school, or be a card order that hasn’t been paid yet.' : loadError.message}
             </p>
@@ -475,22 +471,36 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
   ) : null
 
   return (
-    <ShopPage width="max-w-5xl">
-      {header}
+    <ShopPage
+      width="max-w-5xl"
+      header={(
+        <PageHeader
+          title={<span id="order-title">Order #{order.orderNumber}</span>}
+          meta={(
+            <span className="flex flex-wrap items-center gap-2">
+              <OrderStatusChip status={status} />
+              <OrderPaymentChip payment={order.payment} status={order.status} />
+              {counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
+              {order.staffOrder && <StaffChip />}
+              {progress && <Chip label={progress} tone="neutral" />}
+            </span>
+          )}
+          back={back}
+          actions={(
+            <>
+              <ViewLink path={order.orderPath} label="View order page" header />
+              <CopyButton text={absoluteUrl(order.orderPath)} header />
+            </>
+          )}
+        />
+      )}
+    >
 
       {/* On a phone the actions come straight after the items; from md up they close the card, as in the mockup. */}
       <article className={`${shopCard} flex flex-col`} aria-labelledby="order-title">
         {/* Who and where it stands */}
         <header className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:p-6 md:flex-row md:items-start md:justify-between">
           <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 id="order-title" className="text-2xl font-bold text-slate-900">Order #{order.orderNumber}</h1>
-              <OrderStatusChip status={status} />
-              <OrderPaymentChip payment={order.payment} status={order.status} />
-              {counterBy !== null && <Chip label={COUNTER_CHIP} tone="info" />}
-              {order.staffOrder && <StaffChip />}
-              {progress && <Chip label={progress} tone="neutral" />}
-            </div>
             <p className="text-sm text-slate-600">
               <span className="font-medium text-slate-900">{order.buyerName}</span>
               {order.guest && counterBy === null && <span className="text-slate-500"> (guest)</span>}
@@ -514,10 +524,6 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
               )}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <ViewLink path={order.orderPath} label="View order page" className="min-h-11 md:min-h-0" />
-            <CopyButton text={absoluteUrl(order.orderPath)} className="min-h-11 md:min-h-0" />
-          </div>
         </header>
 
         {payFirst && payBlock && <div className="border-b border-cyan-100">{payBlock}</div>}
@@ -536,7 +542,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
         <section aria-label="Items" className="px-2 pt-2 sm:px-4">
           <table className="hidden w-full text-sm md:table">
             <thead>
-              <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr className="text-left text-xs font-semibold text-slate-500">
                 <th className="w-44 px-3 py-2.5">Handed over</th>
                 <th className="px-3 py-2.5">Item</th>
                 <th className="px-3 py-2.5">For</th>
@@ -668,7 +674,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
         {/* Details and history */}
         <div className="grid gap-6 border-t border-slate-100 p-5 sm:p-6 md:grid-cols-2">
           <section aria-labelledby="order-details">
-            <h2 id="order-details" className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Details</h2>
+            <h2 id="order-details" className="mb-2 text-xs font-semibold text-slate-500">Details</h2>
             <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm">
               <dt className="text-slate-500">Get by</dt>
               <dd className="flex items-center gap-1.5 font-medium text-slate-900">
@@ -722,7 +728,7 @@ export default function ShopOrderPanel({ orderId, payFirst = false }: { orderId:
           </section>
 
           <section aria-labelledby="order-history">
-            <h2 id="order-history" className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">History</h2>
+            <h2 id="order-history" className="mb-2 text-xs font-semibold text-slate-500">History</h2>
             {order.history.length === 0 ? (
               <p className="text-sm text-slate-500">Nothing yet.</p>
             ) : (

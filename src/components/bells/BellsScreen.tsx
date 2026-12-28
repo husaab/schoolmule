@@ -21,6 +21,8 @@ import SoundsCard from './SoundsCard'
 import TimetableModal from './TimetableModal'
 import { ConfirmModal, useBellToast } from './parts'
 import { useBells } from './useBells'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 
 type Open =
   | { kind: 'bell'; bell: Bell | null; copy?: boolean }
@@ -66,26 +68,29 @@ export default function BellsScreen() {
   )
 
   const header = (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-slate-900">School Bells</h1>
-        <p className="mt-2 max-w-[60ch] text-slate-500">Bells that ring through your speakers at set times, from one device you leave by the sound system.</p>
-      </div>
-      {page && (
-        <div className="flex gap-2">
-          <Button variant="secondary" disabled={!page.devices.some((d) => d.paired)} title={page.devices.some((d) => d.paired) ? undefined : 'Add a bell device first'} onClick={() => setOpen({ kind: 'ring' })}>
-            <BellAlertIcon className="h-4 w-4" /> Ring now
-          </Button>
-          <Button onClick={() => setOpen({ kind: 'bell', bell: null })}><PlusIcon className="h-4 w-4" /> Add bell</Button>
-        </div>
+    <PageHeader
+      title="School Bells"
+      back={<AdminBackLink />}
+      actions={page && (
+        <button
+          type="button"
+          className={headerButton}
+          disabled={!page.devices.some((d) => d.paired)}
+          title={page.devices.some((d) => d.paired) ? undefined : 'Add a bell device first'}
+          onClick={() => setOpen({ kind: 'ring' })}
+        >
+          <BellAlertIcon className="h-4 w-4" /> Ring now
+        </button>
       )}
-    </header>
+      primary={page && <button type="button" className={headerPrimary} onClick={() => setOpen({ kind: 'bell', bell: null })}><PlusIcon className="h-4 w-4" /> Add bell</button>}
+    />
   )
 
   if (!page) {
     return (
       <>
         {header}
+        <div className={`${PAGE_BODY} max-w-7xl`}>
         {failed ? (
           <div role="alert" className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
             <p className="text-sm text-slate-600">The bells couldn’t be loaded.</p>
@@ -97,6 +102,7 @@ export default function BellsScreen() {
             <div className="h-80 animate-pulse rounded-2xl bg-slate-200/60" />
           </div>
         )}
+        </div>
       </>
     )
   }
@@ -108,6 +114,7 @@ export default function BellsScreen() {
   return (
     <>
       {header}
+      <div className={`${PAGE_BODY} max-w-7xl`}>
       <div className="space-y-3">
         {!page.settings.enabled && (
           <p className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm text-amber-900">
@@ -175,6 +182,7 @@ export default function BellsScreen() {
           onClose={close}
         />
       )}
+      </div>
     </>
   )
 }

@@ -398,7 +398,7 @@ function TimesTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Everyone</h3>
+        <h3 className="text-xs font-semibold text-slate-500">Everyone</h3>
         <p className="text-sm text-slate-600">When is someone expected in? It sets lateness in the export and when the morning reminder goes out.</p>
         <div className="space-y-2">
           {expectedRuleOptions(setup.workDayStart).map((o) => (
@@ -420,7 +420,7 @@ function TimesTab({ setup, apply }: { setup: CheckInSetup; apply: Apply }) {
       </section>
 
       <section className="space-y-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Someone&apos;s own time</h3>
+        <h3 className="text-xs font-semibold text-slate-500">Someone&apos;s own time</h3>
         <p className="text-sm text-slate-600">For part-timers or anyone who starts later. Their own time comes before the rule above.</p>
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
           {setup.people.map((p) => (

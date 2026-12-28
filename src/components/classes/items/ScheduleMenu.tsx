@@ -101,7 +101,7 @@ export default function ScheduleMenu({
         type="button"
         onClick={onPrimary}
         disabled={off}
-        className={`inline-flex cursor-pointer items-center gap-2 bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2.5 text-[15px] font-medium text-white shadow-sm transition-colors hover:from-cyan-600 hover:to-teal-600 disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`inline-flex cursor-pointer items-center gap-2 bg-accent px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60 ${
           hasMenu ? 'rounded-l-xl' : 'rounded-xl'
         }`}
       >
@@ -116,7 +116,7 @@ export default function ScheduleMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label="Schedule or save draft"
-          className="inline-flex cursor-pointer items-center rounded-r-xl border-l border-white/40 bg-teal-500 px-3 text-white transition-colors hover:bg-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center rounded-r-xl border-l border-white/40 bg-accent px-3 text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
         >
           <ChevronDownIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
         </button>
@@ -164,7 +164,7 @@ export default function ScheduleMenu({
                 <button
                   type="button"
                   onClick={schedule}
-                  className="cursor-pointer rounded-[10px] bg-cyan-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-cyan-700"
+                  className="cursor-pointer rounded-[10px] bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:bg-accent-strong"
                 >
                   Schedule
                 </button>

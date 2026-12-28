@@ -10,15 +10,15 @@ import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { useAccess } from '@/hooks/useAccess'
 import { ADMIN_PANEL_OVERVIEW } from '@/lib/adminPanelNav'
 
-const AdminBackLink = ({ className = 'mb-4' }: { className?: string }) => {
+const AdminBackLink = ({ className = '' }: { className?: string }) => {
   const { canOpen } = useAccess()
   if (!canOpen(ADMIN_PANEL_OVERVIEW)) return null
   return (
     <Link
       href={ADMIN_PANEL_OVERVIEW}
-      className={`${className} inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded`}
+      className={`${className} inline-flex items-center gap-1 rounded text-xs font-medium text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
     >
-      <ArrowLeftIcon className="h-4 w-4" /> Admin Panel
+      <ArrowLeftIcon className="h-3.5 w-3.5" /> Admin Panel
     </Link>
   )
 }

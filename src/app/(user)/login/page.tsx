@@ -96,11 +96,7 @@ const LoginPage: FC = () => {
       <NavBar />
 
       {/* Left Side - Branding (full height, behind navbar) */}
-      <div className="hidden lg:flex lg:w-1/2 fixed left-0 top-0 bottom-0 bg-gradient-to-br from-cyan-600 via-teal-600 to-cyan-700 overflow-hidden">
-          {/* Decorative elements */}
-          <div className="absolute top-0 left-0 w-96 h-96 bg-white/10 rounded-full -translate-x-1/2 -translate-y-1/2 blur-3xl" />
-          <div className="absolute bottom-0 right-0 w-80 h-80 bg-teal-400/20 rounded-full translate-x-1/3 translate-y-1/3 blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 w-64 h-64 bg-cyan-300/10 rounded-full -translate-x-1/2 -translate-y-1/2 blur-2xl" />
+      <div className="hidden lg:flex lg:w-1/2 fixed left-0 top-0 bottom-0 bg-deep overflow-hidden">
 
           <div className="relative z-10 flex flex-col justify-center px-12 xl:px-16">
             {/* Logo */}
@@ -119,7 +115,7 @@ const LoginPage: FC = () => {
               {features.map((feature) => (
                 <div
                   key={feature.text}
-                  className="flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-xl px-4 py-3"
+                  className="flex items-center gap-3 bg-white/10 rounded-xl px-4 py-3"
                 >
                   <feature.icon className="w-5 h-5 text-cyan-200" />
                   <span className="text-sm font-medium text-white">{feature.text}</span>
@@ -132,7 +128,7 @@ const LoginPage: FC = () => {
       {/* Right Side - Form */}
       <div className="w-full lg:w-1/2 lg:ml-[50%] flex flex-col min-h-screen">
         {/* Mobile Header - Gradient Bar with Welcome Text */}
-        <div className="lg:hidden bg-gradient-to-r from-cyan-600 to-teal-600 pt-40 pb-6 px-6">
+        <div className="lg:hidden bg-accent pt-40 pb-6 px-6">
           <h1 className="text-2xl font-bold text-white">
             Welcome back to
             <span className="text-cyan-200"> SchoolMule</span>
@@ -272,7 +268,7 @@ const LoginForm: FC = () => {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3.5 px-4 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          className="w-full py-3.5 px-4 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
           {isSubmitting ? (
             <span className="flex items-center justify-center gap-2">

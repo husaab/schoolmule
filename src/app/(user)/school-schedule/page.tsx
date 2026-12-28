@@ -57,6 +57,8 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
+import Segmented from '@/components/shared/Segmented'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const WEEK = 'week'
 
@@ -164,7 +166,7 @@ function SchoolScheduleContent() {
               canPlan ? (
                 <Link
                   href="/admin-panel/schedule-planner"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-cyan-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-strong"
                 >
                   Open the schedule planner
                   <ArrowRightIcon className="h-4 w-4" />
@@ -197,7 +199,7 @@ function SchoolScheduleContent() {
                     title={closed ? `${dayLabel(d)} · closed — ${closed.title}` : dayLabel(d)}
                     className={`relative flex flex-col items-center rounded-xl border px-3 py-1.5 leading-tight transition cursor-pointer ${
                       active
-                        ? 'border-cyan-600 bg-cyan-600 text-white'
+                        ? 'border-cyan-600 bg-accent text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-300'
                     }`}
                   >
@@ -220,7 +222,7 @@ function SchoolScheduleContent() {
                 onClick={() => setParams({ day: WEEK })}
                 className={`rounded-xl border px-3 py-2 text-sm font-medium transition cursor-pointer ${
                   isWeek
-                    ? 'border-cyan-600 bg-cyan-600 text-white'
+                    ? 'border-cyan-600 bg-accent text-white'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-300'
                 }`}
               >
@@ -231,20 +233,12 @@ function SchoolScheduleContent() {
             {/* Columns by what */}
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">{isWeek ? 'Week of' : 'Columns'}</span>
-              <div className="flex overflow-hidden rounded-xl border border-slate-200 text-sm">
-                {VIEW_BY_OPTIONS.map((o) => (
-                  <button
-                    key={o.key}
-                    type="button"
-                    onClick={() => setParams({ by: o.key === 'teacher' ? null : o.key, focus: null })}
-                    className={`px-3 py-1.5 transition cursor-pointer ${
-                      by === o.key ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {isWeek ? o.singular : o.label}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label={isWeek ? 'Week of' : 'Columns'}
+                options={VIEW_BY_OPTIONS.map((o) => ({ id: o.key, label: isWeek ? o.singular : o.label }))}
+                value={by}
+                onChange={(key) => setParams({ by: key === 'teacher' ? null : key, focus: null })}
+              />
               {isWeek && (
                 <select
                   value={focus ?? ''}
@@ -375,7 +369,7 @@ function SchoolScheduleContent() {
               rangeStartMin={rangeStartMin}
               rangeEndMin={rangeEndMin}
               nowMin={nowMin}
-              className="max-h-[calc(100vh-9.5rem)] print:max-h-none print:overflow-visible"
+              className="max-h-[calc(100dvh-8.5rem)] print:max-h-none print:overflow-visible"
             />
           )}
         </Card>
@@ -451,46 +445,28 @@ function SchoolScheduleContent() {
         <Navbar />
         <Sidebar />
       </div>
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50 print:ml-0 print:pt-0 print:bg-white">
-        <div className="p-4 lg:p-8">
-          <div className="print:hidden"><AdminBackLink /></div>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="font-display text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900">
-                School Schedule
-              </h1>
-              <p className="mt-1 text-sm text-slate-500">
-                {isWeek
-                  ? `Week of ${data ? format(new Date(`${data.weekStart}T00:00:00`), 'MMMM d') : format(today, 'MMMM d')}`
-                  : format(selectedDate, 'EEEE, MMMM d')}
-                {data?.schedule ? ` · ${data.schedule.name}` : ''}
-                {isWeek && focus ? ` · ${focus}` : ''}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 print:hidden">
-              {data?.schedule && (
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-cyan-300 md:inline-flex cursor-pointer"
-                >
-                  <PrinterIcon className="h-4 w-4" />
-                  Print
-                </button>
-              )}
-              {canPlan && (
-                <Link
-                  href="/admin-panel/schedule-planner"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-cyan-700"
-                >
-                  Edit in planner
-                  <ArrowRightIcon className="h-4 w-4" />
-                </Link>
-              )}
-            </div>
-          </div>
-
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white print:ml-0 print:pt-0 print:bg-white">
+        <PageHeader
+          title="School Schedule"
+          meta={(
+            <>
+              {isWeek
+                ? `Week of ${data ? format(new Date(`${data.weekStart}T00:00:00`), 'MMMM d') : format(today, 'MMMM d')}`
+                : format(selectedDate, 'EEEE, MMMM d')}
+              {data?.schedule ? ` · ${data.schedule.name}` : ''}
+              {isWeek && focus ? ` · ${focus}` : ''}
+            </>
+          )}
+          back={<span className="print:hidden"><AdminBackLink /></span>}
+          actions={data?.schedule && (
+            <button type="button" onClick={() => window.print()} className={`${headerButton} max-md:hidden`}>
+              <PrinterIcon className="h-4 w-4" />
+              Print
+            </button>
+          )}
+          primary={canPlan && <Link href="/admin-panel/schedule-planner" className={headerPrimary}>Edit in planner</Link>}
+        />
+        <div className={PAGE_BODY}>
           {content()}
         </div>
       </main>
@@ -502,7 +478,7 @@ function SchoolScheduleContent() {
 // for the static build.
 export default function SchoolSchedulePage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <SchoolScheduleContent />
     </Suspense>
   )

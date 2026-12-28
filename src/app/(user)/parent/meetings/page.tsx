@@ -45,8 +45,8 @@ const MeetingsContent: React.FC = () => {
   return (
     <ParentPageShell
       title="Parent–Teacher Meetings"
-      subtitle={subtitle}
-      badge={{ icon: ChatBubbleLeftRightIcon, label: event?.allowPhone ? 'In person or by phone' : 'In person' }}
+      meta={event ? (event.allowPhone ? 'In person or by phone' : 'In person') : undefined}
+      lead={subtitle}
       actions={<ShowMeHow tour="parent-teacher-meetings" className="!text-amber-800 hover:!text-amber-900" />}
     >
       {loading && !loaded ? (

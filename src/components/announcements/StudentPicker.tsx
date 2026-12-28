@@ -115,7 +115,7 @@ const StudentPicker: React.FC<Props> = ({ students, value, onChange, loading = f
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-1.5 rounded-b-xl border-t border-slate-100 bg-slate-50 px-3 py-2">
-        <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Selected · {value.length}</span>
+        <span className="mr-1 text-xs font-semibold text-slate-500">Selected · {value.length}</span>
         {chips.map((id) => {
           const name = byId.get(id)?.name ?? 'Student'
           return (

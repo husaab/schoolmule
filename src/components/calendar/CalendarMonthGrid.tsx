@@ -43,7 +43,7 @@ const CalendarMonthGrid = ({ year, month, events, onDayClick, onEventClick }: Ca
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
       <div className="grid grid-cols-7 border-b border-slate-100">
         {WEEKDAYS.map((d) => (
-          <div key={d} className="px-2 py-2 text-center text-xs font-semibold text-slate-500 uppercase">
+          <div key={d} className="px-2 py-2 text-center text-xs font-semibold text-slate-500">
             {d}
           </div>
         ))}

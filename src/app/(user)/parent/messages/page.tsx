@@ -5,7 +5,6 @@
 // store as the sidebar, so "All children" vs one child filters both tabs.
 
 import React, { Suspense } from 'react'
-import { ChatBubbleLeftRightIcon, MegaphoneIcon } from '@heroicons/react/24/outline'
 import ParentPageShell from '@/components/parent/ParentPageShell'
 import ChildFilterPills from '@/components/parent/ChildFilterPills'
 import MessagingInbox from '@/components/messaging/MessagingInbox'
@@ -53,15 +52,7 @@ const ParentMessagesPage: React.FC = () => {
   return (
     <ParentPageShell
       title="Messages"
-      subtitle="School and class announcements, and your conversations with teachers."
-      badge={
-        unread > 0
-          ? {
-              icon: summary.unreadAnnouncements >= summary.unreadConversations ? MegaphoneIcon : ChatBubbleLeftRightIcon,
-              label: `${unread} unread`,
-            }
-          : undefined
-      }
+      meta={unread > 0 ? `${unread} unread` : undefined}
     >
       <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
         <ParentMessagesBody studentId={studentId} />

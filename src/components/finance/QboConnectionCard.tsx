@@ -12,7 +12,7 @@ interface QboConnectionCardProps {
 }
 
 const primaryButton =
-  'inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
+  'inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition-all hover:bg-accent-strong disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
 
 const POINTS = [
   'Every family’s invoices and payments by month, next to their students',
@@ -24,7 +24,7 @@ const QboConnectionCard: React.FC<QboConnectionCardProps> = ({ needsReconnect, c
   <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
     <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
       <div className="flex gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-500 text-white shadow-sm">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
           <BanknotesIcon className="h-6 w-6" />
         </div>
         <div>

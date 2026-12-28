@@ -65,10 +65,10 @@ export default function SplitPageModal({ agendaId, page, onClose, onSplit }: Pro
               <span key={p} className="flex items-center">
                 <span
                   className={`flex h-14 w-11 flex-col items-center justify-center rounded-md border bg-white shadow-sm ${
-                    p <= afterPage ? 'border-indigo-300' : 'border-teal-300'
+                    p <= afterPage ? 'border-cyan-200' : 'border-teal-300'
                   }`}
                 >
-                  <DocumentIcon className={`w-4 h-4 ${p <= afterPage ? 'text-indigo-400' : 'text-teal-400'}`} />
+                  <DocumentIcon className={`w-4 h-4 ${p <= afterPage ? 'text-cyan-500' : 'text-teal-400'}`} />
                   <span className="mt-0.5 text-[11px] font-semibold text-slate-600">{p}</span>
                 </span>
                 {p < page.pageCount && (
@@ -80,11 +80,11 @@ export default function SplitPageModal({ agendaId, page, onClose, onSplit }: Pro
                   >
                     {p === afterPage ? (
                       <span className="flex flex-col items-center">
-                        <ScissorsIcon className="w-4 h-4 text-indigo-600 rotate-90" />
-                        <span className="mt-0.5 h-8 border-l-2 border-dashed border-indigo-500" />
+                        <ScissorsIcon className="w-4 h-4 text-accent rotate-90" />
+                        <span className="mt-0.5 h-8 border-l-2 border-dashed border-accent" />
                       </span>
                     ) : (
-                      <span className="h-10 border-l-2 border-dotted border-slate-200 group-hover:border-indigo-300" />
+                      <span className="h-10 border-l-2 border-dotted border-slate-200 group-hover:border-cyan-200" />
                     )}
                   </button>
                 )}
@@ -94,7 +94,7 @@ export default function SplitPageModal({ agendaId, page, onClose, onSplit }: Pro
 
           {/* Plain-English result */}
           <div className="flex items-center justify-center gap-2 text-sm">
-            <span className="rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 font-medium text-indigo-700">
+            <span className="rounded-lg bg-accent-soft border border-cyan-200 px-2.5 py-1 font-medium text-accent">
               {afterPage === 1 ? 'Page 1' : `Pages 1–${afterPage}`}
             </span>
             <span className="text-slate-400 text-xs font-medium">new pages go here</span>
@@ -115,7 +115,7 @@ export default function SplitPageModal({ agendaId, page, onClose, onSplit }: Pro
             <button
               onClick={handleSplit}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-xl cursor-pointer disabled:opacity-50"
             >
               <ScissorsIcon className="w-4 h-4" />
               {saving ? 'Splitting…' : `Split between pages ${afterPage} & ${afterPage + 1}`}

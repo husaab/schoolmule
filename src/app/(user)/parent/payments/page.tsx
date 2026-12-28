@@ -63,14 +63,14 @@ export default function ParentPaymentsPage() {
   const overdue = data ? overdueCount(data.owing) : 0
 
   return (
-    <ParentPageShell title="Payments" subtitle="What you owe the school, and what you’ve paid">
+    <ParentPageShell title="Payments">
       {error ? (
         <p role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 p-5 text-sm text-rose-700">{error}</p>
       ) : !data ? (
         <div className="flex justify-center py-16"><Spinner /></div>
       ) : (
         <div className="space-y-6">
-          <div className={`rounded-2xl border p-6 ${data.totalOwingCents > 0 ? 'border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50' : 'border-emerald-100 bg-emerald-50'}`}>
+          <div className={`rounded-2xl border p-6 ${data.totalOwingCents > 0 ? 'border-amber-200 bg-amber-50' : 'border-emerald-100 bg-emerald-50'}`}>
             {data.totalOwingCents > 0 ? (
               <>
                 <p className="text-sm font-medium text-amber-800">To pay</p>

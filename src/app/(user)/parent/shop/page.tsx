@@ -76,7 +76,7 @@ export default function ParentShopPage() {
   }
 
   return (
-    <ParentPageShell title="Shop" subtitle="Order from the school and see your orders.">
+    <ParentPageShell title="Shop">
       {shop ? (
         <div className="space-y-6">
           <ShopCard shop={shop} quiet={anyToFinish(shop.orders)} />
@@ -103,7 +103,7 @@ function ShopCard({ shop, quiet }: { shop: ParentShop; quiet: boolean }) {
   return (
     <section
       aria-labelledby="shop-name"
-      className={`rounded-2xl border p-5 sm:p-6 ${view.closed ? 'border-stone-200/70 bg-white shadow-sm' : 'border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50'}`}
+      className={`rounded-2xl border p-5 sm:p-6 ${view.closed ? 'border-stone-200/70 bg-white shadow-sm' : 'border-amber-200 bg-amber-50'}`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
         <div className="flex min-w-0 flex-1 items-start gap-4">
@@ -231,7 +231,7 @@ function Loading() {
   const block = 'block animate-pulse rounded-lg bg-stone-200/60 motion-reduce:animate-none'
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading the shop">
-      <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50/60 to-orange-50/60 p-5 sm:p-6">
+      <div className="rounded-2xl border border-amber-100 bg-amber-50 p-5 sm:p-6">
         <div className="flex items-start gap-4">
           <span className={`${block} h-12 w-12 shrink-0 rounded-xl`} />
           <div className="min-w-0 flex-1 space-y-2">

@@ -202,7 +202,7 @@ const RulesTab: React.FC<RulesTabProps> = ({ periodRules, teachers, classGroups,
           <button
             onClick={handleAdd}
             disabled={saving}
-            className="flex items-center gap-1 px-3 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1 px-3 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
           >
             {editingRuleId ? (
               saving ? 'Saving…' : 'Save changes'
@@ -237,7 +237,7 @@ const RulesTab: React.FC<RulesTabProps> = ({ periodRules, teachers, classGroups,
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 ${
+                  className={`px-2 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
                     rule.kind === 'teach' ? 'bg-cyan-100 text-cyan-700' : 'bg-amber-100 text-amber-700'
                   }`}
                 >

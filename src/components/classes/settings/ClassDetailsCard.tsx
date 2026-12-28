@@ -132,7 +132,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
       {/* Card Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-500 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center">
             <AcademicCapIcon className="w-5 h-5 text-white" />
           </div>
           <h2 className="text-lg font-semibold text-slate-900">Details</h2>
@@ -140,7 +140,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
         {readOnly ? null : !isEditing ? (
           <button
             onClick={startEditing}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium cursor-pointer text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer text-sm"
           >
             <PencilSquareIcon className="h-4 w-4" />
             Edit
@@ -155,7 +155,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
             </button>
             <button
               onClick={handleSave}
-              className="cursor-pointer px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:from-emerald-600 hover:to-teal-600 transition-all font-medium text-sm"
+              className="cursor-pointer px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-medium text-sm"
             >
               Save Changes
             </button>
@@ -168,19 +168,19 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
         {!isEditing ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 bg-slate-50 rounded-xl">
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Subject</p>
+              <p className="text-xs font-medium text-slate-500 mb-1">Subject</p>
               <p className="text-slate-900 font-medium">{subject}</p>
             </div>
             <div className="p-4 bg-slate-50 rounded-xl">
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Grade</p>
+              <p className="text-xs font-medium text-slate-500 mb-1">Grade</p>
               <p className="text-slate-900 font-medium">{getGradeDisplayName(grade)}</p>
             </div>
             <div className="p-4 bg-slate-50 rounded-xl">
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Teacher</p>
+              <p className="text-xs font-medium text-slate-500 mb-1">Teacher</p>
               <p className="text-slate-900 font-medium">{teacherName || '-'}</p>
             </div>
             <div className="p-4 bg-slate-50 rounded-xl md:col-span-2">
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Term</p>
+              <p className="text-xs font-medium text-slate-500 mb-1">Term</p>
               <div className="flex items-center gap-2">
                 <CalendarDaysIcon className="h-4 w-4 text-slate-400" />
                 <p className="text-slate-900 font-medium">{termName || 'Not assigned'}</p>

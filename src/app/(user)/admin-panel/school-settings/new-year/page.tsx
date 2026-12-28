@@ -10,6 +10,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { getRolloverPreview, createSchoolYear, executeRollover, getSchoolYears } from '@/services/schoolYearService'
 import type { RolloverPreview, RolloverSummary } from '@/services/types/schoolYear'
 import { CheckCircleIcon, ArrowLeftIcon, ArrowRightIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
 
 const STEPS = ['Year', 'Students', 'Classes', 'Terms & extras', 'Review'] as const
 
@@ -131,7 +132,7 @@ export default function NewYearWizard() {
       <>
         <Navbar />
         <Sidebar />
-        <div className="lg:ml-72 pt-28 px-4 lg:px-8 text-slate-500">Loading rollover preview…</div>
+        <div className="lg:ml-sidebar pt-page-top px-4 lg:px-8 text-slate-500">Loading rollover preview…</div>
       </>
     )
   }
@@ -141,13 +142,13 @@ export default function NewYearWizard() {
       <>
         <Navbar />
         <Sidebar />
-        <div className="lg:ml-72 pt-28 px-4 lg:px-8 max-w-2xl">
+        <div className="lg:ml-sidebar pt-page-top px-4 lg:px-8 max-w-2xl">
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
             <ExclamationTriangleIcon className="h-12 w-12 text-amber-500 mx-auto mb-3" />
             <h1 className="text-xl font-semibold text-slate-900 mb-2">Couldn’t load the rollover preview</h1>
             <p className="text-sm text-slate-600 mb-6">{loadError ?? 'Something went wrong loading the current year’s data.'}</p>
             <button onClick={() => router.push('/admin-panel/school-settings')}
-                    className="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-cyan-500 to-teal-500">
+                    className="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-accent">
               Back to School Settings
             </button>
           </div>
@@ -161,7 +162,7 @@ export default function NewYearWizard() {
       <>
         <Navbar />
         <Sidebar />
-        <div className="lg:ml-72 pt-28 px-4 lg:px-8 max-w-2xl">
+        <div className="lg:ml-sidebar pt-page-top px-4 lg:px-8 max-w-2xl">
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
             <CheckCircleIcon className="h-12 w-12 text-emerald-500 mx-auto mb-3" />
             <h1 className="text-xl font-semibold text-slate-900 mb-2">{label} is ready</h1>
@@ -175,7 +176,7 @@ export default function NewYearWizard() {
               The current year is still active. When you’re ready, use “Set as active year” in School Settings.
             </p>
             <button onClick={() => router.push('/admin-panel/school-settings')}
-                    className="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-cyan-500 to-teal-500">
+                    className="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-accent">
               Back to School Settings
             </button>
           </div>
@@ -188,12 +189,13 @@ export default function NewYearWizard() {
     <>
       <Navbar />
       <Sidebar />
-      <div className="lg:ml-72 pt-28 px-4 lg:px-8 max-w-4xl pb-16">
-        <Link href="/admin-panel/school-settings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
-          <ArrowLeftIcon className="h-4 w-4" /> School Settings
-        </Link>
-        <h1 className="text-2xl font-semibold text-slate-900 mb-1">New School Year</h1>
-        <p className="text-sm text-slate-500 mb-6">Rolling over from {preview.sourceYear.label}</p>
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
+      <PageHeader
+        title="New School Year"
+        meta={`Rolling over from ${preview.sourceYear.label}`}
+        back={<Link href="/admin-panel/school-settings" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> School Settings</Link>}
+      />
+      <div className={`${PAGE_BODY} max-w-4xl`}>
 
         {/* Stepper */}
         <ol className="flex items-center gap-2 mb-8">
@@ -389,17 +391,18 @@ export default function NewYearWizard() {
           </button>
           {step < STEPS.length - 1 ? (
             <button disabled={!stepValid()} onClick={() => setStep((s) => s + 1)}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-cyan-500 to-teal-500 disabled:opacity-40">
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-medium text-white bg-accent disabled:opacity-40">
               Next <ArrowRightIcon className="h-4 w-4" />
             </button>
           ) : (
             <button disabled={submitting} onClick={submit}
-                    className="px-5 py-2 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-cyan-500 to-teal-500 disabled:opacity-50">
+                    className="px-5 py-2 rounded-xl text-sm font-medium text-white bg-accent disabled:opacity-50">
               {submitting ? 'Creating year…' : createdYearId ? `Retry ${label}` : `Create ${label}`}
             </button>
           )}
         </div>
       </div>
+      </main>
     </>
   )
 }

@@ -46,7 +46,7 @@ interface UserViewModalProps {
 }
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{children}</h3>
+  <h3 className="text-xs font-semibold text-slate-500">{children}</h3>
 )
 
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
@@ -117,7 +117,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} style="w-full max-w-xl">
       {/* Identity */}
-      <header className="border-b border-slate-100 bg-gradient-to-br from-cyan-50 via-white to-teal-50 px-6 pt-6 pb-5">
+      <header className="border-b border-slate-100 bg-side px-6 pt-6 pb-5">
         <div className="flex items-center gap-4 pr-8">
           <UserAvatar user={user} size="lg" />
           <div className="min-w-0">

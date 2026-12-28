@@ -27,15 +27,14 @@ const AttendanceOverview: React.FC<AttendanceOverviewProps> = ({ period, teacher
 
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-      <div className="col-span-2 relative overflow-hidden rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50 via-white to-teal-50 pl-5 pr-4 py-4">
-        <span className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-cyan-500 to-teal-500" aria-hidden />
+      <div className="col-span-2 rounded-2xl border border-line bg-white px-4 py-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-500 text-white shadow-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill text-slate-700">
             <BanknotesIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             {loading || !period ? (
-              <span className="block h-8 w-32 rounded-lg bg-white/70 animate-pulse" aria-label="Loading" />
+              <span className="block h-8 w-32 rounded-lg bg-slate-100 animate-pulse" aria-label="Loading" />
             ) : (
               <p className="text-2xl font-semibold tabular-nums text-slate-900">{shortDate(period.payDate, true)}</p>
             )}

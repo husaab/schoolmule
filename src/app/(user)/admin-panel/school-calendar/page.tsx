@@ -13,6 +13,7 @@ import { useFilterParams } from '@/hooks/useFilterParams';
 import { getEventsByAcademicYear } from '@/services/calendarEventService';
 import type { CalendarEventPayload } from '@/services/types/calendarEvent';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -139,25 +140,19 @@ const SchoolCalendarContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-5xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">School Calendar</h1>
-              <p className="text-slate-500 mt-1">
-                Manage holidays, PA days and events. The agenda&apos;s &quot;Days to Remember&quot; pull from here.
-              </p>
-            </div>
-            <button
-              onClick={() => openCreate()}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-medium rounded-xl cursor-pointer"
-            >
-              <PlusIcon className="w-4 h-4" />
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="School Calendar"
+          back={<AdminBackLink />}
+          primary={(
+            <button type="button" onClick={() => openCreate()} className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" />
               Add Event
             </button>
-          </div>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-5xl`}>
+          <p className={PAGE_LEAD}>Holidays, PA days and events. The agenda&apos;s &quot;Days to Remember&quot; come from here.</p>
 
           {/* Year + month navigation */}
           <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -261,7 +256,7 @@ const SchoolCalendarContent = () => {
 };
 
 const SchoolCalendarPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <SchoolCalendarContent />
   </Suspense>
 );

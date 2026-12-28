@@ -131,7 +131,7 @@ export default function PatchNotesModal({ isOpen, onClose, notes }: PatchNotesMo
             )}
             <button
               onClick={handleDismiss}
-              className="bg-gradient-to-r from-cyan-600 to-teal-600 text-white px-6 py-2.5 rounded-xl text-sm font-semibold hover:from-cyan-500 hover:to-teal-500 transition-all shadow-sm"
+              className="bg-accent text-white px-6 py-2.5 rounded-xl text-sm font-semibold hover:bg-accent-strong transition-all"
             >
               Got it!
             </button>

@@ -64,7 +64,7 @@ const AssessmentRow: React.FC<AssessmentRowProps> = ({
           <button
             onClick={onEdit}
             disabled={actionsDisabled}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors cursor-pointer text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent text-white rounded-lg hover:bg-accent-strong transition-colors cursor-pointer text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <PencilSquareIcon className="w-4 h-4" />
             Edit

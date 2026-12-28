@@ -10,7 +10,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { PencilSquareIcon, PlusIcon, ReceiptPercentIcon, TagIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon, PlusIcon, TagIcon, TrashIcon } from '@heroicons/react/24/outline'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import EmptyState from '@/components/ui/EmptyState'
 import { Button } from '@/components/shared/modalKit'
@@ -28,6 +28,7 @@ import { Chip, ShopPage, SmallSpinner, shopCard } from '../shopUi'
 import DiscountCodeModal from './DiscountCodeModal'
 import DiscountOrdersModal from './DiscountOrdersModal'
 import { Placeholder } from '../orders/ordersUi'
+import PageHeader, { PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
 const SETTINGS_HREF = '/admin-panel/shop/settings'
 
@@ -122,32 +123,21 @@ export default function ShopDiscounts() {
     })
 
   const header = (
-    <>
-      <AdminBackLink className="-mb-2 self-start" />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <ReceiptPercentIcon className="h-7 w-7 text-cyan-500" aria-hidden="true" />
-            Discount codes
-          </h1>
-          <p className="mt-1 text-slate-500">
-            Codes families type at checkout for money off. The sibling price is in <Link href={SETTINGS_HREF} className="font-medium text-cyan-700 hover:underline">Shop settings</Link>.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
-          {shopPath && (
-            <>
-              <ViewLink path={shopPath} className="min-h-11 sm:min-h-0" />
-              <CopyButton text={absoluteUrl(shopPath)} label="Copy shop link" className="min-h-11 sm:min-h-0" />
-            </>
-          )}
-          {/* The one main step: first on a phone, last (on the right) on a big screen. */}
-          <Button onClick={() => setDialog({ kind: 'edit', code: null })} className="order-first min-h-11 w-full sm:order-none sm:min-h-0 sm:w-auto">
-            <PlusIcon className="h-4 w-4" aria-hidden="true" />New code
-          </Button>
-        </div>
-      </div>
-    </>
+    <PageHeader
+      title="Discount codes"
+      back={<AdminBackLink />}
+      actions={shopPath && (
+        <>
+          <ViewLink path={shopPath} header />
+          <CopyButton text={absoluteUrl(shopPath)} label="Copy shop link" header />
+        </>
+      )}
+      primary={(
+        <button type="button" onClick={() => setDialog({ kind: 'edit', code: null })} className={headerPrimary}>
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />New code
+        </button>
+      )}
+    />
   )
 
   const body = () => {
@@ -199,8 +189,10 @@ export default function ShopDiscounts() {
   }
 
   return (
-    <ShopPage width="max-w-5xl">
-      {header}
+    <ShopPage header={header}>
+      <p className={PAGE_LEAD}>
+        Codes families type at checkout for money off. The sibling price is in <Link href={SETTINGS_HREF} className="font-medium text-accent hover:underline">Shop settings</Link>.
+      </p>
       {!ready && !user.id ? <div className={shopCard}><SmallSpinner /></div> : body()}
 
       <DiscountCodeModal

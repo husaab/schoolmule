@@ -10,19 +10,32 @@ import Sidebar from '@/components/sidebar/Sidebar'
 import type { ChipTone, StockSummary } from '@/lib/shop'
 import { productChip } from '@/lib/shop'
 import type { ShopProduct } from '@/services/types/shop'
+import Link from 'next/link'
+import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { PAGE, PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
 
 export const shopCard = 'rounded-2xl border border-slate-200 bg-white shadow-sm'
 
-/** The admin page frame: navbar, sidebar and the main column. */
-export function ShopPage({ children, width = 'max-w-6xl' }: { children: React.ReactNode; width?: string }) {
+/** The admin page frame: sidebar, the title row (a PageHeader) and the main column. */
+export function ShopPage({ header, children, width = 'max-w-7xl' }: { header: React.ReactNode; children: React.ReactNode; width?: string }) {
   return (
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className={`mx-auto flex w-full ${width} flex-col gap-5 px-4 py-6 lg:p-8`}>{children}</div>
+      <main className={PAGE}>
+        {header}
+        <div className={`${PAGE_BODY} ${width} flex w-full flex-col gap-5`}>{children}</div>
       </main>
     </>
+  )
+}
+
+/** The way back to a shop list, above the title. */
+export function ShopBack({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={headerBack}>
+      <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" /> {children}
+    </Link>
   )
 }
 

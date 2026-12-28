@@ -19,6 +19,7 @@ import { roleLabel } from '@/components/adminUsers/userDisplay';
 import SignatureCard from '@/components/settings/SignatureCard';
 import PhoneCard from '@/components/settings/PhoneCard';
 import PasswordCard from '@/components/settings/PasswordCard';
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 // Writes the avatar or photo into the signed-in user, so the sidebar, navbar
 // and every other avatar of theirs update at once.
@@ -127,13 +128,9 @@ const Settings = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-3xl mx-auto">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Settings</h1>
-            <p className="text-slate-500 mt-1">Manage your account preferences and security</p>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader title="Settings" />
+        <div className={`${PAGE_BODY} max-w-3xl`}>
 
           {/* Profile Card */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
@@ -215,7 +212,7 @@ const Settings = () => {
               />
               <button
                 onClick={handleSaveChanges}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer"
               >
                 <CheckIcon className="w-4 h-4" />
                 Save

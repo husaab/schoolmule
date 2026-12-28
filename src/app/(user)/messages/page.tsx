@@ -8,10 +8,8 @@
 // opens on their own.
 
 import React, { Suspense, useEffect, useState } from 'react'
-import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
-import StatTile from '@/components/ui/StatTile'
 import MessagingInbox from '@/components/messaging/MessagingInbox'
 import InboxScopeSwitch from '@/components/messaging/InboxScopeSwitch'
 import { hasInboxScopeChoice, inboxScopeOf, inboxScopeParam, type InboxScope } from '@/lib/inboxScope'
@@ -28,6 +26,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { canAny } from '@/lib/permissions'
 import type { SenderRole } from '@/services/types/messaging'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import PageHeader, { PAGE_GUTTER } from '@/components/shell/PageHeader'
 
 const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: string; role: SenderRole }> = ({ classes, activeTermName, role }) => {
   const user = useUserStore((s) => s.user)
@@ -142,25 +141,17 @@ const StaffMessagesPage: React.FC = () => {
       {/* Desktop: the page is exactly one viewport tall and the inbox takes
           whatever the header leaves, so the open chat and its composer are
           always on screen; only the message list scrolls. */}
-      <main className="lg:ml-72 pt-20 min-h-screen lg:h-screen flex flex-col bg-slate-50">
-        <div className="flex flex-col flex-1 lg:min-h-0 gap-5 p-6 lg:p-8 max-w-[1600px] mx-auto w-full">
-          <div className="flex flex-shrink-0 flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="min-w-0">
-              <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-                <ChatBubbleLeftRightIcon className="h-7 w-7 text-cyan-600" /> Messages
-              </h1>
-              <p className="mt-1 text-sm text-slate-500">
-                Conversations with students and parents, and announcements to your classes.
-                {summary.needsReply > 0 && ` ${summary.needsReply} ${summary.needsReply === 1 ? 'needs' : 'need'} a reply.`}
-              </p>
-            </div>
-            <div className="grid flex-shrink-0 grid-cols-2 gap-2.5 md:grid-cols-4">
-              <StatTile dense label="Needs reply" value={summary.needsReply} tone={summary.needsReply > 0 ? 'warn' : 'neutral'} loading={!loaded} />
-              <StatTile dense label="Unread conversations" value={summary.unreadConversations} loading={!loaded} />
-              <StatTile dense label="Unread messages" value={summary.unreadMessages} loading={!loaded} />
-              <StatTile dense label="New announcements" value={summary.unreadAnnouncements} loading={!loaded} />
-            </div>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen lg:h-screen flex flex-col bg-white">
+        <PageHeader
+          className="shrink-0"
+          title="Messages"
+          meta={!loaded ? undefined : [
+            summary.needsReply > 0 && `${summary.needsReply} ${summary.needsReply === 1 ? 'needs' : 'need'} a reply`,
+            summary.unreadMessages > 0 && `${summary.unreadMessages} unread`,
+            summary.unreadAnnouncements > 0 && `${summary.unreadAnnouncements} new announcement${summary.unreadAnnouncements === 1 ? '' : 's'}`,
+          ].filter(Boolean).join(' · ') || 'All caught up'}
+        />
+        <div className={`${PAGE_GUTTER} flex w-full flex-1 flex-col gap-4 pb-5 pt-1 lg:min-h-0`}>
 
           <Suspense fallback={<div className="h-[520px] lg:h-auto lg:min-h-[420px] lg:flex-1 rounded-2xl border border-slate-200/70 bg-white" />}>
             <StaffMessagesBody classes={classes} activeTermName={activeTermName} role={role} />

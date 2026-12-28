@@ -26,7 +26,7 @@ function Photos() {
 
 export default function ParentPhotosPage() {
   return (
-    <ParentPageShell title="Photos" subtitle="Photos and videos your school shared with you.">
+    <ParentPageShell title="Photos">
       <Suspense fallback={null}><Photos /></Suspense>
     </ParentPageShell>
   )

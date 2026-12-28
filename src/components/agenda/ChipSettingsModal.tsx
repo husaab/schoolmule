@@ -139,7 +139,7 @@ export default function ChipSettingsModal({
               type="checkbox"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
-              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="rounded border-slate-300 text-accent focus:ring-accent"
             />
             Show page number on this page
           </label>
@@ -156,7 +156,7 @@ export default function ChipSettingsModal({
                       title={preset.name}
                       className={`w-7 h-7 rounded-lg border cursor-pointer ${
                         background === preset.background
-                          ? 'border-indigo-500 ring-2 ring-indigo-200'
+                          ? 'border-accent ring-2 ring-accent'
                           : 'border-slate-200 hover:border-slate-300'
                       }`}
                       style={{ backgroundColor: preset.background }}
@@ -182,7 +182,7 @@ export default function ChipSettingsModal({
                   max={100}
                   value={Math.round(opacity * 100)}
                   onChange={(e) => setOpacity(Number(e.target.value) / 100)}
-                  className="w-full accent-indigo-600 cursor-pointer"
+                  className="w-full accent-cyan-600 cursor-pointer"
                 />
               </div>
             </>
@@ -192,7 +192,7 @@ export default function ChipSettingsModal({
             <button
               onClick={() => save('page')}
               disabled={saving}
-              className="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer disabled:opacity-50"
+              className="w-full px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-xl cursor-pointer disabled:opacity-50"
             >
               {saving ? 'Saving…' : isMultiPage ? 'Save for this page only' : 'Save'}
             </button>
@@ -200,7 +200,7 @@ export default function ChipSettingsModal({
               <button
                 onClick={() => save('document')}
                 disabled={saving}
-                className="w-full px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 rounded-xl cursor-pointer disabled:opacity-50"
+                className="w-full px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft rounded-xl cursor-pointer disabled:opacity-50"
               >
                 Apply to all {page.pageCount} pages of this file
               </button>

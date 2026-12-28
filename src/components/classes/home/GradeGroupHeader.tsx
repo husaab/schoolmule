@@ -1,7 +1,7 @@
 // src/components/classes/home/GradeGroupHeader.tsx
 // A grade section's header on the Classes home (cards and List): the grade
 // token, "Grade 5", "6 classes · 25 to review" and a chevron. It sticks under
-// the navbar while its grade scrolls by, and a collapsed one still shows its
+// the title row while its grade scrolls by, and a collapsed one still shows its
 // classes' icons.
 
 import { ArchiveBoxIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
@@ -24,7 +24,7 @@ export default function GradeGroupHeader({ section, archived = false, collapsed,
       type="button"
       onClick={onToggle}
       aria-expanded={!collapsed}
-      className="group sticky top-20 z-10 flex w-full cursor-pointer select-none items-center gap-3 border-b border-slate-200 bg-slate-50/95 py-2.5 pl-0.5 pr-1.5 text-left backdrop-blur-sm outline-none focus-visible:rounded-lg focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-cyan-600"
+      className="group sticky top-page-bar z-10 flex w-full cursor-pointer select-none items-center gap-3 border-b border-slate-200 bg-white py-2 pl-0.5 pr-1.5 text-left outline-none focus-visible:rounded-lg focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-cyan-600"
     >
       <span
         aria-hidden="true"
@@ -34,7 +34,7 @@ export default function GradeGroupHeader({ section, archived = false, collapsed,
       >
         {archived ? <ArchiveBoxIcon className="h-[18px] w-[18px]" /> : section.token}
       </span>
-      <span className="whitespace-nowrap font-display text-lg font-semibold text-slate-900 group-hover:text-cyan-700 sm:text-xl">
+      <span className="whitespace-nowrap font-display text-lg font-semibold text-slate-900">
         {section.label}
       </span>
       <span className="min-w-0 truncate text-sm text-slate-500">

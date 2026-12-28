@@ -10,13 +10,17 @@ import { getClassesByTeacherId, getAllClasses } from '@/services/classService';
 import { useRouter } from 'next/navigation';
 import { ClassPayload } from '@/services/types/class';
 import { getGradeOptions } from '@/lib/schoolUtils';
-import { AcademicCapIcon, ClipboardDocumentCheckIcon, ChevronDownIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
+import { ClipboardDocumentCheckIcon, } from '@heroicons/react/24/outline';
 import Spinner from '@/components/Spinner';
 import { useFilterParams } from '@/hooks/useFilterParams';
 import { getTermsBySchool } from '@/services/termService';
 import { TermPayload } from '@/services/types/term';
 import { currentTermClasses } from '@/lib/classListFilters';
 import SearchableSelect from '@/components/ui/SearchableSelect';
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import GroupHeading from '@/components/shared/GroupHeading'
+import Link from 'next/link'
+import { ChevronRightIcon } from '@heroicons/react/24/outline'
 
 const ClassAttendanceDashboardContent = () => {
   const user = useUserStore((state) => state.user);
@@ -88,56 +92,29 @@ const ClassAttendanceDashboardContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="mb-8">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div>
-                <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Class Attendance</h1>
-                <p className="text-slate-500 mt-1">Select a class to record attendance</p>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-50 to-teal-50 rounded-xl border border-cyan-100">
-                <ClipboardDocumentCheckIcon className="w-5 h-5 text-cyan-600" />
-                <span className="text-sm font-medium text-cyan-700">{filteredClasses.length} Classes</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Main Content Card */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100">
-            {/* Sticky Header */}
-            <div className="sticky top-20 z-10 bg-white rounded-t-2xl border-b border-slate-100">
-              <div className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Filter by Grade
-                    </label>
-                    <SearchableSelect
-                      value={gradeFilter}
-                      onChange={(v) => setParams({ grade: v })}
-                      options={availableGrades.map((g) => ({ value: String(g.value), label: `Grade ${g.label}` }))}
-                      allLabel="All Grades"
-                      ariaLabel="Filter by Grade"
-                      searchPlaceholder="Search grades…"
-                      className="w-48"
-                    />
-                  </div>
-                  {gradeFilter && (
-                    <button
-                      onClick={() => setParams({ grade: null })}
-                      className="text-sm text-cyan-600 hover:text-cyan-700 font-medium cursor-pointer"
-                    >
-                      Clear filter
-                    </button>
-                  )}
-                </div>
-              </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader title="Class Attendance" meta={loading || !termsLoaded ? undefined : `${filteredClasses.length} ${filteredClasses.length === 1 ? 'class' : 'classes'}`} />
+        <div className={PAGE_BODY}>
+          <div className="bg-white">
+            <div className="sticky top-page-bar z-10 flex items-center gap-3 bg-white pb-3">
+              <SearchableSelect
+                value={gradeFilter}
+                onChange={(v) => setParams({ grade: v })}
+                options={availableGrades.map((g) => ({ value: String(g.value), label: `Grade ${g.label}` }))}
+                allLabel="All Grades"
+                ariaLabel="Filter by Grade"
+                searchPlaceholder="Search grades…"
+                className="w-48"
+              />
+              {gradeFilter && (
+                <button type="button" onClick={() => setParams({ grade: null })} className="cursor-pointer text-sm font-medium text-accent hover:text-accent-strong">
+                  Clear filter
+                </button>
+              )}
             </div>
 
             {/* Classes Content */}
-            <div className="p-6">
+            <div>
               {loading || !termsLoaded ? (
                 <div className="flex justify-center py-12">
                   <Spinner size="lg" />
@@ -164,58 +141,31 @@ const ClassAttendanceDashboardContent = () => {
                     const isCollapsed = collapsedGrades.has(String(gradeOption.value));
 
                     return (
-                      <div key={gradeOption.value} className="space-y-2">
-                        <button
-                          onClick={() => toggleGrade(String(gradeOption.value))}
-                          className="w-full flex items-center justify-between px-5 py-3 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl cursor-pointer select-none hover:from-cyan-600 hover:to-teal-600 transition-all shadow-sm"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-                              <AcademicCapIcon className="w-5 h-5" />
-                            </div>
-                            <span className="font-semibold text-lg">Grade {gradeOption.label}</span>
-                            <span className="px-2 py-0.5 bg-white/20 rounded-full text-sm">
-                              {classesForGrade.length} {classesForGrade.length === 1 ? 'class' : 'classes'}
-                            </span>
-                          </div>
-                          <ChevronDownIcon
-                            className={`w-5 h-5 transform transition-transform duration-200 ${
-                              isCollapsed ? '-rotate-90' : 'rotate-0'
-                            }`}
-                          />
-                        </button>
+                      <div key={gradeOption.value}>
+                        <GroupHeading
+                          label={`Grade ${gradeOption.label}`}
+                          count={`${classesForGrade.length} ${classesForGrade.length === 1 ? 'class' : 'classes'}`}
+                          collapsed={isCollapsed}
+                          onToggle={() => toggleGrade(String(gradeOption.value))}
+                        />
 
                         {!isCollapsed && (
-                          <div className="space-y-2 pl-2">
+                          <div className="divide-y divide-line border-y border-line">
                             {classesForGrade.map((cls) => (
-                              <div
+                              <Link
                                 key={cls.classId}
-                                onClick={() => router.push(`/attendance/class/${cls.classId}`)}
-                                className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-xl hover:bg-slate-100 hover:border-slate-200 transition-all cursor-pointer group"
+                                href={`/attendance/class/${cls.classId}`}
+                                className="flex min-h-14 items-center gap-3 px-1 py-2 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                               >
-                                <div className="flex items-center gap-4">
-                                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center flex-shrink-0">
-                                    <ClipboardDocumentCheckIcon className="w-5 h-5 text-cyan-600" />
-                                  </div>
-                                  <div>
-                                    <p className="font-medium text-slate-900 group-hover:text-cyan-600 transition-colors">
-                                      {cls.subject}
-                                    </p>
-                                    <p className="text-slate-500 text-sm">
-                                      {cls.teacherName || 'No teacher assigned'}
-                                    </p>
-                                    {(cls.additionalTeachers ?? []).length > 0 && (
-                                      <p className="text-slate-400 text-xs mt-0.5">
-                                        Also: {cls.additionalTeachers.map((t) => t.fullName).join(', ')}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-sm font-medium group-hover:bg-emerald-600 transition-colors">
-                                  Record
-                                  <ArrowRightIcon className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                                </div>
-                              </div>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm font-medium text-slate-900">{cls.subject}</span>
+                                  <span className="block truncate text-xs text-slate-500">
+                                    {[cls.teacherName || 'No teacher assigned', ...(cls.additionalTeachers ?? []).map((t) => t.fullName)].join(', ')}
+                                  </span>
+                                </span>
+                                <span className="shrink-0 text-sm font-medium text-accent">Take attendance</span>
+                                <ChevronRightIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                              </Link>
                             ))}
                           </div>
                         )}
@@ -233,7 +183,7 @@ const ClassAttendanceDashboardContent = () => {
 };
 
 const ClassAttendanceDashboard = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <ClassAttendanceDashboardContent />
   </Suspense>
 );

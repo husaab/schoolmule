@@ -232,7 +232,7 @@ function PageFrame({ item, registerRef, html, onNeedsContent, getSignedUrl, getP
             <button
               type="button"
               onClick={() => onRestorePage(item)}
-              className="ml-3 flex-shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+              className="ml-3 flex-shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft cursor-pointer"
             >
               Restore
             </button>
@@ -288,7 +288,7 @@ function PageFrame({ item, registerRef, html, onNeedsContent, getSignedUrl, getP
               type="button"
               onClick={() => onEditChip?.(item)}
               title="Click to edit this page's number"
-              className="absolute z-20 rounded-[2px] px-1.5 py-0.5 text-[9px] font-medium shadow-sm cursor-pointer hover:ring-2 hover:ring-indigo-400"
+              className="absolute z-20 rounded-[2px] px-1.5 py-0.5 text-[9px] font-medium shadow-sm cursor-pointer hover:ring-2 hover:ring-accent"
               style={{
                 right: '4.9%',
                 bottom: '2.27%',

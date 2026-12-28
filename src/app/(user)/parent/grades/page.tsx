@@ -304,7 +304,7 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
       {!subjectFilter && (
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
+            <p className="text-xs font-medium text-slate-500 mb-1">
               Overall Average
             </p>
             <p className={`text-2xl font-bold ${gradeTextColor(grades.overall?.avg)}`}>
@@ -312,13 +312,13 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
             </p>
           </div>
           <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
+            <p className="text-xs font-medium text-slate-500 mb-1">
               Classes
             </p>
             <p className="text-2xl font-bold text-slate-900">{grades.overall?.classCount ?? 0}</p>
           </div>
           <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
+            <p className="text-xs font-medium text-slate-500 mb-1">
               Marked Missing
             </p>
             <p
@@ -335,7 +335,7 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
 
       {/* Missing work callout */}
       {missingWork.length > 0 && (
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-100 rounded-2xl p-5">
+        <div className="bg-amber-50 border border-amber-100 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-2">
             <ExclamationTriangleIcon className="w-5 h-5 text-amber-600" />
             <h4 className="text-sm font-semibold text-amber-800">Missing work (marked by the teacher)</h4>
@@ -453,8 +453,7 @@ const ParentGradesContent: React.FC = () => {
 const ParentGradesPage: React.FC = () => (
   <ParentPageShell
     title="Grades"
-    subtitle="Every assessment, average and trend — the same numbers your child's teacher sees in the gradebook."
-    badge={{ icon: BookOpenIcon, label: 'Grades' }}
+    lead="These are the same numbers your child's teacher sees in the gradebook."
   >
     <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
       <ParentGradesContent />

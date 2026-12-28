@@ -40,7 +40,7 @@ export default function FormBuilderPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
         <div className="p-6 lg:p-8 max-w-5xl mx-auto">
           {/* Back link */}
           <Link

@@ -34,6 +34,7 @@ import type {
   AgendaFitMode,
 } from '@/services/types/agenda';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, headerBack, headerPrimary } from '@/components/shell/PageHeader'
 
 const AgendaEditorPage = () => {
   const params = useParams<{ agendaId: string }>();
@@ -298,52 +299,32 @@ const AgendaEditorPage = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="mb-6">
-            <BackLink
-              to="/admin-panel/agendas"
-              className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-2"
-            >
-              <ArrowLeftIcon className="w-4 h-4" /> All agendas
-            </BackLink>
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900">
-                  {agenda ? `${agenda.title} ${agenda.academicYear}` : 'Loading…'}
-                </h1>
-                {manifest && (
-                  <p className="text-sm text-slate-500 mt-0.5">
-                    {manifest.totalPages} pages · dates regenerate automatically for {agenda?.academicYear}
-                  </p>
-                )}
-              </div>
-              {agenda && (
-                <div className="flex items-center gap-2">
-                  <ThemePicker
-                    background={agenda.theme?.background || '#ffffff'}
-                    onChange={handleThemeChange}
-                  />
-                  <input
-                    type="text"
-                    value={footerDraft ?? agenda.footerText ?? ''}
-                    onChange={(e) => setFooterDraft(e.target.value)}
-                    placeholder="Footer: School Name | www.website.ca"
-                    className="w-72 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                  {footerDraft !== null && footerDraft !== (agenda.footerText ?? '') && (
-                    <button
-                      onClick={handleSaveFooter}
-                      className="px-3 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer"
-                    >
-                      Save
-                    </button>
-                  )}
-                </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title={agenda ? `${agenda.title} ${agenda.academicYear}` : 'Loading…'}
+          meta={manifest ? `${manifest.totalPages} pages · dates regenerate automatically for ${agenda?.academicYear}` : undefined}
+          back={<BackLink to="/admin-panel/agendas" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Agenda Editor</BackLink>}
+        />
+        <div className={PAGE_BODY}>
+          {agenda && (
+            <div className="mb-5 flex flex-wrap items-center gap-2">
+              <ThemePicker
+                background={agenda.theme?.background || '#ffffff'}
+                onChange={handleThemeChange}
+              />
+              <input
+                type="text"
+                aria-label="Footer"
+                value={footerDraft ?? agenda.footerText ?? ''}
+                onChange={(e) => setFooterDraft(e.target.value)}
+                placeholder="Footer: School Name | www.website.ca"
+                className="w-72 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent"
+              />
+              {footerDraft !== null && footerDraft !== (agenda.footerText ?? '') && (
+                <button type="button" onClick={handleSaveFooter} className={headerPrimary}>Save footer</button>
               )}
             </div>
-          </div>
+          )}
 
           {agenda && (
             <div className="mb-6">
@@ -379,7 +360,7 @@ const AgendaEditorPage = () => {
             </div>
 
             <div className="xl:col-span-3">
-              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:sticky xl:top-24">
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:sticky xl:top-[calc(var(--page-bar)+1rem)]">
                 <h3 className="text-sm font-semibold text-slate-700 mb-3">
                   Live preview
                   <span className="ml-2 text-xs font-normal text-slate-400">

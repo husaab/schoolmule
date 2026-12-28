@@ -10,7 +10,7 @@ export interface TourTone {
 
 const STAFF: TourTone = {
   ring: '#0891b2',
-  primary: 'bg-cyan-600 hover:bg-cyan-700 text-white',
+  primary: 'bg-accent hover:bg-accent-strong text-white',
   soft: 'bg-cyan-50',
   softText: 'text-cyan-800',
   dot: 'bg-cyan-500',

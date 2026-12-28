@@ -162,7 +162,7 @@ const CopyWithTimesModal: React.FC<CopyWithTimesModalProps> = ({ scheduleId, onC
                     onClick={() => copy.setBellIndex(i)}
                     className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
                       i === copy.bellIndex
-                        ? 'border-cyan-600 bg-cyan-600 text-white'
+                        ? 'border-cyan-600 bg-accent text-white'
                         : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-300'
                     }`}
                   >
@@ -176,7 +176,7 @@ const CopyWithTimesModal: React.FC<CopyWithTimesModalProps> = ({ scheduleId, onC
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[34rem] text-sm">
                   <thead>
-                    <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
+                    <tr className="text-left text-xs text-slate-500">
                       <th className="py-2 pr-3 font-semibold">Bell</th>
                       <th className="py-2 pr-3 font-semibold">Now</th>
                       <th className="py-2 pr-3 font-semibold">New time</th>
@@ -245,7 +245,7 @@ const CopyWithTimesModal: React.FC<CopyWithTimesModalProps> = ({ scheduleId, onC
                                 onChange={(e) => copy.updateAdded(item.key, { label: e.target.value })}
                                 className="w-36 rounded-lg border border-sky-300 bg-sky-50 px-2 py-1 text-sm text-sky-900 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                               />
-                              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-sky-700">New</span>
+                              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">New</span>
                             </div>
                           </td>
                           <td className="py-2 pr-3 text-slate-400">None</td>

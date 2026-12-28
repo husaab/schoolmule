@@ -23,6 +23,7 @@ import {
 } from '@/services/attendanceService'
 import type { AttendanceReason } from '@/services/types/attendance'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
 const iconButton =
   'inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
@@ -177,20 +178,18 @@ export default function AttendanceReasonsPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
-        <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
-          <AdminBackLink />
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold text-slate-900">Attendance reasons</h1>
-              <p className="mt-1 max-w-xl text-sm text-slate-500">
-                Offered when a student is marked absent or late. Families see the reason and whether it is excused.
-              </p>
-            </div>
-            <Button type="button" onClick={() => setDraft({ label: '', excused: true })} disabled={!reasons}>
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
+        <PageHeader
+          title="Attendance reasons"
+          back={<AdminBackLink />}
+          primary={(
+            <button type="button" onClick={() => setDraft({ label: '', excused: true })} disabled={!reasons} className={headerPrimary}>
               <PlusIcon className="h-4 w-4" aria-hidden /> Add reason
-            </Button>
-          </div>
+            </button>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-3xl`}>
+          <p className={PAGE_LEAD}>Offered when a student is marked absent or late. Families see the reason and whether it is excused.</p>
 
           {!reasons && !failed && (
             <div className="flex justify-center py-24">

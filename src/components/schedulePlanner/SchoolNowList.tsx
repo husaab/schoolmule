@@ -48,7 +48,7 @@ const SessionRow: React.FC<{ s: PublishedSession; time: string; compact: boolean
 )
 
 const SectionLabel: React.FC<{ children: React.ReactNode; live?: boolean }> = ({ children, live }) => (
-  <p className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+  <p className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-xs font-semibold text-slate-500">
     {live && <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 motion-safe:animate-pulse" />}
     {children}
   </p>

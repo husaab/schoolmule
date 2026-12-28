@@ -8,10 +8,10 @@ import { useCallback, useEffect, useState } from 'react'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
-import MuleyAvatar from '@/components/muley/MuleyAvatar'
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { getMuleyLog } from '@/services/muleyService'
 import { LOG_FILTERS, LOG_STATUS, logTimeline, type LogTone, type MuleyLogEntry } from '@/lib/muley/log'
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
 const TONE: Record<LogTone, string> = {
   good: 'bg-teal-100 text-teal-800',
@@ -27,13 +27,13 @@ function Entry({ entry }: { entry: MuleyLogEntry }) {
   return (
     <li className="rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
       <div className="flex items-start gap-3 px-4 py-3">
-        <span className="mt-0.5 shrink-0 rounded-md bg-cyan-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-cyan-800">{entry.kindLabel}</span>
+        <span className="mt-0.5 shrink-0 rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-800">{entry.kindLabel}</span>
         <div className="min-w-0 flex-1">
           <p className="font-medium text-slate-900">{entry.title}</p>
           <p className="text-sm text-slate-500">{first}</p>
           {rest.map((line) => <p key={line} className="text-sm text-slate-500">{line}</p>)}
         </div>
-        <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${TONE[status.tone]}`}>{status.label}</span>
+        <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${TONE[status.tone]}`}>{status.label}</span>
       </div>
       {entry.changes.length > 0 && (
         <div className="border-t border-slate-100">
@@ -50,7 +50,7 @@ function Entry({ entry }: { entry: MuleyLogEntry }) {
             <div className="overflow-x-auto px-4 pb-3">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  <tr className="text-left text-xs font-semibold text-slate-500">
                     <th scope="col" className="py-1.5 pr-2">Student or item</th>
                     <th scope="col" className="py-1.5 pr-2">Before</th>
                     <th scope="col" className="py-1.5">After</th>
@@ -115,18 +115,12 @@ export default function MuleyActivityPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-4xl p-6 lg:p-8">
-          <AdminBackLink />
-          <div className="mb-6 flex items-start gap-4">
-            <MuleyAvatar size={52} />
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">Muley activity</h1>
-              <p className="mt-1 max-w-[62ch] text-slate-500">
-                Every change Muley prepared at your school: who asked for it, who saved or undid it, and what it changed. Muley never saves anything itself; a person presses Save.
-              </p>
-            </div>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader title="Muley activity" back={<AdminBackLink />} />
+        <div className={`${PAGE_BODY} max-w-4xl`}>
+          <p className={PAGE_LEAD}>
+            Every change Muley prepared at your school: who asked for it, who saved or undid it, and what it changed. Muley never saves anything itself; a person presses Save.
+          </p>
 
           <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Show">
             {LOG_FILTERS.map((f) => (

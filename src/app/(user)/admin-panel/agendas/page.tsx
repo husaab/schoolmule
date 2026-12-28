@@ -22,6 +22,7 @@ import {
   TrashIcon,
   ArrowRightIcon,
 } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
 const STATUS_STYLES: Record<AgendaStatus, string> = {
   draft: 'bg-slate-100 text-slate-600',
@@ -115,23 +116,18 @@ const AgendasContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-4xl mx-auto">
-          <AdminBackLink />
-          <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Agenda Editor</h1>
-              <p className="text-slate-500 mt-1">
-                Compose the yearly student agenda: upload custom pages, arrange months, export a print-ready PDF.
-              </p>
-            </div>
-            <button
-              onClick={() => { setCloneSource(null); setCreateOpen(true); }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl cursor-pointer"
-            >
-              <PlusIcon className="w-4 h-4" /> New Agenda
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Agenda Editor"
+          back={<AdminBackLink />}
+          primary={(
+            <button type="button" onClick={() => { setCloneSource(null); setCreateOpen(true); }} className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" /> New Agenda
             </button>
-          </div>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-4xl`}>
+          <p className={PAGE_LEAD}>Put together the yearly student agenda: upload custom pages, arrange months and export a PDF ready to print.</p>
 
           {loading ? (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center text-slate-400">
@@ -152,7 +148,7 @@ const AgendasContent = () => {
                   key={agenda.agendaId}
                   className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center gap-4"
                 >
-                  <div className="bg-indigo-500 p-3 rounded-xl text-white">
+                  <div className="bg-accent p-3 rounded-xl text-white">
                     <BookOpenIcon className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -173,7 +169,7 @@ const AgendasContent = () => {
                   <button
                     onClick={() => { setCloneSource(agenda); setCreateOpen(true); }}
                     title="Clone into a new school year"
-                    className="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                    className="p-2 rounded-lg text-slate-400 hover:text-accent hover:bg-accent-soft cursor-pointer"
                   >
                     <DocumentDuplicateIcon className="w-5 h-5" />
                   </button>
@@ -186,7 +182,7 @@ const AgendasContent = () => {
                   </button>
                   <Link
                     href={`/admin-panel/agendas/${agenda.agendaId}`}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 rounded-xl"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft rounded-xl"
                   >
                     Open <ArrowRightIcon className="w-4 h-4" />
                   </Link>
@@ -215,7 +211,7 @@ const AgendasContent = () => {
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 {yearOptions.map((y) => (
                   <option key={y} value={y}>{y}</option>
@@ -232,7 +228,7 @@ const AgendasContent = () => {
               <button
                 onClick={handleCreate}
                 disabled={busy}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-xl cursor-pointer disabled:opacity-50"
               >
                 {busy ? 'Working…' : cloneSource ? 'Clone Agenda' : 'Create Agenda'}
               </button>
@@ -245,7 +241,7 @@ const AgendasContent = () => {
 };
 
 const AgendasPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <AgendasContent />
   </Suspense>
 );

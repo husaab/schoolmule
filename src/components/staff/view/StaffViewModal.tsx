@@ -30,7 +30,7 @@ const formatDate = (value: string | null | undefined): string => {
 
 /** Small uppercase section heading — the only structural device in the modal. */
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{children}</h3>
+  <h3 className="text-xs font-semibold text-slate-500">{children}</h3>
 )
 
 /**
@@ -110,7 +110,7 @@ const StaffViewModal: React.FC<StaffViewModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} style="w-full max-w-md">
       {/* Identity */}
-      <header className="border-b border-slate-100 bg-gradient-to-br from-cyan-50 via-white to-teal-50 px-6 pt-6 pb-5">
+      <header className="border-b border-slate-100 bg-side px-6 pt-6 pb-5">
         <div className="flex items-center gap-4 pr-8">
           {/* The matching account's photo or avatar; a row with no account gets one drawn from the name. */}
           <Avatar name={staff.fullName} avatar={staff.avatar ?? null} photoUrl={staff.photoUrl} size={56} className="shadow-sm" />
@@ -184,7 +184,7 @@ const StaffViewModal: React.FC<StaffViewModalProps> = ({
         <p className="text-xs text-slate-400">Added {formatDate(staff.createdAt)}</p>
         <button
           onClick={onClose}
-          className="cursor-pointer rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600"
+          className="cursor-pointer rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition-all hover:bg-accent-strong"
         >
           Close
         </button>

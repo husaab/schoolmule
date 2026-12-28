@@ -2,23 +2,17 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import {
-  HomeIcon,
-  CalendarDaysIcon,
-  UserGroupIcon,
-  AcademicCapIcon,
-  ArrowRightIcon,
-} from '@heroicons/react/24/outline'
+import { UserGroupIcon, AcademicCapIcon } from '@heroicons/react/24/outline'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useVisibleChildren } from '@/store/useSelectedChildStore'
 import { getParentSummary, getRecentPublications } from '@/services/parentPortalService'
 import { ChildSummary } from '@/services/types/parentPortal'
 import ParentPageShell from '@/components/parent/ParentPageShell'
+import ClosedNotice from '@/components/shell/ClosedNotice'
 import ParentFilterBar from '@/components/parent/ParentFilterBar'
 import ParentEmptyState from '@/components/parent/ParentEmptyState'
 import ChildOverviewCard from '@/components/parent/ChildOverviewCard'
-import ChildSectionHeader from '@/components/parent/ChildSectionHeader'
 import RecentPublicationsFeed from '@/components/parent/RecentPublicationsFeed'
 import MessagesCard from '@/components/parent/MessagesCard'
 import AnnouncementsCard from '@/components/parent/AnnouncementsCard'
@@ -106,11 +100,12 @@ const ParentDashboardPage: React.FC = () => {
       ? summaries.filter((s) => visibleIds.has(s.studentId))
       : summaries
 
+  const started = nextEvent !== null && nextEvent.startDate.slice(0, 10) <= new Date().toLocaleDateString('en-CA')
+
   return (
     <ParentPageShell
-      title={`${timeGreeting()}, ${user.username || 'there'}!`}
-      subtitle="Here's how your children are doing."
-      badge={{ icon: HomeIcon, label: 'Parent Portal' }}
+      title={`${timeGreeting()}, ${user.username || 'there'}`}
+      meta={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
     >
       <ParentFilterBar />
 
@@ -126,37 +121,27 @@ const ParentDashboardPage: React.FC = () => {
 
       {!loading && !error && (
         <>
-          {/* Next event banner */}
+          {/* The next closure or event; under way, it says so. */}
           {nextEvent && (
-            <Link
-              href="/parent/calendar"
-              className="flex items-center gap-4 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-100 rounded-2xl p-5 mb-8 hover:shadow-md transition-shadow group"
-            >
-              <span className="w-11 h-11 rounded-xl bg-white/70 flex items-center justify-center flex-shrink-0">
-                <CalendarDaysIcon className="w-6 h-6 text-amber-600" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium uppercase tracking-wider text-amber-600">
-                  Coming up · {formatEventDate(nextEvent.startDate)}
-                </p>
-                <p className="text-sm font-semibold text-slate-900 truncate">
-                  {nextEvent.title}
-                  {nextEvent.isSchoolClosed && (
-                    <span className="ml-2 text-xs font-medium text-rose-600">School closed</span>
-                  )}
-                </p>
-              </div>
-              <ArrowRightIcon className="w-5 h-5 text-amber-400 group-hover:translate-x-1 transition-transform flex-shrink-0" />
+            <Link href="/parent/calendar" className="mb-5 block rounded-lg transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
+              <ClosedNotice>
+                {started ? (
+                  <><strong className="font-semibold">{nextEvent.isSchoolClosed ? 'School is closed now:' : 'On now:'}</strong> {nextEvent.title}</>
+                ) : (
+                  <><strong className="font-semibold">{nextEvent.title}</strong>, {formatEventDate(nextEvent.startDate)}{nextEvent.isSchoolClosed && '. School is closed'}</>
+                )}
+              </ClosedNotice>
             </Link>
           )}
 
           {/* What's new, across every child */}
-          <AnnouncementsCard />
-
-          <RecentPublicationsFeed limit={8} />
-
-          {/* Conversations with teachers, unread first */}
-          <MessagesCard />
+          <div className="mb-8 grid grid-cols-1 items-start gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <RecentPublicationsFeed limit={6} />
+            <div className="space-y-7">
+              <AnnouncementsCard />
+              <MessagesCard />
+            </div>
+          </div>
 
           {visibleSummaries.length === 0 ? (
             <ParentEmptyState
@@ -174,15 +159,6 @@ const ParentDashboardPage: React.FC = () => {
             <div className="space-y-8">
               {visibleSummaries.map((summary) => (
                 <div key={summary.studentId}>
-                  {visibleSummaries.length > 1 && (
-                    <ChildSectionHeader
-                      child={{
-                        studentId: summary.studentId,
-                        name: summary.name,
-                        grade: summary.grade,
-                      }}
-                    />
-                  )}
                   <div className="flex flex-col lg:flex-row gap-5 items-stretch">
                     <div className="lg:w-[380px] flex-shrink-0">
                       <ChildOverviewCard summary={summary} recentMarks={recentMarks[summary.studentId] ?? 0} />

@@ -19,6 +19,7 @@ import { prepareUploads, uploadSizeLabel } from '@/lib/uploadPrep';
 import AssetVersions from '@/components/schoolAssets/AssetVersions';
 import { onDataChange, schoolAssetsTopic } from '@/lib/muley/dataChanges';
 import { useNotificationStore } from '@/store/useNotificationStore';
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
 interface AssetUpload {
   file: File | null;
@@ -350,15 +351,10 @@ const SchoolAssetsPage = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-64 pt-32 lg:pt-40 bg-gray-50 min-h-screen p-4 lg:p-10">
-        <div className="max-w-4xl mx-auto">
-          <AdminBackLink />
-          <div className="mb-8">
-            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">School Assets</h1>
-            <p className="text-gray-600">
-              Upload and manage your school&apos;s branding assets that will appear on progress reports and official documents.
-            </p>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen">
+        <PageHeader title="School Assets" back={<AdminBackLink />} />
+        <div className={`${PAGE_BODY} max-w-4xl`}>
+          <p className={PAGE_LEAD}>The logo, signature and stamp printed on progress reports, report cards and other official documents.</p>
 
           {loading ? (
             <div className="flex justify-center items-center py-12">
@@ -468,7 +464,7 @@ const SchoolAssetsPage = () => {
                       <button
                         onClick={() => handleUpload(config.key)}
                         disabled={asset.uploading}
-                        className="cursor-pointer flex-1 bg-cyan-600 text-white px-4 py-2 rounded-md hover:bg-cyan-700 disabled:bg-cyan-400 disabled:cursor-not-allowed transition-colors"
+                        className="cursor-pointer flex-1 bg-accent text-white px-4 py-2 rounded-md hover:bg-accent-strong disabled:bg-cyan-400 disabled:cursor-not-allowed transition-colors"
                       >
                         {asset.uploading ? 'Uploading...' : 'Upload'}
                       </button>

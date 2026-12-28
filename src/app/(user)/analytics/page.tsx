@@ -15,15 +15,14 @@ import { useAnalyticsStore } from '@/store/useAnalyticsStore'
 import { userSchoolName } from '@/lib/schoolUtils'
 import { getTermsBySchool } from '@/services/termService'
 import { TermPayload } from '@/services/types/term'
-import { ChartBarIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ChartBarIcon } from '@heroicons/react/24/outline'
 
 import { useAnalyticsParams } from './_hooks/useAnalyticsParams'
 import {
   useAnalyticsOverview,
   useAnalyticsClass,
   useAnalyticsStudent,
-  useAnalyticsSnapshot,
-} from '@/components/analytics/useAnalyticsData'
+  useAnalyticsSnapshot } from '@/components/analytics/useAnalyticsData'
 
 import ControlBar from './_components/ControlBar'
 import BreadcrumbNav from './_components/BreadcrumbNav'
@@ -37,6 +36,8 @@ import AiInsightsPanel from './_components/ai/AiInsightsPanel'
 import AiChatDrawer from './_components/ai/AiChatDrawer'
 import AtRiskWatchlist from './_components/ai/AtRiskWatchlist'
 import AiReportComposer from './_components/ai/AiReportComposer'
+import PageHeader, { PAGE_GUTTER, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import { DocumentTextIcon, SparklesIcon } from '@heroicons/react/24/outline'
 
 const AnalyticsContent: React.FC = () => {
   const user = useUserStore((s) => s.user)
@@ -257,67 +258,38 @@ const AnalyticsContent: React.FC = () => {
 
   return (
     <>
+      <PageHeader
+        title={showingClass && classDetail.data
+          ? `Grade ${classDetail.data.grade} ${classDetail.data.subject}`
+          : params.view === 'grade' ? `Grade ${params.grade}`
+          : params.view === 'subject' ? (params.grade ? `Grade ${params.grade} ${params.subject}` : params.subject || 'Subject')
+          : params.view === 'class' ? classLabel || 'Class'
+          : params.view === 'student' ? studentLabel || 'Student'
+          : 'Analytics'}
+        meta={`${(showingClass && classTermName) || termName}${compareTermName ? `, compared with ${compareTermName}` : ''} · graded work only`}
+        back={params.view !== 'school' && <BreadcrumbNav params={params} classLabel={classLabel} studentLabel={studentLabel} />}
+        actions={(
+          <button type="button" onClick={() => setReportOpen(true)} className={headerButton}>
+            <DocumentTextIcon className="h-4 w-4" />
+            AI Report
+          </button>
+        )}
+        primary={(
+          <button type="button" onClick={() => setChatOpen(true)} className={headerPrimary}>
+            <SparklesIcon className="h-4 w-4" />
+            Ask AI
+          </button>
+        )}
+      />
       <ControlBar
         params={params}
         terms={terms}
         grades={grades}
         subjects={subjects}
         students={allStudents}
-        onOpenChat={() => setChatOpen(true)}
-        onOpenReport={() => setReportOpen(true)}
       />
 
-      <div className="p-6 lg:p-8 max-w-[1400px] mx-auto">
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <BreadcrumbNav params={params} classLabel={classLabel} studentLabel={studentLabel} />
-            <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 mt-2">
-              {showingClass && classDetail.data ? (
-                <>
-                  Grade {classDetail.data.grade} — {classDetail.data.subject}
-                  {classTermName && (
-                    <span className="text-lg lg:text-xl font-semibold text-slate-400">
-                      {' '}— {classTermName}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <>
-                  {params.view === 'school' && 'School Analytics'}
-                  {params.view === 'grade' && `Grade ${params.grade} Cohort`}
-                  {params.view === 'subject' &&
-                    (params.grade ? `Grade ${params.grade} — ${params.subject}` : params.subject || 'Subject Analytics')}
-                  {params.view === 'class' && (classLabel || 'Class Analytics')}
-                </>
-              )}
-              {params.view === 'student' && (studentLabel || 'Student Profile')}
-            </h1>
-            <p className="text-slate-500 mt-1 text-sm">
-              {termName}
-              {compareTermName ? ` · compared with ${compareTermName}` : ''} · graded work only
-            </p>
-          </div>
-          {/* One-tap reset back to the plain school overview (keeps term) */}
-          {(params.view !== 'school' || params.grade || params.subject || params.compareTerm) && (
-            <button
-              onClick={() =>
-                params.setParams({
-                  view: 'school',
-                  grade: null,
-                  subject: null,
-                  classId: null,
-                  studentId: null,
-                  compareTerm: null,
-                })
-              }
-              className="flex-shrink-0 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl shadow-sm hover:bg-slate-50 hover:text-slate-900 transition-colors"
-            >
-              <XMarkIcon className="w-4 h-4" />
-              Clear filters
-            </button>
-          )}
-        </div>
-
+      <div className={`${PAGE_GUTTER} pb-10 pt-5`}>
         {activeError ? (
           <div className="flex items-center justify-center py-24">
             <div className="text-center">
@@ -327,7 +299,7 @@ const AnalyticsContent: React.FC = () => {
               <p className="text-slate-600 mb-4">{activeError}</p>
               <button
                 onClick={activeRetry}
-                className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 rounded-xl hover:bg-cyan-700 transition-colors"
+                className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-xl hover:bg-accent-strong transition-colors"
               >
                 Retry
               </button>
@@ -410,10 +382,10 @@ const AnalyticsPage: React.FC = () => (
   <>
     <Navbar />
     <Sidebar />
-    <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
+    <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
       <Suspense
         fallback={
-          <div className="flex items-center justify-center h-[calc(100vh-5rem)]">
+          <div className="flex items-center justify-center h-[calc(100dvh-3.5rem)] lg:h-dvh">
             <Spinner />
           </div>
         }

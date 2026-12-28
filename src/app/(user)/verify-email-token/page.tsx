@@ -78,7 +78,7 @@ export default function VerifyEmailTokenPage() {
 
                 <Link
                   href="/login"
-                  className="w-full py-3.5 px-4 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl flex items-center justify-center"
+                  className="w-full py-3.5 px-4 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300 flex items-center justify-center"
                 >
                   Go to sign in
                 </Link>
@@ -87,7 +87,7 @@ export default function VerifyEmailTokenPage() {
               <>
                 {/* Loading Animation */}
                 <div className="relative mx-auto mb-6">
-                  <div className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center mx-auto animate-pulse">
+                  <div className="w-24 h-24 rounded-full bg-accent-soft flex items-center justify-center mx-auto animate-pulse">
                     <CheckBadgeIcon className="w-12 h-12 text-cyan-600" />
                   </div>
                   {/* Spinning ring */}

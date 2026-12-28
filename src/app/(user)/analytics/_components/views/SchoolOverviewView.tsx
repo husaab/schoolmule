@@ -104,10 +104,10 @@ const SchoolOverviewView: React.FC<SchoolOverviewViewProps> = ({
     <div className="space-y-6">
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in-up">
-        <StatCard label="School Average" value={fmtPct(s?.avg)} icon={ChartBarIcon} color="from-cyan-500 to-cyan-600" />
-        <StatCard label="School Median" value={fmtPct(s?.median)} icon={PresentationChartLineIcon} color="from-teal-500 to-teal-600" />
-        <StatCard label="Students" value={overview.school.totalStudents} icon={UserGroupIcon} color="from-blue-500 to-blue-600" />
-        <StatCard label="Classes" value={overview.school.totalClasses} icon={AcademicCapIcon} color="from-indigo-500 to-indigo-600" />
+        <StatCard label="School Average" value={fmtPct(s?.avg)} icon={ChartBarIcon} />
+        <StatCard label="School Median" value={fmtPct(s?.median)} icon={PresentationChartLineIcon} />
+        <StatCard label="Students" value={overview.school.totalStudents} icon={UserGroupIcon} />
+        <StatCard label="Classes" value={overview.school.totalClasses} icon={AcademicCapIcon} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

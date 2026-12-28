@@ -400,10 +400,9 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
 
             {/* AI feature info card */}
             {!commentsOnly && !readOnly && (
-            <div className="relative overflow-hidden rounded-xl border border-purple-100/60 bg-gradient-to-br from-violet-50 via-purple-50 to-fuchsia-50 p-4">
-              <div className="absolute right-0 top-0 h-24 w-24 -translate-y-1/2 translate-x-1/2 rounded-full bg-gradient-to-br from-purple-200/30 to-transparent blur-2xl" />
+            <div className="relative overflow-hidden rounded-xl border border-purple-100/60 bg-violet-50 p-4">
               <div className="relative flex gap-3">
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-500 shadow-sm shadow-purple-200">
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-violet-600">
                   <SparklesIcon className="h-5 w-5 text-white" />
                 </div>
                 <div className="min-w-0 flex-1">

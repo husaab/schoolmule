@@ -130,7 +130,7 @@ export default function StudentAssessmentsModal({
       <button
         type="button"
         onClick={() => onOpenConversation?.(stub.conversationId)}
-        className={`${base} ${stub.unreadCount > 0 ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100'}`}
+        className={`${base} ${stub.unreadCount > 0 ? 'border-cyan-600 bg-accent text-white' : 'border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100'}`}
         title="Open the parent conversation about this assessment"
       >
         <ChatBubbleLeftRightIcon className="h-3.5 w-3.5" />
@@ -449,7 +449,7 @@ export default function StudentAssessmentsModal({
               {group.parent ? (
                 // Multiple assessment with individual parts
                 <>
-                  <div className="mb-3 p-3 bg-blue-50 rounded border-l-4 border-blue-400">
+                  <div className="mb-3 p-3 rounded-lg bg-side">
                     <div className="flex justify-between items-center">
                       <div>
                         <h4 className="font-medium text-blue-900">{group.parent.name}</h4>

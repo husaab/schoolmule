@@ -5,7 +5,8 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { MegaphoneIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { PlusIcon } from '@heroicons/react/24/outline'
+import { headerButton } from '@/components/shell/PageHeader'
 import Card from '@/components/ui/Card'
 import AnnouncementComposerModal from '@/components/announcements/AnnouncementComposerModal'
 import AnnouncementScopeChip from '@/components/announcements/AnnouncementScopeChip'
@@ -36,13 +37,11 @@ const AnnouncementsRailCard: React.FC = () => {
   return (
     <Card>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <MegaphoneIcon className="w-5 h-5 text-cyan-600" /> Announcements
-        </h3>
+        <h2 className="font-display text-base font-semibold text-slate-900">Announcements</h2>
         <button
           type="button"
           onClick={() => setComposing(true)}
-          className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-500 px-2.5 py-1.5 text-xs font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 cursor-pointer"
+          className={headerButton}
         >
           <PlusIcon className="h-3.5 w-3.5" /> New
         </button>
@@ -69,7 +68,7 @@ const AnnouncementsRailCard: React.FC = () => {
                   </span>
                 </span>
                 <span className={`block truncate text-sm ${!a.read ? 'font-semibold text-slate-900' : 'text-slate-800'}`}>{a.title}</span>
-                <span className="block text-xs text-cyan-700">
+                <span className="block text-xs text-slate-500">
                   Seen by {a.seenCount ?? 0} of {a.audienceCount ?? 0} guardians
                 </span>
               </Link>

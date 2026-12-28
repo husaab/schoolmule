@@ -11,7 +11,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownTrayIcon, ArrowLeftIcon, ChartBarIcon, GiftIcon, PrinterIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, GiftIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { useFilterParams, useRememberedHref } from '@/hooks/useFilterParams'
@@ -35,9 +35,10 @@ import { downloadItemTotalsCsv, getItemTotals } from '@/services/shopOrdersServi
 import type { ItemTotals } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
-import { shopCard } from '../shopUi'
+import { ShopBack, shopCard } from '../shopUi'
 import PrintShell from './PrintShell'
 import { Placeholder } from './ordersUi'
+import PageHeader, { headerButton } from '@/components/shell/PageHeader'
 
 const dateInput =
   'min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500 sm:min-h-0'
@@ -95,28 +96,26 @@ export default function ShopItemTotals() {
   const bundles = bundlesSold(totals)
   const label = rangeLabel(range.from, range.to, today)
 
+  const header = (
+    <PageHeader
+      title="Totals by item"
+      back={<ShopBack href={backHref}>Orders</ShopBack>}
+      actions={(
+        <>
+          <button type="button" onClick={() => void download()} disabled={downloading || Boolean(problem) || !totals} className={headerButton}>
+            <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />{downloading ? 'Downloading…' : 'Download CSV'}
+          </button>
+          <button type="button" onClick={() => window.print()} disabled={!totals || stale} className={headerButton}>
+            <PrinterIcon className="h-4 w-4" aria-hidden="true" />Print
+          </button>
+        </>
+      )}
+    />
+  )
+
   const toolbar = (
     <>
-      <Link href={backHref} className="-mb-2 inline-flex items-center gap-1.5 self-start rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-        <ArrowLeftIcon className="h-4 w-4" /> Orders
-      </Link>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <ChartBarIcon className="h-7 w-7 text-cyan-500" />
-            Totals by item
-          </h1>
-          <p className="mt-1 text-slate-500">How many of each size were ordered: what to send the supplier. Cancelled orders don’t count.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="secondary" onClick={() => void download()} loading={downloading} disabled={Boolean(problem) || !totals} className="min-h-11 sm:min-h-0">
-            {!downloading && <ArrowDownTrayIcon className="h-4 w-4" />}Download CSV
-          </Button>
-          <Button variant="secondary" onClick={() => window.print()} disabled={!totals || stale} className="min-h-11 sm:min-h-0">
-            <PrinterIcon className="h-4 w-4" />Print
-          </Button>
-        </div>
-      </div>
+      <p className="text-sm text-slate-500">What to send the supplier. Cancelled orders don’t count.</p>
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Dates">
           {RANGE_PRESETS.map((r) => (
@@ -175,7 +174,7 @@ export default function ShopItemTotals() {
           <>
             <table className="hidden w-full text-sm md:table print:table">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 print:bg-white">
+                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500 print:bg-white">
                   <th className="px-5 py-3 print:px-0">Item</th>
                   <th className="px-4 py-3">Size</th>
                   <th className="px-4 py-3 text-right">Ordered</th>
@@ -244,7 +243,7 @@ export default function ShopItemTotals() {
   }
 
   return (
-    <PrintShell toolbar={toolbar} width="max-w-5xl">
+    <PrintShell header={header} toolbar={toolbar} width="max-w-5xl">
       {body()}
     </PrintShell>
   )
@@ -261,7 +260,7 @@ function BundlesSold({ rows, stale }: { rows: ReturnType<typeof bundlesSold>; st
       </h2>
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500">
             <th className="px-5 py-2.5 print:px-0">Bundle</th>
             <th className="px-4 py-2.5 text-right">Sold</th>
             <th className="px-5 py-2.5 text-right print:px-0">Amount</th>

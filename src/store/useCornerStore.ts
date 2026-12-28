@@ -6,7 +6,7 @@ import { create } from 'zustand'
 import type { Rect } from '@/lib/media/corner'
 
 interface CornerState {
-  /** Muley's button or panel; null when it isn't on this page. */
+  /** Muley's panel; null while it is closed. */
   muley: Rect | null
   /** Heights, 0 when not there. */
   bar: number

@@ -76,7 +76,7 @@ const QuartileChart: React.FC<QuartileChartProps> = ({ rows }) => {
                   <div className="absolute top-1/2 -translate-y-1/2 h-3 w-0.5 bg-slate-400 rounded-full" style={{ left: pct(s.max) }} />
                   {/* IQR box */}
                   <div
-                    className="absolute inset-y-1 bg-gradient-to-r from-cyan-500/70 to-teal-500/70 rounded-md border border-cyan-600/30"
+                    className="absolute inset-y-1 bg-accent/70 rounded-md border border-cyan-600/30"
                     style={{ left: pct(s.q1), width: pct(Math.max(1, s.q3 - s.q1)) }}
                   />
                   {/* Median tick */}
@@ -107,7 +107,7 @@ const QuartileChart: React.FC<QuartileChartProps> = ({ rows }) => {
       {/* Legend */}
       <div className="flex items-center gap-4 pt-2 pl-1 text-[10px] text-slate-400">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-4 h-2 bg-gradient-to-r from-cyan-500/70 to-teal-500/70 rounded-sm inline-block" /> q1–q3
+          <span className="w-4 h-2 bg-accent/70 rounded-sm inline-block" /> q1–q3
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-0.5 h-3 bg-cyan-800 rounded-full inline-block" /> median

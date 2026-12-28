@@ -9,6 +9,8 @@
 import type { MouseEvent } from 'react'
 import Link from 'next/link'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { AskMuleyInBar } from '@/components/muley/AskMuley'
+import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import SavedPill from '@/components/gradebook/SavedPill'
 import type { DebouncedSaveStatus } from '@/hooks/useDebouncedSave'
 import { publishAllLabel } from '@/lib/gradingView'
@@ -68,18 +70,18 @@ export default function GradingHeader({
         ? `${gradedEarlierCount === 1 ? '1 draft waits' : `${gradedEarlierCount} drafts wait`}: the work changed after you graded it. Save the grade again to publish it.`
         : 'No drafts are waiting to be published.'
   return (
-    <header className="z-20 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-8 lg:sticky lg:top-0">
+    <header className="z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-white px-4 py-2.5 sm:px-8 lg:sticky lg:top-0">
       <div className="flex min-w-0 items-center gap-3.5">
         <Link
           href={backHref}
           onClick={onBack}
           aria-label={backLabel}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-fill"
         >
           <ArrowLeftIcon className="h-5 w-5" strokeWidth={2} />
         </Link>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="truncate text-lg font-semibold text-slate-900">{title}</h1>
+          <h1 className="truncate font-display text-lg font-semibold text-slate-900">{title}</h1>
           <span className="truncate text-[13px] text-slate-500">{subline}</span>
         </div>
       </div>
@@ -95,17 +97,18 @@ export default function GradingHeader({
           // The grading saver lives for the session: leaving by this link still sends what is typed.
           <Link
             href={questionsHref}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-[10px] text-sm text-slate-700 transition-colors hover:bg-slate-50"
+            className={headerButton}
           >
             Questions
           </Link>
         )}
+        <AskMuleyInBar />
         <button
           type="button"
           onClick={onPublishAll}
           disabled={!canEdit || counts.drafts === 0 || publishing}
           title={publishTitle}
-          className="cursor-pointer rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-[18px] py-[11px] text-[15px] font-medium text-white shadow-sm transition-colors hover:from-cyan-600 hover:to-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className={headerPrimary}
         >
           {publishing ? 'Publishing…' : publishAllLabel(counts.drafts)}
         </button>

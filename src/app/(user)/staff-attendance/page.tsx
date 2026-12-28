@@ -46,19 +46,16 @@ import {
   getPayPeriodContaining,
   savePaySchedule,
   deletePaySchedule,
-  staffHoursSheetTarget,
-} from '@/services/teacherAttendanceService'
+  staffHoursSheetTarget } from '@/services/teacherAttendanceService'
 import type {
   AttendanceRecord,
   TeacherAttendanceData,
   PaySchedule,
   PayPeriod,
-  PaySchedulePayload,
-} from '@/services/types/teacherAttendance'
+  PaySchedulePayload } from '@/services/types/teacherAttendance'
 import { format, addMonths, subMonths, parseISO } from 'date-fns'
 import {
-  IdentificationIcon,
-  ArrowDownTrayIcon,
+    ArrowDownTrayIcon,
   Cog6ToothIcon,
   BanknotesIcon,
   CalendarDaysIcon,
@@ -66,10 +63,11 @@ import {
   UsersIcon,
   XMarkIcon,
   WifiIcon,
-  TableCellsIcon,
-} from '@heroicons/react/24/outline'
+  TableCellsIcon } from '@heroicons/react/24/outline'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import PageHeader, { PAGE_GUTTER, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import KebabMenu from '@/components/classes/shared/KebabMenu'
 
 type View = 'period' | 'month' | 'checkins'
 
@@ -87,7 +85,7 @@ interface EditTarget {
 const secondaryButton =
   'inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
 const primaryButton =
-  'inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
+  'inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white transition-all hover:bg-accent-strong disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
 
 function StaffAttendanceContent() {
   const user = useUserStore((s) => s.user)
@@ -364,52 +362,49 @@ function StaffAttendanceContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen lg:h-screen flex flex-col bg-slate-50">
-        <div className="flex flex-col flex-1 lg:min-h-0 p-4 lg:p-8 max-w-6xl mx-auto w-full">
-          {/* Header */}
-          <div className="flex-shrink-0 mb-5 flex flex-col gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-                <IdentificationIcon className="w-7 h-7 text-cyan-500" />
-                Staff Attendance
-              </h1>
-              <p className="text-slate-500 mt-1">Hours worked to each pay day, and every person&apos;s calendar</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen lg:h-screen flex flex-col bg-white">
+        <PageHeader
+          className="shrink-0"
+          title="Staff Attendance"
+          actions={(
+            <>
               <SheetSyncStatus target={sheetTarget} refreshKey={sheetRefreshKey} onOpenSettings={() => setSheetModalOpen(true)} radius="xl" />
-              <button type="button" onClick={() => setScheduleModalOpen(true)} className={secondaryButton} title="When staff are paid">
-                <Cog6ToothIcon className="h-4 w-4" />
-                Pay schedule
-              </button>
-              <button type="button" onClick={() => setCheckInSettingsOpen(true)} className={secondaryButton} title="Where staff can check in, and when they're expected">
-                <WifiIcon className="h-4 w-4" />
-                Check-in settings
-              </button>
-              <button type="button" onClick={() => setExportOpen(true)} className={secondaryButton} title="Real arrival and leaving times, as Excel or CSV">
-                <TableCellsIcon className="h-4 w-4" />
-                Export check-in times
-              </button>
               <button
                 type="button"
                 onClick={handleDownloadPDF}
                 disabled={downloading || staffOptions.length === 0}
-                className={secondaryButton}
+                className={headerButton}
                 title={`${pdfMonthLabel}: the month grid${selectedStaff ? ` for ${selectedStaff.name}` : ''}, plus hours worked to each pay day in it`}
               >
                 <ArrowDownTrayIcon className="h-4 w-4" />
                 {downloading ? 'Generating…' : 'Download PDF'}
               </button>
-              <button
-                type="button"
-                onClick={() => setMarkDay({ teacherIds: selectedTeacherId ? [selectedTeacherId] : [] })}
-                disabled={staffOptions.length === 0}
-                className={primaryButton}
-              >
-                <CalendarDaysIcon className="h-4 w-4" />
-                Mark a day
-              </button>
-            </div>
-          </div>
+              <KebabMenu
+                label="More for staff attendance"
+                triggerText="More"
+                width={232}
+                className="!h-10 bg-fill !text-slate-900 hover:!bg-slate-200 lg:!h-9"
+                items={[
+                  { key: 'pay', label: 'Pay schedule', icon: Cog6ToothIcon, onSelect: () => setScheduleModalOpen(true) },
+                  { key: 'checkin', label: 'Check-in settings', icon: WifiIcon, onSelect: () => setCheckInSettingsOpen(true) },
+                  { key: 'export', label: 'Export check-in times', icon: TableCellsIcon, onSelect: () => setExportOpen(true) },
+                ]}
+              />
+            </>
+          )}
+          primary={(
+            <button
+              type="button"
+              onClick={() => setMarkDay({ teacherIds: selectedTeacherId ? [selectedTeacherId] : [] })}
+              disabled={staffOptions.length === 0}
+              className={headerPrimary}
+            >
+              <CalendarDaysIcon className="h-4 w-4" />
+              Mark a day
+            </button>
+          )}
+        />
+        <div className={`${PAGE_GUTTER} flex w-full flex-1 flex-col pb-5 pt-2 lg:min-h-0`}>
 
           {/* Overview strip */}
           <div className="flex-shrink-0 mb-5">
@@ -679,7 +674,7 @@ function StaffAttendanceContent() {
 
 export default function StaffAttendancePage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <StaffAttendanceContent />
     </Suspense>
   )

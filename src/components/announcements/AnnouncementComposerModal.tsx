@@ -281,7 +281,7 @@ const AnnouncementComposerModal: React.FC<Props> = ({ isOpen, onClose, tone, mod
       <ModalBody>
         {mode === 'create' ? (
           <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Audience</p>
+            <p className="mb-2 text-xs font-semibold text-slate-500">Audience</p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
               {SCOPE_CARDS.map((c) => {
                 const locked = !unlocked[c.value]

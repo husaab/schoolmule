@@ -3,19 +3,17 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import BackLink from '@/components/shared/BackLink'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import {
   evaluateStudentView,
   downloadStudentViewCsv,
-  downloadStudentViewCertificates,
-} from '@/services/studentViewService'
+  downloadStudentViewCertificates } from '@/services/studentViewService'
 import type { CertificatePrintOptions, EvaluatedStudent, StudentViewPayload } from '@/services/types/studentView'
 import {
-  TrophyIcon,
-  ArrowDownTrayIcon,
+    ArrowDownTrayIcon,
   DocumentTextIcon,
   DocumentArrowDownIcon,
   DocumentDuplicateIcon,
@@ -27,8 +25,7 @@ import {
   ArrowPathIcon,
   EnvelopeIcon,
   EyeIcon,
-  PaintBrushIcon,
-} from '@heroicons/react/24/outline'
+  PaintBrushIcon } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import { useUserStore } from '@/store/useUserStore'
 import { can, canManageAllStudentViews } from '@/lib/permissions'
@@ -41,9 +38,12 @@ import Modal from '@/components/shared/modal'
 import { ModalBody } from '@/components/shared/modalKit'
 import { listCertificateTemplates } from '@/services/certificateTemplateService'
 import type { CertificateTemplateList } from '@/services/types/certificateTemplate'
+import PageHeader, { PAGE, PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import KebabMenu from '@/components/classes/shared/KebabMenu'
 
 export default function StudentViewDetailPage() {
   const { viewId } = useParams<{ viewId: string }>()
+  const router = useRouter()
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const showNotification = useNotificationStore((s) => s.showNotification)
@@ -163,31 +163,31 @@ export default function StudentViewDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <>
+        <Navbar />
         <Sidebar />
-        <div className="lg:pl-72">
-          <Navbar />
-          <main className="px-6 pt-28 pb-8 max-w-6xl mx-auto">
-            <div className="flex flex-col items-center justify-center py-32">
-              <Spinner size="lg" />
-              <p className="text-sm text-slate-500 mt-6">Evaluating view…</p>
-              <p className="text-xs text-slate-400 mt-1">This can take a few seconds for large schools.</p>
-            </div>
-          </main>
-        </div>
-      </div>
+        <main className={PAGE}>
+          <PageHeader title="Student Views" />
+          <div className="flex flex-col items-center justify-center py-32">
+            <Spinner size="lg" />
+            <p className="mt-6 text-sm text-slate-500">Evaluating view…</p>
+            <p className="mt-1 text-xs text-slate-500">This can take a few seconds for large schools.</p>
+          </div>
+        </main>
+      </>
     )
   }
 
   if (!view) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <>
+        <Navbar />
         <Sidebar />
-        <div className="lg:pl-72">
-          <Navbar />
-          <main className="px-6 pt-28 pb-8 max-w-6xl mx-auto text-sm text-slate-500">View not found.</main>
-        </div>
-      </div>
+        <main className={PAGE}>
+          <PageHeader title="Student Views" />
+          <p className={`${PAGE_BODY} text-sm text-slate-500`}>View not found.</p>
+        </main>
+      </>
     )
   }
 
@@ -210,109 +210,64 @@ export default function StudentViewDetailPage() {
   }`
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <>
+      <Navbar />
       <Sidebar />
-      <div className="lg:pl-72">
-        <Navbar />
-        <main className="px-6 pt-28 pb-8 max-w-6xl mx-auto">
-          <BackLink
-            to="/student-views"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            Back to Student Views
-          </BackLink>
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="p-2 bg-cyan-50 rounded-xl shrink-0">
-                <TrophyIcon className="w-7 h-7 text-cyan-600" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl font-bold text-slate-900 truncate">{view.name}</h1>
-                  {view.isSystem && <Badge icon={ShieldCheckIcon} label="System" tone="amber" />}
-                  {!view.isSystem && view.isShared && <Badge icon={UsersIcon} label="Shared" tone="cyan" />}
-                  {!view.isSystem && !view.isShared && <Badge icon={LockClosedIcon} label="Private" tone="slate" />}
-                </div>
-                <p className="text-sm text-slate-500 mt-1">{view.description}</p>
-                <div className="text-xs text-slate-400 mt-2">
-                  ≥{view.criteria.thresholdPercent}% · {view.criteria.aggregationMode.replace('_', ' ')} ·{' '}
-                  {view.criteria.termScope.replace('_', ' ')}
-                </div>
-                {certificateLine && <div className="text-xs text-slate-500 mt-1">{certificateLine}</div>}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={handleCsv}
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-              >
-                <ArrowDownTrayIcon className="w-4 h-4" />
-                Export CSV
-              </button>
-              <button
-                onClick={() => setCertificatesOpen(true)}
-                disabled={busy || selected.size === 0}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-cyan-200 text-cyan-700 hover:bg-cyan-50 disabled:opacity-50"
-              >
-                <DocumentTextIcon className="w-4 h-4" />
+      <main className={PAGE}>
+        <PageHeader
+          title={view.name}
+          meta={view.isSystem ? <Badge icon={ShieldCheckIcon} label="System" tone="amber" />
+            : view.isShared ? <Badge icon={UsersIcon} label="Shared" tone="cyan" />
+            : <Badge icon={LockClosedIcon} label="Private" tone="slate" />}
+          back={<BackLink to="/student-views" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Student Views</BackLink>}
+          actions={(
+            <>
+              <KebabMenu
+                label="More for this view"
+                triggerText="More"
+                width={200}
+                className="!h-10 bg-fill !text-slate-900 hover:!bg-slate-200 lg:!h-9"
+                items={[
+                  { key: 'csv', label: 'Export CSV', icon: ArrowDownTrayIcon, onSelect: () => { if (!busy) void handleCsv() } },
+                  { key: 'duplicate', label: 'Duplicate', icon: DocumentDuplicateIcon, onSelect: () => router.push(`/student-views/new?duplicateFrom=${encodeURIComponent(view.viewId)}`) },
+                  ...(canEdit ? [{ key: 'edit', label: 'Edit view', icon: PencilSquareIcon, onSelect: () => router.push(`/student-views/${view.viewId}/edit`) }] : []),
+                  ...(canDesign ? [{ key: 'certificate', label: 'Edit certificate', icon: PaintBrushIcon, onSelect: () => (ownTemplate ? router.push(`/admin-panel/certificate-templates/${ownTemplate.templateId}`) : setCertificateChoice(true)) }] : []),
+                ]}
+              />
+              <button type="button" onClick={() => setCertificatesOpen(true)} disabled={busy || selected.size === 0} className={headerButton}>
+                <DocumentTextIcon className="h-4 w-4" />
                 Certificates ({selected.size})
               </button>
-              <button
-                onClick={() => {
-                  if (selected.size === 0) {
-                    showNotification('Select at least one student', 'error')
-                    return
-                  }
-                  setEmailPrint(undefined)
-                  setEmailModalOpen(true)
-                }}
-                disabled={busy || selected.size === 0}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-cyan-600 text-white hover:bg-cyan-700 disabled:opacity-50"
-              >
-                <EnvelopeIcon className="w-4 h-4" />
-                Email Parents ({selected.size})
-              </button>
-              {canDesign &&
-                (ownTemplate ? (
-                  <Link
-                    href={`/admin-panel/certificate-templates/${ownTemplate.templateId}`}
-                    title="Change how this view's certificate looks"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
-                  >
-                    <PaintBrushIcon className="w-4 h-4" />
-                    Edit certificate
-                  </Link>
-                ) : (
-                  <button
-                    onClick={() => setCertificateChoice(true)}
-                    title="Change how this view's certificate looks"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 cursor-pointer hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
-                  >
-                    <PaintBrushIcon className="w-4 h-4" />
-                    Edit certificate
-                  </button>
-                ))}
-              <Link
-                href={`/student-views/new?duplicateFrom=${encodeURIComponent(view.viewId)}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-200"
-              >
-                <DocumentDuplicateIcon className="w-4 h-4" />
-                Duplicate
-              </Link>
-              {canEdit && (
-                <Link
-                  href={`/student-views/${view.viewId}/edit`}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-                >
-                  <PencilSquareIcon className="w-4 h-4" />
-                  Edit
-                </Link>
-              )}
-            </div>
+            </>
+          )}
+          primary={(
+            <button
+              type="button"
+              onClick={() => {
+                if (selected.size === 0) {
+                  showNotification('Select at least one student', 'error')
+                  return
+                }
+                setEmailPrint(undefined)
+                setEmailModalOpen(true)
+              }}
+              disabled={busy || selected.size === 0}
+              className={headerPrimary}
+            >
+              <EnvelopeIcon className="h-4 w-4" />
+              Email Parents ({selected.size})
+            </button>
+          )}
+        />
+        <div className={PAGE_BODY}>
+          <div className="mb-5 text-sm text-slate-500">
+            {view.description && <p className="max-w-[68ch] text-slate-600">{view.description}</p>}
+            <p className="mt-0.5">
+              ≥{view.criteria.thresholdPercent}% · {view.criteria.aggregationMode.replace('_', ' ')} ·{' '}
+              {view.criteria.termScope.replace('_', ' ')}
+              {certificateLine && ` · ${certificateLine}`}
+            </p>
           </div>
-
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 bg-slate-50">
               <div className="text-sm text-slate-600">
@@ -348,7 +303,7 @@ export default function StudentViewDetailPage() {
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 border-b border-slate-100">
-                  <tr className="text-left text-xs text-slate-500 uppercase tracking-wide">
+                  <tr className="text-left text-xs text-slate-500">
                     <th className="px-5 py-2 w-10"></th>
                     <th className="px-5 py-2">Name</th>
                     <th className="px-5 py-2">Grade</th>
@@ -413,8 +368,8 @@ export default function StudentViewDetailPage() {
               </table>
             )}
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
 
       <CertificatesModal
         isOpen={certificatesOpen}
@@ -489,7 +444,7 @@ export default function StudentViewDetailPage() {
           studentName={emailStudentTarget.studentName}
         />
       )}
-    </div>
+    </>
   )
 }
 
@@ -509,7 +464,7 @@ function Badge({
   } as const
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-medium px-2 py-0.5 rounded-full border ${styles[tone]}`}
+      className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${styles[tone]}`}
     >
       <Icon className="w-3 h-3" />
       {label}

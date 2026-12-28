@@ -87,7 +87,7 @@ const WorkDaysControl: React.FC<WorkDaysControlProps> = ({ workDays, source, onS
               setDraft((prev) => (on ? prev.filter((x) => x !== d.iso) : [...prev, d.iso].sort()))
             }
             className={`px-2 py-0.5 rounded-md text-xs font-medium border cursor-pointer ${
-              on ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white text-slate-500 border-slate-300'
+              on ? 'bg-accent text-white border-cyan-600' : 'bg-white text-slate-500 border-slate-300'
             }`}
           >
             {d.label}
@@ -97,7 +97,7 @@ const WorkDaysControl: React.FC<WorkDaysControlProps> = ({ workDays, source, onS
       <button
         onClick={() => run(() => onSave(draft))}
         disabled={saving || draft.length === 0}
-        className="ml-1 px-2.5 py-0.5 rounded-md bg-cyan-600 text-white text-xs font-medium hover:bg-cyan-700 disabled:opacity-50 cursor-pointer"
+        className="ml-1 px-2.5 py-0.5 rounded-md bg-accent text-white text-xs font-medium hover:bg-accent-strong disabled:opacity-50 cursor-pointer"
       >
         Save
       </button>

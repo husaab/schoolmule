@@ -85,7 +85,7 @@ export default function SchoolApprovalPage() {
           <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-8 text-center">
             {/* Icon with pulse animation */}
             <div className="relative mx-auto mb-6">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center mx-auto">
+              <div className="w-24 h-24 rounded-full bg-amber-100 flex items-center justify-center mx-auto">
                 <ClockIcon className="w-12 h-12 text-amber-600" />
               </div>
               {/* Pulsing ring */}
@@ -102,7 +102,7 @@ export default function SchoolApprovalPage() {
             </p>
 
             {/* Status Card */}
-            <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl p-5 mb-6 border border-amber-100">
+            <div className="bg-amber-50 rounded-xl p-5 mb-6 border border-amber-100">
               <div className="flex items-center justify-center gap-3 mb-3">
                 <BuildingLibraryIcon className="w-5 h-5 text-amber-600" />
                 <span className="font-semibold text-slate-800">{user.school}</span>

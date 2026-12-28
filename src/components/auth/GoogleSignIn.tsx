@@ -136,7 +136,7 @@ const GoogleSignIn: FC<GoogleSignInProps> = (props) => {
 
       <div className="flex items-center gap-3" role="separator" aria-label={dividerLabel}>
         <span className="h-px flex-1 bg-slate-200" />
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400" aria-hidden="true">
+        <span className="text-xs font-semibold text-slate-500" aria-hidden="true">
           {dividerLabel}
         </span>
         <span className="h-px flex-1 bg-slate-200" />

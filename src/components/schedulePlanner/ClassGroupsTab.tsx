@@ -227,7 +227,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
             setEditingGroupId(null)
             setAddingGroup(true)
           }}
-          className="flex items-center gap-1 px-3 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+          className="flex items-center gap-1 px-3 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition cursor-pointer"
         >
           <PlusIcon className="h-4 w-4" /> Add class group
         </button>
@@ -250,7 +250,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
           <button
             onClick={handleSaveGroup}
             disabled={saving}
-            className="px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+            className="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
           >
             Save
           </button>
@@ -411,7 +411,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                             onClick={() => togglePoolTeacher(t.plannerTeacherId)}
                             className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                               courseForm.candidateTeacherIds.includes(t.plannerTeacherId)
-                                ? 'bg-cyan-600 text-white border-cyan-600'
+                                ? 'bg-accent text-white border-cyan-600'
                                 : 'bg-white text-gray-500 border-gray-300'
                             }`}
                           >
@@ -440,7 +440,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                 <button
                   onClick={handleSaveCourse}
                   disabled={saving}
-                  className="px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
                 >
                   {saving ? 'Saving…' : 'Save course'}
                 </button>

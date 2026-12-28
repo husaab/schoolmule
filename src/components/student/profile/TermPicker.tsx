@@ -21,7 +21,7 @@ const TermPicker: React.FC<{ terms: ProfileTerm[]; value: string | null; onChang
             aria-selected={active}
             onClick={() => onChange(t.termId)}
             className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              active ? 'bg-gradient-to-r from-cyan-50 to-teal-50 text-cyan-700 ring-1 ring-cyan-100' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+              active ? 'bg-accent-soft text-cyan-700 ring-1 ring-cyan-100' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
             }`}
           >
             {t.name}

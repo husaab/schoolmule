@@ -99,7 +99,7 @@ const SchedulesTab: React.FC<SchedulesTabProps> = ({
           </button>
           <button
             onClick={() => router.push('/admin-panel/schedule-planner/new')}
-            className="flex items-center gap-1 px-3 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+            className="flex items-center gap-1 px-3 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition cursor-pointer"
           >
             <PlusIcon className="h-4 w-4" /> Generate new schedule
           </button>
@@ -123,7 +123,7 @@ const SchedulesTab: React.FC<SchedulesTabProps> = ({
             </button>
             <button
               onClick={() => router.push('/admin-panel/schedule-planner/new')}
-              className="flex items-center gap-1.5 px-4 py-2 bg-cyan-600 text-white text-sm font-medium rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-strong transition cursor-pointer"
             >
               <SparklesIcon className="h-4 w-4" /> Generate options
             </button>
@@ -145,11 +145,11 @@ const SchedulesTab: React.FC<SchedulesTabProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="font-medium truncate">{s.name}</span>
                   {s.status === 'published' ? (
-                    <span className="px-2 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold rounded-full uppercase">
+                    <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-semibold rounded-full">
                       Published
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-[10px] font-semibold rounded-full uppercase">
+                    <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-xs font-semibold rounded-full">
                       Draft
                     </span>
                   )}

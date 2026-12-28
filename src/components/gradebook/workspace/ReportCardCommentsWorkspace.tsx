@@ -37,10 +37,7 @@ import { CommentRulesNotice, CommentWordCount, overLimitBox } from './CommentRul
 
 import {
   UserGroupIcon,
-  CheckCircleIcon,
-  ClipboardDocumentListIcon,
-  DocumentTextIcon,
-  ExclamationTriangleIcon,
+        ExclamationTriangleIcon,
   SparklesIcon,
   InformationCircleIcon
 } from '@heroicons/react/24/outline'
@@ -56,6 +53,7 @@ import {
   shouldConfirmAiReplace,
   type CommentDetails,
 } from '@/lib/reportCardDetails'
+import CommentsToolbar from '@/components/gradebook/workspace/CommentsToolbar'
 
 // Rating options for Work Habits and Behavior (one tap each, as on progress comments)
 const RATING_OPTIONS: RatingOption[] = [
@@ -147,7 +145,6 @@ export default function ReportCardCommentsWorkspace({ classId, classData, rule, 
         return updated
       }),
   })
-  const hasUnsavedChanges = comments.unsavedCount > 0
 
   // Calculate progress
   const calculateProgress = () => {
@@ -396,7 +393,6 @@ export default function ReportCardCommentsWorkspace({ classId, classData, rule, 
   }
 
   const { completed, total } = calculateProgress()
-  const progressPercent = total > 0 ? Math.round((completed / total) * 100) : 0
   const sortedStudents = [...students].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
   // Next student: close this one's Details, open the next one's and bring it into view
   const openNextDetails = (studentId: string) => {
@@ -412,147 +408,23 @@ export default function ReportCardCommentsWorkspace({ classId, classData, rule, 
   return (
     <>
         <div>
-          {/* Header */}
-          <div className="bg-gradient-to-br from-cyan-500 to-teal-500 rounded-2xl shadow-lg p-6 lg:p-8 text-white mb-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl lg:text-3xl font-bold">
-                  Report card comments
-                </h2>
-                <p className="text-white/80 mt-1">
-                  Grade {classData.grade} - {classData.subject}
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                {/* Term — fixed to the class's term (feedback is always for this term) */}
-                <div
-                  className="px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white"
-                  title="Feedback is saved for this class's term"
-                >
-                  {classData.termName}
-                </div>
-
-                {/* Save Button */}
-                <button
-                  onClick={handleSaveAll}
-                  disabled={comments.status === 'saved' || readOnly}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all shadow-sm cursor-pointer ${
-                    comments.status === 'saved' || readOnly
-                      ? 'bg-white/20 text-white/50 cursor-not-allowed'
-                      : 'bg-white text-cyan-600 hover:bg-white/90 shadow-lg hover:shadow-xl'
-                  }`}
-                >
-                  <CheckCircleIcon className="h-4 w-4" />
-                  {comments.status === 'saving' ? 'Saving…' : 'Save All'}
-                </button>
-              </div>
-            </div>
-
-            {/* Statistics Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                    <UserGroupIcon className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-white">{students.length}</p>
-                    <p className="text-xs text-white/70">Students</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                    <DocumentTextIcon className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-white">{completed}/{total}</p>
-                    <p className="text-xs text-white/70">Completed</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                    <ClipboardDocumentListIcon className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-white">{progressPercent}%</p>
-                    <p className="text-xs text-white/70">Progress</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    hasUnsavedChanges ? 'bg-amber-400/30' : 'bg-white/20'
-                  }`}>
-                    <CheckCircleIcon className={`w-5 h-5 ${
-                      hasUnsavedChanges ? 'text-amber-200' : 'text-white/70'
-                    }`} />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-white">{comments.unsavedCount}</p>
-                    <p className="text-xs text-white/70">Unsaved</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Progress Bar */}
-            <div className="mt-4">
-              <div className="h-2 bg-white/20 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-white transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-          </div>
+          <CommentsToolbar
+            completed={completed}
+            total={total}
+            term={classData.termName}
+            unsaved={comments.unsavedCount}
+            saving={comments.status === 'saving'}
+            onSaveAll={handleSaveAll}
+            readOnly={readOnly}
+          />
 
           <CommentRulesNotice kind="report_card" rule={rule} canEditLocked={canEditLocked} unsavedCount={readOnly ? comments.failedKeys.size : 0} />
 
-          {/* AI Feature Info Banner (nothing to generate while the comments are locked) */}
           {!readOnly && (
-          <div className="mb-6 relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-500/5 via-purple-500/5 to-fuchsia-500/5 border border-purple-200/40 p-5">
-            {/* Decorative elements */}
-            <div className="absolute top-0 left-0 w-32 h-32 bg-gradient-to-br from-purple-300/20 to-transparent rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
-            <div className="absolute bottom-0 right-0 w-40 h-40 bg-gradient-to-tl from-fuchsia-300/20 to-transparent rounded-full blur-3xl translate-x-1/3 translate-y-1/3" />
-
-            <div className="relative flex items-start gap-4">
-              <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-purple-200/50">
-                <SparklesIcon className="w-6 h-6 text-white" />
-              </div>
-              <div className="flex-1">
-                <h3 className="text-base font-semibold text-purple-900 mb-1.5 flex items-center gap-2">
-                  AI-Powered Comment Generation
-                </h3>
-                <p className="text-sm text-purple-800/70 leading-relaxed max-w-3xl">
-                  Click the <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-purple-100 rounded text-purple-700 font-medium text-xs"><SparklesIcon className="w-3 h-3" />sparkle</span> button next to each comment field to generate personalized feedback.
-                  The AI combines <span className="font-medium text-purple-800">Work Habits</span>, <span className="font-medium text-purple-800">Behavior</span> ratings, the <span className="font-medium text-purple-800">details</span> you pick and the student&apos;s <span className="font-medium text-purple-800">current grade</span> to craft appropriate comments.
-                </p>
-                <div className="mt-3 flex items-center gap-4 text-xs text-purple-600/80">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-purple-400" />
-                    <span>Select both ratings first; details are optional</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-purple-400" />
-                    <span>Grades shown under each name</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-purple-400" />
-                    <span>Edit generated text as needed</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+            <p className="mb-4 flex items-start gap-1.5 text-sm text-slate-500">
+              <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden="true" />
+              <span>Pick both ratings, then press the sparkle beside a comment to have it written from them, the details and the student&apos;s grade. Edit it as you like.</span>
+            </p>
           )}
 
           {!selectedTerm && (
@@ -595,7 +467,7 @@ export default function ReportCardCommentsWorkspace({ classId, classData, rule, 
                 <table className="w-full">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-100">
-                      <th className="sticky left-0 z-20 bg-slate-50 px-4 py-3 text-left text-sm font-semibold text-slate-700 min-w-[180px]">
+                      <th className="sticky left-0 z-20 bg-white px-4 py-3 text-left text-sm font-semibold text-slate-700 min-w-[180px]">
                         Student Name
                       </th>
                       <th className="px-3 py-3 text-left text-sm font-semibold text-slate-700 min-w-[196px]">

@@ -23,7 +23,7 @@ const Forbidden: FC<ForbiddenProps> = ({
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="w-32 h-32 bg-red-100/50 rounded-full blur-2xl" />
           </div>
-          <div className="relative w-24 h-24 mx-auto bg-gradient-to-br from-red-500 to-rose-600 rounded-2xl flex items-center justify-center shadow-lg shadow-red-500/20">
+          <div className="relative w-24 h-24 mx-auto bg-rose-600 rounded-2xl flex items-center justify-center">
             <ShieldExclamationIcon className="w-12 h-12 text-white" />
           </div>
         </div>
@@ -49,7 +49,7 @@ const Forbidden: FC<ForbiddenProps> = ({
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link
             href="/dashboard"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-cyan-600 to-teal-600 rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-md hover:shadow-lg"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-accent rounded-xl hover:bg-accent-strong transition-all duration-300"
           >
             <HomeIcon className="w-4 h-4" />
             Go to Dashboard

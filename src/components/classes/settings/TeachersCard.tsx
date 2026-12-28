@@ -82,7 +82,7 @@ const TeachersCard: React.FC<TeachersCardProps> = ({
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100">
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50 rounded-t-2xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center">
             <UserGroupIcon className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -150,7 +150,7 @@ const TeachersCard: React.FC<TeachersCardProps> = ({
                 <button
                   onClick={handleAddAdditionalTeacher}
                   disabled={!addTeacherId || addingTeacher}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-violet-500 to-purple-500 text-white rounded-xl text-sm font-medium hover:from-violet-600 hover:to-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:bg-accent-strong disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                 >
                   {addingTeacher ? (
                     <Spinner size="sm" />

@@ -15,7 +15,8 @@ import SectionHeader from '@/components/ui/SectionHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import TermComparisonChart from '@/components/analytics/charts/TermComparisonChart'
 import type { HookState } from '@/components/analytics/useAnalyticsData'
-import type { ClassesHealthData, OverviewData, SnapshotData, AtRiskResult } from '@/services/types/analytics'
+import type { ClassesHealthData, OverviewData, SnapshotData } from '@/services/types/analytics'
+import { shortGrade } from '@/lib/gradeChips'
 import { computeAtRiskScore, coverageTitle } from '@/lib/analyticsUtils'
 import { ChartSkeleton, RowsSkeleton } from './DashboardSkeletons'
 import { analyticsHref, gradebookHref } from './dashboardPaths'
@@ -34,15 +35,6 @@ interface MyClassesPanelProps {
 
 const CHART_HEIGHT = 220
 const CHECK_IN_LIMIT = 6
-
-const avgClass = (v: number | null) =>
-  v == null ? 'text-slate-400' : v >= 75 ? 'text-emerald-700' : v >= 60 ? 'text-amber-700' : 'text-rose-700'
-
-const TIER: Record<AtRiskResult['tier'], string> = {
-  high: 'bg-rose-100 text-rose-700 border-rose-200',
-  moderate: 'bg-amber-100 text-amber-700 border-amber-200',
-  low: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-}
 
 const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
   classesHealth,
@@ -79,7 +71,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
   // Same array across re-renders, so the bar chart animates once, not on
   // every unrelated state change higher up the page.
   const bars = useMemo(
-    () => classes.map((c) => ({ label: `Gr ${c.grade} ${c.subject}`, current: c.classAvg })),
+    () => classes.map((c) => ({ label: `${shortGrade(c.grade)} ${c.subject}`, current: c.classAvg })),
     [classes]
   )
 
@@ -107,7 +99,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
           action={
             <button
               onClick={classesHealth.retry}
-              className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 rounded-xl hover:bg-cyan-700 transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-xl hover:bg-accent-strong transition-colors cursor-pointer"
             >
               Try again
             </button>
@@ -134,7 +126,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
             hasTerm ? (
               <Link
                 href="/classes"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-600 text-white text-sm font-medium rounded-xl hover:bg-cyan-700 transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-sm font-medium rounded-xl hover:bg-accent-strong transition"
               >
                 Open classes
                 <ArrowRightIcon className="h-4 w-4" />
@@ -154,7 +146,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
       <Card>
         <SectionHeader
           title="My classes"
-          hint={`${termName} · click a class to open its gradebook`}
+          hint={termName ?? undefined}
           action={
             hasAnalytics ? (
               <Link
@@ -184,14 +176,14 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
                 <tr key={c.classId} className="border-t border-slate-100 hover:bg-cyan-50/30 transition-colors">
                   <td className="py-2.5 px-1">
                     <Link href={gradebookHref(c.classId)} className="text-sm font-medium text-slate-800 hover:text-cyan-700">
-                      Gr {c.grade} {c.subject}
+                      {shortGrade(c.grade)} {c.subject}
                     </Link>
                   </td>
                   <td className="py-2.5 px-3 text-right text-sm tabular-nums text-slate-700 hidden sm:table-cell">{c.studentCount}</td>
                   {/* "—" (never 0%) when nothing counts yet; the coverage line
                       explains how much of the term's work the average rests on. */}
                   <td
-                    className={`py-2.5 px-3 text-right text-sm tabular-nums font-semibold ${avgClass(c.classAvg)}`}
+                    className="py-2.5 px-3 text-right text-sm tabular-nums text-slate-900"
                     title={c.classAvg == null ? 'No graded work yet' : coverageTitle(c.coverage)}
                   >
                     {c.classAvg != null ? `${c.classAvg.toFixed(1)}%` : '—'}
@@ -202,7 +194,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
                     {c.assessmentCount === 0 || c.assessmentCount === c.ungradedAssessments ? (
                       <span className="text-xs text-slate-400">nothing graded</span>
                     ) : c.unpublishedGraded > 0 ? (
-                      <span className="text-xs font-medium text-amber-700 bg-amber-50 rounded-full px-2 py-0.5 whitespace-nowrap">
+                      <span className="whitespace-nowrap text-sm font-medium text-amber-800">
                         {c.unpublishedGraded} to publish
                       </span>
                     ) : (
@@ -257,15 +249,13 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-slate-800 truncate">{s.studentName}</p>
                         <p className="text-xs text-slate-500 tabular-nums truncate">
-                          Gr {s.gradeLevel}
+                          {shortGrade(String(s.gradeLevel))}
                           {s.overallAvg != null ? ` · ${s.overallAvg}%` : ''}
                           {s.attendancePct != null ? ` · att ${s.attendancePct}%` : ''}
                           {s.missingCount > 0 ? ` · ${s.missingCount} marked missing` : ''}
                         </p>
                       </div>
-                      <span className={`shrink-0 text-[10px] font-bold uppercase rounded-full px-2 py-0.5 border ${TIER[s.risk.tier]}`}>
-                        {s.risk.tier}
-                      </span>
+                      {s.risk.tier === 'high' && <span className="shrink-0 text-xs font-medium text-rose-700">Urgent</span>}
                     </Link>
                   </li>
                 ))}

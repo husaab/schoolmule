@@ -90,7 +90,7 @@ const AcademicsPanel: React.FC<AcademicsPanelProps> = ({
           action={
             <button
               onClick={overview.retry}
-              className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 rounded-xl hover:bg-cyan-700 transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-xl hover:bg-accent-strong transition-colors cursor-pointer"
             >
               Try again
             </button>
@@ -118,7 +118,7 @@ const AcademicsPanel: React.FC<AcademicsPanelProps> = ({
             hasTerm ? (
               <Link
                 href="/classes"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-600 text-white text-sm font-medium rounded-xl hover:bg-cyan-700 transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-sm font-medium rounded-xl hover:bg-accent-strong transition"
               >
                 Open your classes
                 <ArrowRightIcon className="h-4 w-4" />

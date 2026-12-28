@@ -19,14 +19,16 @@
 // yet, a rose dot for work past due, words under category scores, and
 // "Publish N" on a column holding N drafts. Drafts never count in the totals.
 //
-// Layout (UX review E1): the grid fills the page width; category scores and
-// the term total are large and coloured by band (scoreTone), a category says
-// "Missing work" / "To grade" in words, and each browser keeps its own
-// comfortable or compact rows.
+// Layout: the grid fills the page width and starts right under the tabs. Colour
+// means something needs doing: a category says "Missing work" or "To grade"
+// beside its score, and every other number is plain. The actions used now and
+// then (message parents, export, row height) are in the title row's ⋯ menu,
+// and each browser keeps its own comfortable or compact rows.
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import {
   getStudentsInClass,
@@ -41,6 +43,8 @@ import type { AssessmentPayload } from '@/services/types/assessment'
 import StudentAssessmentsModal from '@/components/assessments/student/studentAssessmentsModal'
 import ChildAssessmentsModal from '@/components/assessments/child/ChildAssessmentsModal'
 import ExcludedAssessmentsModal from '@/components/assessments/excluded/excludedAssessmentsModal'
+import { ClassHeaderActions } from '@/components/classes/page/ClassHeader'
+import KebabMenu, { type KebabItem } from '@/components/classes/shared/KebabMenu'
 import AssessmentJumper from '@/components/gradebook/AssessmentJumper'
 import PublishAssessmentsModal from '@/components/gradebook/publish/PublishAssessmentsModal'
 import { getPublicationState } from '@/services/assessmentPublicationService'
@@ -60,7 +64,7 @@ import { useModifiedMarks } from '@/components/assessments/scores/useModifiedMar
 import { isEffectivelyModified, modifiedLabelsOf, modifiedMarksLine } from '@/lib/modifiedMark'
 import { useScoreGridNav } from '@/components/assessments/scores/useScoreGridNav'
 import { useFrozenEdges } from '@/components/assessments/scores/useFrozenEdges'
-import { CLASS_STICKY_BOTTOM_PX } from '@/lib/classStickyHeader'
+import { classStickyTop } from '@/lib/classStickyHeader'
 import { writeStoredGrades, type StoredGrades } from '@/lib/bulkFeedbackGrades'
 import { getThreadStubs } from '@/services/messagingService'
 import type { ThreadStub } from '@/services/types/messaging'
@@ -97,7 +101,6 @@ import {
   AcademicCapIcon,
   UserGroupIcon,
   ArrowDownTrayIcon,
-  ArrowTopRightOnSquareIcon,
   ChatBubbleLeftRightIcon,
   MegaphoneIcon,
   ArrowsPointingInIcon,
@@ -109,13 +112,17 @@ import ClassStatsModal from '@/components/gradebook/classStats/ClassStatsModal'
 import { useStatsExclusions } from '@/hooks/useStatsExclusions'
 import { classAverage as poolAverage, leftOutIndex, leftOutOfClassCount, leftOutSummary, statusLine, toggledColumn } from '@/lib/classStats'
 import type { StatsLeftOutControl } from '@/components/assessments/scores/StatusControl'
-import { readGridDensity, scoreTone, writeGridDensity, type GridDensity } from '@/lib/gradesLayout'
+import { readGridDensity, writeGridDensity, type GridDensity } from '@/lib/gradesLayout'
 
 interface GradebookWorkspaceProps {
   classId: string
   classData: ClassPayload
   /** The class average (null when nothing is graded yet), for the Grades toolbar. */
   onClassAverage?: (average: number | null) => void
+  /** Where the class at a glance (students, class average) goes, beside the sub-tabs. */
+  glanceSlot?: HTMLElement | null
+  /** The Grades tab's own items for the ⋯ menu in the class's title row. */
+  menuItems?: KebabItem[]
   /**
    * ?focus= (transient): a column to bring into view once the grid has
    * loaded. A top-level column scrolls into view and flashes; an assessment
@@ -152,6 +159,8 @@ export default function GradebookWorkspace({
   classId,
   classData,
   onClassAverage,
+  glanceSlot,
+  menuItems = [],
   focusAssessmentId = null,
   onFocusHandled,
 }: GradebookWorkspaceProps) {
@@ -366,6 +375,19 @@ export default function GradebookWorkspace({
     setGridBox(el)
   }, [])
   useFrozenEdges(gridBox)
+  // Wider than the page: the grid scrolls sideways, so "Jump to assessment"
+  // and the shadow under the pinned total are worth showing.
+  const [overflows, setOverflows] = useState(false)
+  useEffect(() => {
+    if (!gridBox) return
+    const measure = () => setOverflows(gridBox.scrollWidth > gridBox.clientWidth + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(gridBox)
+    const table = gridBox.querySelector('table')
+    if (table) observer.observe(table)
+    return () => observer.disconnect()
+  }, [gridBox])
 
   const load = useCallback(() => {
     Promise.all([getStudentsInClass(classId), getAssessmentsByClass(classId), getScoresByClass(classId)])
@@ -515,7 +537,7 @@ export default function GradebookWorkspace({
     setDensity(next)
     writeGridDensity(window.localStorage, next)
   }
-  const rowPad = density === 'compact' ? 'py-1.5' : 'py-3'
+  const rowPad = density === 'compact' ? 'h-9 py-0' : 'h-[46px] py-0.5'
 
   // Hand each student's live grade (null = nothing graded yet) and coverage to
   // the report card and progress comment sub-tabs (bulkFeedbackGrades).
@@ -815,95 +837,54 @@ export default function GradebookWorkspace({
     setAssessments((prev) => mergeAssessmentMutation(prev, result))
   }
 
-  // "Live" counts the items families can actually see: standalones plus the
-  // items inside categories. A category's own flag is not an item.
-  const gradedItems = assessments.filter((a) => !a.isParent)
-  const liveItemCount = gradedItems.filter((a) => publications[a.assessmentId]?.isPublished).length
-  const liveLabel =
-    gradedItems.length === displayedAssessments.length
-      ? `${liveItemCount} published`
-      : `${liveItemCount} of ${gradedItems.length} items published`
+  const notAssessed = students.length - assessedCount
+  const compact = density === 'compact'
+  const menu: KebabItem[] = [
+    ...menuItems,
+    { key: 'message', label: 'Message parents', icon: ChatBubbleLeftRightIcon, onSelect: () => setMessagePreset({}) },
+    { key: 'density', label: compact ? 'Taller rows' : 'Compact rows', icon: compact ? ArrowsPointingOutIcon : ArrowsPointingInIcon, onSelect: toggleDensity },
+    { key: 'export', label: 'Export to Excel', icon: ArrowDownTrayIcon, onSelect: () => void handleExportExcel() },
+  ]
+
+  // The class at a glance. It sits beside the Grades sub-tabs when the page
+  // gives it a place there.
+  const glance = (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-slate-600">
+      <span>
+        <strong className="font-semibold tabular-nums text-slate-900">{students.length}</strong>{' '}
+        {students.length === 1 ? 'student' : 'students'}
+        {notAssessed > 0 && displayedAssessments.length > 0 && `, ${notAssessed} not assessed yet`}
+      </span>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        onClick={() => setStatsWindow({ focusStudentId: null })}
+        className="cursor-pointer rounded underline decoration-slate-300 decoration-dotted underline-offset-4 hover:text-accent hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        title="Choose who counts in the class average"
+      >
+        class average{' '}
+        <strong className="font-semibold tabular-nums text-slate-900">{classAverage == null ? '—' : `${classAverage.toFixed(1)}%`}</strong>
+      </button>
+      {statsExclusions.exclusions.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setStatsWindow({ focusStudentId: null })}
+          className="cursor-pointer rounded text-slate-500 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          title="Choose who counts in the class average"
+        >
+          ({leftOutSummary(statsExclusions.exclusions)}
+          {leftOutOfClass > 0 && `, ${everyoneAverage == null ? '—' : `${everyoneAverage.toFixed(1)}%`} with everyone`})
+        </button>
+      )}
+    </div>
+  )
 
   return (
     <div className="space-y-4">
-      {/* The class at a glance, and the grid's own actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-500">
-          <span>
-            <strong className="font-semibold tabular-nums text-slate-900">{students.length}</strong>{' '}
-            {students.length === 1 ? 'student' : 'students'}
-          </span>
-          <span>
-            <strong className="font-semibold tabular-nums text-slate-900">{displayedAssessments.length}</strong>{' '}
-            {displayedAssessments.length === 1 ? 'column' : 'columns'}
-            {displayedAssessments.length > 0 && `, ${liveLabel}`}
-          </span>
-          <span>
-            {assessedCount} of {students.length} students assessed
-          </span>
-          <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-            <button
-              type="button"
-              onClick={() => setStatsWindow({ focusStudentId: null })}
-              className="cursor-pointer underline decoration-slate-300 decoration-dotted underline-offset-4 hover:text-cyan-700 hover:decoration-cyan-400"
-              title="Choose who counts in the class average"
-            >
-              Class average
-            </button>
-            <strong className={`font-display text-lg font-semibold tabular-nums ${classAverage == null ? 'text-slate-400' : 'text-slate-900'}`}>
-              {classAverage == null ? '—' : `${classAverage.toFixed(1)}%`}
-            </strong>
-            {statsExclusions.exclusions.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setStatsWindow({ focusStudentId: null })}
-                className="inline-flex cursor-pointer items-center self-center rounded-full border border-dashed border-slate-400 bg-white px-2 py-px text-xs font-medium text-slate-600 hover:border-cyan-500 hover:text-cyan-700"
-                title="Choose who counts in the class average"
-              >
-                {leftOutSummary(statsExclusions.exclusions)}
-              </button>
-            )}
-            {leftOutOfClass > 0 && (
-              <span className="text-xs tabular-nums text-slate-400">
-                {everyoneAverage == null ? '—' : `${everyoneAverage.toFixed(1)}%`} with everyone
-              </span>
-            )}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleDensity}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50"
-            title={density === 'compact' ? 'Show taller rows' : 'Fit more students on the screen'}
-          >
-            {density === 'compact' ? (
-              <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ArrowsPointingInIcon className="h-4 w-4" aria-hidden="true" />
-            )}
-            {density === 'compact' ? 'Comfortable rows' : 'Compact rows'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMessagePreset({})}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-sm font-medium text-cyan-700 shadow-sm transition-all hover:bg-cyan-100"
-            title="Write to a student's guardians"
-          >
-            <ChatBubbleLeftRightIcon className="h-4 w-4" />
-            Message parents
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleExportExcel()}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-all hover:bg-slate-50"
-            title="Download this class's gradebook as a spreadsheet"
-          >
-            <ArrowDownTrayIcon className="h-4 w-4" />
-            Export
-          </button>
-        </div>
-      </div>
+      <ClassHeaderActions>
+        <KebabMenu label="More for grades" items={menu} className="order-2" />
+      </ClassHeaderActions>
+      {glanceSlot ? createPortal(glance, glanceSlot) : null}
 
       {exportError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{exportError}</div>
@@ -911,49 +892,46 @@ export default function GradebookWorkspace({
 
       {/* overflow-clip, not -hidden: a hidden box counts as a scroller, and the
           frozen header row follows the page's own scroll. */}
-      <div className="overflow-clip rounded-2xl border border-slate-200/70 bg-white shadow-sm">
-        <AssessmentJumper
-          assessments={displayedAssessments}
-          onJump={handleJumpToAssessment}
-          activeAssessmentId={highlightedAssessmentId}
-        />
+      <div className="overflow-clip bg-white">
+        {overflows && <AssessmentJumper assessments={displayedAssessments} onJump={handleJumpToAssessment} />}
         {/* isolate keeps the grid's layers to itself. */}
         <div
           className="frozen-grid isolate overflow-x-auto"
-          style={{ '--frozen-top': `${CLASS_STICKY_BOTTOM_PX}px` } as React.CSSProperties}
+          style={{ '--frozen-top': classStickyTop() } as React.CSSProperties}
           ref={gridRef}
         >
           <table className="w-full border-separate border-spacing-0">
             <thead>
-              <tr className="bg-slate-50">
-                <th className="frozen-head sticky left-0 z-40 min-w-[130px] border-b border-slate-100 bg-slate-50 px-4 py-3 text-left text-[13px] font-semibold text-slate-700 sm:min-w-[240px]">
+              <tr>
+                <th className="frozen-head sticky left-0 z-40 min-w-[130px] border-b border-slate-300 bg-white py-2 pl-1 pr-3 text-left align-bottom text-[13px] font-medium text-slate-600 sm:min-w-[230px]">
                   Student
                 </th>
                 {displayedAssessments.map((a) => {
-                  const children = a.isParent ? assessments.filter((c) => c.parentAssessmentId === a.assessmentId) : []
-                  const detail = a.isParent
-                    ? `${pointsOf(a)} pts · ${children.length} ${children.length === 1 ? 'assessment' : 'assessments'}`
-                    : `${pointsOf(a)} pts · out of ${Number(a.maxScore || 100)}`
+                                  const detail = a.isParent
+                    ? `out of ${pointsOf(a)}`
+                    : `out of ${Number(a.maxScore || 100)} · ${pointsOf(a)} pts`
                   return (
                     <th
                       key={a.assessmentId}
                       ref={(el) => {
                         thRefs.current[a.assessmentId] = el
                       }}
-                      className={`frozen-head relative z-30 min-w-[150px] cursor-pointer border-b border-l border-slate-100 bg-slate-50 px-3 py-3 text-center align-top transition-colors duration-300 hover:bg-slate-100 ${
+                      className={`group frozen-head relative z-30 min-w-[150px] cursor-pointer border-b border-slate-300 bg-white px-2 py-2 text-left align-bottom transition-colors duration-300 hover:bg-slate-50 ${
                         highlightedAssessmentId === a.assessmentId ? 'ring-2 ring-inset ring-cyan-400' : ''
                       }`}
                       onClick={() => openColumn(a)}
                       title={a.isParent ? 'Open this category\'s assessments' : 'See every score, edit details or publish'}
                     >
-                      <div className="flex items-start justify-center gap-1.5">
+                      <div className="flex items-start gap-1">
                         {/* stopPropagation: the header itself opens the column's window. */}
                         <input
                           type="checkbox"
                           checked={selectedAssessmentIds.has(a.assessmentId)}
                           onChange={() => toggleAssessmentSelected(a.assessmentId)}
                           onClick={(e) => e.stopPropagation()}
-                          className="mt-1 h-3.5 w-3.5 cursor-pointer rounded border-slate-300 text-cyan-600 focus:ring-cyan-400"
+                          className={`mt-[3px] h-3.5 w-3.5 cursor-pointer rounded border-slate-400 text-accent focus:ring-accent ${
+                            selectedAssessmentIds.size > 0 ? '' : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
+                          }`}
                           title="Select for publishing"
                           aria-label={`Select ${a.name} for publishing`}
                         />
@@ -963,21 +941,16 @@ export default function GradebookWorkspace({
                             e.stopPropagation()
                             openColumn(a)
                           }}
-                          className="flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          className="order-first flex min-w-0 cursor-pointer flex-col items-start rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
-                          <span
-                            className={`flex max-w-[220px] items-center gap-1 font-display text-[15px] font-semibold ${
-                              a.isParent ? 'text-cyan-700' : 'text-slate-800'
-                            }`}
-                          >
-                            <span className="truncate">{a.name}</span>
-                            {a.isParent && <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                          </span>
-                          <span className="whitespace-nowrap text-xs font-normal text-slate-500">{detail}</span>
+                          <span className="max-w-[220px] truncate text-sm font-semibold text-slate-900">{a.name}</span>
                         </button>
                       </div>
+                      <div className="flex flex-wrap items-baseline gap-x-1 text-xs font-normal text-slate-500">
+                      <span className="whitespace-nowrap">{detail}</span>
+                      <span aria-hidden="true">·</span>
                       {notPosted[a.assessmentId] && (
-                        <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        <span className="whitespace-nowrap">
                           {notPosted[a.assessmentId]}
                         </span>
                       )}
@@ -993,7 +966,7 @@ export default function GradebookWorkspace({
                             e.stopPropagation()
                             void openDraftPublish(a)
                           }}
-                          className="mt-1 cursor-pointer rounded-full bg-cyan-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-cyan-700"
+                          className="cursor-pointer rounded text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                           title="Publish the drafts in this column"
                         >
                           Publish {draftCount(overlay, a.assessmentId)}
@@ -1012,16 +985,17 @@ export default function GradebookWorkspace({
                             e.stopPropagation()
                             void autosave.flush()
                           }}
-                          className="mt-1 block text-[11px] font-medium text-cyan-700 hover:text-cyan-800"
+                          className="whitespace-nowrap font-medium text-accent hover:underline"
                         >
                           Grade with work
                         </Link>
                       )}
+                      </div>
                     </th>
                   )
                 })}
                 <th
-                  className={`frozen-head relative z-40 ${TOTAL_PIN} min-w-[110px] border-b border-l-2 border-slate-100 border-l-emerald-100 bg-emerald-50 px-4 py-3 text-center font-display text-sm font-semibold text-emerald-800 ${TOTAL_SHADOW}`}
+                  className={`frozen-head relative z-40 ${TOTAL_PIN} min-w-[110px] border-b border-slate-300 bg-white px-3 py-2 text-right align-bottom text-sm font-semibold text-slate-900 ${overflows ? TOTAL_SHADOW : ''}`}
                 >
                   Term total
                 </th>
@@ -1047,12 +1021,12 @@ export default function GradebookWorkspace({
                   }
                   const grade = live.grade
                   return (
-                    <tr key={stu.studentId} className="transition-colors hover:bg-slate-50/50">
-                      <td className={`sticky left-0 z-20 border-r border-t border-slate-100 bg-white px-4 ${rowPad}`}>
+                    <tr key={stu.studentId} className="group/row">
+                      <td className={`sticky left-0 z-20 border-b border-line bg-white pl-1 pr-3 transition-colors group-hover/row:bg-slate-50 ${rowPad}`}>
                         <div className="flex items-center gap-2.5">
                           {/* No avatar on a phone: the name column stays narrow enough to leave room for scores. */}
                           <span className="hidden shrink-0 sm:inline-flex">
-                            <Avatar student name={stu.name} avatar={stu.avatar ?? null} photoUrl={stu.photoUrl} size={density === 'compact' ? 24 : 30} />
+                            <Avatar student name={stu.name} avatar={stu.avatar ?? null} photoUrl={stu.photoUrl} size={compact ? 22 : 28} />
                           </span>
                           <button
                             type="button"
@@ -1060,7 +1034,7 @@ export default function GradebookWorkspace({
                               void autosave.flush()
                               setSelectedStudent({ studentId: stu.studentId, name: stu.name })
                             }}
-                            className="cursor-pointer text-left text-[15px] font-medium text-slate-900 transition-colors hover:text-cyan-600 sm:whitespace-nowrap"
+                            className="cursor-pointer rounded text-left text-sm font-medium text-slate-900 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:whitespace-nowrap"
                             title="View or edit every assessment for this student"
                           >
                             {stu.name}
@@ -1094,7 +1068,10 @@ export default function GradebookWorkspace({
                               void autosave.flush()
                               setSelectedExclusionStudent({ studentId: stu.studentId, name: stu.name })
                             }}
-                            className="flex cursor-pointer items-center gap-1 text-slate-400 hover:text-slate-600"
+                            className={`ml-auto flex cursor-pointer items-center gap-1 rounded text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                              excusedCountFor(stu.studentId) > 0 ? '' : 'opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100'
+                            }`}
+                            aria-label={`Excused assessments for ${stu.name}`}
                             title={`Excused assessments (${excusedCountFor(stu.studentId)} excused)`}
                           >
                             <MinusCircleIcon className="h-4 w-4" />
@@ -1134,9 +1111,9 @@ export default function GradebookWorkspace({
                               onSetStatus={(status) => setStatus(stu.studentId, a.assessmentId, status)}
                               onClick={() => setSelectedParentAssessment(a)}
                               failed={failedCategoryFor(stu.studentId, a.assessmentId)}
-                              className={`border-l border-t border-slate-100 transition-colors hover:bg-cyan-50/60 ${rowPad} ${highlight}`}
+                              quiet
+                              className={`border-b border-line transition-colors hover:bg-accent-soft group-hover/row:bg-slate-50 ${rowPad} ${highlight}`}
                               title="Open this category's assessments"
-                              dense={density === 'compact'}
                               statsLeftOut={statsControl(stu, a)}
                               modified={modifiedMarks.controlFor(
                                 stu.studentId,
@@ -1167,6 +1144,7 @@ export default function GradebookWorkspace({
                             isToggling={togglingKey === key}
                             toggleDisabled={togglingKey !== null}
                             failed={autosave.failedKeys.has(key)}
+                            quiet
                             onValue={(v) => handleValue(stu.studentId, a.assessmentId, v)}
                             onCommit={() => void autosave.flush()}
                             onSetStatus={(status) => setStatus(stu.studentId, a.assessmentId, status)}
@@ -1182,7 +1160,7 @@ export default function GradebookWorkspace({
                               },
                               labelsFor(stu.studentId),
                             )}
-                            className={`border-l border-t border-slate-100 ${rowPad} ${highlight}`}
+                            className={`border-b border-line transition-colors group-hover/row:bg-slate-50 ${rowPad} ${highlight}`}
                             corner={
                               threadStubs[key] && (
                                 <button
@@ -1192,7 +1170,7 @@ export default function GradebookWorkspace({
                                   }
                                   className={`absolute left-1 top-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-md ${
                                     threadStubs[key].unreadCount > 0
-                                      ? 'bg-cyan-600 text-white'
+                                      ? 'bg-accent text-white'
                                       : 'border border-cyan-200 bg-cyan-50 text-cyan-600'
                                   }`}
                                   title={
@@ -1210,17 +1188,13 @@ export default function GradebookWorkspace({
                       })}
 
                       <td
-                        className={`${TOTAL_PIN} z-20 border-l-2 border-t border-slate-100 border-l-emerald-100 bg-emerald-50 px-4 text-center ${rowPad} ${TOTAL_SHADOW}`}
-                        title={density === 'compact' ? formatCoverage(grade.coverage) : undefined}
+                        className={`${TOTAL_PIN} z-20 whitespace-nowrap border-b border-line bg-white px-3 text-right transition-colors group-hover/row:bg-slate-50 ${rowPad} ${overflows ? TOTAL_SHADOW : ''}`}
+                        title={formatCoverage(grade.coverage)}
                       >
-                        <div className={`font-display text-xl font-bold leading-tight tabular-nums ${scoreTone(grade.pct)}`}>
+                        <span className={`text-[15px] font-semibold tabular-nums ${grade.pct == null ? 'text-slate-400' : 'text-slate-900'}`}>
                           {grade.pct == null ? '—' : `${grade.pct.toFixed(1)}%`}
-                        </div>
-                        {density === 'comfortable' && (
-                          <div className="whitespace-nowrap text-[11px] font-normal tabular-nums text-slate-500">
-                            {formatCoverage(grade.coverage)}
-                          </div>
-                        )}
+                        </span>
+                        <span className="sr-only"> {formatCoverage(grade.coverage)}</span>
                       </td>
                     </tr>
                   )
@@ -1237,7 +1211,7 @@ export default function GradebookWorkspace({
 
       {/* Floating publish tray: appears when columns are ticked. */}
       {selectedAssessmentIds.size > 0 && (
-        <div className="pointer-events-none fixed bottom-4 left-0 right-0 z-20 flex flex-col items-center gap-2 px-4 lg:left-72">
+        <div className="pointer-events-none fixed bottom-4 left-0 right-0 z-20 flex flex-col items-center gap-2 px-4 lg:left-sidebar">
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-cyan-200 bg-cyan-50/95 py-2 pl-4 pr-2 shadow-lg backdrop-blur-sm">
             <span className="mr-1 flex flex-col">
               <span className="text-sm font-semibold text-cyan-800">
@@ -1258,7 +1232,7 @@ export default function GradebookWorkspace({
                 void autosave.flush()
                 openPublishModal(displayedAssessments.filter((a) => selectedAssessmentIds.has(a.assessmentId)))
               }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-cyan-700"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-strong"
             >
               <MegaphoneIcon className="h-4 w-4" />
               Publish

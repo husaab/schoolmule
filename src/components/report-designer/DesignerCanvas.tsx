@@ -482,7 +482,7 @@ export default function DesignerCanvas({ data }: Props) {
         >
           {/* hover */}
           {hoverRects.map((r, i) => (
-            <div key={`h${i}`} className="pointer-events-none absolute border border-indigo-400/70" style={{ left: r.x, top: r.y, width: r.w, height: r.h, borderWidth: inv }} />
+            <div key={`h${i}`} className="pointer-events-none absolute border border-accent/70" style={{ left: r.x, top: r.y, width: r.w, height: r.h, borderWidth: inv }} />
           ))}
 
           {/* zones: dashed frame + height handle when selected */}
@@ -492,15 +492,15 @@ export default function DesignerCanvas({ data }: Props) {
               .map((z, i) => {
                 const isFooter = z.key === 'footer' || z.key === 'firstFooter';
                 return (
-                  <div key={`z${i}`} className="absolute border-dashed border-indigo-500 bg-indigo-500/5" style={{ left: z.rect.x, top: z.rect.y, width: z.rect.w, height: z.rect.h, borderWidth: 2 * inv }}>
-                    <span className="absolute left-1 whitespace-nowrap rounded bg-indigo-600 px-1.5 py-0.5 font-sans font-semibold text-white" style={{ top: isFooter ? undefined : '100%', bottom: isFooter ? '100%' : undefined, fontSize: 10 * inv, marginTop: 2 * inv }}>
+                  <div key={`z${i}`} className="absolute border-dashed border-accent bg-accent-soft0/5" style={{ left: z.rect.x, top: z.rect.y, width: z.rect.w, height: z.rect.h, borderWidth: 2 * inv }}>
+                    <span className="absolute left-1 whitespace-nowrap rounded bg-accent px-1.5 py-0.5 font-sans font-semibold text-white" style={{ top: isFooter ? undefined : '100%', bottom: isFooter ? '100%' : undefined, fontSize: 10 * inv, marginTop: 2 * inv }}>
                       {ZONE_LABELS[z.key]}
                     </span>
                     <div
                       onPointerDown={(e) => startZone(e, z.key)}
                       onPointerMove={onPointerMove}
                       onPointerUp={onPointerUp}
-                      className="absolute left-1/2 cursor-ns-resize rounded-full border border-white bg-indigo-600 shadow"
+                      className="absolute left-1/2 cursor-ns-resize rounded-full border border-white bg-accent shadow"
                       style={{ width: 36 * inv, height: 8 * inv, marginLeft: -18 * inv, [isFooter ? 'top' : 'bottom']: -4 * inv }}
                       title="Drag to change the height"
                       data-testid="zone-height-handle"
@@ -511,7 +511,7 @@ export default function DesignerCanvas({ data }: Props) {
 
           {/* selected block (every fragment) */}
           {selectedBlockRects.map((b, i) => (
-            <div key={`b${i}`} className="pointer-events-none absolute border-indigo-600" style={{ left: b.rect.x, top: b.rect.y, width: b.rect.w, height: b.rect.h, borderWidth: 2 * inv }}>
+            <div key={`b${i}`} className="pointer-events-none absolute border-accent" style={{ left: b.rect.x, top: b.rect.y, width: b.rect.w, height: b.rect.h, borderWidth: 2 * inv }}>
               {i === 0 && selectedBlock && (
                 <div className="pointer-events-auto absolute right-0 flex items-center gap-0.5 rounded-lg bg-slate-900 p-0.5 text-white shadow-lg" style={{ bottom: '100%', marginBottom: 4 * inv, transform: `scale(${inv})`, transformOrigin: 'bottom right' }}>
                   <span className="px-2 text-[11px] font-semibold">{selectedBlock.name || blockLabel(selectedBlock.type)}</span>
@@ -531,7 +531,7 @@ export default function DesignerCanvas({ data }: Props) {
               )}
               {i === 0 && selectedBlock && selectedBlock.type !== 'freePage' && selectedBlock.type !== 'pageBreak' && (
                 <div
-                  className="pointer-events-auto absolute top-1/2 cursor-ew-resize rounded-full border border-white bg-indigo-600 shadow"
+                  className="pointer-events-auto absolute top-1/2 cursor-ew-resize rounded-full border border-white bg-accent shadow"
                   style={{ right: -5 * inv, width: 8 * inv, height: 32 * inv, marginTop: -16 * inv }}
                   onPointerDown={(e) => startWidth(e, selectedBlock.id)}
                   onPointerMove={onPointerMove}
@@ -548,7 +548,7 @@ export default function DesignerCanvas({ data }: Props) {
               .map((r, i) => (
                 <div
                   key={`r${i}`}
-                  className="absolute left-1/2 cursor-ns-resize rounded-full border border-white bg-indigo-600 shadow"
+                  className="absolute left-1/2 cursor-ns-resize rounded-full border border-white bg-accent shadow"
                   style={{ top: r.rect.y + r.rect.h - 4 * inv, width: 36 * inv, height: 8 * inv, marginLeft: -18 * inv }}
                   onPointerDown={(e) => startRegion(e, selectedBlock.id)}
                   onPointerMove={onPointerMove}
@@ -579,7 +579,7 @@ export default function DesignerCanvas({ data }: Props) {
                     onPointerDown={(e) => startHandle(e, h)}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
-                    className="pointer-events-auto absolute rounded-sm border border-indigo-600 bg-white"
+                    className="pointer-events-auto absolute rounded-sm border border-accent bg-white"
                     data-testid={`handle-${h}`}
                     style={{
                       width: 9 * inv,
@@ -624,9 +624,9 @@ export default function DesignerCanvas({ data }: Props) {
             ))}
           {liveEdge && (
             <>
-              {liveEdge.y !== undefined && <div className="pointer-events-none absolute bg-indigo-600" style={{ top: liveEdge.y, left: 0, width: size.width, height: 2 * inv }} />}
-              {liveEdge.x !== undefined && <div className="pointer-events-none absolute bg-indigo-600" style={{ left: liveEdge.x, top: 0, width: 2 * inv, height: layout.height }} />}
-              <span className="pointer-events-none absolute rounded bg-indigo-600 px-1.5 py-0.5 font-sans text-white" style={{ left: (liveEdge.x ?? 24) + 6 * inv, top: (liveEdge.y ?? 24) + 6 * inv, fontSize: 11 * inv }}>
+              {liveEdge.y !== undefined && <div className="pointer-events-none absolute bg-accent" style={{ top: liveEdge.y, left: 0, width: size.width, height: 2 * inv }} />}
+              {liveEdge.x !== undefined && <div className="pointer-events-none absolute bg-accent" style={{ left: liveEdge.x, top: 0, width: 2 * inv, height: layout.height }} />}
+              <span className="pointer-events-none absolute rounded bg-accent px-1.5 py-0.5 font-sans text-white" style={{ left: (liveEdge.x ?? 24) + 6 * inv, top: (liveEdge.y ?? 24) + 6 * inv, fontSize: 11 * inv }}>
                 {liveEdge.label}
               </span>
             </>
@@ -657,7 +657,7 @@ function InlineTextEditor({ rect, element, onDone }: { rect: Rect; element: Canv
         if (e.key === 'Escape') onDone(el.text);
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onDone(value);
       }}
-      className="absolute z-10 resize-none rounded border-2 border-indigo-600 bg-white/95 p-1 font-sans text-slate-900 shadow-lg outline-none"
+      className="absolute z-10 resize-none rounded border-2 border-accent bg-white/95 p-1 font-sans text-slate-900 shadow-lg outline-none"
       style={{ left: rect.x, top: rect.y, width: Math.max(rect.w, 160), height: Math.max(rect.h, 48), fontSize: Math.max(11, Math.min(20, el.style?.fontSize ?? 13)) }}
       data-testid="inline-text-editor"
     />

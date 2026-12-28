@@ -6,8 +6,7 @@ import { getAssessmentsByClass } from '@/services/classService'
 import type { AssessmentPayload } from '@/services/types/assessment'
 import Spinner from '@/components/Spinner'
 import {
-  ChevronDownIcon,
-  ClipboardDocumentListIcon,
+    ClipboardDocumentListIcon,
   PlusIcon,
 } from '@heroicons/react/24/outline'
 import AssessmentRow from './AssessmentRow'
@@ -16,6 +15,7 @@ import AssessmentDeleteInlineConfirm from './AssessmentDeleteInlineConfirm'
 import TotalPointsBanner from './TotalPointsBanner'
 import type { AssessmentMutation } from './useAssessmentForm'
 import { mergeAssessmentMutation } from '@/lib/assessmentMutation'
+import GroupHeading from '@/components/shared/GroupHeading'
 
 interface AssessmentsSectionProps {
   classId: string
@@ -122,25 +122,13 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
       {/* Section Header */}
-      <button
-        onClick={() => setIsCollapsed((prev) => !prev)}
-        className="w-full flex items-center justify-between px-6 py-4 bg-gradient-to-r from-cyan-500 to-teal-500 text-white cursor-pointer hover:from-cyan-600 hover:to-teal-600 transition-all"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-            <ClipboardDocumentListIcon className="w-5 h-5" />
-          </div>
-          <span className="text-lg font-semibold">Assessments</span>
-          <span className="px-2 py-0.5 bg-white/20 rounded-full text-sm">
-            {assessments.filter((a) => !a.parentAssessmentId).length} total
-          </span>
-        </div>
-        <ChevronDownIcon
-          className={`w-5 h-5 transform transition-transform duration-200 ${
-            isCollapsed ? '-rotate-90' : 'rotate-0'
-          }`}
-        />
-      </button>
+      <GroupHeading
+        label="Assessments"
+        count={`${assessments.filter((a) => !a.parentAssessmentId).length} total`}
+        collapsed={isCollapsed}
+        onToggle={() => setIsCollapsed((prev) => !prev)}
+        className="px-4"
+      />
 
       {!isCollapsed && (
         <div>
@@ -166,7 +154,7 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
             <button
               onClick={openComposer}
               disabled={composerOpen}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:from-emerald-600 hover:to-teal-600 transition-all font-medium cursor-pointer text-sm whitespace-nowrap disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-medium cursor-pointer text-sm whitespace-nowrap disabled:opacity-50"
             >
               <PlusIcon className="h-4 w-4" />
               Add Assessment
@@ -205,7 +193,7 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
                 <p className="text-slate-500 mb-4">No assessments yet.</p>
                 <button
                   onClick={openComposer}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:from-emerald-600 hover:to-teal-600 transition-all font-medium cursor-pointer text-sm"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-medium cursor-pointer text-sm"
                 >
                   <PlusIcon className="h-4 w-4" />
                   Add your first assessment

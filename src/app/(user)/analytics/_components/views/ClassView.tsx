@@ -183,14 +183,14 @@ const ClassView: React.FC<ClassViewProps> = ({ classData, params, aiPanel }) => 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in-up">
-        <StatCard label="Class Average" value={fmtPct(s?.avg)} icon={ChartBarIcon} color="from-cyan-500 to-cyan-600" sub={leftOutSub(classData.summary.avgAll)} />
-        <StatCard label="Class Median" value={fmtPct(s?.median)} icon={PresentationChartLineIcon} color="from-teal-500 to-teal-600" sub={leftOutSub(classData.summary.medianAll)} />
-        <StatCard label="Students" value={classData.students.length} icon={UserGroupIcon} color="from-blue-500 to-blue-600" />
+        <StatCard label="Class Average" value={fmtPct(s?.avg)} icon={ChartBarIcon} sub={leftOutSub(classData.summary.avgAll)} />
+        <StatCard label="Class Median" value={fmtPct(s?.median)} icon={PresentationChartLineIcon} sub={leftOutSub(classData.summary.medianAll)} />
+        <StatCard label="Students" value={classData.students.length} icon={UserGroupIcon} />
         <StatCard
           label="Avg Completion"
           value={completionAvg == null ? '—' : `${completionAvg}%`}
           icon={ClipboardDocumentCheckIcon}
-          color={anomalousCount > 0 ? 'from-amber-500 to-amber-600' : 'from-emerald-500 to-emerald-600'}
+          tone={anomalousCount > 0 ? 'warn' : 'good'}
           sub={anomalousCount > 0 ? `${anomalousCount} anomalous assessment${anomalousCount === 1 ? '' : 's'}` : undefined}
         />
       </div>

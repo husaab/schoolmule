@@ -151,7 +151,7 @@ export default function CheckInBoard({ date, onDateChange, teacherId, onOpenPers
         <EmptyState icon={UsersIcon} title="No staff to show" description="Staff appear here once their accounts are approved." />
       ) : board ? (
         <>
-        <div className="hidden items-center gap-4 border-b border-slate-100 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:flex" aria-hidden="true">
+        <div className="hidden items-center gap-4 border-b border-slate-100 px-5 py-2 text-xs font-semibold text-slate-500 sm:flex" aria-hidden="true">
           <span className="flex-1">Staff member</span>
           <span className="w-20">In</span>
           <span className="w-20">Out</span>

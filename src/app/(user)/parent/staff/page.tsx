@@ -6,7 +6,7 @@
 
 import React, { useEffect } from 'react'
 import Link from 'next/link'
-import { LockClosedIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { LockClosedIcon } from '@heroicons/react/24/outline'
 import { useUserStore } from '@/store/useUserStore'
 import { useStaffDirectoryStore } from '@/store/useStaffDirectoryStore'
 import ParentPageShell from '@/components/parent/ParentPageShell'
@@ -25,8 +25,6 @@ const ParentStaffPage: React.FC = () => {
   return (
     <ParentPageShell
       title="Staff Directory"
-      subtitle="Your school’s staff and how to reach them."
-      badge={{ icon: UserGroupIcon, label: 'Staff' }}
     >
       <div className="overflow-hidden rounded-2xl border border-stone-200/70 bg-white shadow-sm">
         {visible === false ? (

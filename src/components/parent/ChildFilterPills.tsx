@@ -1,18 +1,15 @@
 'use client'
 
 import React from 'react'
-import { Squares2X2Icon } from '@heroicons/react/24/outline'
 import {
   ALL_CHILDREN,
   useSelectedChildStore,
 } from '@/store/useSelectedChildStore'
-import { childColor } from './childColors'
 import ChildAvatar from './ChildAvatar'
 
 /**
  * Horizontal student filter pills for page toolbars. Drives the same
  * selected-child store as the sidebar switcher, so both stay in sync.
- * A selected child's pill lights up in that child's own avatar color.
  */
 const ChildFilterPills: React.FC = () => {
   const children = useSelectedChildStore((s) => s.children)
@@ -21,45 +18,34 @@ const ChildFilterPills: React.FC = () => {
 
   if (children.length === 0) return null
 
-  const basePill =
-    'flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full border text-sm whitespace-nowrap transition-all duration-200 cursor-pointer'
+  const pill = (on: boolean) =>
+    `inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 lg:h-9 ${
+      on ? 'bg-amber-100 font-medium text-amber-950' : 'bg-fill text-slate-700 hover:bg-slate-200'
+    }`
 
   return (
-    <div className="flex items-center gap-2 overflow-x-auto py-0.5">
+    <div role="group" aria-label="Child" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
       <button
+        type="button"
+        aria-pressed={selectedChildId === ALL_CHILDREN}
         onClick={() => selectChild(ALL_CHILDREN)}
-        className={`${basePill} ${
-          selectedChildId === ALL_CHILDREN
-            ? 'bg-amber-50 border-amber-200 text-amber-800 font-medium'
-            : 'border-stone-200 text-slate-500 hover:bg-stone-50'
-        }`}
+        className={`${pill(selectedChildId === ALL_CHILDREN)} px-4`}
       >
-        <span className="w-6 h-6 rounded-full bg-gradient-to-br from-amber-400 to-orange-400 flex items-center justify-center flex-shrink-0">
-          <Squares2X2Icon className="w-3.5 h-3.5 text-white" />
-        </span>
         All
       </button>
-
-      {children.map((child) => {
-        const color = childColor(child.studentId)
-        const active = selectedChildId === child.studentId
-        const firstName = child.name.split(' ')[0]
-        return (
-          <button
-            key={child.studentId}
-            onClick={() => selectChild(child.studentId)}
-            title={child.name}
-            className={`${basePill} ${
-              active
-                ? `${color.bg} ${color.border} ${color.text} font-medium`
-                : 'border-stone-200 text-slate-500 hover:bg-stone-50'
-            }`}
-          >
-            <ChildAvatar studentId={child.studentId} name={child.name} avatar={child.avatar} size={24} />
-            {firstName}
-          </button>
-        )
-      })}
+      {children.map((child) => (
+        <button
+          key={child.studentId}
+          type="button"
+          aria-pressed={selectedChildId === child.studentId}
+          onClick={() => selectChild(child.studentId)}
+          title={child.name}
+          className={`${pill(selectedChildId === child.studentId)} pl-1.5 pr-3.5`}
+        >
+          <ChildAvatar studentId={child.studentId} name={child.name} avatar={child.avatar} size={28} />
+          {child.name.split(' ')[0]}
+        </button>
+      ))}
     </div>
   )
 }

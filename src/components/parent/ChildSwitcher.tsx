@@ -44,51 +44,33 @@ const ChildSwitcher: React.FC = () => {
 
   if (!hydrated || children.length === 0) return null
 
-  const pillClass = (active: boolean) =>
-    `w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 cursor-pointer text-left ${
-      active
-        ? 'bg-amber-50 border border-amber-200 text-amber-800 font-medium'
-        : 'border border-transparent text-slate-600 hover:bg-slate-50'
+  const rowClass = (active: boolean) =>
+    `flex w-full min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 lg:min-h-10 ${
+      active ? 'bg-amber-100 font-medium text-amber-800' : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
     }`
 
   return (
-    <div className="pb-3">
-      <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-        Viewing
-      </p>
-      <div className="space-y-1">
-        <button
-          onClick={() => selectChild(ALL_CHILDREN)}
-          className={pillClass(selectedChildId === ALL_CHILDREN)}
-        >
-          <span className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-400 flex items-center justify-center flex-shrink-0">
-            <Squares2X2Icon className="w-4 h-4 text-white" />
+    <div role="group" aria-label="Whose information to show">
+      <div className="space-y-px">
+        <button type="button" aria-pressed={selectedChildId === ALL_CHILDREN} onClick={() => selectChild(ALL_CHILDREN)} className={rowClass(selectedChildId === ALL_CHILDREN)}>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-700">
+            <Squares2X2Icon className="h-4 w-4 text-white" aria-hidden="true" />
           </span>
-          <span className="text-sm">All children</span>
+          All children
         </button>
 
         {children.map((child) => {
           const active = selectedChildId === child.studentId
           return (
-            <button
-              key={child.studentId}
-              onClick={() => selectChild(child.studentId)}
-              className={pillClass(active)}
-            >
-              <Avatar student name={child.name} avatar={child.avatar} photoUrl={child.photoUrl} size={32} />
-              <span className="min-w-0">
-                <span className="block text-sm truncate">{child.name}</span>
-                {child.grade != null && (
-                  <span className="block text-xs text-slate-400">Grade {child.grade}</span>
-                )}
-              </span>
+            <button key={child.studentId} type="button" aria-pressed={active} onClick={() => selectChild(child.studentId)} className={rowClass(active)}>
+              <Avatar student name={child.name} avatar={child.avatar} photoUrl={child.photoUrl} size={28} />
+              <span className="min-w-0 flex-1 truncate">{child.name}</span>
+              {child.grade != null && <span className={`shrink-0 text-xs font-normal ${active ? 'text-amber-800' : 'text-slate-500'}`}>{/^\d/.test(String(child.grade)) ? `Grade ${child.grade}` : child.grade}</span>}
             </button>
           )
         })}
       </div>
-      <div className="pt-3">
-        <div className="border-t border-slate-100" />
-      </div>
+      <div className="mx-2.5 my-2 border-t border-line" />
     </div>
   )
 }

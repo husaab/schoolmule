@@ -68,7 +68,7 @@ export default function FieldValueFilters({ fields, fieldFilters, onChange }: Pr
                       onClick={() => toggleOption(filter, opt)}
                       className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
                         active
-                          ? 'bg-cyan-600 border-cyan-600 text-white'
+                          ? 'bg-accent border-cyan-600 text-white'
                           : 'bg-white border-slate-300 text-slate-600 hover:border-cyan-400'
                       }`}
                     >

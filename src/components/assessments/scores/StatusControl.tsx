@@ -276,7 +276,7 @@ const StatusControl: React.FC<StatusControlProps> = ({
               >
                 <span
                   className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
-                    leftOutChecked ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-300'
+                    leftOutChecked ? 'border-cyan-600 bg-accent text-white' : 'border-slate-300'
                   }`}
                 >
                   {leftOutChecked && <CheckIcon className="h-2.5 w-2.5" strokeWidth={3} />}

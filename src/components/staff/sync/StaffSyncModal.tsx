@@ -158,7 +158,7 @@ const StaffSyncModal: React.FC<StaffSyncModalProps> = ({ isOpen, onClose, onSync
             </div>
             {links.length > 0 && (
               <section>
-                <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="mb-1 px-3 text-xs font-semibold text-slate-500">
                   Already listed: link to their account
                 </h3>
                 <ul>{links.map(row)}</ul>
@@ -166,7 +166,7 @@ const StaffSyncModal: React.FC<StaffSyncModalProps> = ({ isOpen, onClose, onSync
             )}
             {adds.length > 0 && (
               <section>
-                <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="mb-1 px-3 text-xs font-semibold text-slate-500">
                   Not in the directory yet
                 </h3>
                 <ul>{adds.map(row)}</ul>

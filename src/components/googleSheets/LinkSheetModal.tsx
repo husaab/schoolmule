@@ -152,7 +152,7 @@ export default function LinkSheetModal({ target, isOpen, onClose, onChanged }: P
                 <button
                   onClick={handleConnect}
                   disabled={working}
-                  className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {working ? 'Redirecting…' : needsReconnect ? 'Reconnect Google' : 'Connect Google'}
                 </button>

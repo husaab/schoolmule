@@ -21,7 +21,7 @@ const RoleChooser: FC<RoleChooserProps> = ({ basePath }) => (
       href={`${basePath}/parent`}
       className="group flex items-center gap-4 rounded-2xl border-2 border-cyan-500 bg-cyan-50 p-5 shadow-sm transition-all hover:bg-cyan-100 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
     >
-      <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-500 text-white shadow-sm">
+      <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
         <UserGroupIcon className="h-6 w-6" />
       </span>
       <span className="min-w-0 flex-1">

@@ -1,9 +1,10 @@
 'use client'
 
-// Navbar messages button, reachable from anywhere in the app. Shows the
+// The messages button in the phone's bar (Navbar). Shows the
 // unread count and, when opened, the latest unread or waiting threads with
 // a jump into the right inbox for the caller's role. Also the one place that
-// starts the shared unread poll, since the navbar is on every page.
+// starts the shared unread poll: the bar is on every page, hidden from lg,
+// where the sidebar's Messages row shows the same count.
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -67,13 +68,13 @@ const InboxBell: React.FC = () => {
         }}
         aria-label={label}
         title={label}
-        className="relative p-2.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+        className="relative grid h-11 w-11 cursor-pointer place-items-center rounded-lg text-slate-600 transition-colors hover:bg-fill hover:text-slate-900"
       >
         <ChatBubbleLeftRightIcon className="h-6 w-6" />
         {count > 0 && (
           <span
-            className={`absolute -top-0.5 -right-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ${
-              isParent ? 'bg-amber-700' : 'bg-cyan-600'
+            className={`absolute right-0.5 top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white ${
+              isParent ? 'bg-amber-700' : 'bg-accent'
             }`}
           >
             {count > 99 ? '99+' : count}
@@ -82,7 +83,7 @@ const InboxBell: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden z-40">
+        <div className="fixed inset-x-2 top-14 z-[57] overflow-hidden rounded-2xl border border-line bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1 sm:w-96">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
             <p className="text-sm font-semibold text-slate-900">Messages</p>
             <Link href={inbox} onClick={() => setOpen(false)} className={`text-xs font-medium ${isParent ? 'text-amber-700' : 'text-cyan-700'}`}>

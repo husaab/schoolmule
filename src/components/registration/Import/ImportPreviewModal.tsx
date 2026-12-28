@@ -169,7 +169,7 @@ export default function ImportPreviewModal({
             </p>
             <button
               onClick={() => { onClose(); onConfigureMapping(); }}
-              className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors cursor-pointer"
             >
               Configure mapping
             </button>
@@ -219,7 +219,7 @@ export default function ImportPreviewModal({
 
             {/* Optional batch extras */}
             <div className="px-6 py-4 space-y-3 bg-slate-50/60">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+              <p className="text-xs font-semibold text-slate-500">
                 Also apply to imported students
               </p>
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -268,7 +268,7 @@ export default function ImportPreviewModal({
               <button
                 onClick={handleRun}
                 disabled={running || loading || importableCount === 0}
-                className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ArrowDownTrayIcon className="w-4 h-4" />
                 {running

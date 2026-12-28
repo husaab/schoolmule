@@ -123,7 +123,7 @@ const CustomFieldInput: React.FC<CustomFieldInputProps> = ({ field, value, onCha
               ? 'text-slate-500 hover:text-slate-800'
               : choice.value === ''
                 ? 'bg-white text-slate-700 shadow-sm'
-                : 'bg-gradient-to-r from-cyan-500 to-teal-500 text-white shadow-sm'
+                : 'bg-accent text-white shadow-sm'
             return (
               <button
                 key={choice.label}

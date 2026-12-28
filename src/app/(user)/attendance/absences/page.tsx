@@ -24,6 +24,7 @@ import { downloadAbsences, getAbsences, getAttendanceReasons } from '@/services/
 import type { AbsenceFilters, AbsenceList, AbsenceRow, AttendanceReason } from '@/services/types/attendance'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton } from '@/components/shell/PageHeader'
 
 const button =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
@@ -102,22 +103,21 @@ function AbsencesContent() {
 
   const count = (n: number | undefined) => n ?? '–'
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">Absences</h1>
-          <p className="mt-1 text-slate-500">Absences and lates from General Attendance, with the reason and staff note.</p>
-          {canSetUp && (
-            <Link href="/admin-panel/attendance-reasons" className="mt-1 inline-block text-sm font-medium text-cyan-700 hover:text-cyan-800">
-              Change the list of reasons
-            </Link>
-          )}
-        </div>
-        <button type="button" onClick={exportCsv} disabled={exporting || loading || !list?.pagination.total} className={button}>
-          <ArrowDownTrayIcon className="h-4 w-4" aria-hidden />
-          {exporting ? 'Exporting…' : 'Export CSV'}
-        </button>
-      </div>
+    <>
+    <PageHeader
+      title="Absences"
+      actions={(
+        <>
+          {canSetUp && <Link href="/admin-panel/attendance-reasons" className={headerButton}>Change reasons</Link>}
+          <button type="button" onClick={exportCsv} disabled={exporting || loading || !list?.pagination.total} className={headerButton}>
+            <ArrowDownTrayIcon className="h-4 w-4" aria-hidden />
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        </>
+      )}
+    />
+    <div className={PAGE_BODY}>
+      <p className={PAGE_LEAD}>Absences and lates from General Attendance, with the reason and staff note.</p>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatTile dense label="Absent" value={count(list?.summary.absent)} loading={!list && loading} />
@@ -282,6 +282,7 @@ function AbsencesContent() {
         )}
       </div>
     </div>
+    </>
   )
 }
 
@@ -290,7 +291,7 @@ export default function AbsencesPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="min-h-screen bg-slate-50 pb-16 pt-20 lg:ml-72">
+      <main className="min-h-screen bg-white pb-16 pt-page-top lg:ml-sidebar">
         <Suspense fallback={null}>
           <AbsencesContent />
         </Suspense>

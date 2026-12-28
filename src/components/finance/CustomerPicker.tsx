@@ -115,7 +115,7 @@ const CustomerPicker: React.FC<CustomerPickerProps> = ({
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 p-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-100 to-teal-100">
+          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent-soft">
             <BuildingLibraryIcon className="h-4 w-4 text-cyan-700" />
           </span>
           <span className="min-w-0">

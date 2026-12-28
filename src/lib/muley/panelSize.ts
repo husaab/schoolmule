@@ -2,7 +2,7 @@
 // How big Muley's panel is.
 //
 // On a computer or tablet, the person picks between a compact chat window at
-// the bottom right and the full-height panel along the right edge. The choice
+// the top right and the full-height panel along the right edge. The choice
 // is remembered per person on that device (the caller's storage: web
 // localStorage, the app's localStore). Until they pick, it is compact.
 //

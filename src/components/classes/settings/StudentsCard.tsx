@@ -12,7 +12,8 @@ import ClassEnrollStudentModal from '@/components/classes/student/enroll/classEn
 import ClassUnenrollStudentModal from '@/components/classes/student/unenroll/classUnenrollStudentModal'
 import ClassUnenrollAllStudentsModal from '@/components/classes/student/unenroll/all/classUnenrollAllStudentModal'
 import Spinner from '@/components/Spinner'
-import { ChevronDownIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import GroupHeading from '@/components/shared/GroupHeading'
 
 interface StudentsCardProps {
   classId: string
@@ -76,31 +77,19 @@ const StudentsCard: React.FC<StudentsCardProps> = ({ classId, classGrade, readOn
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
       {/* Section Header */}
-      <button
-        onClick={() => setIsCollapsed((prev) => !prev)}
-        className="w-full flex items-center justify-between px-6 py-4 bg-gradient-to-r from-cyan-500 to-teal-500 text-white cursor-pointer hover:from-cyan-600 hover:to-teal-600 transition-all"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-            <UserGroupIcon className="w-5 h-5" />
-          </div>
-          <span className="text-lg font-semibold">Students</span>
-          <span className="px-2 py-0.5 bg-white/20 rounded-full text-sm">
-            {enrolledStudents.length} enrolled
-          </span>
-        </div>
-        <ChevronDownIcon
-          className={`w-5 h-5 transform transition-transform duration-200 ${
-            isCollapsed ? '-rotate-90' : 'rotate-0'
-          }`}
-        />
-      </button>
+      <GroupHeading
+        label="Students"
+        count={`${enrolledStudents.length} enrolled`}
+        collapsed={isCollapsed}
+        onToggle={() => setIsCollapsed((prev) => !prev)}
+        className="px-5"
+      />
 
       {!isCollapsed && (
         <div className="p-6">
           {/* Currently Enrolled */}
           <div className="mb-4">
-            <h3 className="text-sm font-medium text-slate-500 uppercase tracking-wide mb-3">
+            <h3 className="text-sm font-medium text-slate-500 mb-3">
               Currently Enrolled
             </h3>
 
@@ -148,7 +137,7 @@ const StudentsCard: React.FC<StudentsCardProps> = ({ classId, classGrade, readOn
             <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
               <button
                 onClick={() => setShowEnrollModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:from-emerald-600 hover:to-teal-600 transition-all font-medium cursor-pointer text-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-medium cursor-pointer text-sm"
               >
                 <PlusIcon className="h-4 w-4" />
                 Enroll Students

@@ -39,13 +39,13 @@ interface StatTileProps {
   loading?: boolean
 }
 
-const TONES: Record<StatTone, { bar: string; value: string; ring: string }> = {
-  neutral: { bar: 'bg-slate-200', value: 'text-slate-900', ring: 'border-slate-200/70' },
-  good: { bar: 'bg-emerald-500', value: 'text-emerald-700', ring: 'border-emerald-200' },
-  warn: { bar: 'bg-amber-500', value: 'text-amber-700', ring: 'border-amber-200' },
-  bad: { bar: 'bg-rose-500', value: 'text-rose-700', ring: 'border-rose-200' },
+const TONES: Record<StatTone, string> = {
+  neutral: 'text-slate-900',
+  good: 'text-emerald-700',
+  warn: 'text-amber-700',
+  bad: 'text-rose-700',
   /** A figure that doesn't apply yet (e.g. a month not invoiced). */
-  muted: { bar: 'bg-slate-100', value: 'text-slate-300', ring: 'border-slate-200/70' },
+  muted: 'text-slate-400',
 }
 
 /** Maps a 0–1 rate to a tone. Null stays neutral — missing is not bad. */
@@ -75,12 +75,12 @@ const StatTile: React.FC<StatTileProps> = ({
   sub,
   loading = false,
 }) => {
-  const t = TONES[tone]
+  const toneClass = TONES[tone]
 
   if (compact) {
     return (
       <div className="flex items-baseline gap-2">
-        <span className={`tabular-nums text-sm font-semibold ${t.value}`}>{value}</span>
+        <span className={`tabular-nums text-sm font-semibold ${toneClass}`}>{value}</span>
         <span className="text-xs text-slate-500">{label}</span>
       </div>
     )
@@ -88,18 +88,17 @@ const StatTile: React.FC<StatTileProps> = ({
 
   const body = (
     <div
-      className={`relative h-full bg-white rounded-2xl border ${t.ring} ${dense ? 'pl-4 pr-3.5 py-2.5' : 'pl-5 pr-4 py-4'} overflow-hidden transition-colors ${
-        href ? 'group-hover:border-cyan-300 group-hover:bg-cyan-50/30' : ''
+      className={`h-full rounded-2xl border border-line bg-white transition-colors ${dense ? 'px-3.5 py-2.5' : 'px-4 py-3.5'} ${
+        href ? 'group-hover:border-slate-300 group-hover:bg-side' : ''
       }`}
     >
-      <span className={`absolute left-0 top-0 bottom-0 w-1 ${t.bar}`} aria-hidden />
       {loading ? (
         <span
           className={`block rounded-lg bg-slate-100 animate-pulse ${dense ? 'h-7 w-12' : 'h-8 w-20'}`}
           aria-label="Loading"
         />
       ) : (
-        <p className={`tabular-nums font-semibold ${dense ? 'text-xl' : 'text-2xl'} ${t.value}`}>{value}</p>
+        <p className={`tabular-nums font-semibold ${dense ? 'text-xl' : 'text-2xl'} ${toneClass}`}>{value}</p>
       )}
       <p className="text-xs text-slate-500 mt-0.5">{label}</p>
       {delta && (

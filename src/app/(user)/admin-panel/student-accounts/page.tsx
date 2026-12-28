@@ -70,6 +70,7 @@ import {
   PrinterIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 type ModalState =
   | { kind: 'settings' }
@@ -354,39 +355,25 @@ const StudentAccountsContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Student accounts</h1>
-              <p className="text-slate-500 mt-1 max-w-3xl">
-                {settings ? settingsSummary(settings) : 'Invite students with the email they already have.'}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setModal({ kind: 'import' })}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700 cursor-pointer"
-              >
-                <InboxArrowDownIcon className="h-5 w-5" />
-                Import emails
-              </button>
-              {canEditSettings && (
-                <button
-                  type="button"
-                  onClick={() => settings && setModal({ kind: 'settings' })}
-                  disabled={!settings}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                >
-                  <Cog6ToothIcon className="h-5 w-5 text-slate-500" />
-                  Classroom settings
-                </button>
-              )}
-            </div>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Student accounts"
+          back={<AdminBackLink />}
+          actions={canEditSettings && (
+            <button type="button" onClick={() => settings && setModal({ kind: 'settings' })} disabled={!settings} className={headerButton}>
+              <Cog6ToothIcon className="h-4 w-4 text-slate-500" />
+              Classroom settings
+            </button>
+          )}
+          primary={(
+            <button type="button" onClick={() => setModal({ kind: 'import' })} className={headerPrimary}>
+              <InboxArrowDownIcon className="h-4 w-4" />
+              Import emails
+            </button>
+          )}
+        />
+        <div className={PAGE_BODY}>
+          <p className={PAGE_LEAD}>{settings ? settingsSummary(settings) : 'Invite students with the email they already have.'}</p>
 
           {settings && !settings.enabled && (
             <div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -654,7 +641,7 @@ const StudentAccountsContent = () => {
 }
 
 const StudentAccountsPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <StudentAccountsContent />
   </Suspense>
 )

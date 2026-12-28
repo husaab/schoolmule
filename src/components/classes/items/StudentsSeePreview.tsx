@@ -19,7 +19,7 @@ export default function StudentsSeePreview({ title, subject, date }: StudentsSee
   const when = date && isCalendarDate(date) ? dayKeyLabel(date) : null
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200/70 bg-white p-5">
-      <span className="text-xs font-semibold uppercase tracking-[0.04em] text-slate-500">Students see</span>
+      <span className="text-xs font-semibold text-slate-500">Students see</span>
       <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100" aria-hidden="true">
           <ClipboardDocumentListIcon className="h-5 w-5 text-blue-800" />

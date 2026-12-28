@@ -3,7 +3,8 @@
 // Schedule-first dashboard, then the numbers, then the term.
 //
 // The day ribbon leads because the first question at 8:40 AM is "where am I
-// supposed to be". Four clickable tiles follow, then academics sit beside
+// supposed to be". A teacher then sees what needs them (NeedsYou), an admin four
+// clickable tiles, then academics sit beside
 // attendance in the main column — a principal is judged on both, so the page
 // no longer charts one and reduces the other to a single figure. The right
 // rail holds what is coming (this week), the AI briefing, and the staff
@@ -43,6 +44,7 @@ import DayRibbon from '@/components/schedulePlanner/DayRibbon'
 import SchoolDayPanel from '@/components/schedulePlanner/SchoolDayPanel'
 import StaffList from '@/components/staff/StaffList'
 import DailyBriefing from '@/components/dashboard/DailyBriefing'
+import NeedsYou from '@/components/dashboard/NeedsYou'
 import HeadlineTiles from '@/components/dashboard/HeadlineTiles'
 import AcademicsPanel from '@/components/dashboard/AcademicsPanel'
 import MyClassesPanel from '@/components/dashboard/MyClassesPanel'
@@ -53,13 +55,13 @@ import { useDashboardTerms } from '@/components/dashboard/useDashboardTerms'
 import { useAccess } from '@/hooks/useAccess'
 import { isTeachingStaff } from '@/lib/permissions'
 import {
-  AcademicCapIcon,
   BookOpenIcon,
   ClipboardDocumentCheckIcon,
   ChartBarIcon,
   ChevronDownIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 /** Time-of-day greeting — the dashboard is opened at a specific moment. */
 const greetingFor = (date: Date): string => {
@@ -68,16 +70,6 @@ const greetingFor = (date: Date): string => {
   if (hour < 17) return 'Good afternoon'
   return 'Good evening'
 }
-
-// Header buttons rather than a card: three verbs the user came here to do
-// belong next to the greeting, not below the fold. Each keeps its own hue so
-// the row is scannable by colour, not just by reading three similar labels.
-// Only the ones whose page opens for the user are shown.
-const QUICK_ACTIONS = [
-  { href: '/classes', label: 'Open classes', icon: AcademicCapIcon, chip: 'text-cyan-700 bg-cyan-50', hover: 'hover:border-cyan-300 hover:bg-cyan-50/40' },
-  { href: '/classes', label: 'Enter grades', icon: BookOpenIcon, chip: 'text-violet-700 bg-violet-50', hover: 'hover:border-violet-300 hover:bg-violet-50/40' },
-  { href: '/attendance/general', label: 'Take attendance', icon: ClipboardDocumentCheckIcon, chip: 'text-emerald-700 bg-emerald-50', hover: 'hover:border-emerald-300 hover:bg-emerald-50/40' },
-]
 
 const DashboardPage: React.FC = () => {
   const user = useUserStore((state) => state.user)
@@ -167,7 +159,6 @@ const DashboardPage: React.FC = () => {
   // requests, no grade line in the briefing.
   const access = useAccess()
   const hasAnalytics = access.can('analytics')
-  const quickActions = QUICK_ACTIONS.filter((a) => access.canOpen(a.href))
 
   // ── Analytics: one request per endpoint per term, started only once the
   //    summary is on screen. Teachers get their own classes (server-scoped,
@@ -188,8 +179,8 @@ const DashboardPage: React.FC = () => {
       <>
         <Navbar />
         <Sidebar />
-        <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-          <div className="flex items-center justify-center h-[calc(100vh-5rem)]">
+        <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+          <div className="flex items-center justify-center h-[calc(100dvh-3.5rem)] lg:h-dvh">
             <Spinner />
           </div>
         </main>
@@ -202,8 +193,8 @@ const DashboardPage: React.FC = () => {
       <>
         <Navbar />
         <Sidebar />
-        <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-          <div className="flex items-center justify-center h-[calc(100vh-5rem)]">
+        <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+          <div className="flex items-center justify-center h-[calc(100dvh-3.5rem)] lg:h-dvh">
             <div className="text-center">
               <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <ChartBarIcon className="w-8 h-8 text-red-500" />
@@ -220,67 +211,46 @@ const DashboardPage: React.FC = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-[1600px] mx-auto">
-          {/* Header: greeting on the left, the three things to do on the right */}
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
-            <div>
-              <h1 className="font-display text-2xl lg:text-3xl font-semibold text-slate-900 tracking-tight">
-                {greetingFor(new Date())}, {user.username}
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">
-                {format(new Date(), 'EEEE, MMMM d')}
-                {userSchoolName(user) ? ` · ${userSchoolName(user)}` : ''}
-              </p>
-              {user.id && (user.role === 'ADMIN' || user.role === 'TEACHER') && (
-                <div className="mt-3">
-                  <CheckInCard userId={user.id} slim />
-                </div>
-              )}
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title={`${greetingFor(new Date())}, ${user.username}`}
+          meta={format(new Date(), 'EEEE, MMMM d')}
+          actions={access.canOpen('/classes') && <Link href="/classes" className={headerButton}><BookOpenIcon className="h-4 w-4" /> Enter grades</Link>}
+          primary={access.canOpen('/attendance/general') && <Link href="/attendance/general" className={headerPrimary}><ClipboardDocumentCheckIcon className="h-4 w-4" /> Take attendance</Link>}
+        />
+        <div className={PAGE_BODY}>
+          {user.id && (user.role === 'ADMIN' || user.role === 'TEACHER') && (
+            <div className="mb-5 empty:hidden">
+              <CheckInCard userId={user.id} slim />
             </div>
-            {quickActions.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {quickActions.map((a) => (
-                  <Link
-                    key={a.label}
-                    href={a.href}
-                    className={`inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white pl-2 pr-3.5 py-1.5 text-sm font-medium text-slate-800 transition-colors ${a.hover}`}
-                  >
-                    <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${a.chip}`}>
-                      <a.icon className="h-4 w-4" />
-                    </span>
-                    {a.label}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Today: the teacher's own day, and who is where across the school */}
           {teaches && <DayRibbon />}
-          {isAdmin && <SchoolDayPanel />}
+          {isAdmin && <SchoolDayPanel quietWhenClosed={teaches} />}
 
-          <HeadlineTiles
-            isAdmin={isAdmin}
-            links={{
-              students: access.canOpen('/students'),
-              classes: access.canOpen('/classes'),
-              attendance: access.canOpen('/attendance/general'),
-            }}
-            hasAnalytics={hasAnalytics}
-            summary={summary}
-            today={today}
-            termId={termId}
-            previousTermName={previousTerm?.name ?? null}
-            pending={analyticsPending}
-            overview={overview}
-            classesHealth={classesHealth}
-          />
+          {isAdmin && (
+            <HeadlineTiles
+              links={{
+                students: access.canOpen('/students'),
+                classes: access.canOpen('/classes'),
+                attendance: access.canOpen('/attendance/general'),
+              }}
+              hasAnalytics={hasAnalytics}
+              summary={summary}
+              today={today}
+              termId={termId}
+              previousTermName={previousTerm?.name ?? null}
+              pending={analyticsPending}
+              overview={overview}
+            />
+          )}
 
           {/* Main column: academics then attendance. Rail: what's coming,
               the briefing, and the staff directory folded away. */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6 items-start">
             <div className="xl:col-span-2 space-y-4">
+              {teaches && <NeedsYou classesHealth={classesHealth} pending={analyticsPending} className="pb-2" />}
               {teaches && (
                 <MyClassesPanel
                   classesHealth={classesHealth}

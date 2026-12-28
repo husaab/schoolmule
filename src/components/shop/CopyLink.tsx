@@ -11,6 +11,7 @@ import { ArrowTopRightOnSquareIcon, CheckIcon, ClipboardDocumentIcon, LinkIcon }
 import Modal from '@/components/shared/modal'
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import { linkLabel } from '@/lib/shop'
+import { headerButton } from '@/components/shell/PageHeader'
 
 /** The full address of a path on this site. */
 export const absoluteUrl = (path: string): string => (typeof window === 'undefined' ? path : `${window.location.origin}${path}`)
@@ -96,7 +97,7 @@ function CopyLabel({ copied, label }: { copied: boolean; label: string }) {
 }
 
 /** A Copy button for a link that isn't shown on the page (it opens the link, selected, if copying fails). */
-export function CopyButton({ text, label = 'Copy link', className = '' }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = 'Copy link', className = '', header = false }: { text: string; label?: string; className?: string; /** Dressed for a page's title row. */ header?: boolean }) {
   const [copied, flash] = useCopied()
   const [fallback, setFallback] = useState<string | null>(null)
   const copy = async () => {
@@ -105,9 +106,13 @@ export function CopyButton({ text, label = 'Copy link', className = '' }: { text
   }
   return (
     <>
-      <Button variant="secondary" onClick={() => void copy()} className={className}>
-        <CopyLabel copied={copied} label={label} />
-      </Button>
+      {header ? (
+        <button type="button" onClick={() => void copy()} className={`${headerButton} ${className}`}><CopyLabel copied={copied} label={label} /></button>
+      ) : (
+        <Button variant="secondary" onClick={() => void copy()} className={className}>
+          <CopyLabel copied={copied} label={label} />
+        </Button>
+      )}
       <CopyFallbackModal text={fallback} onClose={() => setFallback(null)} />
     </>
   )
@@ -117,9 +122,9 @@ const viewClass =
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
 
 /** "View shop ↗": the shop (or a product in it) in a new tab. */
-export function ViewLink({ path, label = 'View shop', className = '' }: { path: string; label?: string; className?: string }) {
+export function ViewLink({ path, label = 'View shop', className = '', header = false }: { path: string; label?: string; className?: string; header?: boolean }) {
   return (
-    <a href={path} target="_blank" rel="noopener noreferrer" className={`${viewClass} ${className}`}>
+    <a href={path} target="_blank" rel="noopener noreferrer" className={`${header ? headerButton : viewClass} ${className}`}>
       <ArrowTopRightOnSquareIcon className="h-4 w-4" aria-hidden="true" />
       {label}
       <span className="sr-only"> (opens in a new tab)</span>

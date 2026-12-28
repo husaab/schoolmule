@@ -7,8 +7,9 @@
 import React from 'react'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
+import { PAGE_BODY } from '@/components/shell/PageHeader'
 
-export default function PrintShell({ toolbar, children, width = 'max-w-4xl', pageStyle = '@page { margin: 12mm; }' }: { toolbar: React.ReactNode; children: React.ReactNode; width?: string; pageStyle?: string }) {
+export default function PrintShell({ header, toolbar, children, width = 'max-w-4xl', pageStyle = '@page { margin: 12mm; }' }: { header: React.ReactNode; toolbar: React.ReactNode; children: React.ReactNode; width?: string; pageStyle?: string }) {
   return (
     <>
       <style>{`${pageStyle} @media print { html, body { background: #fff !important; } }`}</style>
@@ -16,8 +17,9 @@ export default function PrintShell({ toolbar, children, width = 'max-w-4xl', pag
         <Navbar />
         <Sidebar />
       </div>
-      <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72 print:m-0 print:min-h-0 print:bg-white print:p-0">
-        <div className={`mx-auto flex w-full ${width} flex-col gap-5 px-4 py-6 lg:p-8 print:block print:max-w-none print:p-0`}>
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar print:m-0 print:min-h-0 print:bg-white print:p-0">
+        <div className="print:hidden">{header}</div>
+        <div className={`${PAGE_BODY} flex w-full ${width} flex-col gap-5 print:block print:max-w-none print:p-0`}>
           <div className="flex flex-col gap-5 print:hidden">{toolbar}</div>
           {children}
         </div>

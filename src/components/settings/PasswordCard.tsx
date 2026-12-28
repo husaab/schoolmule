@@ -142,7 +142,7 @@ export default function PasswordCard() {
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <CheckIcon className="w-4 h-4" />
           {saving ? 'Saving...' : mode === 'set' ? 'Set Password' : 'Update Password'}

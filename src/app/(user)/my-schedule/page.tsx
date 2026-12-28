@@ -32,6 +32,7 @@ import {
 } from '@/components/schedulePlanner/myScheduleUtils'
 import { CalendarDaysIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const MyScheduleContent: React.FC = () => {
   const user = useUserStore((s) => s.user)
@@ -185,34 +186,30 @@ const MyScheduleContent: React.FC = () => {
         <Navbar />
         <Sidebar />
       </div>
-      <main className="lg:ml-72 pt-32 lg:pt-28 min-h-screen bg-slate-50 p-4 lg:p-10 print:ml-0 print:pt-0 print:bg-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">My Schedule</h1>
-              <p className="text-sm text-slate-500">
-                {format(today, 'EEEE, MMMM d')}
-                {data?.schedule ? ` · ${data.schedule.name}` : ''}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="flex rounded-xl border border-slate-300 overflow-hidden text-sm print:hidden">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white print:ml-0 print:pt-0 print:bg-white">
+        <PageHeader
+          title="My Schedule"
+          meta={<>{format(today, 'EEEE, MMMM d')}{data?.schedule ? ` · ${data.schedule.name}` : ''}</>}
+          actions={(
+            <>
+              <div role="group" aria-label="Show" className="flex h-9 rounded-lg bg-fill p-0.5 text-sm">
                 {(['today', 'week'] as const).map((t) => (
                   <button
                     key={t}
+                    type="button"
+                    aria-pressed={tab === t}
                     onClick={() => setTab(t)}
-                    className={`px-4 py-2 cursor-pointer capitalize ${
-                      tab === t ? 'bg-cyan-600 text-white' : 'bg-white text-slate-600'
-                    }`}
+                    className={`cursor-pointer rounded-md px-3 capitalize ${tab === t ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
                   >
                     {t}
                   </button>
                 ))}
               </div>
               {data && data.sessions.length > 0 && <ScheduleDownloadMenu />}
-            </div>
-          </div>
+            </>
+          )}
+        />
+        <div className={PAGE_BODY}>
 
           {content()}
 
@@ -228,7 +225,7 @@ const MyScheduleContent: React.FC = () => {
 // useFilterParams reads the search params, so the page body needs a Suspense
 // boundary for the static prerender.
 const MySchedulePage: React.FC = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-32 lg:pt-28 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <MyScheduleContent />
   </Suspense>
 )

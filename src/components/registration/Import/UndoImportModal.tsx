@@ -155,7 +155,7 @@ export default function UndoImportModal({ submissionId, isOpen, onClose, onUndon
             onClick={handleUndo}
             disabled={working || loading}
             className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors disabled:opacity-50 cursor-pointer ${
-              deleteStudent ? 'bg-rose-600 hover:bg-rose-700' : 'bg-cyan-600 hover:bg-cyan-700'
+              deleteStudent ? 'bg-rose-600 hover:bg-rose-700' : 'bg-accent hover:bg-accent-strong'
             }`}
           >
             {working ? 'Undoing...' : deleteStudent ? 'Undo and delete student' : 'Undo import'}

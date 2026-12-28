@@ -136,7 +136,7 @@ export default function GeneratePanel({ agenda, onStatusChange }: Props) {
           <button
             onClick={handleGenerate}
             disabled={starting || isGenerating}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-accent hover:bg-accent-strong text-white text-sm font-medium rounded-xl cursor-pointer disabled:opacity-50"
           >
             <DocumentArrowDownIcon className="w-4 h-4" />
             {isGenerating ? 'Generating…' : agenda.status === 'generated' ? 'Regenerate' : 'Generate PDF'}
@@ -145,7 +145,7 @@ export default function GeneratePanel({ agenda, onStatusChange }: Props) {
 
         {isGenerating && (
           <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-            <div className="h-full w-1/3 bg-indigo-500 rounded-full animate-pulse" />
+            <div className="h-full w-1/3 bg-accent rounded-full animate-pulse" />
           </div>
         )}
 
@@ -172,7 +172,7 @@ export default function GeneratePanel({ agenda, onStatusChange }: Props) {
             >
               {fetching === 'preview' ? (
                 <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" />
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-accent" />
                   Loading…
                 </>
               ) : (
@@ -188,7 +188,7 @@ export default function GeneratePanel({ agenda, onStatusChange }: Props) {
             >
               {fetching === 'download' ? (
                 <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" />
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-accent" />
                   Preparing…
                 </>
               ) : (
@@ -221,7 +221,7 @@ export default function GeneratePanel({ agenda, onStatusChange }: Props) {
               <iframe src={viewerUrl} className="flex-1 w-full" title="Agenda PDF" />
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-400">
-                <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-indigo-600" />
+                <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-slate-200 border-t-accent" />
                 <p className="text-sm">
                   Loading the PDF ({agenda.generatedPageCount || '~130'} pages)…
                 </p>

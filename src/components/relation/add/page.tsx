@@ -233,7 +233,7 @@ const AddRelationModal: React.FC<AddRelationModalProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium text-sm cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium text-sm cursor-pointer disabled:opacity-50"
           >
             {submitting
               ? 'Adding…'

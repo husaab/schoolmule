@@ -14,7 +14,7 @@ import {
 
 interface PublishStateBadgeProps {
   summary: PublicationSummary
-  /** `header` is the compact column-header pill; `chip` is the larger modal chip. */
+  /** `header` is the words in a column's header; `chip` is the larger modal chip. */
   variant: 'header' | 'chip'
   /** Opens the publish/manage flow. Ignored while nothing is published. */
   onClick?: () => void
@@ -22,15 +22,15 @@ interface PublishStateBadgeProps {
 
 const TONE: Record<PublicationSummary['state'], { header: string; chip: string }> = {
   none: {
-    header: 'bg-slate-100 text-slate-400',
+    header: 'text-slate-500',
     chip: 'bg-white text-slate-500 ring-1 ring-slate-200',
   },
   partial: {
-    header: 'bg-amber-100 text-amber-700 hover:bg-amber-200',
+    header: 'text-amber-700 hover:underline',
     chip: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/70',
   },
   all: {
-    header: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200',
+    header: 'text-slate-500 hover:underline',
     chip: 'bg-emerald-50 text-emerald-700',
   },
 }
@@ -40,7 +40,7 @@ const PublishStateBadge: React.FC<PublishStateBadgeProps> = ({ summary, variant,
   const tone = TONE[summary.state][variant]
   const shape =
     variant === 'header'
-      ? 'inline-block mt-1 px-1.5 py-0.5 text-xs font-medium rounded'
+      ? 'inline-block whitespace-nowrap rounded text-xs font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
       : 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium'
   const interactive = Boolean(onClick) && summary.state !== 'none'
 

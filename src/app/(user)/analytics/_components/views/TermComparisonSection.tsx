@@ -88,7 +88,7 @@ const TermComparisonSection: React.FC<TermComparisonSectionProps> = ({ data }) =
                 className={`rounded-xl border p-4 ${isLast ? 'border-teal-200 bg-teal-50/40' : 'border-cyan-200 bg-cyan-50/40'}`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className={`text-xs font-bold uppercase tracking-wide ${isLast ? 'text-teal-700' : 'text-cyan-700'}`}>
+                  <span className={`text-xs font-semibold ${isLast ? 'text-teal-700' : 'text-cyan-700'}`}>
                     {t.termName}
                   </span>
                   {isLast && classDelta != null && (

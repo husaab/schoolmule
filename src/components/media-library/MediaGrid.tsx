@@ -98,7 +98,7 @@ function MediaGrid({ grid, boxEl, layout, view, folders, items, total, drops, se
                 type="button" role="checkbox" aria-checked={state === 'some' ? 'mixed' : state === 'all'} aria-label={`Select ${section!.label}, ${section!.count} ${section!.count === 1 ? 'file' : 'files'}`} data-act="day" data-day={section!.key}
                 className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cyan-500 [@media(hover:none)]:opacity-100 ${selecting ? '' : 'opacity-0 group-hover:opacity-100'}`}
               >
-                <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${state === 'none' ? 'border-slate-400 bg-white text-transparent' : 'border-cyan-600 bg-cyan-600 text-white'}`}>
+                <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${state === 'none' ? 'border-slate-400 bg-white text-transparent' : 'border-cyan-600 bg-accent text-white'}`}>
                   {state === 'some' ? <MinusIcon className="h-3.5 w-3.5" aria-hidden="true" /> : <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />}
                 </span>
               </button>

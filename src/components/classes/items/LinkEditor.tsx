@@ -137,7 +137,7 @@ export default function LinkEditor({ mode, initialTitle = '', initialUrl = '', f
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="cursor-pointer rounded-[10px] bg-cyan-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-cyan-700 disabled:cursor-wait disabled:opacity-60"
+          className="cursor-pointer rounded-[10px] bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:bg-accent-strong disabled:cursor-wait disabled:opacity-60"
         >
           {saving ? 'Saving…' : renaming ? 'Save name' : 'Save link'}
         </button>

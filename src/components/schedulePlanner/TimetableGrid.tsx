@@ -180,7 +180,7 @@ const TimetableGrid: React.FC<TimetableGridProps> = ({
             ))}
             {nowVisible && nowMin != null && (
               <div
-                className="absolute right-1 z-10 -translate-y-1/2 rounded-md bg-cyan-600 px-1.5 py-0.5 tabular-nums text-[10px] font-semibold text-white"
+                className="absolute right-1 z-10 -translate-y-1/2 rounded-md bg-accent px-1.5 py-0.5 tabular-nums text-[10px] font-semibold text-white"
                 style={{ top: px(nowMin) }}
               >
                 {shortTime(nowMin)}

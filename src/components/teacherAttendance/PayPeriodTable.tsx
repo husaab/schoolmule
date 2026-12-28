@@ -24,7 +24,7 @@ interface PayPeriodTableProps {
 
 const noteCount = (t: TeacherAttendanceData) => t.records.filter((r) => r.notes).length
 
-const headCell = 'px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400'
+const headCell = 'px-3 py-2.5 text-xs font-semibold text-slate-500'
 
 const DAY_TONE: Record<AttendanceRecord['status'], { dot: string; text: string; label: string }> = {
   PRESENT: { dot: 'bg-emerald-500', text: 'text-emerald-700', label: 'Present' },
@@ -205,7 +205,7 @@ const PayPeriodTable: React.FC<PayPeriodTableProps> = ({ period, teachers, expan
           {teachers.length > 1 && (
             <tfoot>
               <tr className="border-t border-slate-200 bg-slate-50/60">
-                <td colSpan={6} className="py-2.5 pl-5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <td colSpan={6} className="py-2.5 pl-5 text-xs font-semibold text-slate-500">
                   Total
                 </td>
                 <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-900">{formatHours(totalHours)}</td>
@@ -259,7 +259,7 @@ const PayPeriodTable: React.FC<PayPeriodTableProps> = ({ period, teachers, expan
         })}
         {teachers.length > 1 && (
           <li className="flex items-center justify-between bg-slate-50/60 px-4 py-2.5 text-sm">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total</span>
+            <span className="text-xs font-semibold text-slate-500">Total</span>
             <span className="font-bold tabular-nums text-slate-900">{formatHours(totalHours)} h</span>
           </li>
         )}

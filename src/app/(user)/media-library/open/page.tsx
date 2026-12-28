@@ -11,7 +11,7 @@ export default function MediaLinkPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="min-h-screen bg-slate-50 pt-20 lg:ml-72">
+      <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
         <div className="mx-auto max-w-[1800px] p-4 sm:p-6 lg:p-8">
           <Suspense fallback={null}>
             <OpenLink />

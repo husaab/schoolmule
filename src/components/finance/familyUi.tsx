@@ -17,7 +17,7 @@ export const RELATION_OPTIONS: { value: ContactRelation; label: string }[] = [
 export const relationLabel = (r: string | null | undefined) =>
   RELATION_OPTIONS.find((o) => o.value === r)?.label ?? (r ? r : null)
 
-const reasonPill = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset'
+const reasonPill = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-inset'
 
 const REASON_CLASS: Record<MatchReason, string> = {
   email: 'bg-amber-50 text-amber-800 ring-amber-200/70',

@@ -5,7 +5,6 @@
 
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
-import AdminBackLink from '@/components/adminPanel/AdminBackLink'
 import BellsScreen from '@/components/bells/BellsScreen'
 
 export default function SchoolBellsPage() {
@@ -13,11 +12,8 @@ export default function SchoolBellsPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-6xl p-6 lg:p-8">
-          <AdminBackLink />
-          <BellsScreen />
-        </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <BellsScreen />
       </main>
     </>
   )

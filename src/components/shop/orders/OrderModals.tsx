@@ -317,7 +317,7 @@ function CancelForm({ order, canFinance, onClose, onCancelled, onOpenPayment }: 
           <Button variant="secondary" onClick={onClose}>Close</Button>
           {canFinance && order.chargeId && blocked === PAID_REFUSAL && <Button onClick={onOpenPayment}>Open payment</Button>}
           {canFinance && !order.chargeId && blocked === PAID_REFUSAL && (
-            <Link href="/finance/payments" className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white">Finance → Payments</Link>
+            <Link href="/finance/payments" className="inline-flex items-center justify-center rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white">Finance → Payments</Link>
           )}
         </ModalFooter>
       </>

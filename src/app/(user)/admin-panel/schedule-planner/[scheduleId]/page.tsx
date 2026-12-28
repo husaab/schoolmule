@@ -46,6 +46,7 @@ import {
   PlusIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
 
 const ScheduleWorkspacePage = () => {
   const params = useParams<{ scheduleId: string }>()
@@ -515,26 +516,17 @@ const ScheduleWorkspacePage = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen p-4 lg:p-10 text-black">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center gap-3 mb-4">
-            <button
-              onClick={() => {
-                if (confirmLeave()) router.push(plannerHref)
-              }}
-              className="p-1.5 rounded hover:bg-gray-100 cursor-pointer"
-            >
-              <ArrowLeftIcon className="h-5 w-5 text-gray-500" />
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen text-black">
+        <PageHeader
+          title={scheduleName || 'New schedule'}
+          meta={scheduleStatus === 'published' ? <span className="font-medium text-emerald-700">Published</span> : undefined}
+          back={(
+            <button type="button" onClick={() => { if (confirmLeave()) router.push(plannerHref) }} className={`${headerBack} cursor-pointer`}>
+              <ArrowLeftIcon className="h-3.5 w-3.5" /> Schedule Planner
             </button>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-xl lg:text-2xl font-bold truncate">
-                {scheduleName || 'New schedule'}
-              </h1>
-              {scheduleStatus === 'published' && (
-                <span className="text-xs text-green-700 font-semibold">PUBLISHED</span>
-              )}
-            </div>
-          </div>
+          )}
+        />
+        <div className={PAGE_BODY}>
 
           {loading ? (
             <p className="text-gray-500">Loading…</p>
@@ -561,7 +553,7 @@ const ScheduleWorkspacePage = () => {
                 <button
                   onClick={() => handleGenerate()}
                   disabled={generating}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-cyan-600 text-white text-sm font-medium rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
                 >
                   {generating ? (
                     <>
@@ -605,7 +597,7 @@ const ScheduleWorkspacePage = () => {
                 {manualMode && (
                   <button
                     onClick={handleAddSession}
-                    className="flex items-center gap-1.5 px-4 py-1.5 bg-cyan-600 text-white text-sm font-medium rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+                    className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-strong transition cursor-pointer"
                   >
                     <PlusIcon className="h-4 w-4" /> Add session
                   </button>
@@ -616,19 +608,19 @@ const ScheduleWorkspacePage = () => {
                 <div className="flex rounded-lg border border-gray-300 overflow-hidden text-sm">
                   <button
                     onClick={() => setViewMode('classGroup')}
-                    className={`px-3 py-1.5 cursor-pointer ${viewMode === 'classGroup' ? 'bg-cyan-600 text-white' : 'bg-white text-gray-600'}`}
+                    className={`px-3 py-1.5 cursor-pointer ${viewMode === 'classGroup' ? 'bg-accent text-white' : 'bg-white text-gray-600'}`}
                   >
                     By class
                   </button>
                   <button
                     onClick={() => setViewMode('teacher')}
-                    className={`px-3 py-1.5 cursor-pointer ${viewMode === 'teacher' ? 'bg-cyan-600 text-white' : 'bg-white text-gray-600'}`}
+                    className={`px-3 py-1.5 cursor-pointer ${viewMode === 'teacher' ? 'bg-accent text-white' : 'bg-white text-gray-600'}`}
                   >
                     By teacher
                   </button>
                   <button
                     onClick={() => setViewMode('day')}
-                    className={`px-3 py-1.5 cursor-pointer ${viewMode === 'day' ? 'bg-cyan-600 text-white' : 'bg-white text-gray-600'}`}
+                    className={`px-3 py-1.5 cursor-pointer ${viewMode === 'day' ? 'bg-accent text-white' : 'bg-white text-gray-600'}`}
                   >
                     By day
                   </button>
@@ -735,7 +727,7 @@ const ScheduleWorkspacePage = () => {
                         onClick={() => setSelectedClassGroupId(id)}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                           id === activeGroupId
-                            ? 'bg-cyan-600 text-white border-cyan-600'
+                            ? 'bg-accent text-white border-cyan-600'
                             : 'bg-white text-gray-600 border-gray-300 hover:border-cyan-400'
                         }`}
                       >
@@ -749,7 +741,7 @@ const ScheduleWorkspacePage = () => {
                         onClick={() => setSelectedTeacher(id)}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                           id === activeTeacherId
-                            ? 'bg-cyan-600 text-white border-cyan-600'
+                            ? 'bg-accent text-white border-cyan-600'
                             : 'bg-white text-gray-600 border-gray-300 hover:border-cyan-400'
                         }`}
                       >
@@ -763,7 +755,7 @@ const ScheduleWorkspacePage = () => {
                         onClick={() => setSelectedDay(day)}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                           day === activeDay
-                            ? 'bg-cyan-600 text-white border-cyan-600'
+                            ? 'bg-accent text-white border-cyan-600'
                             : 'bg-white text-gray-600 border-gray-300 hover:border-cyan-400'
                         }`}
                       >

@@ -1,7 +1,7 @@
 // src/components/classes/page/ClassTabs.tsx
-// The class page's tab bar. It sits at the bottom of the class banner: the
-// tabs are in the class color's ink and the open one is a tab of the page
-// below it. Each tab is a real link (cmd-click opens it in a new browser
+// The class page's tab bar. Staff get the quiet kind (`line`): words with a
+// line under the open one. On a student's or parent's class banner the tabs are
+// in the class color's ink and the open one is a tab of the page below it. Each tab is a real link (cmd-click opens it in a new browser
 // tab); a plain click goes through onSelect so the page can keep its URL
 // filters in step.
 'use client'
@@ -17,8 +17,9 @@ interface ClassTabsProps {
   onSelect: (tab: ClassTab) => void
   /** The staff tabs unless a variant passes its own (the student and parent class pages). */
   tabs?: ClassTabItem[]
-  /** The open tab's look: it joins the page below it (slate for the student page, white inside the parent's card). */
+  /** The open tab's look: it joins the page below it (white). */
   activeClassName?: string
+  variant?: 'banner' | 'line'
 }
 
 const isPlainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
@@ -28,7 +29,8 @@ export default function ClassTabs({
   hrefFor,
   onSelect,
   tabs = CLASS_TABS,
-  activeClassName = 'bg-slate-50 text-slate-900',
+  activeClassName = 'bg-white text-slate-900',
+  variant = 'banner',
 }: ClassTabsProps) {
   const navRef = useRef<HTMLElement>(null)
 
@@ -44,7 +46,7 @@ export default function ClassTabs({
   }, [active])
 
   return (
-    <nav ref={navRef} aria-label="Class" className="-mx-1 flex gap-1 overflow-x-auto px-1 text-[15px] font-medium">
+    <nav ref={navRef} aria-label="Class" className={variant === 'line' ? '-mx-2 flex h-full gap-1 overflow-x-auto text-sm font-medium' : '-mx-1 flex gap-1 overflow-x-auto px-1 text-[15px] font-medium'}>
       {tabs.map((tab) => {
         const on = tab.id === active
         return (
@@ -59,9 +61,15 @@ export default function ClassTabs({
               e.preventDefault()
               if (!on) onSelect(tab.id)
             }}
-            className={`whitespace-nowrap rounded-t-xl px-4 pb-3 pt-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current ${
-              on ? activeClassName : 'hover:bg-white/45'
-            }`}
+            className={
+              variant === 'line'
+                ? `relative flex items-center whitespace-nowrap px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+                    on ? 'text-slate-900 after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent' : 'text-slate-600 hover:text-slate-900'
+                  }`
+                : `whitespace-nowrap rounded-t-xl px-4 pb-3 pt-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current ${
+                    on ? activeClassName : 'hover:bg-white/45'
+                  }`
+            }
           >
             {tab.label}
           </Link>

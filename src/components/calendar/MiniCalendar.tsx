@@ -139,7 +139,7 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
               <span
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-xs tabular-nums ${
                   isToday
-                    ? 'bg-cyan-600 font-semibold text-white'
+                    ? 'bg-accent font-semibold text-white'
                     : closed
                       ? 'bg-amber-50 font-medium text-amber-900'
                       : weekend

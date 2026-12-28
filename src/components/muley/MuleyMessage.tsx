@@ -93,14 +93,14 @@ function Card({ card, onNavigate, tone, readOnly }: { card: Exclude<MuleyCard, {
             <h3 className="font-display text-[15px] font-semibold text-slate-900">{card.title}</h3>
             {card.subtitle && <p className="text-xs text-slate-500">{card.subtitle}</p>}
           </div>
-          <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-600">Read only</span>
+          <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Read only</span>
         </header>
         <div className="max-h-72 overflow-auto px-4 pb-3">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
                 {card.columns.map((column) => (
-                  <th key={column.key} scope="col" className={`border-b border-slate-100 py-1.5 pr-3 text-[11px] font-bold uppercase tracking-wide text-slate-500 last:pr-0 ${column.align === 'right' ? 'text-right' : 'text-left'}`}>
+                  <th key={column.key} scope="col" className={`border-b border-slate-100 py-1.5 pr-3 text-xs font-semibold text-slate-500 last:pr-0 ${column.align === 'right' ? 'text-right' : 'text-left'}`}>
                     {column.label}
                   </th>
                 ))}

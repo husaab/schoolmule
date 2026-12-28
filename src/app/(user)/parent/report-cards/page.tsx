@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { useRouter } from 'next/navigation'
-import { DocumentChartBarIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon } from '@heroicons/react/24/outline'
 import ParentPageShell from '@/components/parent/ParentPageShell'
 import ChildSections from '@/components/parent/ChildSections'
 import ChildAvatar from '@/components/parent/ChildAvatar'
@@ -13,8 +13,6 @@ const ParentReportCardsPage: React.FC = () => {
   return (
     <ParentPageShell
       title="Report Cards"
-      subtitle="View and download report cards for your children."
-      badge={{ icon: DocumentChartBarIcon, label: 'Report Cards' }}
     >
       <ChildSections
         withHeaders={false}
@@ -33,7 +31,7 @@ const ParentReportCardsPage: React.FC = () => {
                   )}
                 </div>
               </div>
-              <span className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl text-sm font-medium group-hover:from-amber-600 group-hover:to-orange-600 transition-all flex-shrink-0">
+              <span className="flex items-center gap-2 px-4 py-2 bg-amber-700 text-white rounded-xl text-sm font-medium group-hover:bg-amber-800 transition-all flex-shrink-0">
                 View Report Cards
                 <ArrowRightIcon className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
               </span>

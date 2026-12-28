@@ -14,7 +14,7 @@ export default function ToReviewPanel({ rows }: { rows: ToReviewRow[] }) {
     <section className="flex flex-col gap-3.5 rounded-2xl border border-slate-200/70 bg-white p-5">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-lg font-semibold text-slate-900">To review</h2>
-        <span className="rounded-full bg-cyan-600 px-2.5 py-0.5 text-xs font-semibold text-white">{toReviewTotal(rows)}</span>
+        <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-white">{toReviewTotal(rows)}</span>
       </div>
       <ul className="-mx-3 flex flex-col">
         {rows.map((row) => (

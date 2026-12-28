@@ -6,6 +6,8 @@
 'use client'
 
 import { PlusIcon } from '@heroicons/react/24/outline'
+import Segmented from '@/components/shared/Segmented'
+import PageHeader, { headerPrimary } from '@/components/shell/PageHeader'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import type { TermPayload } from '@/services/types/term'
 
@@ -50,51 +52,29 @@ export default function ClassesHomeHeader({
   ]
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <h1 className="font-display text-[26px] font-semibold leading-tight text-slate-900 sm:text-[30px]">{title}</h1>
-        <p className="text-[15px] text-slate-600">{summary}</p>
-      </div>
-      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <SearchableSelect
-          options={termOptions}
-          value={term}
-          onChange={onTermChange}
-          ariaLabel="Term"
-          searchPlaceholder="Find a term"
-          size="sm"
-          className="min-w-[11rem] flex-1 sm:flex-none"
-        />
-        <div role="group" aria-label="View" className="flex rounded-xl bg-slate-100 p-[3px]">
-          {VIEWS.map((v) => {
-            const on = view === v.id
-            return (
-              <button
-                key={v.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onViewChange(v.id)}
-                className={`cursor-pointer rounded-[9px] px-3 py-1.5 text-[13px] transition-colors ${
-                  on ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {v.label}
-              </button>
-            )
-          })}
-        </div>
-        {onAdd && (
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label="Add class"
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2 text-sm font-medium text-white shadow-sm outline-none transition-all hover:from-cyan-600 hover:to-teal-600 focus-visible:ring-[3px] focus-visible:ring-cyan-600 focus-visible:ring-offset-2 sm:px-4"
-          >
-            <PlusIcon className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Add class</span>
-          </button>
-        )}
-      </div>
-    </div>
+    <PageHeader
+      title={title}
+      meta={summary}
+      actions={(
+        <>
+          <SearchableSelect
+            options={termOptions}
+            value={term}
+            onChange={onTermChange}
+            ariaLabel="Term"
+            searchPlaceholder="Find a term"
+            size="sm"
+            className="min-w-[11rem]"
+          />
+          <Segmented label="View" options={VIEWS} value={view} onChange={onViewChange} />
+        </>
+      )}
+      primary={onAdd && (
+        <button type="button" onClick={onAdd} className={headerPrimary}>
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />
+          Add class
+        </button>
+      )}
+    />
   )
 }

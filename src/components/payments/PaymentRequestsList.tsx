@@ -92,7 +92,7 @@ export default function PaymentRequestsList({ online, onOpen, reloadKey }: Props
                       <span className="tabular-nums">{pct}%</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-500" style={{ width: `${pct}%` }} />
+                      <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                   <div className="text-left tabular-nums sm:w-32 sm:text-right">

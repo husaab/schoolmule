@@ -18,9 +18,10 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
+import ClosedNotice from '@/components/shell/ClosedNotice'
 import { colorForLabel, formatMin } from './timeUtils'
 import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
-import { closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
+import { closureLine, closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 
 const DayRibbon: React.FC = () => {
@@ -65,7 +66,7 @@ const DayRibbon: React.FC = () => {
 
   const span = Math.max(endMin - startMin, 1)
   const pct = (min: number) => ((min - startMin) / span) * 100
-  const nowVisible = nowMin >= startMin && nowMin <= endMin && !closure
+  const nowVisible = nowMin >= startMin && nowMin <= endMin
 
   const current = sessions.find((s) => nowMin >= s.startMin && nowMin < s.endMin) ?? null
   const next = sessions.find((s) => s.startMin > nowMin) ?? null
@@ -82,7 +83,7 @@ const DayRibbon: React.FC = () => {
   // (Admins get SchoolDayPanel instead.)
   if (!data || data.sessions.length === 0) {
     return (
-      <Card className="mb-6 !bg-gradient-to-br from-cyan-50/80 via-white to-teal-50/60 border-cyan-200/60">
+      <Card className="mb-6 !bg-side">
         <EmptyState
           icon={CalendarDaysIcon}
           iconClassName="text-cyan-500"
@@ -90,6 +91,15 @@ const DayRibbon: React.FC = () => {
           description="Once your administrator publishes the school timetable, today’s periods show up here."
         />
       </Card>
+    )
+  }
+
+  // A closed day takes one line.
+  if (closure) {
+    return (
+      <ClosedNotice className="mb-6">
+        <strong className="font-semibold">School is closed today.</strong> {closureLine(closure, today)}.
+      </ClosedNotice>
     )
   }
 
@@ -106,12 +116,7 @@ const DayRibbon: React.FC = () => {
         </Link>
       </div>
 
-      {closure ? (
-        <div className="m-5 lg:m-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-semibold text-amber-900">School is closed today</p>
-          <p className="text-xs text-amber-700 mt-0.5">{closure.title}</p>
-        </div>
-      ) : sessions.length === 0 ? (
+      {sessions.length === 0 ? (
         <p className="px-5 lg:px-6 py-8 text-sm text-slate-400">
           Nothing scheduled for you today.
         </p>

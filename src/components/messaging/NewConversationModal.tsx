@@ -311,7 +311,7 @@ const NewConversationModal: React.FC<NewConversationModalProps> = ({
           </p>
         ) : (
           <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">What is this about?</p>
+            <p className="mb-2 text-xs font-semibold text-slate-500">What is this about?</p>
             <div className="grid gap-2.5 sm:grid-cols-2">
               {choice('assessment', 'A specific assessment', 'The score sits beside the chat.', ClipboardDocumentCheckIcon)}
               {choice('general', 'General', 'Attendance, homework, a concern, a thank-you.', ChatBubbleLeftRightIcon)}

@@ -229,7 +229,7 @@ export default function ImageAdjustModal({ agendaId, page, onClose, onSave }: Pr
             {/* Selection frame with resize handles */}
             {box && (
               <div
-                className="absolute ring-2 ring-indigo-500/80 cursor-move"
+                className="absolute ring-2 ring-accent cursor-move"
                 style={boxStyle}
                 onPointerDown={startDrag('move')}
               >
@@ -237,7 +237,7 @@ export default function ImageAdjustModal({ agendaId, page, onClose, onSave }: Pr
                   <span
                     key={handle}
                     onPointerDown={startDrag(handle)}
-                    className={`absolute w-3 h-3 rounded-full bg-white border-2 border-indigo-500 shadow ${HANDLE_POSITION[handle]}`}
+                    className={`absolute w-3 h-3 rounded-full bg-white border-2 border-accent shadow ${HANDLE_POSITION[handle]}`}
                   />
                 ))}
               </div>
@@ -258,7 +258,7 @@ export default function ImageAdjustModal({ agendaId, page, onClose, onSave }: Pr
               max={400}
               value={Math.round(clampZoom(currentZoom) * 100)}
               onChange={(e) => scaleAboutCenter((Number(e.target.value) / 100) / currentZoom)}
-              className="flex-1 accent-indigo-600 cursor-pointer"
+              className="flex-1 accent-cyan-600 cursor-pointer"
             />
             <span className="text-xs text-slate-500 w-12 text-right">
               {Math.round(currentZoom * 100)}%
@@ -300,7 +300,7 @@ export default function ImageAdjustModal({ agendaId, page, onClose, onSave }: Pr
               <button
                 onClick={handleSave}
                 disabled={saving || !box}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-xl cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save placement'}
               </button>

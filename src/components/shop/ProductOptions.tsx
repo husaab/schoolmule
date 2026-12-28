@@ -305,7 +305,7 @@ function OneOption({ draft, onChange, problems, productPriceText, productStaffTe
       </div>
 
       <div>
-        <div className={`hidden gap-3 border-b border-slate-100 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 sm:grid ${cols}`}>
+        <div className={`hidden gap-3 border-b border-slate-100 pb-2 text-xs font-semibold text-slate-500 sm:grid ${cols}`}>
           <span>{name}<span className="ml-0.5 text-rose-500">*</span></span>
           <span>Own price</span>
           {staff && <span>Staff price</span>}
@@ -791,7 +791,7 @@ function CombinationGrid({ draft, onChange, problems, productPriceText, productS
 
       <div className="rounded-xl border border-slate-200">
         {/* One header for every row, kept on screen; on a phone it names the two boxes. */}
-        <div className={`sticky top-20 z-10 grid ${phoneCols} gap-x-2 rounded-t-xl border-b border-slate-200 bg-white/95 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500 backdrop-blur sm:gap-3 ${cols}`}>
+        <div className={`sticky top-page-bar z-10 grid ${phoneCols} gap-x-2 rounded-t-xl border-b border-slate-200 bg-white/95 px-3 py-2 text-xs font-semibold text-slate-500 backdrop-blur sm:gap-3 ${cols}`}>
           <span className="hidden sm:block">{headerName}</span>
           <span>Own price</span>
           {staff && <span className="text-teal-700">Staff price</span>}

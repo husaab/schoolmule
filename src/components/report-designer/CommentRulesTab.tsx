@@ -52,7 +52,7 @@ const DOCS: { key: DocKey; kind: CommentKind; sub: string }[] = [
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-5';
 const smallButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400';
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 const gradeName = (g: string) => (g === 'JK' || g === 'SK' ? g : `Grade ${g}`);
 const day = (iso: string | null) =>
@@ -381,7 +381,7 @@ function TermLockPanel({
           type="button"
           disabled={busy}
           onClick={() => onChange(lock.locked)}
-          className="mt-2 cursor-pointer text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-2 cursor-pointer text-xs font-medium text-accent hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
         >
           {lock.locked ? 'Lock every class again' : 'Reopen every class'}
         </button>
@@ -441,7 +441,7 @@ function ClassLockCell({
         <Link
           href={href}
           aria-label={`Review ${label}`}
-          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800"
+          className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-strong"
         >
           Review
           <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden />

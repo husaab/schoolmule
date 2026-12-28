@@ -78,7 +78,7 @@ const MenuButton: React.FC<MenuButtonProps> = ({ items, label, trigger, triggerC
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
-          {heading && <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{heading}</p>}
+          {heading && <p className="px-3 pb-1 pt-1.5 text-xs font-semibold text-slate-500">{heading}</p>}
           {items.map((item) => (
             <button
               key={item.key}

@@ -127,7 +127,7 @@ export default function ShopBannerCard({ settings, onSettings }: { settings: Sho
               </p>
               <div className="h-1.5 overflow-hidden rounded-full bg-white/80">
                 <div
-                  className={`h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 transition-all duration-200 motion-reduce:transition-none ${upload.phase === 'processing' ? 'motion-safe:animate-pulse' : ''}`}
+                  className={`h-full rounded-full bg-accent transition-all duration-200 motion-reduce:transition-none ${upload.phase === 'processing' ? 'motion-safe:animate-pulse' : ''}`}
                   style={{ width: `${Math.max(4, Math.round(upload.progress * 100))}%` }}
                 />
               </div>

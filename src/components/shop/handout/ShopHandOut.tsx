@@ -12,8 +12,7 @@
 // cards on screen, dimmed, until the new ones arrive; a tick never reloads.
 
 import React, { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { ArrowLeftIcon, ArrowPathIcon, CheckCircleIcon, GiftIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, CheckCircleIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import EmptyState from '@/components/ui/EmptyState'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
@@ -37,9 +36,10 @@ import type { HandoutList, HandoutOrder } from '@/services/types/shop'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useShopHandoutStore } from '@/store/useShopHandoutStore'
 import { useUserStore } from '@/store/useUserStore'
-import { ShopPage, shopCard } from '../shopUi'
+import { ShopBack, shopCard, ShopPage } from '../shopUi'
 import { Placeholder } from '../orders/ordersUi'
 import HandoutCard from './HandoutCard'
+import PageHeader, { headerButton } from '@/components/shell/PageHeader'
 
 const chip = (on: boolean) =>
   `min-h-11 shrink-0 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 motion-reduce:transition-none ${
@@ -107,30 +107,19 @@ export default function ShopHandOut() {
   const empty = handoutEmpty({ grade, fulfilment, q: urlQuery })
 
   const header = (
-    <div className="flex flex-col gap-3">
-      {office && (
-        <Link href={ordersHref} className="-mb-1 inline-flex items-center gap-1.5 self-start rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-          <ArrowLeftIcon className="h-4 w-4" /> Orders
-        </Link>
+    <PageHeader
+      title="Hand out"
+      back={office && <ShopBack href={ordersHref}>Orders</ShopBack>}
+      actions={(
+        <button type="button" onClick={reload} disabled={!list && !error} className={headerButton}>
+          <ArrowPathIcon className={`h-4 w-4 ${list && stale ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />Refresh
+        </button>
       )}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <GiftIcon className="h-7 w-7 text-cyan-500" aria-hidden="true" />
-            Hand out
-          </h1>
-          <p className="mt-1 text-slate-500">Tick each item as you hand it over.</p>
-        </div>
-        <Button variant="secondary" onClick={reload} disabled={!list && !error} className="min-h-11 shrink-0" aria-label="Refresh the list">
-          <ArrowPathIcon className={`h-5 w-5 ${list && stale ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
-          <span className="hidden sm:inline">Refresh</span>
-        </Button>
-      </div>
-    </div>
+    />
   )
 
   const filterBar = (
-    <div className="sticky top-20 z-20 -mx-4 space-y-2.5 border-b border-slate-200/70 bg-slate-50/95 px-4 pb-3 pt-2 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 lg:-mx-8 lg:px-8">
+    <div className="sticky top-page-bar z-20 -mx-4 space-y-2.5 border-b border-line bg-white px-4 pb-3 pt-1 lg:-mx-8 lg:px-8">
       <div className="relative">
         <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
         <input
@@ -218,8 +207,7 @@ export default function ShopHandOut() {
   const nothingAtAll = Boolean(list) && orders.length === 0 && !empty.filtered
 
   return (
-    <ShopPage width="max-w-6xl">
-      {header}
+    <ShopPage header={header}>
       {!nothingAtAll && filterBar}
       {renderBody()}
       {error && list && (

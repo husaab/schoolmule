@@ -22,8 +22,6 @@ interface AttentionCardProps {
   onRetry: () => void
 }
 
-const RAIL = { items: 'bg-amber-400', clear: 'bg-emerald-400', quiet: 'bg-slate-200' } as const
-
 const Marker = ({ item }: { item: AttentionItem }) => {
   const color = item.tone === 'bad' ? 'text-rose-600' : 'text-amber-600'
   if (item.count !== null)
@@ -53,15 +51,12 @@ const quietButton =
   'cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
 
 const AttentionCard: React.FC<AttentionCardProps> = ({ state, items, partial, busyId, onAction, onRetry }) => {
-  const rail = state === 'items' ? RAIL.items : state === 'clear' ? RAIL.clear : RAIL.quiet
-
   return (
     <section
       aria-labelledby="attention-heading"
       aria-busy={state === 'loading'}
-      className="relative mb-8 overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      className="relative mb-8 overflow-hidden rounded-2xl border border-line bg-white"
     >
-      <span className={`absolute inset-y-0 left-0 w-1 transition-colors ${rail}`} aria-hidden />
       <div className="flex items-baseline justify-between gap-3 pb-1 pl-6 pr-5 pt-4">
         <h2 id="attention-heading" className="font-display text-base font-semibold text-slate-900">
           Needs your attention
@@ -125,7 +120,7 @@ const AttentionCard: React.FC<AttentionCardProps> = ({ state, items, partial, bu
                       type="button"
                       onClick={() => onAction(item)}
                       disabled={busyId === item.id}
-                      className="cursor-pointer rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+                      className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
                     >
                       {busyId === item.id ? 'Working' : item.action.label}
                     </button>

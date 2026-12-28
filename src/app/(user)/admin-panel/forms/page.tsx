@@ -16,6 +16,7 @@ import {
   TrashIcon,
   ArrowRightIcon,
 } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, headerPrimary } from '@/components/shell/PageHeader'
 
 export default function RegistrationFormsPage() {
   const router = useRouter();
@@ -62,23 +63,18 @@ export default function RegistrationFormsPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-5xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Forms</h1>
-              <p className="text-slate-500 mt-1">Create and manage custom forms for your school</p>
-            </div>
-            <button
-              onClick={handleCreate}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-xl transition-colors shadow-sm"
-            >
-              <PlusIcon className="w-4 h-4" />
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Forms"
+          back={<AdminBackLink />}
+          primary={(
+            <button type="button" onClick={handleCreate} className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" />
               New Form
             </button>
-          </div>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-5xl`}>
 
           {/* Loading */}
           {loading && (
@@ -98,7 +94,7 @@ export default function RegistrationFormsPage() {
               </p>
               <button
                 onClick={handleCreate}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-xl transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-xl transition-colors"
               >
                 <PlusIcon className="w-4 h-4" />
                 Create First Form

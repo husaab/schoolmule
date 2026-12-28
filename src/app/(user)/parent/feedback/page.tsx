@@ -198,7 +198,7 @@ const ChildFeedbackSection: React.FC<ChildFeedbackSectionProps> = ({
 
       {progressFeedback.length > 0 && (
         <div>
-          <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
+          <h4 className="text-sm font-semibold text-slate-500 mb-3">
             Progress Feedback
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -219,7 +219,7 @@ const ChildFeedbackSection: React.FC<ChildFeedbackSectionProps> = ({
 
       {reportCardFeedback.length > 0 && (
         <div>
-          <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
+          <h4 className="text-sm font-semibold text-slate-500 mb-3">
             Report Card Comments
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -341,8 +341,7 @@ const ParentFeedbackContent: React.FC = () => {
 const ParentFeedbackPage: React.FC = () => (
   <ParentPageShell
     title="Teacher Feedback"
-    subtitle="Work habits, behavior and comments from the reports the school has sent you."
-    badge={{ icon: ChatBubbleLeftRightIcon, label: 'Feedback' }}
+    lead="Work habits, behavior and comments from the reports the school has sent you."
   >
     <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
       <ParentFeedbackContent />

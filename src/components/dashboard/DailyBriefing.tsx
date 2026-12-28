@@ -112,17 +112,17 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
   }, [generate])
 
   return (
-    <div className="rounded-2xl border border-violet-200/70 bg-gradient-to-br from-violet-50 via-white to-cyan-50/60 p-5 lg:p-6">
+    <div className="rounded-2xl border border-line bg-white p-5 lg:p-6">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-display text-base font-semibold text-slate-900 inline-flex items-center gap-2">
-          <SparklesIcon className="w-4 h-4 text-violet-500" />
+          <SparklesIcon className="w-4 h-4 text-slate-500" />
           Today at {props.schoolName}
         </h2>
         <button
           onClick={() => generate(true)}
           disabled={loading}
           title="Write a new briefing"
-          className="p-1.5 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-violet-100/60 transition-colors disabled:opacity-40 cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-fill transition-colors disabled:opacity-40 cursor-pointer"
         >
           <ArrowPathIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
@@ -139,7 +139,7 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
           {error}{' '}
           <button
             onClick={() => generate(true)}
-            className="text-violet-700 font-medium hover:underline cursor-pointer"
+            className="text-accent font-medium hover:underline cursor-pointer"
           >
             Try again
           </button>

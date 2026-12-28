@@ -15,7 +15,7 @@ interface LensBannerProps {
 export default function LensBanner({ childName, onBack }: LensBannerProps) {
   const text = lensBannerText(childName)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-5 py-3.5 text-amber-950">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-amber-950">
       <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px]">
         <EyeIcon className="h-[22px] w-[22px] shrink-0 text-amber-700" aria-hidden="true" />
         <span>

@@ -26,13 +26,9 @@ import type { ClassPayload } from '@/services/types/class'
 import type { StudentPayload } from '@/services/types/student'
 import type { JKDomain } from '@/services/types/jk'
 import {
-  Cog6ToothIcon,
-  AcademicCapIcon,
-  CheckCircleIcon,
-  UserIcon,
-  ClipboardDocumentListIcon,
-  DocumentTextIcon,
-  SparklesIcon,
+    AcademicCapIcon,
+    UserIcon,
+      SparklesIcon,
 } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import { useFilterParams } from '@/hooks/useFilterParams'
@@ -51,6 +47,9 @@ import {
   type KindergartenSnapshot,
 } from '@/lib/kindergartenSave'
 import { aiFetch } from '@/services/aiClient'
+import { ClassHeaderActions } from '@/components/classes/page/ClassHeader'
+import Segmented from '@/components/shared/Segmented'
+import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 // Rating options for each document type
 const PROGRESS_REPORT_RATINGS = [
@@ -474,81 +473,57 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
 
   return (
         <div>
-          {/* Header */}
-          <div className="mb-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-semibold text-slate-900">
-                  {classData?.subject || (classData?.grade === 'JK' ? 'Junior Kindergarten' : 'Senior Kindergarten')}
-                </h2>
-                <p className="text-slate-500 text-sm mt-0.5">
-                  {classData?.teacherName} &middot; {term}
-                </p>
-                <Link
-                  href={classHref(classId, 'settings', {}, '#skills')}
-                  className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800"
-                >
-                  <Cog6ToothIcon className="h-4 w-4" aria-hidden="true" />
-                  Skill domains are set up in Settings
-                </Link>
-              </div>
-              <div className="flex items-center gap-3">
-                <SavedPill
-                  status={autosave.status}
-                  failedCount={autosave.failedKeys.size}
-                  onRetry={() => void autosave.retry()}
-                  onDiscard={() => {
-                    autosave.discard()
-                    void loadStudentData()
-                  }}
-                />
-                {selectedStudentId && (
-                  <button
-                    onClick={handleGenerateAllComments}
-                    disabled={commentsLocked || generatingAllAI || generatingAI.size > 0}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white rounded-xl text-sm font-medium hover:from-purple-600 hover:to-fuchsia-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
-                  >
-                    <SparklesIcon className={`w-4 h-4 ${generatingAllAI ? 'animate-pulse' : ''}`} />
-                    {generatingAllAI ? 'Generating...' : 'Generate All AI Comments'}
-                  </button>
-                )}
-                <button
-                  onClick={saveNow}
-                  disabled={autosave.status === 'saved'}
-                  title="Grades save by themselves; this saves right away"
-                  className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  {autosave.status === 'saving' ? <Spinner size="sm" /> : <CheckCircleIcon className="w-4 h-4" />}
-                  {autosave.status === 'saving' ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </div>
-          </div>
+          <ClassHeaderActions>
+            {selectedStudentId && (
+              <button
+                type="button"
+                onClick={handleGenerateAllComments}
+                disabled={commentsLocked || generatingAllAI || generatingAI.size > 0}
+                className={headerButton}
+              >
+                <SparklesIcon className={`h-4 w-4 text-violet-600 ${generatingAllAI ? 'animate-pulse' : ''}`} />
+                {generatingAllAI ? 'Writing…' : 'Write all comments with AI'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={saveNow}
+              disabled={autosave.status === 'saved'}
+              title="Grades save by themselves; this saves right away"
+              className={headerPrimary}
+            >
+              {autosave.status === 'saving' ? 'Saving…' : 'Save'}
+            </button>
+          </ClassHeaderActions>
 
-          {/* Tabs */}
-          <div className="flex gap-1 mb-6 bg-slate-100 p-1 rounded-xl w-fit">
-            <button
-              onClick={() => handleTabChange('progress_report')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                activeTab === 'progress_report'
-                  ? 'bg-white text-emerald-700 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              <ClipboardDocumentListIcon className="w-4 h-4" />
-              Progress Report (D/B/I/N)
-            </button>
-            <button
-              onClick={() => handleTabChange('report_card')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                activeTab === 'report_card'
-                  ? 'bg-white text-emerald-700 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              <DocumentTextIcon className="w-4 h-4" />
-              Report Card (BG/DV/NI)
-            </button>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Segmented
+              label="Which report"
+              options={[
+                { id: 'progress_report', label: 'Progress report (D/B/I/N)' },
+                { id: 'report_card', label: 'Report card (BG/DV/NI)' },
+              ]}
+              value={activeTab}
+              onChange={handleTabChange}
+            />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <SavedPill
+                status={autosave.status}
+                failedCount={autosave.failedKeys.size}
+                onRetry={() => void autosave.retry()}
+                onDiscard={() => {
+                  autosave.discard()
+                  void loadStudentData()
+                }}
+              />
+              <Link
+                href={classHref(classId, 'settings', {}, '#skills')}
+                title="Skill domains are set up in Settings"
+                className="rounded text-sm font-medium text-accent hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Set up in Settings
+              </Link>
+            </div>
           </div>
 
           {!term && (
@@ -577,9 +552,9 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
           <div className="flex gap-6">
             {/* Student Sidebar */}
             <div className="w-56 flex-shrink-0">
-              <div className="bg-white rounded-xl border border-slate-100 shadow-sm sticky top-28">
+              <div className="bg-white rounded-xl border border-slate-200 sticky top-[calc(var(--page-bar)+4rem)]">
                 <div className="p-3 border-b border-slate-100">
-                  <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <h3 className="text-xs font-semibold text-slate-500">
                     Students ({students.length})
                   </h3>
                 </div>
@@ -590,7 +565,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
                       onClick={() => handleStudentSwitch(stu.studentId)}
                       className={`w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 transition-colors cursor-pointer ${
                         selectedStudentId === stu.studentId
-                          ? 'bg-emerald-50 text-emerald-700 font-medium border-r-2 border-emerald-500'
+                          ? 'bg-accent-soft text-slate-900 font-medium'
                           : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
@@ -618,7 +593,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
                   aria-busy={docState === 'loading'}
                 >
                   {/* Sticky: Student Header + Legend */}
-                  <div className="sticky top-20 z-10 space-y-2">
+                  <div className="sticky top-page-bar z-10 space-y-2">
                     {/* Student Header */}
                     <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
@@ -636,7 +611,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
                     {/* Legend */}
                     <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-3">
                       <div className="flex items-center gap-3">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Scale</span>
+                        <span className="text-xs font-semibold text-slate-500">Scale</span>
                         {activeTab === 'progress_report' ? (
                           <div className="flex flex-wrap gap-2 text-xs">
                             <span className="px-2 py-0.5 bg-green-50 rounded text-green-700"><strong>D</strong> Developing</span>
@@ -664,14 +639,14 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
                       key={domain.domainId}
                       className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden"
                     >
-                      <div className="bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-3">
+                      <div className="bg-emerald-600 px-4 py-3">
                         <h3 className="text-white font-semibold text-sm">{domain.name}</h3>
                       </div>
                       <div className="divide-y divide-slate-100">
                         {activeTab === 'report_card' ? (
                           /* Report Card: Learning Goal + Description + Rating */
                           <>
-                            <div className="grid grid-cols-12 gap-2 px-4 py-2 bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <div className="grid grid-cols-12 gap-2 px-4 py-2 bg-slate-50 text-xs font-semibold text-slate-500">
                               <div className="col-span-4">Learning Goal</div>
                               <div className="col-span-5">Description</div>
                               <div className="col-span-3 text-center">Rating</div>
@@ -777,7 +752,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
                     <div className="space-y-4">
                       {/* Academic Achievement */}
                       <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-                        <div className="bg-gradient-to-r from-blue-500 to-indigo-500 px-4 py-3">
+                        <div className="bg-accent px-4 py-3">
                           <h3 className="text-white font-semibold text-sm">Academic Achievement</h3>
                         </div>
                         <div className="px-4 py-3">
@@ -833,7 +808,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
 
                       {/* Socio-Emotional Development */}
                       <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-                        <div className="bg-gradient-to-r from-rose-500 to-pink-500 px-4 py-3">
+                        <div className="bg-rose-600 px-4 py-3">
                           <h3 className="text-white font-semibold text-sm">
                             Socio-Emotional Development
                           </h3>
@@ -894,7 +869,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
                   {/* Learning Skills Section (report card only) */}
                   {activeTab === 'report_card' && (
                     <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-                      <div className="bg-gradient-to-r from-slate-700 to-slate-800 px-4 py-3">
+                      <div className="bg-slate-700 px-4 py-3">
                         <h3 className="text-white font-semibold text-sm">
                           Learning Skills (E/G/S/N)
                         </h3>

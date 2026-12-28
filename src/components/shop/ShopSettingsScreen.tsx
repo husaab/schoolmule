@@ -16,7 +16,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AdjustmentsHorizontalIcon, BuildingStorefrontIcon, CheckIcon, ExclamationTriangleIcon, XCircleIcon } from '@heroicons/react/24/outline'
+import { BuildingStorefrontIcon, CheckIcon, ExclamationTriangleIcon, XCircleIcon } from '@heroicons/react/24/outline'
 import { Button, Field, inputClass, textareaClass } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { can } from '@/lib/permissions'
@@ -58,6 +58,7 @@ import { LinkField } from './CopyLink'
 import { ShopQrCard } from './ShopQr'
 import ShopBannerCard from './ShopBanner'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
+import PageHeader from '@/components/shell/PageHeader'
 
 /** Open or closed, saved the moment it's flipped; why it can't open; and the shop's link. */
 function OpenCard({
@@ -186,21 +187,11 @@ export default function ShopSettingsScreen() {
   const dirty = Boolean(settings && draft && settingsDirty(draft, settings))
   const guard = useLeaveGuard(dirty)
 
-  const header = (
-    <div>
-      <AdminBackLink />
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-        <AdjustmentsHorizontalIcon className="h-7 w-7 text-cyan-500" />
-        Shop settings
-      </h1>
-      <p className="mt-1 text-slate-500">How your shop works for families, and how you hear about orders.</p>
-    </div>
-  )
+  const header = <PageHeader title="Shop settings" back={<AdminBackLink />} />
 
   if (!settings || !draft) {
     return (
-      <ShopPage width="max-w-6xl">
-        {header}
+      <ShopPage header={header}>
         {loadError ? (
           <div className={`${shopCard} p-6`}>
             <p role="alert" className="text-sm text-rose-600">{loadError}</p>
@@ -272,8 +263,7 @@ export default function ShopSettingsScreen() {
   const noWayToPay = !settings.canTakeCards && !draft.allowOffline
 
   return (
-    <ShopPage width="max-w-6xl">
-      {header}
+    <ShopPage header={header}>
 
       {!settings.canTakeCards && (
         <div role="status" className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

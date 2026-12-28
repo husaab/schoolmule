@@ -106,34 +106,30 @@ const SubjectView: React.FC<SubjectViewProps> = ({ overview, params, aiPanel }) 
               label={multiTerm ? 'Combined Average' : 'Average'}
               value={fmtPct(headlineAvg)}
               icon={ChartBarIcon}
-              color="from-cyan-500 to-cyan-600"
               sub={multiTerm ? `across ${cmp!.terms.length} terms` : undefined}
             />
             <StatCard
               label={multiTerm ? 'Combined Median' : 'Median'}
               value={fmtPct(headlineMedian)}
               icon={PresentationChartLineIcon}
-              color="from-teal-500 to-teal-600"
               sub={!multiTerm && classes.length > 1 ? 'open a class for its median' : undefined}
             />
-            <StatCard label="Classes" value={classes.length} icon={AcademicCapIcon} color="from-indigo-500 to-indigo-600" />
+            <StatCard label="Classes" value={classes.length} icon={AcademicCapIcon} />
             <StatCard
               label="Students"
               value={multiTerm ? cmp!.combined.studentCount : totalStudents}
               icon={ArrowsUpDownIcon}
-              color="from-violet-500 to-violet-600"
             />
           </>
         ) : (
           <>
-            <StatCard label="Subject Average" value={fmtPct(s?.avg)} icon={ChartBarIcon} color="from-cyan-500 to-cyan-600" />
-            <StatCard label="Subject Median" value={fmtPct(s?.median)} icon={PresentationChartLineIcon} color="from-teal-500 to-teal-600" />
-            <StatCard label="Classes" value={subject.classCount} icon={AcademicCapIcon} color="from-indigo-500 to-indigo-600" />
+            <StatCard label="Subject Average" value={fmtPct(s?.avg)} icon={ChartBarIcon} />
+            <StatCard label="Subject Median" value={fmtPct(s?.median)} icon={PresentationChartLineIcon} />
+            <StatCard label="Classes" value={subject.classCount} icon={AcademicCapIcon} />
             <StatCard
               label="Spread (σ)"
               value={s ? `${s.stdDev}` : '—'}
               icon={ArrowsUpDownIcon}
-              color="from-violet-500 to-violet-600"
               sub={s ? `Range ${s.min}%–${s.max}%` : undefined}
             />
           </>

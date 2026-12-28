@@ -259,7 +259,7 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
             </dl>
 
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Items</h3>
+              <h3 className="text-xs font-semibold text-slate-500">Items</h3>
               <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
                 {(charge.lines || []).map((l) => (
                   <li key={l.lineId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
@@ -305,7 +305,7 @@ export default function ChargeDetailModal({ chargeId, onClose, onChanged, taxCon
             </section>
 
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">History</h3>
+              <h3 className="text-xs font-semibold text-slate-500">History</h3>
               {(charge.payments || []).length === 0 ? (
                 <p className="mt-2 text-sm text-slate-500">
                   Nothing paid yet{charge.chosenMethod === 'offline' ? '. The family chose to pay at the office.' : '.'}

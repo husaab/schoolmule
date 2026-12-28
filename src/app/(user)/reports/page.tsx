@@ -15,6 +15,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { getTermsBySchool } from '@/services/termService'
 import { getProgressReportsByTermAndSchool } from '@/services/progressReportService'
 import { normalizeReport, type RawReport } from '@/lib/reportRoster'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const PLANNED = ['Attendance summaries for a class or date range', 'Class overview with the grade spread', 'Grade trends across the year']
 
@@ -127,12 +128,9 @@ const ReportsPage = () => {
       <Navbar />
       <Sidebar />
 
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-          <div>
-            <h1 className="font-display text-[26px] font-semibold leading-tight text-slate-900 sm:text-[30px]">Reports</h1>
-            <p className="mt-1 text-[15px] text-slate-600">PDFs for parent conferences and for families at home.</p>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader title="Reports" />
+        <div className={`${PAGE_BODY} space-y-6`}>
 
           <div className="grid gap-5 md:grid-cols-2">
             <ReportCard href="/reports/progress-reports" title="Progress reports" thumb={<ProgressThumb />} cta="Open progress reports">

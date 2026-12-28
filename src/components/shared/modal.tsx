@@ -152,7 +152,7 @@ const Modal = ({
         className={`
           relative z-10
           bg-white shadow-2xl
-          ${fullScreenOnMobile ? 'rounded-none sm:rounded-2xl' : 'rounded-2xl'}
+          ${fullScreenOnMobile ? 'rounded-none sm:rounded-3xl' : 'rounded-3xl'}
           overflow-hidden ${maxHeightClass} flex flex-col
           transition-all duration-200 ease-out
           ${isVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'}
@@ -161,8 +161,8 @@ const Modal = ({
       >
         {/* Header */}
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-            <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+          <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+            <h2 className="font-display text-xl font-semibold text-slate-900">{title}</h2>
             <button
               type="button"
               onClick={onClose}
@@ -181,7 +181,7 @@ const Modal = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer z-20"
+            className="absolute top-3.5 right-4 p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer z-20"
           >
             <XMarkIcon className="w-5 h-5" />
           </button>

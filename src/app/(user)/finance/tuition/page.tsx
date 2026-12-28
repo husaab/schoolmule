@@ -19,13 +19,11 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownTrayIcon,
-  CurrencyDollarIcon,
-  ExclamationTriangleIcon,
+    ExclamationTriangleIcon,
   FunnelIcon,
   LinkIcon,
   PlusIcon,
-  UserGroupIcon,
-} from '@heroicons/react/24/outline'
+  UserGroupIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
@@ -59,9 +57,9 @@ import {
   parseFilters,
   sortFamilies,
   statusCounts,
-  totalsFor,
-} from '@/components/finance/gridFilters'
+  totalsFor } from '@/components/finance/gridFilters'
 import { YTD, invoicedMonths, summarizePeriod } from '@/components/finance/monthSummary'
+import PageHeader, { PAGE_GUTTER, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const RETURN_TO = '/finance/tuition'
 
@@ -386,41 +384,28 @@ function TuitionContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen lg:h-screen flex flex-col bg-slate-50">
-        <div className="flex flex-col flex-1 lg:min-h-0 p-4 lg:p-8 max-w-[1600px] mx-auto w-full gap-5">
-          {/* Header */}
-          <div className="flex-shrink-0 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-                <CurrencyDollarIcon className="w-7 h-7 text-cyan-500" />
-                Tuition
-              </h1>
-              <p className="text-slate-500 mt-1">{subtitle}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen lg:h-screen flex flex-col bg-white">
+        <PageHeader
+          className="shrink-0"
+          title="Tuition"
+          meta={subtitle}
+          actions={(
+            <>
               {grid && (
                 <>
                   <button
                     type="button"
                     onClick={handleExport}
                     disabled={exporting || grid.families.length === 0}
-                    className={secondaryButton}
+                    className={headerButton}
                     title="Download the grid as a spreadsheet"
                   >
                     <ArrowDownTrayIcon className={`h-4 w-4 ${exporting ? 'animate-pulse' : ''}`} />
                     Export CSV
                   </button>
-                  <button type="button" onClick={() => openWizard('families')} className={secondaryButton}>
+                  <button type="button" onClick={() => openWizard('families')} className={headerButton}>
                     <LinkIcon className="h-4 w-4" />
                     Link families
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openAddFamily()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:from-cyan-600 hover:to-teal-600 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Add family
                   </button>
                 </>
               )}
@@ -432,9 +417,16 @@ function TuitionContent() {
                 connecting={connecting}
                 error={statusError}
               />
-            </div>
-          </div>
-
+            </>
+          )}
+          primary={grid && (
+            <button type="button" onClick={() => openAddFamily()} className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" />
+              Add family
+            </button>
+          )}
+        />
+        <div className={`${PAGE_GUTTER} flex w-full flex-1 flex-col gap-4 pb-5 pt-1 lg:min-h-0`}>
           {/* Month tabs — the page's one month control */}
           {grid && filters && grid.months.length > 0 && (
             <div className="flex-shrink-0 -mt-1">
@@ -544,7 +536,7 @@ function TuitionContent() {
 
 export default function TuitionPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <TuitionContent />
     </Suspense>
   )

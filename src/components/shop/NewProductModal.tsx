@@ -76,13 +76,13 @@ function NewProductForm({ onClose, onCreated, startKind }: Omit<Props, 'isOpen'>
                   on ? 'border-cyan-500 bg-cyan-50/70 shadow-[inset_0_0_0_1px_#06b6d4]' : 'border-slate-200 bg-white hover:border-cyan-300 hover:bg-cyan-50/30'
                 }`}
               >
-                <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${on ? 'bg-gradient-to-br from-cyan-500 to-teal-500 text-white' : k.kind === 'bundle' ? 'bg-amber-50 text-amber-600' : 'bg-cyan-50 text-cyan-600'}`}>
+                <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${on ? 'bg-accent text-white' : k.kind === 'bundle' ? 'bg-amber-50 text-amber-600' : 'bg-cyan-50 text-cyan-600'}`}>
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="text-sm font-semibold text-slate-900">{k.title}</span>
                 <span className="text-xs leading-snug text-slate-600">{k.line}</span>
                 {on && (
-                  <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-cyan-600 text-white" aria-hidden="true">
+                  <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white" aria-hidden="true">
                     <CheckIcon className="h-3.5 w-3.5" strokeWidth={3} />
                   </span>
                 )}

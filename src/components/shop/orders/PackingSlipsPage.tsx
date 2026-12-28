@@ -14,7 +14,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeftIcon, CheckIcon, HomeIcon, PrinterIcon, TruckIcon } from '@heroicons/react/24/outline'
+import { CheckIcon, HomeIcon, PrinterIcon, TruckIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/finance/format'
 import { useRememberedHref } from '@/hooks/useFilterParams'
@@ -26,9 +26,10 @@ import { STAFF_CHIP } from '@/lib/shopDiscounts'
 import { formatCents } from '@/lib/paymentField'
 import type { OrderStatus, PackingSlip, PackingSlipLine, PackingSlips } from '@/services/types/shop'
 import { useUserStore } from '@/store/useUserStore'
-import { shopCard } from '../shopUi'
+import { ShopBack, shopCard } from '../shopUi'
 import PrintShell from './PrintShell'
 import { Placeholder } from './ordersUi'
+import PageHeader, { headerPrimary } from '@/components/shell/PageHeader'
 
 function Slip({ slip, shopName, schoolName }: { slip: PackingSlip; shopName: string; schoolName: string }) {
   const collect = slip.balanceCents > 0
@@ -162,25 +163,22 @@ export default function PackingSlipsPage() {
   const slips = data ? sortSlips(data.slips.slips) : []
   const loading = !data || data.key !== requestKey
 
+  const header = (
+    <PageHeader
+      title="Packing slips"
+      meta={loading ? undefined : `${slips.length} ${slips.length === 1 ? 'order' : 'orders'}`}
+      back={<ShopBack href={backHref}>Orders</ShopBack>}
+      primary={(
+        <button type="button" onClick={() => window.print()} disabled={loading || slips.length === 0} className={headerPrimary}>
+          <PrinterIcon className="h-4 w-4" aria-hidden="true" />Print
+        </button>
+      )}
+    />
+  )
+
   const toolbar = (
     <>
-      <Link href={backHref} className="-mb-2 inline-flex items-center gap-1.5 self-start rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-        <ArrowLeftIcon className="h-4 w-4" /> Orders
-      </Link>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <PrinterIcon className="h-7 w-7 text-cyan-500" />
-            Packing slips
-          </h1>
-          <p className="mt-1 text-slate-500">
-            {loading ? 'One page per order, sorted by grade, then student.' : `${slips.length} ${slips.length === 1 ? 'order' : 'orders'}, one page each, sorted by grade, then student.`}
-          </p>
-        </div>
-        <Button onClick={() => window.print()} disabled={loading || slips.length === 0} className="min-h-11 self-start sm:min-h-0">
-          <PrinterIcon className="h-4 w-4" />Print
-        </Button>
-      </div>
+      <p className="text-sm text-slate-500">One page per order, sorted by grade, then student.</p>
       {!byIds && (
         <div className="flex gap-2" role="group" aria-label="Which orders">
           {(['new', 'ready'] as const).map((s) => (
@@ -200,7 +198,7 @@ export default function PackingSlipsPage() {
   )
 
   return (
-    <PrintShell toolbar={toolbar}>
+    <PrintShell header={header} toolbar={toolbar}>
       {error && !data ? (
         <div className={`${shopCard} p-6 print:hidden`}>
           <p role="alert" className="text-sm text-rose-600">{error}</p>

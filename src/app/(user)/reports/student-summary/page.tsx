@@ -39,6 +39,7 @@ import { useFilterParams } from '@/hooks/useFilterParams'
 import { currentTermClasses, classPickerOptions } from '@/lib/classListFilters'
 import { gradeKey, gradeRank, sectionLabel } from '@/lib/classGradeSections'
 import { saveBlob } from '@/lib/pdfDownload'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerBack } from '@/components/shell/PageHeader'
 
 type Orientation = 'horizontal' | 'vertical'
 type Scope = 'class' | 'all'
@@ -49,7 +50,7 @@ const pdfKey = (studentId: string, target: string, orientation: Orientation) => 
 const toolButton =
   'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-50'
 const primaryButton =
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-sm font-medium text-white transition-all hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
 const fieldLabel = 'mb-1.5 block text-sm font-medium text-slate-700'
 const pickerTrigger = 'rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:ring-cyan-500'
 
@@ -238,18 +239,15 @@ const StudentSummaryContent = () => {
       <Navbar />
       <Sidebar />
 
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-          <div className="min-w-0">
-            <BackLink to="/reports" className="mb-2 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">
-              <ArrowLeftIcon className="h-4 w-4" />
-              Reports
-            </BackLink>
-            <h1 className="font-display text-[26px] font-semibold leading-tight text-slate-900 sm:text-[30px]">Student summary</h1>
-            <p className="mt-1 max-w-3xl text-[15px] text-slate-600">
-              One student in one class, or in all their classes: every assessment, their term grades and attendance, as a PDF for a conference.
-            </p>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Student summary"
+          back={<BackLink to="/reports" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Reports</BackLink>}
+        />
+        <div className={PAGE_BODY}>
+          <p className={PAGE_LEAD}>
+            One student in one class, or in all their classes: every assessment, their term grades and attendance, as a PDF for a conference.
+          </p>
 
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
             {/* Builder */}
@@ -440,7 +438,7 @@ const StudentSummaryContent = () => {
             {/* Preview */}
             <section
               aria-label="Preview"
-              className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)]"
+              className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:sticky lg:top-[calc(var(--page-bar)+1rem)] lg:h-[calc(100vh-7.5rem)]"
             >
               {phase === 'empty' && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center">
@@ -542,7 +540,7 @@ const StudentSummaryContent = () => {
 }
 
 const StudentSummaryPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <StudentSummaryContent />
   </Suspense>
 )

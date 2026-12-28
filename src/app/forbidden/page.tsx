@@ -7,7 +7,7 @@ import { ShieldExclamationIcon, HomeIcon, ArrowLeftIcon } from '@heroicons/react
 
 const ForbiddenPage: FC = () => {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-cyan-50/30 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Simple Header */}
       <header className="w-full py-6 px-4">
         <div className="max-w-7xl mx-auto">
@@ -34,7 +34,7 @@ const ForbiddenPage: FC = () => {
             </div>
 
             {/* Shield icon */}
-            <div className="relative w-32 h-32 mx-auto bg-gradient-to-br from-red-500 to-rose-600 rounded-3xl flex items-center justify-center shadow-xl shadow-red-500/20">
+            <div className="relative w-32 h-32 mx-auto bg-rose-600 rounded-3xl flex items-center justify-center">
               <ShieldExclamationIcon className="w-16 h-16 text-white" />
             </div>
           </div>
@@ -49,7 +49,7 @@ const ForbiddenPage: FC = () => {
           {/* Heading */}
           <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-4">
             Access{' '}
-            <span className="bg-gradient-to-r from-red-500 to-rose-600 bg-clip-text text-transparent">
+            <span className="text-rose-600">
               Denied
             </span>
           </h1>
@@ -64,7 +64,7 @@ const ForbiddenPage: FC = () => {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
               href="/"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-semibold text-white bg-gradient-to-r from-cyan-600 to-teal-600 rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-0.5"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-semibold text-white bg-accent rounded-xl hover:bg-accent-strong transition-all duration-300"
             >
               <HomeIcon className="w-5 h-5" />
               Go to Homepage

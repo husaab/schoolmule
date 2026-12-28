@@ -80,6 +80,30 @@ export function markAll(marks: AttendanceMarks, studentIds: readonly string[], s
   return next
 }
 
+/** Marks sent to many students at once, kept so it can be taken back. */
+export interface BulkMark {
+  ids: string[]
+  status: AttendanceStatus
+  /** What each of them had. */
+  before: AttendanceMarks
+}
+
+/** The listed students with no mark yet. */
+export const unmarkedOf = (marks: AttendanceMarks, studentIds: readonly string[]): string[] => studentIds.filter((id) => !marks[id])
+
+/** Remembers what `ids` have before they all get `status`; only those it would change. */
+export function bulkMark(marks: AttendanceMarks, ids: readonly string[], status: AttendanceStatus): BulkMark {
+  const changed = ids.filter((id) => marks[id] !== status)
+  return { ids: changed, status, before: Object.fromEntries(changed.map((id) => [id, marks[id] ?? null])) }
+}
+
+/** Takes a bulk mark back. A student given another mark since keeps that one. */
+export function undoBulk(marks: AttendanceMarks, bulk: BulkMark): AttendanceMarks {
+  const next = { ...marks }
+  for (const id of bulk.ids) if (marks[id] === bulk.status) next[id] = bulk.before[id] ?? null
+  return next
+}
+
 /** What a save has to send to turn `saved` (with `savedDetails`) into `marks` (with `details`). */
 export function attendanceChanges(
   marks: AttendanceMarks,

@@ -297,7 +297,7 @@ const ChildAssessmentsModal: React.FC<ChildAssessmentsModalProps> = ({
                             <button
                               type="button"
                               onClick={() => onPublishDrafts(child)}
-                              className="cursor-pointer rounded-full bg-cyan-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-cyan-700"
+                              className="cursor-pointer rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-accent-strong"
                               title="Publish the drafts in this column"
                             >
                               Publish {drafts}

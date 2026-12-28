@@ -61,7 +61,6 @@ const GradesTab: React.FC<GradesTabProps> = ({ overview, term, detail, openClass
               label="Average"
               value={fmtPct(detail.overall.avg)}
               icon={ChartBarIcon}
-              color="from-cyan-500 to-cyan-600"
               delta={delta}
               deltaLabel="vs the previous term"
               sub={`mean of ${detail.overall.classCount} class grades`}
@@ -70,17 +69,16 @@ const GradesTab: React.FC<GradesTabProps> = ({ overview, term, detail, openClass
               label="Grade percentile"
               value={detail.overall.percentileInGrade == null ? '—' : Math.round(detail.overall.percentileInGrade)}
               icon={PresentationChartLineIcon}
-              color="from-teal-500 to-teal-600"
               sub={`within Grade ${detail.gradeLevel}`}
             />
             <StatCard
               label="Missing (flagged)"
               value={detail.overall.missingCount}
               icon={ExclamationTriangleIcon}
-              color={detail.overall.missingCount >= 3 ? 'from-rose-500 to-rose-600' : 'from-slate-400 to-slate-500'}
+              tone={detail.overall.missingCount >= 3 ? 'bad' : 'neutral'}
               sub="counts as 0 until handed in"
             />
-            <StatCard label="Not yet graded" value={notYetGraded} icon={ClockIcon} color="from-slate-400 to-slate-500" sub="carries no weight" />
+            <StatCard label="Not yet graded" value={notYetGraded} icon={ClockIcon} sub="carries no weight" />
           </div>
 
           <div className="space-y-3">
@@ -135,7 +133,7 @@ const GradesTab: React.FC<GradesTabProps> = ({ overview, term, detail, openClass
           <div className="overflow-x-auto pb-2">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-slate-100 text-xs text-slate-500">
                   <th className="px-6 py-2 text-left font-semibold">Subject</th>
                   {overview.terms.map((t) => (
                     <th key={t.termId} className={`px-4 py-2 text-right font-semibold ${t.termId === term?.termId ? 'text-cyan-700' : ''}`}>
@@ -244,7 +242,7 @@ const ClassGradeCard = ({
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                  <tr className="border-b border-slate-100 text-xs text-slate-500">
                     <th className="py-2 pr-4 text-left font-semibold">Assessment</th>
                     <th className="px-3 py-2 text-left font-semibold">Date</th>
                     <th className="px-3 py-2 text-right font-semibold">Score</th>
@@ -258,7 +256,7 @@ const ClassGradeCard = ({
                       // A category has no mark of its own; its children carry them.
                       return (
                         <tr key={cell.assessmentId} className="border-b border-slate-50">
-                          <td colSpan={5} className="pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          <td colSpan={5} className="pb-1 pt-3 text-xs font-semibold text-slate-500">
                             {cell.name}
                             {cell.weightPoints != null && <span className="ml-1.5 font-normal normal-case text-slate-400">· {cell.weightPoints} pts</span>}
                           </td>

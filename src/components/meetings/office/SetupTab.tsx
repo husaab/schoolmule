@@ -215,7 +215,7 @@ const SetupTab: React.FC<Props> = ({ setup, onChange, reload, notify }) => {
       {/* Side */}
       <aside className="flex w-full flex-col gap-4 lg:w-80">
         <section data-tour="meetings.openBooking" className={`${card} p-5`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{isOpen ? 'Booking is open' : 'When booking opens'}</p>
+          <p className="text-xs font-semibold text-slate-500">{isOpen ? 'Booking is open' : 'When booking opens'}</p>
           <p className="mb-4 mt-1 text-xl font-bold text-slate-900">
             {isOpen ? (setup.openedAt ? `Since ${instantLabel(setup.openedAt)}` : 'Open') : setup.status === 'scheduled' && setup.opensAt ? instantLabel(setup.opensAt) : 'Not scheduled'}
           </p>

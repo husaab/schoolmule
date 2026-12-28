@@ -14,13 +14,13 @@ import { getAllClasses } from '@/services/classService'
 import {
   createStudentView,
   previewStudentView,
-  getStudentView,
-} from '@/services/studentViewService'
+  getStudentView } from '@/services/studentViewService'
 import type { StudentViewCriteria, EvaluatedStudent } from '@/services/types/studentView'
 import type { TermPayload } from '@/services/types/term'
 import BackLink from '@/components/shared/BackLink'
 import { useRememberedHref } from '@/hooks/useFilterParams'
-import { TrophyIcon, ArrowLeftIcon, DocumentDuplicateIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, DocumentDuplicateIcon } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE, PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
 
 const DEFAULT_CRITERIA: StudentViewCriteria = {
   termScope: 'active',
@@ -126,33 +126,15 @@ export default function NewStudentViewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <>
+      <Navbar />
       <Sidebar />
-      <div className="lg:pl-72">
-        <Navbar />
-        <main className="px-6 pt-28 pb-8 max-w-6xl mx-auto">
-          <BackLink
-            to="/student-views"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            Back to Student Views
-          </BackLink>
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-cyan-50 rounded-xl">
-              <TrophyIcon className="w-7 h-7 text-cyan-600" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">
-                {sourceName ? 'Duplicate Student View' : 'New Student View'}
-              </h1>
-              <p className="text-sm text-slate-500">
-                {sourceName
-                  ? 'Tweak anything below and save as a new view.'
-                  : 'Define filter criteria and save for reuse'}
-              </p>
-            </div>
-          </div>
+      <main className={PAGE}>
+        <PageHeader
+          title={sourceName ? 'Duplicate Student View' : 'New Student View'}
+          back={<BackLink to="/student-views" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Student Views</BackLink>}
+        />
+        <div className={PAGE_BODY}>
 
           {sourceName && (
             <div className="mb-6 rounded-xl border border-cyan-200 bg-cyan-50/60 px-4 py-3 flex items-start gap-2.5">
@@ -207,7 +189,7 @@ export default function NewStudentViewPage() {
                 <button
                   onClick={handleSave}
                   disabled={!canSave}
-                  className="px-4 py-2 text-sm rounded-lg bg-cyan-600 text-white hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 text-sm rounded-lg bg-accent text-white hover:bg-accent-strong disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Save view
                 </button>
@@ -216,9 +198,9 @@ export default function NewStudentViewPage() {
 
             <PreviewPanel students={previewStudents} loading={previewLoading} />
           </div>
-        </main>
-      </div>
-    </div>
+        </div>
+      </main>
+    </>
   )
 }
 
@@ -230,7 +212,7 @@ function PreviewPanel({
   loading: boolean
 }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 sticky top-24 h-fit">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 sticky top-[calc(var(--page-bar)+1rem)] h-fit">
       <h3 className="font-semibold text-slate-900 mb-2">Live preview</h3>
       <p className="text-xs text-slate-500 mb-4">
         Students who currently qualify under the criteria above.

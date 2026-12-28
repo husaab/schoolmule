@@ -84,7 +84,7 @@ export default function VerifyEmailPage() {
           <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-8 text-center">
             {/* Animated Email Icon */}
             <div className="relative mx-auto mb-6">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center mx-auto">
+              <div className="w-24 h-24 rounded-full bg-accent-soft flex items-center justify-center mx-auto">
                 <InboxIcon className="w-12 h-12 text-cyan-600" />
               </div>
               {/* Floating envelope animation */}
@@ -114,7 +114,7 @@ export default function VerifyEmailPage() {
             <button
               onClick={handleResend}
               disabled={loading}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold rounded-xl hover:from-cyan-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-4 bg-accent text-white font-semibold rounded-xl hover:bg-accent-strong transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>

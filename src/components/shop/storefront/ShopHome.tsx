@@ -90,7 +90,7 @@ function Intro({ shop }: { shop: PublicShop }) {
   return (
     <section className={`${card} overflow-hidden ${banner ? '' : 'border-t-4 border-t-cyan-500'}`}>
       {banner && (
-        <picture className="block aspect-[2/1] w-full overflow-hidden bg-gradient-to-br from-cyan-50 via-white to-teal-50 sm:aspect-[3/1]">
+        <picture className="block aspect-[2/1] w-full overflow-hidden bg-side sm:aspect-[3/1]">
           {shop.bannerSmallUrl && <source media="(min-width: 640px)" srcSet={banner} />}
           <img src={shop.bannerSmallUrl || banner} alt="" decoding="async" className="h-full w-full object-cover object-center" />
         </picture>
@@ -149,7 +149,7 @@ function ProductCard({ product: p, href, inCart }: { product: PublicProduct; hre
           </span>
         )}
         {inCart > 0 && (
-          <span className="absolute bottom-2 right-2 rounded-full bg-cyan-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+          <span className="absolute bottom-2 right-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
             {inCart} in cart
           </span>
         )}

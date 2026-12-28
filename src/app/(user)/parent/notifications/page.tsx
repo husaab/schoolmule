@@ -7,7 +7,6 @@
 
 import { Suspense, useCallback, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import NotificationPrefsForm from '@/components/parent/NotificationPrefsForm'
 import ParentPageShell from '@/components/parent/ParentPageShell'
 import { parseSetParam } from '@/lib/notificationPrefs'
@@ -28,8 +27,7 @@ function NotificationsContent() {
   return (
     <ParentPageShell
       title="Email preferences"
-      subtitle="Choose which emails you get about your children's classes."
-      badge={{ icon: EnvelopeIcon, label: 'Parent' }}
+      lead="Choose which emails you get about your children's classes."
     >
       <NotificationPrefsForm autoSet={autoSet} onAutoSetDone={dropSet} />
     </ParentPageShell>

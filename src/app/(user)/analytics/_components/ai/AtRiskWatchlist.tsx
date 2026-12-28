@@ -87,7 +87,7 @@ const StudentCard: React.FC<{ student: ScoredStudent; params: UseAnalyticsParams
           </p>
         </div>
         <div className="text-right flex-shrink-0">
-          <span className={`inline-block px-2 py-0.5 text-[10px] font-bold uppercase border rounded-full ${t.badge}`}>
+          <span className={`inline-block px-2 py-0.5 text-xs font-semibold border rounded-full ${t.badge}`}>
             {t.label} {student.risk.score}
           </span>
         </div>

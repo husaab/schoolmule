@@ -1,6 +1,6 @@
 'use client'
 
-// Navbar calendar button, reachable from anywhere in the app.
+// "Today's schedule" in the sidebar, reachable from anywhere in the app.
 //
 // Teaching staff (teachers, and admins who also teach): today's own periods
 // at a glance, linking to /my-schedule. Renders nothing when they have no
@@ -9,9 +9,9 @@
 //
 // Other admins: the whole school — who is in class now and who is up next —
 // linking to the whole-school timetable. Always shown, so an unpublished
-// timetable is visible as a prompt rather than a missing icon.
+// timetable is visible as a prompt rather than a missing row.
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { CalendarDaysIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import { useMyScheduleStore } from '@/store/useMyScheduleStore'
@@ -23,10 +23,10 @@ import { dayLabel, formatMin } from './timeUtils'
 import { SCHOOL_SCHEDULE_PATH, closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 import SchoolNowList from './SchoolNowList'
+import SidebarPopover from '@/components/sidebar/SidebarPopover'
+import { rowClass, rowIconClass } from '@/components/sidebar/rows'
 
 const ScheduleMenu: React.FC = () => {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const teachingStaff = isTeachingStaff(user)
@@ -46,15 +46,6 @@ const ScheduleMenu: React.FC = () => {
     load(true)
   }, [user?.id, user?.role, selectedYearId, load])
 
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
   const today = useMemo(() => new Date(), [])
   const todayIso = isoDayOf(today)
   const closure = data ? closureOn(data.closures, today) : null
@@ -63,28 +54,26 @@ const ScheduleMenu: React.FC = () => {
   if (isAdmin ? !loaded : !data || data.sessions.length === 0) return null
 
   const published = Boolean(data?.schedule)
-  const label = isAdmin ? 'School schedule' : 'My schedule'
+  const live = todaySessions.length > 0 && !closure
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label={label}
-        title={label}
-        className="relative p-2.5 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
-      >
-        <CalendarDaysIcon className="h-6 w-6" />
-        {todaySessions.length > 0 && !closure && (
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-cyan-500" />
-        )}
-      </button>
-
-      {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden z-40">
+    <SidebarPopover
+      label="Today’s schedule"
+      width={360}
+      trigger={(props) => (
+        <button {...props} className={rowClass()}>
+          <CalendarDaysIcon className={rowIconClass()} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">Today’s schedule</span>
+          {live && <span className="h-2 w-2 shrink-0 rounded-full bg-accent"><span className="sr-only">Classes today</span></span>}
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
           <div className="px-4 py-3 border-b border-slate-100">
             <p className="text-sm font-semibold text-slate-900">
               Today · {dayLabel(todayIso)}
-              {isAdmin && <span className="font-normal text-slate-500"> — whole school</span>}
+              {isAdmin && <span className="font-normal text-slate-500"> · Whole school</span>}
             </p>
             {data?.schedule && <p className="text-xs text-slate-500">{data.schedule.name}</p>}
           </div>
@@ -134,8 +123,8 @@ const ScheduleMenu: React.FC = () => {
                   : '/admin-panel/schedule-planner'
                 : '/my-schedule'
             }
-            onClick={() => setOpen(false)}
-            className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-sm font-medium text-cyan-700 hover:bg-cyan-50"
+            onClick={close}
+            className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-sm font-medium text-cyan-700 hover:bg-fill"
           >
             {isAdmin ? (published || !canPlan ? 'View whole-school schedule' : 'Open the schedule planner') : 'View full schedule'}
             <ArrowRightIcon className="h-4 w-4" />
@@ -143,16 +132,16 @@ const ScheduleMenu: React.FC = () => {
           {user?.role === 'ADMIN' && !isAdmin && (
             <Link
               href={SCHOOL_SCHEDULE_PATH}
-              onClick={() => setOpen(false)}
+              onClick={close}
               className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-sm font-medium text-slate-600 hover:bg-slate-50"
             >
               Whole-school schedule
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </SidebarPopover>
   )
 }
 

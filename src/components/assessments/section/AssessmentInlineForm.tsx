@@ -203,7 +203,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
               <button
                 type="button"
                 onClick={form.addChild}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-medium hover:bg-emerald-600 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700 cursor-pointer transition-colors"
               >
                 <PlusIcon className="w-3.5 h-3.5" />
                 Add Individual
@@ -272,7 +272,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
         <button
           type="submit"
           disabled={form.submitting}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium cursor-pointer text-sm disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer text-sm disabled:opacity-50"
         >
           {form.submitting && <Spinner size="sm" />}
           {mode === 'add' ? 'Add Assessment' : 'Save Changes'}

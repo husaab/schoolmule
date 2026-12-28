@@ -17,6 +17,7 @@ import {
   ComputerDesktopIcon,
   UserIcon,
 } from '@heroicons/react/24/outline';
+import { AskMuleyInBar } from '@/components/muley/AskMuley'
 import Modal from '@/components/shared/modal';
 import { Button, ModalBody, ModalFooter } from '@/components/shared/modalKit';
 import { useNotificationStore } from '@/store/useNotificationStore';
@@ -319,7 +320,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-slate-50 p-6 text-center">
         <p className="text-sm text-slate-600">{loadError}</p>
-        <Link href="/admin-panel/report-templates" className="text-sm font-semibold text-indigo-600">
+        <Link href="/admin-panel/report-templates" className="text-sm font-semibold text-accent">
           Back to report templates
         </Link>
       </div>
@@ -338,7 +339,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
         <ComputerDesktopIcon className="h-10 w-10 text-slate-400" />
         <h1 className="text-lg font-semibold text-slate-800">The report designer needs a bigger screen</h1>
         <p className="max-w-sm text-sm text-slate-500">Open SchoolMule on a computer to design report cards and progress reports.</p>
-        <Link href="/admin-panel/report-templates" className="text-sm font-semibold text-indigo-600">
+        <Link href="/admin-panel/report-templates" className="text-sm font-semibold text-accent">
           Back to report templates
         </Link>
       </div>
@@ -355,7 +356,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
               onChange={(e) => setName(e.target.value)}
               onBlur={rename}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="w-64 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-slate-900 hover:border-slate-200 focus:border-indigo-300 focus:outline-none"
+              className="w-64 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-slate-900 hover:border-slate-200 focus:border-cyan-200 focus:outline-none"
               aria-label="Template name"
               data-testid="template-name"
             />
@@ -389,10 +390,11 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <AskMuleyInBar />
             <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 py-1 pl-2.5 pr-1">
               <span className="text-[11px] font-medium text-slate-500">Preview as</span>
               <select
-                className="max-w-[210px] rounded-md border-0 bg-white py-0.5 pl-1.5 pr-6 text-xs font-semibold text-slate-800 shadow-sm focus:ring-2 focus:ring-indigo-200"
+                className="max-w-[210px] rounded-md border-0 bg-white py-0.5 pl-1.5 pr-6 text-xs font-semibold text-slate-800 shadow-sm focus:ring-2 focus:ring-accent"
                 value={preview.kind === 'sample' ? preview.key : '__student'}
                 onChange={(e) => {
                   if (e.target.value !== '__student') void choosePreview({ kind: 'sample', key: e.target.value as SampleKey });
@@ -411,7 +413,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors ${preview.kind === 'student' ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'text-indigo-700 hover:bg-indigo-50'}`}
+                className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors ${preview.kind === 'student' ? 'bg-accent text-white hover:bg-accent-strong' : 'text-accent hover:bg-accent-soft'}`}
                 title="Preview one of your school's students"
                 data-testid="pick-real-student"
               >
@@ -430,7 +432,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
                 if (await saveNow()) setPublishOpen(true);
                 else notify("Your latest changes aren't saved, so they can't be published yet.", 'error');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-accent-strong"
               data-testid="open-publish"
             >
               <CloudArrowUpIcon className="h-4 w-4" /> Publish
@@ -586,7 +588,7 @@ function StudentPicker({ open, onClose, onPick }: { open: boolean; onClose: () =
       <ModalBody className="!space-y-3">
         <div className="flex flex-wrap gap-1">
           {GRADES.map((g) => (
-            <button key={g} type="button" onClick={() => setGrade(g)} className={`min-w-[36px] rounded-lg border px-2 py-1 text-xs font-semibold ${grade === g ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-600 hover:border-indigo-300'}`} data-testid={`picker-grade-${g}`}>
+            <button key={g} type="button" onClick={() => setGrade(g)} className={`min-w-[36px] rounded-lg border px-2 py-1 text-xs font-semibold ${grade === g ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600 hover:border-cyan-200'}`} data-testid={`picker-grade-${g}`}>
               {g}
             </button>
           ))}
@@ -596,7 +598,7 @@ function StudentPicker({ open, onClose, onPick }: { open: boolean; onClose: () =
           {loading && <p className="p-3 text-xs text-slate-500">Searching…</p>}
           {!loading && students.length === 0 && <p className="p-3 text-xs text-slate-500">No students in this grade.</p>}
           {students.map((s) => (
-            <button key={s.studentId} type="button" onClick={() => onPick(s)} className="flex w-full items-center justify-between border-b border-slate-50 px-3 py-2 text-left text-sm hover:bg-indigo-50" data-testid="picker-student">
+            <button key={s.studentId} type="button" onClick={() => onPick(s)} className="flex w-full items-center justify-between border-b border-slate-50 px-3 py-2 text-left text-sm hover:bg-accent-soft" data-testid="picker-student">
               <span className="font-medium text-slate-800">{s.name}</span>
               <span className="text-xs text-slate-400">{s.grade}</span>
             </button>

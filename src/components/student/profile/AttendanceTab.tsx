@@ -40,16 +40,16 @@ const AttendanceTab: React.FC<{ overview: StudentOverview }> = ({ overview }) =>
           label="Attendance · year"
           value={fmtPct(summary.pct)}
           icon={ClipboardDocumentCheckIcon}
-          color={attendanceTone(summary.pct)}
+          tone={attendanceTone(summary.pct)}
           sub={`${summary.totalDays} school days recorded`}
         />
-        <StatCard label="Present" value={summary.presentDays} icon={CheckCircleIcon} color="from-emerald-500 to-emerald-600" sub="on time" />
-        <StatCard label="Late" value={summary.lateDays} icon={ClockIcon} color="from-amber-500 to-amber-600" sub="count as present" />
+        <StatCard label="Present" value={summary.presentDays} icon={CheckCircleIcon} tone="good" sub="on time" />
+        <StatCard label="Late" value={summary.lateDays} icon={ClockIcon} tone="warn" sub="count as present" />
         <StatCard
           label="Absent"
           value={summary.absentDays}
           icon={XCircleIcon}
-          color={summary.absentDays > 0 ? 'from-rose-500 to-rose-600' : 'from-slate-400 to-slate-500'}
+          tone={summary.absentDays > 0 ? 'bad' : 'neutral'}
           sub="days missed"
         />
       </div>
@@ -58,7 +58,7 @@ const AttendanceTab: React.FC<{ overview: StudentOverview }> = ({ overview }) =>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {overview.terms.map((t) => (
             <div key={t.termId} className="rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t.name}</p>
+              <p className="text-xs font-medium text-slate-500">{t.name}</p>
               <p className="mt-1 text-xl font-bold text-slate-900">{fmtPct(t.attendance.pct)}</p>
               <p className="text-xs text-slate-400">
                 {t.attendance.totalDays

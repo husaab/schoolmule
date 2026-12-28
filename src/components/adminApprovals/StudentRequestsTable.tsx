@@ -29,7 +29,7 @@ interface Props {
   onDelete: (r: StudentRequest) => void
 }
 
-const th = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500'
+const th = 'px-4 py-3 text-left text-xs font-semibold text-slate-500'
 
 const Suggestion: FC<{ r: StudentRequest }> = ({ r }) => {
   if (!r.suggestion) return <span className="text-xs text-slate-400">No match yet</span>

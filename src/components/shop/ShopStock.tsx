@@ -22,6 +22,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { StockAdjustModal, StockHistoryModal } from './StockModals'
 import { Chip, ProductThumb, ShopPage, SmallSpinner, shopCard } from './shopUi'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
+import PageHeader, { PAGE_LEAD } from '@/components/shell/PageHeader'
 
 function StockCell({ qty, lowAt }: { qty: number | null; lowAt: number }) {
   const tone = stockToneAt(qty, lowAt)
@@ -139,7 +140,7 @@ export default function ShopStock() {
           <>
             <table className="hidden w-full text-sm md:table">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold text-slate-500">
                   <th className="px-5 py-3">Item</th>
                   <th className="px-4 py-3">In stock</th>
                   <th className="px-4 py-3"><span className="sr-only">Adjust and history</span></th>
@@ -173,15 +174,8 @@ export default function ShopStock() {
   }
 
   return (
-    <ShopPage width="max-w-5xl">
-      <AdminBackLink className="-mb-2 self-start" />
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <ArchiveBoxIcon className="h-7 w-7 text-cyan-500" />
-          Stock
-        </h1>
-        <p className="mt-1 text-slate-500">Count it, correct it, and see why it changed. A size left empty in its product isn’t counted: it’s always available.</p>
-      </div>
+    <ShopPage header={<PageHeader title="Stock" back={<AdminBackLink />} />}>
+      <p className={PAGE_LEAD}>A size left empty in its product isn’t counted: it’s always available.</p>
 
       {rows && rows.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

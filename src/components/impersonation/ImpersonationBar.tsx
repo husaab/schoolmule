@@ -69,7 +69,7 @@ export default function ImpersonationBar() {
           <Avatar student={target.role === 'STUDENT'} name={target.fullName} avatar={avatar} photoUrl={photoUrl} size={32} className="ring-2 ring-violet-400/60" />
 
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-violet-200">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-violet-200">
               <EyeIcon className="h-3.5 w-3.5" />
               Viewing as
             </p>

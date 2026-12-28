@@ -23,6 +23,7 @@ import {
   UserIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, headerPrimary } from '@/components/shell/PageHeader'
 
 interface FamilyGroup {
   studentId: string;
@@ -138,29 +139,19 @@ const ParentStudentRelationsContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-7xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">
-                Parent-Student Relations
-              </h1>
-              <p className="text-slate-500 mt-1">
-                {loading
-                  ? 'Manage parent contacts and linked accounts'
-                  : `${groups.length} student${groups.length !== 1 ? 's' : ''} · ${filteredRelations.length} relation${filteredRelations.length !== 1 ? 's' : ''}`}
-              </p>
-            </div>
-            <button
-              onClick={() => openAdd(null)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all shadow-lg hover:shadow-xl font-medium cursor-pointer"
-            >
-              <PlusIcon className="h-5 w-5" />
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Parent-Student Relations"
+          meta={loading ? undefined : `${groups.length} student${groups.length !== 1 ? 's' : ''} · ${filteredRelations.length} relation${filteredRelations.length !== 1 ? 's' : ''}`}
+          back={<AdminBackLink />}
+          primary={(
+            <button type="button" onClick={() => openAdd(null)} className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" />
               Add Relation
             </button>
-          </div>
+          )}
+        />
+        <div className={PAGE_BODY}>
 
           {/* Search and filters */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6 flex flex-col sm:flex-row gap-3">
@@ -206,7 +197,7 @@ const ParentStudentRelationsContent = () => {
               {!hasFilters && (
                 <button
                   onClick={() => openAdd(null)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all shadow-lg hover:shadow-xl font-medium cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer"
                 >
                   <PlusIcon className="h-5 w-5" />
                   Add your first relation
@@ -222,7 +213,7 @@ const ParentStudentRelationsContent = () => {
                 >
                   {/* Student header */}
                   <div className="flex items-center gap-3 p-4 border-b border-slate-100">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center flex-shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-accent-soft flex items-center justify-center flex-shrink-0">
                       <UserIcon className="w-5 h-5 text-cyan-700" />
                     </div>
                     <h3 className="font-semibold text-slate-900 truncate">{group.name}</h3>
@@ -332,7 +323,7 @@ const ParentStudentRelationsContent = () => {
 };
 
 const ParentStudentRelationsPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <ParentStudentRelationsContent />
   </Suspense>
 );

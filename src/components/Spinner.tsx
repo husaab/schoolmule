@@ -16,7 +16,7 @@ const Spinner: React.FC<SpinnerProps> = ({ size = 'md', className = '' }) => {
     <div className={`flex justify-center items-center ${className}`}>
       <div className="relative">
         {/* Outer glow */}
-        <div className={`absolute inset-0 ${sizeClasses[size]} rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 blur-md opacity-30 animate-pulse`} />
+        <div className={`absolute inset-0 ${sizeClasses[size]} rounded-full bg-accent blur-md opacity-30 animate-pulse`} />
         {/* Main spinner */}
         <div
           className={`relative ${sizeClasses[size]} rounded-full animate-spin`}
@@ -28,7 +28,7 @@ const Spinner: React.FC<SpinnerProps> = ({ size = 'md', className = '' }) => {
         />
         {/* Center dot */}
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className={`${size === 'sm' ? 'w-1 h-1' : size === 'md' ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full bg-gradient-to-br from-cyan-500 to-teal-500`} />
+          <div className={`${size === 'sm' ? 'w-1 h-1' : size === 'md' ? 'w-1.5 h-1.5' : 'w-2 h-2'} rounded-full bg-accent`} />
         </div>
       </div>
     </div>

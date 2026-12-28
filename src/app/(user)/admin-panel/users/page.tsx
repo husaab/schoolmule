@@ -46,6 +46,7 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 type RoleFilter = 'ALL' | SchoolRole
 type StatusFilter = 'ALL' | UserStatus
@@ -171,34 +172,24 @@ const UsersContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-6xl mx-auto">
-          <AdminBackLink />
-          {/* Header */}
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">Users</h1>
-              <p className="text-slate-500 mt-1">Everyone with a SchoolMule account at your school</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {fullAdmin && (
-                <Link
-                  href="/admin-panel/roles"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
-                >
-                  <LockClosedIcon className="h-5 w-5 text-slate-500" />
-                  Roles
-                </Link>
-              )}
-              <button
-                onClick={() => setAdding(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 cursor-pointer"
-              >
-                <UserPlusIcon className="h-5 w-5" />
-                Add user
-              </button>
-            </div>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Users"
+          back={<AdminBackLink />}
+          actions={fullAdmin && (
+            <Link href="/admin-panel/roles" className={headerButton}>
+              <LockClosedIcon className="h-4 w-4 text-slate-500" />
+              Roles
+            </Link>
+          )}
+          primary={(
+            <button type="button" onClick={() => setAdding(true)} className={headerPrimary}>
+              <UserPlusIcon className="h-4 w-4" />
+              Add user
+            </button>
+          )}
+        />
+        <div className={PAGE_BODY}>
 
           {/* Stats */}
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -350,13 +341,13 @@ const UsersContent = () => {
                 <table className="w-full">
                   <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_0_#f1f5f9]">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">User</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Role</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">User</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">Role</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">Status</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">
                         {showArchived ? 'Archived' : 'Joined'}
                       </th>
-                      <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>
@@ -540,7 +531,7 @@ const UsersContent = () => {
 }
 
 const UsersPage = () => (
-  <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
     <UsersContent />
   </Suspense>
 )

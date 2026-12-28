@@ -6,6 +6,8 @@ import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import { sendContactForm, ContactPayload } from '@/services/emailService'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
+import Link from 'next/link'
 
 export default function ContactUsPage() {
   const notify = useNotificationStore(s => s.showNotification)
@@ -34,12 +36,12 @@ export default function ContactUsPage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-64 pt-36 lg:pt-44 bg-gray-50 min-h-screen p-4 lg:p-10">
-        <div className="max-w-3xl mx-auto bg-white p-6 rounded-2xl shadow-md">
-          <h1 className="text-2xl font-semibold mb-2 text-black">Contact Us</h1>
-            <p className="mb-6 text-black text-sm">
-                This is for general contact, for support please go to the  <a href='/support' className='underline text-blue-500'>support page</a> 
-            </p>
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen">
+        <PageHeader title="Contact Us" />
+        <div className={`${PAGE_BODY} max-w-2xl`}>
+          <p className={PAGE_LEAD}>
+            For general questions. If something isn’t working, use <Link href="/support" className="font-medium text-accent underline underline-offset-2">Help &amp; Support</Link>.
+          </p>
           {!submitted ? (
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
@@ -87,7 +89,7 @@ export default function ContactUsPage() {
 
               <button
                 type="submit"
-                className="cursor-pointer w-full py-2 px-4 bg-cyan-600 text-white font-semibold rounded-md hover:bg-cyan-700 transition"
+                className="cursor-pointer w-full py-2 px-4 bg-accent text-white font-semibold rounded-md hover:bg-accent-strong transition"
               >
                 Send Message
               </button>

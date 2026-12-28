@@ -171,7 +171,6 @@ const StudentView: React.FC<StudentViewProps> = ({ student, params, aiPanel }) =
           label="Overall Average"
           value={fmtPct(student.overall.avg)}
           icon={ChartBarIcon}
-          color="from-cyan-500 to-cyan-600"
           delta={student.termTrajectory?.diff ?? null}
           deltaLabel="vs compared term"
           sub={
@@ -186,28 +185,26 @@ const StudentView: React.FC<StudentViewProps> = ({ student, params, aiPanel }) =
           label="Grade Percentile"
           value={student.overall.percentileInGrade == null ? '—' : Math.round(student.overall.percentileInGrade)}
           icon={PresentationChartLineIcon}
-          color="from-teal-500 to-teal-600"
           sub={`within Grade ${student.gradeLevel}`}
         />
         <StatCard
           label="Attendance"
           value={fmtPct(student.attendance?.pct)}
           icon={ClipboardDocumentCheckIcon}
-          color={student.attendance?.pct != null && student.attendance.pct < 85 ? 'from-amber-500 to-amber-600' : 'from-emerald-500 to-emerald-600'}
+          tone={student.attendance?.pct != null && student.attendance.pct < 85 ? 'warn' : 'good'}
           sub={student.attendance ? `${student.attendance.presentDays}/${student.attendance.totalDays} days` : 'no records'}
         />
         <StatCard
           label="Missing (flagged)"
           value={student.overall.missingCount}
           icon={ExclamationTriangleIcon}
-          color={student.overall.missingCount >= 3 ? 'from-rose-500 to-rose-600' : 'from-slate-400 to-slate-500'}
+          tone={student.overall.missingCount >= 3 ? 'bad' : 'neutral'}
           sub="marked by the teacher · counts as 0"
         />
         <StatCard
           label="Not yet graded"
           value={notYetGraded}
           icon={ClockIcon}
-          color="from-slate-400 to-slate-500"
           sub="carries no weight"
         />
       </div>
@@ -245,7 +242,7 @@ const StudentView: React.FC<StudentViewProps> = ({ student, params, aiPanel }) =
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 text-xs text-slate-500 uppercase tracking-wide">
+                    <tr className="border-b border-slate-100 text-xs text-slate-500">
                       <th className="text-left py-2 pr-4">Assessment</th>
                       <th className="text-right py-2 px-4">Score</th>
                       <th className="text-right py-2 px-4">Out of</th>
@@ -285,13 +282,13 @@ const StudentView: React.FC<StudentViewProps> = ({ student, params, aiPanel }) =
                             </td>
                             <td className="py-2 pl-4 text-right">
                               {status === 'excused' ? (
-                                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded-full">excused</span>
+                                <span className="text-xs font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded-full">Excused</span>
                               ) : status === 'missing' ? (
-                                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-rose-50 text-rose-600 rounded-full">missing</span>
+                                <span className="text-xs font-semibold px-1.5 py-0.5 bg-rose-50 text-rose-600 rounded-full">Missing</span>
                               ) : status === 'blank' ? (
-                                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-stone-100 text-stone-500 rounded-full">not yet graded</span>
+                                <span className="text-xs font-semibold px-1.5 py-0.5 bg-stone-100 text-stone-500 rounded-full">Not yet graded</span>
                               ) : (
-                                <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-emerald-50 text-emerald-600 rounded-full">graded</span>
+                                <span className="text-xs font-semibold px-1.5 py-0.5 bg-emerald-50 text-emerald-600 rounded-full">Graded</span>
                               )}
                             </td>
                           </tr>

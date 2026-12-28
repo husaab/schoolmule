@@ -143,7 +143,7 @@ const CellPopover: React.FC<CellPopoverProps> = ({
             { label: 'Balance', value: cell.balance, tone: cell.balance > 0 ? 'text-rose-600' : 'text-slate-800' },
           ].map((f) => (
             <div key={f.label}>
-              <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{f.label}</dt>
+              <dt className="text-xs font-semibold text-slate-500">{f.label}</dt>
               <dd className={`text-sm font-semibold tabular-nums ${f.tone}`}>{formatMoney(f.value)}</dd>
             </div>
           ))}
@@ -175,7 +175,7 @@ const CellPopover: React.FC<CellPopoverProps> = ({
 
       {payments.length > 0 && (
         <div className="mt-3 border-t border-slate-100 pt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Payments</p>
+          <p className="text-xs font-semibold text-slate-500">Payments</p>
           <ul className="mt-1.5 space-y-1">
             {payments.map((p) => (
               <li key={`${p.paymentId}-${p.invoiceId}`} className="flex items-center justify-between gap-2 text-xs">

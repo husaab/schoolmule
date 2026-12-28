@@ -101,7 +101,7 @@ export default function SchoolYearsSection() {
         </div>
         <div className="flex gap-2">
           <Link href="/admin-panel/school-settings/new-year"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-cyan-500 to-teal-500 hover:opacity-90">
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-white bg-accent hover:opacity-90">
             <SparklesIcon className="h-4 w-4" /> New school year
           </Link>
           <button onClick={() => { setShowForm((v) => !v); setEditingId(null); setForm(emptyForm) }}
@@ -121,7 +121,7 @@ export default function SchoolYearsSection() {
           <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                  className="border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-cyan-500" />
           <button onClick={submit} disabled={busy}
-                  className="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-gradient-to-r from-cyan-500 to-teal-500 disabled:opacity-50">
+                  className="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-accent disabled:opacity-50">
             {editingId ? 'Save changes' : 'Create year'}
           </button>
         </div>

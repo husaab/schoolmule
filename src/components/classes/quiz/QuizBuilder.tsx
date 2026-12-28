@@ -29,6 +29,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { EyeIcon, ExclamationTriangleIcon, InformationCircleIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { AskMuleyInBar } from '@/components/muley/AskMuley'
+import { headerButton } from '@/components/shell/PageHeader'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import SaveStatusPill from '@/components/classroom/SaveStatusPill'
@@ -363,7 +365,7 @@ export default function QuizBuilder({ classId, page, item: initialItem, data, fr
       <Link
         href={classItemHref(classId, itemId)}
         onClick={(e) => void leave(e, classItemHref(classId, itemId))}
-        className="rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2.5 text-[15px] font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600"
+        className="rounded-xl bg-accent px-5 py-2.5 text-[15px] font-medium text-white hover:bg-accent-strong"
       >
         Open grading
       </Link>
@@ -416,20 +418,20 @@ export default function QuizBuilder({ classId, page, item: initialItem, data, fr
   const imageLabel = imageKey ? `Question ${questions.findIndex((q) => q.key === imageKey) + 1}` : null
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-20 flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-8">
+    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+      <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-white px-4 py-2 sm:px-8">
         <div className="flex min-w-0 items-center gap-3.5">
           <Link
             href={backHref}
             onClick={(e) => void leave(e, backHref)}
             aria-label="Close"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-fill"
           >
             <XMarkIcon className="h-5 w-5" strokeWidth={2} />
           </Link>
           <KindTile kind="quiz" shape="square" size={36} />
           <div className="flex min-w-0 flex-col">
-            <h1 className="truncate text-lg font-semibold">{item.title}</h1>
+            <h1 className="truncate font-display text-lg font-semibold">{item.title}</h1>
             <span className="truncate text-[13px] text-slate-500">{builderSubline(classLabel, questions)}</span>
           </div>
         </div>
@@ -442,11 +444,12 @@ export default function QuizBuilder({ classId, page, item: initialItem, data, fr
           <button
             type="button"
             onClick={() => setPreview((p) => ({ open: true, run: p.run + 1 }))}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+            className={headerButton}
           >
             <EyeIcon className="h-4 w-4 text-slate-600" aria-hidden="true" />
             Preview as a student
           </button>
+          <AskMuleyInBar />
           {action}
         </div>
       </header>

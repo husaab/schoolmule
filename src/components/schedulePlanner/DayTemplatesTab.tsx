@@ -340,7 +340,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
           </div>
           <button
             onClick={handleSaveSettings}
-            className="px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+            className="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition cursor-pointer"
           >
             Save defaults
           </button>
@@ -405,7 +405,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
         <button
           onClick={handleSaveDays}
           disabled={savingDays}
-          className="mt-3 px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+          className="mt-3 px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
         >
           {savingDays ? 'Saving…' : 'Save school hours'}
         </button>
@@ -437,7 +437,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                 onClick={() => setBlockForm((f) => ({ ...f, days: [] }))}
                 className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                   blockForm.days.length === 0
-                    ? 'bg-cyan-600 text-white border-cyan-600'
+                    ? 'bg-accent text-white border-cyan-600'
                     : 'bg-white text-gray-500 border-gray-300'
                 }`}
               >
@@ -449,7 +449,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                   onClick={() => toggleBlockDay(day)}
                   className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                     blockForm.days.includes(day)
-                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      ? 'bg-accent text-white border-cyan-600'
                       : 'bg-white text-gray-500 border-gray-300'
                   }`}
                 >
@@ -491,7 +491,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                 onClick={() => setBlockForm((f) => ({ ...f, classGroupIds: [] }))}
                 className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                   blockForm.classGroupIds.length === 0
-                    ? 'bg-cyan-600 text-white border-cyan-600'
+                    ? 'bg-accent text-white border-cyan-600'
                     : 'bg-white text-gray-500 border-gray-300'
                 }`}
               >
@@ -503,7 +503,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                   onClick={() => toggleBlockGroup(g.classGroupId)}
                   className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                     blockForm.classGroupIds.includes(g.classGroupId)
-                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      ? 'bg-accent text-white border-cyan-600'
                       : 'bg-white text-gray-500 border-gray-300'
                   }`}
                 >
@@ -514,7 +514,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
           </div>
           <button
             onClick={handleAddBlock}
-            className="flex items-center gap-1 px-3 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+            className="flex items-center gap-1 px-3 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition cursor-pointer"
           >
             <PlusIcon className="h-4 w-4" /> Add
           </button>
@@ -585,7 +585,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                       onClick={() => toggleEditDay(day)}
                       className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                         editForm.days.includes(day)
-                          ? 'bg-cyan-600 text-white border-cyan-600'
+                          ? 'bg-accent text-white border-cyan-600'
                           : 'bg-white text-gray-500 border-gray-300'
                       }`}
                     >
@@ -629,7 +629,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                   onClick={() => setEditForm((f) => ({ ...f, classGroupIds: [] }))}
                   className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                     editForm.classGroupIds.length === 0
-                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      ? 'bg-accent text-white border-cyan-600'
                       : 'bg-white text-gray-500 border-gray-300'
                   }`}
                 >
@@ -641,7 +641,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
                     onClick={() => toggleEditGroup(g.classGroupId)}
                     className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
                       editForm.classGroupIds.includes(g.classGroupId)
-                        ? 'bg-cyan-600 text-white border-cyan-600'
+                        ? 'bg-accent text-white border-cyan-600'
                         : 'bg-white text-gray-500 border-gray-300'
                     }`}
                   >
@@ -661,7 +661,7 @@ const DayTemplatesTab: React.FC<DayTemplatesTabProps> = ({
               <button
                 onClick={handleSaveEdit}
                 disabled={savingEdit}
-                className="px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+                className="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
               >
                 {savingEdit ? 'Saving…' : 'Save changes'}
               </button>

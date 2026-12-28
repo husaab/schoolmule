@@ -25,7 +25,7 @@ const MessagesTab: React.FC<MessagesTabProps> = ({ threads, loading, error, isAd
       !archived && (
         <button
           onClick={onNew}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-sm font-medium text-white transition-all hover:bg-accent-strong"
         >
           <PlusIcon className="h-4 w-4" />
           New message
@@ -56,7 +56,7 @@ const MessagesTab: React.FC<MessagesTabProps> = ({ threads, loading, error, isAd
                 <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
                   <span className="truncate">{t.title}</span>
                   {t.unreadCount > 0 && (
-                    <span className="flex-shrink-0 rounded-full bg-cyan-500 px-1.5 text-[11px] font-semibold text-white">{t.unreadCount}</span>
+                    <span className="flex-shrink-0 rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{t.unreadCount}</span>
                   )}
                 </p>
                 <p className="truncate text-xs text-slate-500">
@@ -74,7 +74,7 @@ const MessagesTab: React.FC<MessagesTabProps> = ({ threads, loading, error, isAd
               <div className="flex flex-shrink-0 flex-col items-end gap-1">
                 <span className="text-xs text-slate-400">{formatListStamp(t.lastMessageAt)}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                     t.status === 'resolved' ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-600'
                   }`}
                 >

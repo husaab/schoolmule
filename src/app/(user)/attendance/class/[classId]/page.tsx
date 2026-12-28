@@ -69,7 +69,7 @@ function ClassAttendanceContent() {
   return (
     <AttendanceRoll
       title={named?.subject ?? 'Class Attendance'}
-      subtitle={named ? `Class attendance · ${subtitle}` : undefined}
+      subtitle={named ? subtitle : undefined}
       back={{ to: '/attendance/class', label: 'All classes' }}
       loadRoster={loadRoster}
       loadMarks={loadMarks}
@@ -86,7 +86,7 @@ export default function ClassAttendancePage() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50 pb-36 sm:pb-28">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white pb-24">
         <Suspense fallback={null}>
           <ClassAttendanceContent />
         </Suspense>

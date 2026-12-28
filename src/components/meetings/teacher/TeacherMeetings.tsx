@@ -310,7 +310,7 @@ const TeacherMeetings: React.FC<Props> = ({ event, dayId, setDayId, autoPrint, o
         title={pdf?.title ?? ''}
         subtitle={pdf?.subtitle}
         actions={pdf && (
-          <a href={pdf.url} download={pdf.filename} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 text-sm font-medium text-white">
+          <a href={pdf.url} download={pdf.filename} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-medium text-white">
             <ArrowDownTrayIcon className="h-4 w-4" /> Download
           </a>
         )}

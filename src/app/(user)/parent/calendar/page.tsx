@@ -1,11 +1,7 @@
 'use client'
 
 import React, { Suspense, useEffect, useState } from 'react'
-import {
-  CalendarDaysIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@heroicons/react/24/outline'
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { getParentCalendar } from '@/services/parentPortalService'
 import { CalendarEventPayload, CalendarEventCategory } from '@/services/types/calendarEvent'
@@ -149,7 +145,7 @@ const ParentCalendarContent: React.FC = () => {
               )}
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
+              <p className="text-xs font-medium text-slate-500 mb-1">
                 When
               </p>
               <p className="text-sm text-slate-700">
@@ -161,7 +157,7 @@ const ParentCalendarContent: React.FC = () => {
             </div>
             {selectedEvent.notes && (
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">
+                <p className="text-xs font-medium text-slate-500 mb-1">
                   Notes
                 </p>
                 <p className="text-sm text-slate-700 whitespace-pre-wrap">{selectedEvent.notes}</p>
@@ -177,8 +173,6 @@ const ParentCalendarContent: React.FC = () => {
 const ParentCalendarPage: React.FC = () => (
   <ParentPageShell
     title="School Calendar"
-    subtitle="Holidays, PA days, exams and events — school-wide, for all your children."
-    badge={{ icon: CalendarDaysIcon, label: 'Calendar' }}
   >
     <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
       <ParentCalendarContent />

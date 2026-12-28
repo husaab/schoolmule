@@ -65,6 +65,7 @@ import {
   TagIcon,
   BanknotesIcon,
 } from '@heroicons/react/24/outline';
+import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 // ─── URL (de)serialization ───────────────────────────────────────────
 // Every list control lives in the query string (useFilterParams), so refresh,
@@ -528,7 +529,7 @@ function FormSubmissionsContent() {
       <>
         <Navbar />
         <Sidebar />
-        <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
+        <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
           <div className="p-6 lg:p-8 max-w-6xl mx-auto">
             <div className="text-center py-20 text-slate-400">
               <div className="animate-spin h-8 w-8 border-2 border-cyan-500 border-t-transparent rounded-full mx-auto mb-3" />
@@ -546,74 +547,57 @@ function FormSubmissionsContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-6xl mx-auto">
-          {/* Back link */}
-          <BackLink
-            to="/admin-panel/forms/submissions"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-cyan-600 mb-6 transition-colors"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            Back to submission forms
-          </BackLink>
-
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">{form.title}</h1>
-              <p className="text-slate-500 mt-1">{pagination.total} submission{pagination.total !== 1 ? 's' : ''}</p>
-              <div className="mt-2">
-                <FilterSummaryChip
-                  fieldFilters={filters.fieldFilters || []}
-                  fields={fields}
-                  total={pagination.total}
-                  onClear={() => updateFilters({ ...filters, fieldFilters: [], page: 1 })}
-                />
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SheetSyncStatus
-                target={sheetTarget}
-                refreshKey={sheetRefreshKey}
-                onOpenSettings={() => setSheetModalOpen(true)}
-              />
-              <Link
-                href="/admin-panel/forms/statuses"
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 border border-slate-200 rounded-lg transition-colors"
-                title="Add or rename submission statuses"
-              >
-                <TagIcon className="w-4 h-4" />
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title={form.title}
+          meta={`${pagination.total} submission${pagination.total !== 1 ? 's' : ''}`}
+          back={<BackLink to="/admin-panel/forms/submissions" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Form Submissions</BackLink>}
+          actions={(
+            <>
+              <SheetSyncStatus target={sheetTarget} refreshKey={sheetRefreshKey} onOpenSettings={() => setSheetModalOpen(true)} />
+              <Link href="/admin-panel/forms/statuses" className={headerButton} title="Add or rename submission statuses">
+                <TagIcon className="h-4 w-4" />
                 Statuses
               </Link>
               {finance && paymentConfig && (
                 <button
+                  type="button"
                   onClick={() => { setOfficeKey((k) => k + 1); setOfficeOpen(true); }}
-                  className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                  className={headerButton}
                   title="Record cash or a cheque for a student whose family didn’t fill in the form"
                 >
-                  <BanknotesIcon className="w-4 h-4" />
+                  <BanknotesIcon className="h-4 w-4" />
                   Record a payment
                 </button>
               )}
-              <button
-                onClick={() => setMappingOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 border border-slate-200 rounded-lg transition-colors cursor-pointer"
-                title="Choose which form questions map to which student fields"
-              >
-                <Cog6ToothIcon className="w-4 h-4" />
+              <button type="button" onClick={() => setMappingOpen(true)} className={headerButton} title="Choose which form questions map to which student fields">
+                <Cog6ToothIcon className="h-4 w-4" />
                 Import setup
               </button>
-              <button
-                onClick={openImportFiltered}
-                disabled={pagination.total === 0}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                title="Import every submission matching the current filters"
-              >
-                <ArrowDownTrayIcon className="w-4 h-4" />
-                Import all {pagination.total > 0 ? `(${pagination.total})` : ''}
-              </button>
               <ExportButton formId={form.formId} filters={filters} />
-            </div>
+            </>
+          )}
+          primary={(
+            <button
+              type="button"
+              onClick={openImportFiltered}
+              disabled={pagination.total === 0}
+              className={headerPrimary}
+              title="Import every submission matching the current filters"
+            >
+              <ArrowDownTrayIcon className="h-4 w-4" />
+              Import all {pagination.total > 0 ? `(${pagination.total})` : ''}
+            </button>
+          )}
+        />
+        <div className={PAGE_BODY}>
+          <div className="mb-3 empty:hidden">
+            <FilterSummaryChip
+              fieldFilters={filters.fieldFilters || []}
+              fields={fields}
+              total={pagination.total}
+              onClear={() => updateFilters({ ...filters, fieldFilters: [], page: 1 })}
+            />
           </div>
 
           {/* Filters + Sort */}
@@ -682,7 +666,7 @@ function FormSubmissionsContent() {
                 </button>
                 <button
                   onClick={openImportSelected}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors cursor-pointer"
                 >
                   <ArrowDownTrayIcon className="w-4 h-4" />
                   Import {selectedIds.size} selected
@@ -707,14 +691,14 @@ function FormSubmissionsContent() {
                           className="rounded border-slate-300 text-cyan-600 focus:ring-cyan-500 cursor-pointer"
                         />
                       </th>
-                      <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Date</th>
-                      <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                      <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Imported</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Date</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Status</th>
+                      <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Imported</th>
                       {hasLinkedStudents && (
-                        <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">For</th>
+                        <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">For</th>
                       )}
                       {hasPaymentField && (
-                        <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Payment</th>
+                        <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Payment</th>
                       )}
                       {displayedFields.map((f) => {
                         const sortInfo = sortByField.get(f.fieldId);
@@ -722,7 +706,7 @@ function FormSubmissionsContent() {
                         return (
                           <th
                             key={f.fieldId}
-                            className={`text-left px-5 py-3.5 text-xs font-semibold uppercase tracking-wider truncate max-w-[200px] ${isSorted ? 'text-cyan-700 bg-cyan-50/40' : 'text-slate-500'}`}
+                            className={`text-left px-5 py-3.5 text-xs font-semibold truncate max-w-[200px] ${isSorted ? 'text-cyan-700 bg-cyan-50/40' : 'text-slate-500'}`}
                           >
                             <span className="inline-flex items-center gap-1.5">
                               {f.label}
@@ -738,7 +722,7 @@ function FormSubmissionsContent() {
                           </th>
                         );
                       })}
-                      <th className="text-right px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
+                      <th className="text-right px-5 py-3.5 text-xs font-semibold text-slate-500">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1005,7 +989,7 @@ function FormSubmissionsContent() {
 
             {detailSubmission.studentName && (
               <p className="flex items-center gap-2 text-sm text-slate-700">
-                <span className="text-xs font-semibold uppercase text-slate-500">For</span>
+                <span className="text-xs font-semibold text-slate-500">For</span>
                 <span className="font-medium text-slate-900">{detailSubmission.studentName}</span>
                 {detailSubmission.studentGrade && <span className="text-slate-500">{gradeLabel(detailSubmission.studentGrade)}</span>}
               </p>
@@ -1041,7 +1025,7 @@ function FormSubmissionsContent() {
             <div className="divide-y divide-slate-100">
               {fields.map((field) => (
                 <div key={field.fieldId} className="py-3">
-                  <p className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                  <p className="text-xs font-semibold text-slate-500 mb-1">
                     {field.label}
                     {field.isRequired && <span className="text-rose-500 ml-1">*</span>}
                   </p>
@@ -1066,13 +1050,13 @@ function FormSubmissionsContent() {
               {/* What a family sent to a question the form no longer asks. */}
               {fromRemovedFields(detailSubmission.files ?? [], fields).map((group) => (
                 <div key={group.fieldId} className="py-3">
-                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{group.label} <span className="font-normal normal-case">(no longer on the form)</span></p>
+                  <p className="mb-1 text-xs font-semibold text-slate-500">{group.label} <span className="font-normal normal-case">(no longer on the form)</span></p>
                   <FileList files={group.rows} onView={submissionFiles.view} onSave={submissionFiles.save} />
                 </div>
               ))}
               {fromRemovedFields(detailSubmission.signatures ?? [], fields).map((group) => (
                 <div key={group.fieldId} className="py-3">
-                  <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{group.label} <span className="font-normal normal-case">(no longer on the form)</span></p>
+                  <p className="mb-1 text-xs font-semibold text-slate-500">{group.label} <span className="font-normal normal-case">(no longer on the form)</span></p>
                   <SignatureCard signature={group.rows[0]} />
                 </div>
               ))}
@@ -1094,7 +1078,7 @@ function FormSubmissionsContent() {
                     <button
                       onClick={handleSaveAnswers}
                       disabled={saving}
-                      className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50"
+                      className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
                     </button>
@@ -1146,7 +1130,7 @@ function FormSubmissionsContent() {
 
 export default function FormSubmissionsPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <FormSubmissionsContent />
     </Suspense>
   );

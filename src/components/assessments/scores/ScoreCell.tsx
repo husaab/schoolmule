@@ -63,6 +63,8 @@ interface ScoreCellProps {
   statsLeftOut?: StatsLeftOutControl
   /** Mark as modified in the menu, and how the cell shows it. */
   modified?: ModifiedCellControl
+  /** The class's main grid: a plain number whose box shows when it is empty, hovered or typed in. The column's name says what it is out of. */
+  quiet?: boolean
 }
 
 export interface ScoreCellMark {
@@ -83,6 +85,7 @@ const IN_TONE = { bg: 'bg-cyan-100', text: 'text-cyan-800', placeholder: 'placeh
 const MODIFIED_TONE = { bg: 'bg-violet-50', text: 'text-violet-800', placeholder: 'placeholder:text-slate-400' }
 // Scores read at a glance in a wide grid (UX review E1): a larger figure than the form inputs.
 const cellInputClass = inputClass.replace('text-sm', 'text-base font-medium')
+const QUIET_INPUT = '!h-8 !rounded-md !px-2 !py-0 !text-sm text-right tabular-nums'
 const toned = (tone: typeof BASE_TONE) =>
   cellInputClass.replace(BASE_TONE.bg, tone.bg).replace(BASE_TONE.text, tone.text).replace(BASE_TONE.placeholder, tone.placeholder)
 
@@ -128,6 +131,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
   mark,
   statsLeftOut,
   modified,
+  quiet = false,
 }) => {
   const isDraft = Boolean(mark?.draft)
   const showsModified = Boolean(modified?.effective) && status === 'graded'
@@ -145,7 +149,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
   // An open menu lifts its cell over the grid's frozen header row and pinned columns.
   return (
     <td
-      className={`group relative px-2 py-1.5 text-center has-[[aria-expanded=true]]:z-50 ${className}`}
+      className={`group relative px-2 has-[[aria-expanded=true]]:z-50 ${quiet ? '' : 'py-1.5 text-center'} ${className}`}
       onContextMenu={(e) => {
         if (toggleDisabled || isToggling || window.getSelection()?.toString()) return
         e.preventDefault()
@@ -168,7 +172,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
       {statsLeftOut?.state === 'assessment' && <StatsLeftOutMark />}
 
       {status !== 'graded' ? (
-        <div className="flex items-center justify-center">
+        <div className={`flex items-center ${quiet ? '' : 'justify-center'}`}>
           <button
             ref={pillRef}
             type="button"
@@ -199,8 +203,8 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex items-center justify-center gap-1">
-          <div className={`relative w-[4.5rem] rounded-xl ${failed ? 'ring-2 ring-rose-400' : ''}`}>
+        <div className={`flex items-center gap-1 ${quiet ? '' : 'justify-center'}`}>
+          <div className={`relative ${quiet ? 'w-14 rounded-md' : 'w-[4.5rem] rounded-xl'} ${failed ? 'ring-2 ring-rose-400' : ''}`}>
             <input
               id={inputId}
               type="number"
@@ -209,7 +213,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
               step="1"
               aria-label={isIn ? `${label} (turned in${mark?.late ? ' late' : ''}, not graded yet)` : isDraft && value != null ? `${label} (draft)` : showsModified ? `${label} (modified)` : label}
               aria-invalid={failed || undefined}
-              className={`${isIn ? toned(IN_TONE) : isDraft && value != null ? toned(DRAFT_TONE) : showsModified ? toned(MODIFIED_TONE) : cellInputClass} text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+              className={`${isIn ? toned(IN_TONE) : isDraft && value != null ? toned(DRAFT_TONE) : showsModified ? toned(MODIFIED_TONE) : cellInputClass} ${quiet ? QUIET_INPUT : 'text-center'} ${quiet && value != null && !isDraft && !showsModified && !failed ? '!border-transparent !bg-transparent hover:!border-slate-300 focus:!border-transparent focus:!bg-white' : ''} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
                 value == null && !isIn ? 'border-dashed' : ''
               } ${failed ? 'border-rose-300' : ''}`}
               value={value ?? ''}
@@ -248,7 +252,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
               </span>
             )}
           </div>
-          <span className="text-sm text-slate-500">/{maxScore}</span>
+          {!quiet && <span className="text-sm text-slate-500">/{maxScore}</span>}
           {pastDue && (
             <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-rose-600" title="Past due, nothing turned in" aria-hidden="true" />
           )}

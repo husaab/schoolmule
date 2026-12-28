@@ -49,7 +49,7 @@ export default function NeedsYouCard({ items, kids, onGotIt, onAsk, phoneChildId
   const showNames = kids.length > 1
 
   return (
-    <section className="flex flex-col gap-3 rounded-[18px] border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-[22px] py-5">
+    <section className="flex flex-col gap-3 rounded-[18px] border border-amber-200 bg-amber-50 px-[22px] py-5">
       <h3 className="text-[15px] font-semibold text-amber-800">Needs you</h3>
       {items.map((item) => {
         if (item.kind === 'ack') {

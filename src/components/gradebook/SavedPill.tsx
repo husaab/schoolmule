@@ -53,7 +53,7 @@ export default function SavedPill({ status, failedCount, onRetry, onDiscard, cla
 
   if (status === 'saving') {
     return (
-      <span role="status" className={`${base} bg-slate-100 text-slate-600`}>
+      <span role="status" className={`${base} px-0 text-slate-500`}>
         <ArrowPathIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
         Saving…
       </span>
@@ -61,8 +61,8 @@ export default function SavedPill({ status, failedCount, onRetry, onDiscard, cla
   }
 
   return (
-    <span role="status" className={`${base} bg-emerald-50 text-emerald-700`}>
-      <CheckIcon className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+    <span role="status" className={`${base} px-0 text-slate-500`}>
+      <CheckIcon className="h-4 w-4 text-emerald-600" strokeWidth={2.2} aria-hidden="true" />
       All changes saved
     </span>
   )

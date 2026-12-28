@@ -115,7 +115,7 @@ export default function PublicSchedulePage() {
               onClick={() => setSelectedGroup(name)}
               className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                 name === activeGroup
-                  ? 'bg-cyan-600 text-white border-cyan-600'
+                  ? 'bg-accent text-white border-cyan-600'
                   : 'bg-white text-slate-600 border-slate-300 hover:border-cyan-400'
               }`}
             >

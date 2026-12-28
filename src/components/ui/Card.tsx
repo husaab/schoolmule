@@ -14,7 +14,7 @@ interface CardProps {
 
 const Card: React.FC<CardProps> = ({ children, className = '', flush = false }) => (
   <div
-    className={`bg-white rounded-2xl border border-slate-200/70 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+    className={`bg-white rounded-2xl border border-line ${
       flush ? '' : 'p-5 lg:p-6'
     } ${className}`}
   >

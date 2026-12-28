@@ -138,7 +138,7 @@ const StudentRequestForm: FC<{ school: SignupSchool }> = ({ school }) => {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="mt-2 w-full cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3.5 font-semibold text-white shadow-lg transition-all duration-300 hover:from-emerald-700 hover:to-teal-700 hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-2 w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-3.5 font-semibold text-white transition-all duration-300 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSubmitting ? 'Sending…' : 'Request an account'}
       </button>

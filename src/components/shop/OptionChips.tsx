@@ -32,7 +32,7 @@ export default function OptionChips({
         const colours = optionKind(o.name) === 'colour'
         return (
           <div key={`${o.name}-${i}`} className="flex flex-wrap items-center gap-1.5">
-            {o.name && <span id={labelId} className="w-full text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:w-auto sm:min-w-[4.5rem]">{o.name}</span>}
+            {o.name && <span id={labelId} className="w-full text-xs font-semibold text-slate-500 sm:w-auto sm:min-w-[4.5rem]">{o.name}</span>}
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={o.name ? labelId : undefined} aria-label={o.name ? undefined : `Option ${i + 1}`}>
               {o.values.map((value) => {
                 const on = choices[i] === value

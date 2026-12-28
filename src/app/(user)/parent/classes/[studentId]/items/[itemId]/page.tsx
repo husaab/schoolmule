@@ -10,7 +10,7 @@
 import { Suspense, useEffect } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { AcademicCapIcon, ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import ItemDetail from '@/components/classroom/ItemDetail'
 import LoadError from '@/components/classroom/LoadError'
 import LensBanner from '@/components/parent/classes/LensBanner'
@@ -65,7 +65,7 @@ function ParentItemContent() {
   const first = firstNameOf(name)
 
   return (
-    <ParentPageShell title="Classes" badge={{ icon: AcademicCapIcon, label: 'Parent' }}>
+    <ParentPageShell title="Classes">
       <div className="flex flex-col gap-5">
         {child && <LensBanner childName={child.name} onBack={goAllChildren} />}
 

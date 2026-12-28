@@ -11,7 +11,7 @@ import type { BarStyle, ColumnDef, Condition, ConditionOp, ExtraFieldDef, ImageS
 import { BUILTIN_IMAGES, BUILTIN_IMAGE_PATH, isBuiltinImage } from '@/reportkit/images';
 
 export const inputCls =
-  'w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-400';
+  'w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-slate-50 disabled:text-slate-400';
 
 export function Section({ title, children, defaultOpen = true, actions }: { title: string; children: React.ReactNode; defaultOpen?: boolean; actions?: React.ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -143,7 +143,7 @@ export function Toggle({ checked, onChange, label, hint, testId }: { checked: bo
         aria-checked={!!checked}
         onClick={() => onChange(!checked)}
         data-testid={testId}
-        className={`relative mt-0.5 h-4 w-7 shrink-0 rounded-full transition-colors ${checked ? 'bg-indigo-600' : 'bg-slate-300'}`}
+        className={`relative mt-0.5 h-4 w-7 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-slate-300'}`}
       >
         <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${checked ? 'left-3.5' : 'left-0.5'}`} />
       </button>
@@ -159,7 +159,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
   return (
     <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
       {options.map((o) => (
-        <button key={o.value} type="button" title={o.title} onClick={() => onChange(o.value)} className={`flex-1 rounded px-1.5 py-1 text-[11px] font-medium ${value === o.value ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+        <button key={o.value} type="button" title={o.title} onClick={() => onChange(o.value)} className={`flex-1 rounded px-1.5 py-1 text-[11px] font-medium ${value === o.value ? 'bg-white text-accent shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
           {o.label}
         </button>
       ))}
@@ -418,7 +418,7 @@ export function ColumnsEditor<K extends string>({ value, onChange, keys }: { val
         </div>
       ))}
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => onChange([...value, { key: keys[0].value, label: keys[0].label, width: 15, align: 'center' }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">
+        <button type="button" onClick={() => onChange([...value, { key: keys[0].value, label: keys[0].label, width: 15, align: 'center' }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong">
           <PlusIcon className="h-3 w-3" /> Add column
         </button>
         <span className={`text-[10px] ${Math.round(total) === 100 ? 'text-slate-400' : 'text-amber-600'}`}>widths total {Math.round(total)}%{Math.round(total) === 100 ? '' : ' (scaled to fit)'}</span>
@@ -458,7 +458,7 @@ export function MergeTextArea({ value, onChange, fields, rows = 3, testId }: { v
     <div className="relative">
       <textarea ref={ref} rows={rows} className={`${inputCls} resize-y font-[inherit] leading-snug`} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />
       <div className="mt-1 flex items-center justify-between">
-        <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" data-testid="insert-field">
+        <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong" data-testid="insert-field">
           <CodeBracketIcon className="h-3 w-3" /> Insert field
         </button>
         <span className="text-[10px] text-slate-400" title="[[ … ]] hides a part when its fields are empty, e.g. [[ | {{school.website}}]]">**bold** · *italic* · [[optional]]</span>
@@ -469,7 +469,7 @@ export function MergeTextArea({ value, onChange, fields, rows = 3, testId }: { v
             <div key={group} className="mb-1">
               <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">{group}</div>
               {items.map((f) => (
-                <button key={f.path} type="button" onClick={() => insert(f.path)} className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs text-slate-700 hover:bg-indigo-50">
+                <button key={f.path} type="button" onClick={() => insert(f.path)} className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs text-slate-700 hover:bg-accent-soft">
                   <span>{f.label}</span>
                   <code className="text-[10px] text-slate-400">{f.path}</code>
                 </button>
@@ -591,7 +591,7 @@ export function ConditionEditor({ value, onChange, fields, verdict }: { value: C
                     const list = Array.isArray(c.value) ? c.value.map(String) : [];
                     const on = list.includes(g);
                     return (
-                      <button key={g} type="button" onClick={() => setClause(i, { value: on ? list.filter((x) => x !== g) : [...list, g] })} className={`min-w-[30px] rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300'}`}>
+                      <button key={g} type="button" onClick={() => setClause(i, { value: on ? list.filter((x) => x !== g) : [...list, g] })} className={`min-w-[30px] rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-cyan-200'}`}>
                         {g}
                       </button>
                     );
@@ -604,7 +604,7 @@ export function ConditionEditor({ value, onChange, fields, verdict }: { value: C
         );
       })}
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => emit(mode, [...clauses, { field: 'student.grade', op: 'in', value: [] }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" data-testid="add-condition">
+        <button type="button" onClick={() => emit(mode, [...clauses, { field: 'student.grade', op: 'in', value: [] }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong" data-testid="add-condition">
           <PlusIcon className="h-3 w-3" /> Add a rule
         </button>
         {clauses.length > 0 && verdict !== null && verdict !== undefined && (
@@ -682,7 +682,7 @@ export function ImageSourcePicker({ value, onChange, onError }: { value: ImageSo
       {value?.kind === 'builtin' && isBuiltinImage(value.name) && (
         <img src={`${BUILTIN_IMAGE_PATH}${value.name}`} alt="" className="max-h-20 rounded border border-slate-200 bg-white object-contain p-1" />
       )}
-      <button type="button" onClick={() => fileRef.current?.click()} className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" disabled={busy}>
+      <button type="button" onClick={() => fileRef.current?.click()} className="text-[11px] font-semibold text-accent hover:text-accent-strong" disabled={busy}>
         {busy ? 'Uploading…' : value?.kind === 'url' ? 'Replace image' : 'Upload an image instead'}
       </button>
       <p className="text-[10px] leading-snug text-slate-400">Logo, signatures and stamp come from Admin Panel → School Assets. Built-in images ship with SchoolMule.</p>

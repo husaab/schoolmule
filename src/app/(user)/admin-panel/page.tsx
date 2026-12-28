@@ -30,6 +30,7 @@ import { syncNow } from '@/services/financeService'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useShopOrdersStore } from '@/store/useShopOrdersStore'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const cardClass = 'rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
 
@@ -124,15 +125,11 @@ const AdminPanelPage = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="p-6 lg:p-8 max-w-6xl mx-auto">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6">
-            <div>
-              <h1 className="font-display text-2xl lg:text-3xl font-semibold text-slate-900 tracking-tight">Admin Panel</h1>
-              <p className="text-sm text-slate-500 mt-1">
-                {[school, yearLabel && `${yearLabel} school year`].filter(Boolean).join(', ') || 'Your school’s settings, people and planning'}
-              </p>
-            </div>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title="Admin Panel"
+          meta={yearLabel ? `${yearLabel} school year` : undefined}
+          actions={(
             <ToolSearch
               value={query}
               onChange={setQuery}
@@ -140,7 +137,9 @@ const AdminPanelPage = () => {
               onSubmit={() => results[0] && router.push(results[0].href)}
               onArrowDown={() => toolLinks()[0]?.focus()}
             />
-          </div>
+          )}
+        />
+        <div className={`${PAGE_BODY} max-w-7xl`}>
 
           {pinned.length > 0 && !searching && (
             <nav aria-label="Pinned tools" className="mb-6 flex flex-wrap gap-2">

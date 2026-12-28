@@ -154,7 +154,7 @@ function UnlinkedFamilyRow({
               type="button"
               disabled={!picked || busy !== null}
               onClick={() => picked && link(picked)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2 text-xs font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-medium text-white hover:bg-accent-strong cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               <LinkIcon className="h-3.5 w-3.5" />
               Link
@@ -275,7 +275,7 @@ function UnlinkedCustomerRow({
               type="button"
               onClick={() => link(pending.familyId, pending.name, linkOptions(linkMode))}
               disabled={busy !== null}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy === pending.familyId ? <ArrowPathIcon className="h-3.5 w-3.5 animate-spin" /> : <LinkIcon className="h-3.5 w-3.5" />}
               {linkMode.mode === 'replace' ? 'Replace link' : 'Switch customer'}
@@ -351,7 +351,7 @@ function StudentRow({
           type="button"
           onClick={add}
           disabled={!selected || busy}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2.5 text-xs font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-2.5 text-xs font-medium text-white hover:bg-accent-strong cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? <ArrowPathIcon className="h-3.5 w-3.5 animate-spin" /> : <UserIcon className="h-3.5 w-3.5" />}
           Add to family

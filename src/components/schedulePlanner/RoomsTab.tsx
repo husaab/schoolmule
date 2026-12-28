@@ -77,7 +77,7 @@ const RoomsTab: React.FC<RoomsTabProps> = ({ rooms, onChanged }) => {
         </p>
         <button
           onClick={startAdd}
-          className="flex items-center gap-1 px-3 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition cursor-pointer"
+          className="flex items-center gap-1 px-3 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition cursor-pointer"
         >
           <PlusIcon className="h-4 w-4" /> Add room
         </button>
@@ -116,7 +116,7 @@ const RoomsTab: React.FC<RoomsTabProps> = ({ rooms, onChanged }) => {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-1.5 bg-cyan-600 text-white text-sm rounded-lg hover:bg-cyan-700 transition disabled:opacity-50 cursor-pointer"
+            className="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Saving…' : 'Save room'}
           </button>

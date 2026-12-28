@@ -83,7 +83,7 @@ export default function SKSubjectAddModal({
           <button
             onClick={handleSave}
             disabled={saving || !name.trim()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:bg-emerald-600 disabled:opacity-50 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer transition-colors"
           >
             {saving ? <Spinner size="sm" /> : null}
             {saving ? 'Creating...' : 'Create Subject'}

@@ -14,6 +14,7 @@ import {
   ClipboardIcon, CommandLineIcon, EyeSlashIcon, LinkIcon, UserPlusIcon, DocumentArrowUpIcon, EllipsisHorizontalIcon, HeartIcon, EyeIcon, FolderArrowDownIcon, FolderOpenIcon, FolderPlusIcon, InformationCircleIcon, ListBulletIcon,
   MagnifyingGlassIcon, PencilSquareIcon, PhotoIcon, PlusIcon, ScissorsIcon, Squares2X2Icon, TrashIcon, UserGroupIcon, XMarkIcon,
 } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY, PAGE_GUTTER, PAGE_LEAD } from '@/components/shell/PageHeader'
 import MenuButton from '@/components/shared/MenuButton'
 import { Button, inputClass, selectClass } from '@/components/shared/modalKit'
 import Spinner from '@/components/Spinner'
@@ -83,16 +84,24 @@ const RENEW_MS = 25 * 60_000
 
 function StorageBar({ status }: { status: MediaLibraryStatus }) {
   const storage = storageState(status)
-  const colour = storage.level === 'ok' ? 'bg-cyan-600' : storage.level === 'warn' ? 'bg-amber-600' : 'bg-rose-600'
+  const colour = storage.level === 'ok' ? 'bg-slate-500' : storage.level === 'warn' ? 'bg-amber-600' : 'bg-rose-600'
   return (
-    <div className="w-full sm:w-56">
-      <p className="text-xs text-slate-600">{storage.label}, trash included</p>
-      <div role="progressbar" aria-label="Storage used" aria-valuenow={storage.percent} aria-valuemin={0} aria-valuemax={100} className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
-        <div className={`h-full rounded-full ${colour}`} style={{ width: `${storage.percent}%` }} />
-      </div>
-    </div>
+    <span className="inline-flex items-center gap-2" title="Trash included">
+      <span role="progressbar" aria-label="Storage used, trash included" aria-valuenow={storage.percent} aria-valuemin={0} aria-valuemax={100} className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
+        <span className={`block h-full rounded-full ${colour}`} style={{ width: `${storage.percent}%` }} />
+      </span>
+      {storage.label}
+    </span>
   )
 }
+
+/** The page before (or instead of) the library itself. */
+const Frame = ({ children }: { children: ReactNode }) => (
+  <>
+    <PageHeader title="Media Library" />
+    <div className={PAGE_BODY}>{children}</div>
+  </>
+)
 
 export default function MediaLibrary() {
   const user = useUserStore((s) => s.user)
@@ -109,11 +118,11 @@ export default function MediaLibrary() {
 
   if (mine && status) return <Library key={owner} userId={user.id} status={status} refreshStatus={() => void load(true)} />
   if (mine && failed && !loaded) {
-    return <EmptyState icon={PhotoIcon} title="The Media Library couldn’t be opened" action={<Button type="button" variant="secondary" onClick={() => void load(true)}>Try again</Button>} />
+    return <Frame><EmptyState icon={PhotoIcon} title="The Media Library couldn’t be opened" action={<Button type="button" variant="secondary" onClick={() => void load(true)}>Try again</Button>} /></Frame>
   }
-  if (mine && loaded && on) return <EmptyState icon={UserGroupIcon} title="Nothing is shared with you now" description="When someone shares a photo, file or folder with you, it shows here." />
-  if (mine && loaded) return <EmptyState icon={PhotoIcon} title="The Media Library isn’t on for your school" description="SchoolMule switches it on, one school at a time." />
-  return <div className="flex justify-center py-24"><Spinner size="lg" /></div>
+  if (mine && loaded && on) return <Frame><EmptyState icon={UserGroupIcon} title="Nothing is shared with you now" description="When someone shares a photo, file or folder with you, it shows here." /></Frame>
+  if (mine && loaded) return <Frame><EmptyState icon={PhotoIcon} title="The Media Library isn’t on for your school" description="SchoolMule switches it on, one school at a time." /></Frame>
+  return <Frame><div className="flex justify-center py-24"><Spinner size="lg" /></div></Frame>
 }
 
 const BAR_BUTTON = 'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-700 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-40'
@@ -829,19 +838,14 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
   }
 
   return (
-    <div>
-      <header className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">Media Library</h1>
-          <p className="mt-1 flex items-start gap-1.5 text-sm text-slate-600">
-            <UserGroupIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            {status.canManage ? 'You see everything in the library, whoever added it.'
-              : status.canOwn ? 'You see what you add and what is shared with you. School admins can see everything here, including what you add.'
-              : 'You see what is shared with you. School admins can see everything here, including what you add.'}
-          </p>
-        </div>
-        {status.canOwn && <StorageBar status={status} />}
-      </header>
+    <>
+      <PageHeader title="Media Library" meta={status.canOwn && <StorageBar status={status} />} />
+      <div className={`${PAGE_GUTTER} pb-28 pt-1`}>
+      <p className={PAGE_LEAD}>
+        {status.canManage ? 'You see everything in the library, whoever added it.'
+          : status.canOwn ? 'You see what you add and what is shared with you. School admins can see everything here, including what you add.'
+          : 'You see what is shared with you. School admins can see everything here, including what you add.'}
+      </p>
 
       {storage.level !== 'ok' && status.canOwn && (
         <p role="status" className={`mb-4 rounded-xl border px-4 py-3 text-sm ${storage.level === 'full' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
@@ -852,7 +856,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       )}
 
       <div className="flex items-start gap-6">
-        <div data-scroll className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] w-52 shrink-0 overflow-y-auto pb-4 lg:block">
+        <div data-scroll className="sticky top-[calc(var(--page-bar)+1rem)] hidden max-h-[calc(100dvh-7rem)] w-52 shrink-0 overflow-y-auto pb-4 lg:block">
           <FolderTree folders={all} status={status} query={query} open={openFolders} onToggle={toggleFolder} onGo={go} />
         </div>
 
@@ -867,10 +871,10 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
             ))}
           </nav>
 
-          <div className="sticky top-20 z-30 -mx-2 mb-3 bg-slate-50 px-2 py-2">
+          <div className="sticky top-page-bar z-30 -mx-2 mb-1 bg-white px-2 py-1.5">
             {/* While dragging out of a folder, the way back up is here to drop on. */}
             {selecting && !(held && (query.folder || !folderOpen)) ? (
-              <div role="toolbar" aria-label="Selected" className="flex min-h-12 items-center gap-1 rounded-2xl bg-cyan-100/70 px-1.5">
+              <div role="toolbar" aria-label="Selected" className="flex min-h-12 items-center gap-1 rounded-lg bg-accent-soft px-1.5">
                 <button type="button" onClick={() => setSelection(NOTHING)} aria-label="Clear the selection" title="Clear (Esc)" className={BAR_BUTTON}><XMarkIcon className="h-5 w-5" /></button>
                 <p role="status" className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 sm:flex-none">
                   {picked.count.toLocaleString('en-CA')} selected<span className="font-normal text-slate-700">{picked.bytes !== null && ` · ${formatSize(picked.bytes)}`}</span>
@@ -901,7 +905,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
                   : (addable || status.canOwn) && (
                     <MenuButton
                       label="New" trigger={<><PlusIcon className="h-4 w-4" />New</>}
-                      triggerClassName="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-sm font-medium text-white shadow-sm hover:from-cyan-600 hover:to-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
+                      triggerClassName="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
                       items={emptyItems()[0].filter((i) => i.key !== 'paste').map((i) => ({ key: i.key, label: i.label, icon: i.icon, onSelect: i.onSelect, disabled: Boolean(i.off), description: i.off ?? undefined }))}
                     />
                   )}
@@ -993,7 +997,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
         </div>
 
         {look.details && !inTrash && (
-          <div className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] w-72 shrink-0 overflow-y-auto xl:block">
+          <div className="sticky top-[calc(var(--page-bar)+1rem)] hidden max-h-[calc(100dvh-7rem)] w-72 shrink-0 overflow-y-auto xl:block">
             <DetailsPanel subject={subject} onEdit={subject.kind === 'file' && canEdit(subject.item) ? (item) => setDialog({ kind: 'details', item }) : null}
               onShare={selecting && !notMineToShare ? () => share(selection) : null} onClose={() => setLook({ details: false })} />
           </div>
@@ -1092,6 +1096,7 @@ function Library({ userId, status, refreshStatus }: { userId: string | null | un
       {actions.asking && <AudienceDialog {...actions.asking} onConfirm={actions.asking.go} onClose={actions.stopAsking} />}
       {dialog?.kind === 'bigUpload' && <BigUploadDialog check={dialog.check} onStart={() => void upload(dialog.groups, dialog.to, true)} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
-    </div>
+      </div>
+    </>
   )
 }

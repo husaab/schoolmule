@@ -19,12 +19,11 @@ import {
   ShieldCheckIcon,
   LockClosedIcon,
   UsersIcon,
-  ArrowLeftIcon,
-  MagnifyingGlassIcon,
+    MagnifyingGlassIcon,
   SparklesIcon,
-  DocumentDuplicateIcon,
-} from '@heroicons/react/24/outline'
+  DocumentDuplicateIcon } from '@heroicons/react/24/outline'
 import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams'
+import PageHeader, { PAGE, PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
 
 type Tab = 'dashboard' | 'mine' | 'shared' | 'system'
 
@@ -124,42 +123,21 @@ function StudentViewsDashboardContent() {
       : ''
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <>
+      <Navbar />
       <Sidebar />
-      <div className="lg:pl-72">
-        <Navbar />
-        <main className="px-6 pt-28 pb-12 max-w-6xl mx-auto">
-          {/* Back link */}
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-6"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            Back to Dashboard
-          </Link>
-
-          {/* Hero */}
-          <header className="flex items-start justify-between gap-6 mb-10">
-            <div className="flex items-start gap-4 min-w-0">
-              <div className="p-3 rounded-2xl bg-gradient-to-br from-cyan-50 to-teal-50 border border-cyan-100 shrink-0">
-                <TrophyIcon className="w-8 h-8 text-cyan-600" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Student Views</h1>
-                <p className="text-sm text-slate-500 mt-1.5 max-w-xl">
-                  Saved filters that surface students by academic performance — for honor rolls, awards,
-                  and recognition. Open a view to see who currently qualifies.
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/student-views/new"
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 transition-colors shrink-0"
-            >
-              <PlusIcon className="w-4 h-4" />
+      <main className={PAGE}>
+        <PageHeader
+          title="Student Views"
+          primary={(
+            <Link href="/student-views/new" className={headerPrimary}>
+              <PlusIcon className="h-4 w-4" />
               New view
             </Link>
-          </header>
+          )}
+        />
+        <div className={PAGE_BODY}>
+          <p className={PAGE_LEAD}>Saved filters for honour rolls, awards and recognition. Open one to see who qualifies now.</p>
 
           {/* Tabs */}
           <div className="flex flex-wrap items-center gap-1 mb-6 border-b border-slate-200">
@@ -291,9 +269,9 @@ function StudentViewsDashboardContent() {
               )}
             </div>
           )}
-        </main>
-      </div>
-    </div>
+        </div>
+      </main>
+    </>
   )
 }
 
@@ -427,7 +405,7 @@ function Section({
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 mb-1">
             <span
-              className={`inline-flex items-center text-[10px] uppercase tracking-[0.12em] font-semibold px-2 py-0.5 rounded-md border ${eyebrowStyles}`}
+              className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md border ${eyebrowStyles}`}
             >
               {eyebrow}
             </span>
@@ -481,7 +459,7 @@ function ViewCard({
 
   const cardStyles =
     variant === 'featured'
-      ? 'bg-gradient-to-br from-amber-50/40 via-white to-white border-amber-200/70 hover:border-amber-300'
+      ? 'bg-amber-50 border-amber-200/70 hover:border-amber-300'
       : 'bg-white border-slate-200 hover:border-slate-300'
 
   return (
@@ -490,7 +468,7 @@ function ViewCard({
     >
       {/* Accent stripe on featured */}
       {variant === 'featured' && (
-        <div className="absolute left-0 top-5 bottom-5 w-1 rounded-full bg-gradient-to-b from-amber-400 to-amber-500" />
+        <div className="absolute left-0 top-5 bottom-5 w-1 rounded-full bg-amber-500" />
       )}
 
       <div className="flex items-start justify-between gap-3 mb-3">
@@ -615,7 +593,7 @@ function Badge({
   } as const
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full border ${styles[tone]}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${styles[tone]}`}
     >
       <Icon className="w-3 h-3" />
       {label}

@@ -142,7 +142,7 @@ const MessagingInbox: React.FC<MessagingInboxProps> = ({
         <div className={`${showList ? 'flex' : 'hidden'} w-full flex-col lg:flex lg:w-[360px] lg:flex-shrink-0 lg:border-r ${t.divider}`}>
           {!hideNewMessage && (
             <div className={`flex items-center justify-between border-b px-3 py-2.5 ${t.divider}`}>
-              <span className="text-xs font-medium uppercase tracking-wider text-slate-400">Conversations</span>
+              <span className="text-xs font-medium text-slate-500">Conversations</span>
               <button
                 type="button"
                 onClick={() => {

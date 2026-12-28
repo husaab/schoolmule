@@ -220,7 +220,7 @@ export function AddElementButtons({ container, width }: { container: ElementCont
             commit(insertElement(doc, container, el));
             select({ kind: 'element', id: el.id });
           }}
-          className="rounded-lg border border-slate-200 bg-white px-1 py-2 text-[11px] font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
+          className="rounded-lg border border-slate-200 bg-white px-1 py-2 text-[11px] font-medium text-slate-700 hover:border-cyan-200 hover:bg-accent-soft"
           data-testid={`add-element-${a.label.replace(/\W/g, '').toLowerCase()}`}
         >
           {a.label}
@@ -717,7 +717,7 @@ function TableEditor({ block, set }: { block: TableBlock; set: SetBlock }) {
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => setRows([...rows, { cells: block.columns.map(() => ({ text: '' })) }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" data-testid="table-add-row">
+        <button type="button" onClick={() => setRows([...rows, { cells: block.columns.map(() => ({ text: '' })) }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong" data-testid="table-add-row">
           <PlusIcon className="h-3 w-3" /> Add row
         </button>
       </Section>
@@ -959,7 +959,7 @@ function GroupStylesEditor({ block, set }: { block: SkillsTableBlock; set: SetBl
           )}
         </div>
       ))}
-      <button type="button" onClick={() => setStyles([...styles, { match: '', background: '#c9daf8' }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">
+      <button type="button" onClick={() => setStyles([...styles, { match: '', background: '#c9daf8' }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong">
         <PlusIcon className="h-3 w-3" /> Colour a group
       </button>
       <Row label="Every other group" hint="Comma-separated colours used in turn, e.g. #c9daf8, #d9ead3. Empty = the group bar's colour.">
@@ -1022,7 +1022,7 @@ function SkillsTableEditor({ block, set }: { block: SkillsTableBlock; set: SetBl
             </IconBtn>
           </div>
         ))}
-        <button type="button" onClick={() => set({ sideBySide: [...pairs, ['Arabic and Quran', 'French']] } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">
+        <button type="button" onClick={() => set({ sideBySide: [...pairs, ['Arabic and Quran', 'French']] } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong">
           <PlusIcon className="h-3 w-3" /> Print two groups side by side
         </button>
         {pairs.length > 0 && (
@@ -1289,7 +1289,7 @@ function CommentsTableEditor({ block, set }: { block: CommentsTableBlock; set: S
                 onError={(m) => notify(m, 'error')}
               />
             ))}
-            <button type="button" onClick={() => set({ footerRow: { ...block.footerRow!, cells: [...block.footerRow!.cells, { text: '' }] } } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600">
+            <button type="button" onClick={() => set({ footerRow: { ...block.footerRow!, cells: [...block.footerRow!.cells, { text: '' }] } } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
               <PlusIcon className="h-3 w-3" /> Add a cell
             </button>
             <Row label="Grid for the last row (%)" hint="e.g. 20, 18, 39, 23 — the comment spans the columns after the first.">
@@ -1371,7 +1371,7 @@ function SignaturesEditor({ block, set, onError }: { block: SignaturesBlock; set
           <Toggle checked={slot.showLine !== false} onChange={(v) => set({ slots: block.slots.map((s, j) => (j === i ? { ...s, showLine: v ? undefined : false } : s)) } as Partial<Block>)} label="Signature line" />
         </div>
       ))}
-      <button type="button" onClick={() => set({ slots: [...block.slots, { label: 'Signature', image: null }] } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600">
+      <button type="button" onClick={() => set({ slots: [...block.slots, { label: 'Signature', image: null }] } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
         <PlusIcon className="h-3 w-3" /> Add a signature
       </button>
       <Row label="Image height">

@@ -227,7 +227,7 @@ const ClassStatsModal: React.FC<ClassStatsModalProps> = ({
                 {expanded && (
                   <div id={detailId} className="flex flex-col gap-3 px-4 pb-4 pl-[58px] text-sm">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Leave out of</span>
+                      <span className="text-xs font-medium text-slate-500">Leave out of</span>
                       <div className="flex flex-wrap gap-1.5">
                         <ScopePill
                           pressed={mode === 'class'}
@@ -265,7 +265,7 @@ const ClassStatsModal: React.FC<ClassStatsModalProps> = ({
                     {e && (
                       <>
                         <label className="flex flex-col gap-1.5">
-                          <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Note for other staff (optional)</span>
+                          <span className="text-xs font-medium text-slate-500">Note for other staff (optional)</span>
                           <textarea
                             rows={2}
                             maxLength={500}

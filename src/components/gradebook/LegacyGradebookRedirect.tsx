@@ -14,5 +14,5 @@ export default function LegacyGradebookRedirect() {
   useEffect(() => {
     router.replace(legacyGradebookRedirect(pathname, window.location.search))
   }, [pathname, router])
-  return <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />
+  return <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />
 }

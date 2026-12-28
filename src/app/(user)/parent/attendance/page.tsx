@@ -45,7 +45,7 @@ const StatTile: React.FC<{ label: string; value: string; accent?: string }> = ({
   accent = 'text-slate-900',
 }) => (
   <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-4">
-    <p className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-1">{label}</p>
+    <p className="text-xs font-medium text-slate-500 mb-1">{label}</p>
     <p className={`text-2xl font-bold ${accent}`}>{value}</p>
   </div>
 )
@@ -239,8 +239,6 @@ const ParentAttendanceContent: React.FC = () => {
 const ParentAttendancePage: React.FC = () => (
   <ParentPageShell
     title="Attendance"
-    subtitle="Day-by-day attendance, term by term."
-    badge={{ icon: ClipboardDocumentCheckIcon, label: 'Attendance' }}
   >
     <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
       <ParentAttendanceContent />

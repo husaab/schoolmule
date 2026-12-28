@@ -42,9 +42,9 @@ export const gradeBar = (pct: number | null | undefined): string =>
 
 export const fmtPct = (v: number | null | undefined): string => (v == null ? '—' : `${v}%`)
 
-/** StatCard gradient for an attendance rate: amber under 85%, like analytics. */
-export const attendanceTone = (pct: number | null | undefined): string =>
-  pct != null && pct < 85 ? 'from-amber-500 to-amber-600' : 'from-emerald-500 to-emerald-600'
+/** StatCard tone for an attendance rate: amber under 85%, like analytics. */
+export const attendanceTone = (pct: number | null | undefined): 'warn' | 'good' =>
+  pct != null && pct < 85 ? 'warn' : 'good'
 
 /**
  * Assessment rows in reading order: each top-level row, and right after a

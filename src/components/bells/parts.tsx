@@ -88,7 +88,7 @@ export const DayPicker = ({ days, onChange }: { days: readonly number[]; onChang
           aria-label={DAY_NAMES[i]}
           onClick={() => onChange(on ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b))}
           className={`h-10 min-w-0 max-w-10 flex-1 cursor-pointer rounded-xl border text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-1 ${
-            on ? 'border-teal-500 bg-teal-500 text-white' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+            on ? 'border-teal-500 bg-accent text-white' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
           }`}
         >
           {letter}

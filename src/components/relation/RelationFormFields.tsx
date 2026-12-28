@@ -158,7 +158,7 @@ const RelationFormFields: React.FC<RelationFormFieldsProps> = ({
               onClick={() => setForm((f) => ({ ...f, relationPreset: preset }))}
               className={`px-3 py-1.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                 form.relationPreset === preset
-                  ? 'bg-gradient-to-r from-cyan-500 to-teal-500 text-white shadow-sm'
+                  ? 'bg-accent text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >

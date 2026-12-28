@@ -92,7 +92,7 @@ export default function PayInAppPage() {
         <Icon className={`mx-auto h-10 w-10 ${outcome.status === 'nothing_owed' ? 'text-emerald-500' : 'text-slate-300'}`} />
         <p className="mx-auto mt-3 max-w-sm text-sm font-medium text-slate-800">{words}</p>
         {!inApp() && (
-          <Link href={payPath} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700">
+          <Link href={payPath} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-strong">
             Go to the payment page
           </Link>
         )}

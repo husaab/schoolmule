@@ -132,7 +132,7 @@ const FamilyInvoiceCard: React.FC<FamilyInvoiceCardProps> = ({ invoice: inv, gra
 
       {inv.payments.length > 0 && (
         <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Payments applied</p>
+          <p className="text-xs font-semibold text-slate-500">Payments applied</p>
           <ul className="mt-1 space-y-1">
             {inv.payments.map((p) => (
               <li key={p.paymentId} className={`flex items-center justify-between gap-2 text-xs ${p.deleted ? 'text-slate-400 line-through' : 'text-slate-600'}`}>

@@ -100,7 +100,7 @@ export function ReportCardDetailsPanel({
 
   const noteId = `details-note-${studentId}`
   return (
-    <div className="flex flex-col gap-4 border-l-4 border-teal-500 bg-slate-50 px-5 py-4">
+    <div className="flex flex-col gap-4 bg-side px-5 py-4">
       <p className="text-sm text-slate-600">Used only to write the comment. Nothing here prints on the report card.</p>
       <div className="flex flex-col gap-4">
         {group('subject', `In ${subject}`)}

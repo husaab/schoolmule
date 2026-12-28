@@ -1,13 +1,13 @@
 'use client'
 
 // Take attendance for a list of students on one day: Present, Late or Absent
-// per student (picking the mark a student already has clears it), Mark All
-// Present, and Save. General Attendance and Class Attendance are this one
+// per student (picking the mark a student already has clears it), "Mark rest
+// present" for a grade or everyone at once (with Undo), and Save. General Attendance and Class Attendance are this one
 // component with a different roster, so they look and behave the same; the
 // app's AttendanceTaker is its counterpart.
 //
-// Only the chosen mark is coloured. An unmarked student's three buttons are
-// plain white, so a glance down the list shows who is marked and how.
+// The three marks are one control. Only the chosen one is coloured, so a
+// glance down the list shows who is marked and how.
 //
 // The day, the search and (on the whole school's roll) the grade filter live
 // in the URL (useFilterParams), so the page must render this under a
@@ -22,33 +22,27 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  CalendarDaysIcon,
-  CheckCircleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClipboardDocumentCheckIcon,
-  ExclamationTriangleIcon,
-  MagnifyingGlassIcon,
-  UserGroupIcon,
-} from '@heroicons/react/24/outline'
-import { CheckIcon } from '@heroicons/react/20/solid'
+import { ArrowLeftIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { CheckCircleIcon } from '@heroicons/react/20/solid'
 import Avatar from '@/components/avatar/Avatar'
 import Spinner from '@/components/Spinner'
 import BackLink from '@/components/shared/BackLink'
+import DayStepper from '@/components/shared/DayStepper'
+import FilterChips from '@/components/shared/FilterChips'
+import SearchField from '@/components/shared/SearchField'
+import PageHeader, { PAGE_GUTTER, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import StudentNameLink from '@/components/student/profile/StudentNameLink'
-import MarkDetails from '@/components/attendance/MarkDetails'
+import MarkDetails, { MarkSummary } from '@/components/attendance/MarkDetails'
 import EmptyState from '@/components/ui/EmptyState'
-import SearchableSelect from '@/components/ui/SearchableSelect'
-import StatTile from '@/components/ui/StatTile'
 import { useDebouncedParam, useFilterParams } from '@/hooks/useFilterParams'
 import {
   ATTENDANCE_STATUSES,
   ATTENDANCE_STATUS_LABEL,
   NO_DETAIL,
   attendanceChanges,
+  bulkMark,
   countChanges,
   countMarks,
   dayFromKey,
@@ -59,21 +53,24 @@ import {
   isDayKey,
   markAll,
   savedFrom,
-  shiftDay,
   showsGeneralMark,
   takesDetail,
   toggleMark,
+  undoBulk,
+  unmarkedOf,
   withSavedElsewhere,
   type AttendanceChanges,
   type AttendanceMarks,
+  type BulkMark,
   type MarkDetail,
   type MarkDetails as Details,
   type SavedAttendance,
   type SavedDay,
 } from '@/lib/attendanceRoll'
+import { gradeChips } from '@/lib/gradeChips'
 import { guardedLinkTarget } from '@/lib/leaveGuard'
 import { onDataChange } from '@/lib/muley/dataChanges'
-import { getGradeLabel, getGradeNumericValue, getGradeOptions, type GradeValue } from '@/lib/schoolUtils'
+import { getGradeLabel, getGradeNumericValue, type GradeValue } from '@/lib/schoolUtils'
 import { getAttendanceReasons } from '@/services/attendanceService'
 import type { AttendanceReason, AttendanceStatus } from '@/services/types/attendance'
 import type { AvatarSpec } from '@/services/types/profile'
@@ -90,8 +87,10 @@ export interface RollStudent {
 interface AttendanceRollProps {
   title: string
   subtitle?: string
-  /** Beside the subtitle, e.g. a link to the Absences page. */
+  /** A link in the title row, e.g. to the Absences page. */
   extra?: React.ReactNode
+  /** One line under the list: something a save also does. */
+  note?: string
   /** A link back to the list this roll was opened from (class attendance). */
   back?: { to: string; label: string }
   /** The students to mark. A new function (a new class, a new school year) reloads them. */
@@ -108,29 +107,19 @@ interface AttendanceRollProps {
 
 // ── Looks ───────────────────────────────────────────────────────────────────
 
-const secondaryButton =
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
-const primaryButton =
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2.5 sm:px-5 text-sm font-semibold text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:from-cyan-500 disabled:hover:to-teal-500 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2'
-const iconButton =
-  'inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
-
 const markButton =
-  'inline-flex min-w-0 items-center justify-center gap-1 rounded-lg border px-2 py-2 text-sm sm:min-w-[5.75rem] sm:px-3 font-semibold transition-colors cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed sm:py-1.5'
-/** Not chosen: the same plain button whatever the status. */
-const markOff = 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800'
+  'h-9 flex-1 cursor-pointer rounded-md px-1.5 text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:cursor-not-allowed sm:h-8 sm:w-[4.5rem] sm:flex-none'
+const markOff = 'text-slate-600 hover:bg-white/70 hover:text-slate-900 disabled:hover:bg-transparent'
 /** Chosen: filled with the status colour. */
 const markOn: Record<AttendanceStatus, string> = {
-  PRESENT: 'border-emerald-700 bg-emerald-700 text-white shadow-sm',
-  LATE: 'border-amber-400 bg-amber-400 text-amber-950 shadow-sm',
-  ABSENT: 'border-rose-600 bg-rose-600 text-white shadow-sm',
+  PRESENT: 'bg-emerald-700 font-medium text-white shadow-sm',
+  LATE: 'bg-amber-700 font-medium text-white shadow-sm',
+  ABSENT: 'bg-rose-700 font-medium text-white shadow-sm',
 }
-/** A marked student's row carries a light tint of the same colour. */
-const rowTone: Record<AttendanceStatus, string> = {
-  PRESENT: 'border-emerald-200 bg-emerald-50/60',
-  LATE: 'border-amber-200 bg-amber-50/70',
-  ABSENT: 'border-rose-200 bg-rose-50/70',
-}
+
+const textButton = 'cursor-pointer rounded text-sm font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50'
+
+const Count = ({ n }: { n: number }) => <strong className="font-semibold tabular-nums text-slate-900">{n}</strong>
 
 const longDay = (key: string): string =>
   dayFromKey(key)?.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) ?? key
@@ -153,36 +142,22 @@ interface StudentRowProps {
 }
 
 const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disabled, showGrade, detail, reasons, onPick, onDetail }: StudentRowProps) {
+  const [editing, setEditing] = useState(false)
   const grade = showGrade && student.grade !== null ? `Grade ${getGradeLabel(student.grade)}` : null
+  const detailed = takesDetail(status)
   return (
-    <li
-      className={`flex flex-col gap-2 rounded-xl border p-3 transition-colors sm:px-4 ${
-        status ? rowTone[status] : 'border-slate-200 bg-white'
-      }`}
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar student name={student.name} avatar={student.avatar} photoUrl={student.photoUrl} size={36} />
-          <div className="min-w-0">
-            <p className="truncate font-medium text-slate-900">
-              <StudentNameLink studentId={student.studentId}>{student.name}</StudentNameLink>
-            </p>
-            {(grade || fromGeneral) && (
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
-                {grade && <span>{grade}</span>}
-                {fromGeneral && (
-                  <span
-                    title="Marked on General Attendance. Pick another mark to change it for this class."
-                    className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200"
-                  >
-                    From General Attendance
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
+    <li className="border-b border-line">
+      <div className="flex min-h-[52px] items-center gap-2.5 py-1 sm:min-h-11">
+        <Avatar student name={student.name} avatar={student.avatar} photoUrl={student.photoUrl} size={28} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 text-xs text-slate-500">
+          <span className="min-w-0 max-w-full text-sm font-medium leading-5 text-slate-900">
+            <StudentNameLink studentId={student.studentId}>{student.name}</StudentNameLink>
+          </span>
+          {grade && <span>{grade}</span>}
+          {fromGeneral && <span title="Marked on General Attendance. Pick another mark to change it for this class.">From General Attendance</span>}
+          {detailed && !editing && <MarkSummary name={student.name} detail={detail} reasons={reasons} disabled={disabled} onEdit={() => setEditing(true)} />}
         </div>
-        <div role="group" aria-label={`Attendance for ${student.name}`} className="grid grid-cols-3 gap-2 sm:flex sm:flex-shrink-0">
+        <div role="group" aria-label={`Attendance for ${student.name}`} className="flex w-[11.5rem] shrink-0 rounded-lg bg-fill p-0.5 sm:w-auto">
           {ATTENDANCE_STATUSES.map((option) => {
             const on = status === option
             return (
@@ -194,15 +169,14 @@ const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disa
                 onClick={() => onPick(student.studentId, option)}
                 className={`${markButton} ${on ? markOn[option] : markOff}`}
               >
-                {on && <CheckIcon className="h-4 w-4 flex-shrink-0" aria-hidden />}
                 {ATTENDANCE_STATUS_LABEL[option]}
               </button>
             )
           })}
         </div>
       </div>
-      {takesDetail(status) && (
-        <MarkDetails studentId={student.studentId} name={student.name} detail={detail} reasons={reasons} disabled={disabled} onChange={onDetail} />
+      {detailed && editing && (
+        <MarkDetails studentId={student.studentId} name={student.name} detail={detail} reasons={reasons} disabled={disabled} onChange={onDetail} onDone={() => setEditing(false)} />
       )}
     </li>
   )
@@ -232,7 +206,7 @@ type Leaving = { date: string } | { href: string }
 const NO_ONE: ReadonlySet<string> = new Set()
 const NO_DETAILS: Details = {}
 
-export default function AttendanceRoll({ title, subtitle, extra, back, loadRoster, loadMarks, save, byGrade = false, changeTopics }: AttendanceRollProps) {
+export default function AttendanceRoll({ title, subtitle, extra, note, back, loadRoster, loadMarks, save, byGrade = false, changeTopics }: AttendanceRollProps) {
   const router = useRouter()
   const filters = useFilterParams()
   const { get, setParams } = filters
@@ -346,6 +320,8 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
     return groups
   }, [shown, byGrade])
 
+  const chips = useMemo(() => gradeChips(students ?? [], gradeFilter), [students, gradeFilter])
+
   const counts = countMarks(shownIds, marks)
   const filtering = search.trim() !== '' || gradeFilter !== ''
   const unsaved = countChanges(marks, saved, typed, savedDetails)
@@ -360,15 +336,19 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
     setDay((d) => (d ? { ...d, typed: { ...d.typed, [studentId]: { ...(d.typed[studentId] ?? NO_DETAIL), ...patch } } } : d))
   }, [])
 
-  const markAllPresent = () => {
-    if (!ready || shownIds.length === 0) return
-    setDay((d) => (d ? { ...d, marks: markAll(d.marks, shownIds, 'PRESENT') } : d))
-    showNotification(
-      filtering
-        ? `${shownIds.length} ${shownIds.length === 1 ? 'student' : 'students'} marked as present`
-        : 'All students marked as present',
-      'success',
-    )
+  // The last "mark many present", until it is undone, saved or left.
+  const [bulk, setBulk] = useState<BulkMark | null>(null)
+  const markPresent = (ids: string[]) => {
+    if (!ready || ids.length === 0) return
+    const done = bulkMark(marks, ids, 'PRESENT')
+    if (done.ids.length === 0) return
+    setDay((d) => (d ? { ...d, marks: markAll(d.marks, done.ids, 'PRESENT') } : d))
+    setBulk(done)
+  }
+  const undo = () => {
+    if (!bulk) return
+    setDay((d) => (d ? { ...d, marks: undoBulk(d.marks, bulk) } : d))
+    setBulk(null)
   }
 
   const [saving, setSaving] = useState(false)
@@ -380,6 +360,7 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
     setSaving(true)
     try {
       await save(date, changes)
+      setBulk(null)
       // Anything marked while the save was on its way stays unsaved.
       setDay((d) =>
         d && d.loader === loadMarks && d.date === date
@@ -405,6 +386,7 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
   const goToDate = (next: string) => {
     // Drop the day on screen so its unsaved marks can't come back if it is reopened before it reloads.
     setDay(null)
+    setBulk(null)
     setDayFailure(null)
     setParams({ date: next !== today ? next : null })
   }
@@ -463,9 +445,9 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
 
   // ── Render ────────────────────────────────────────────────────────────────
   const total = students?.length ?? 0
+  const mixedGrades = chips.length > 2
   // The counts mean something only once both the students and the day's marks are in.
-  const tilesLoading = !rosterError && !dayError && (!students || !ready)
-  const tile = (n: number): string | number => (students && ready ? n : '–')
+  const counted = Boolean(students) && ready && total > 0
   const saveNote = !ready
     ? ''
     : dirty
@@ -476,121 +458,49 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
 
   return (
     <>
-      <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
-        {/* Header */}
-        <div className="mb-6">
-          {back && (
-            <BackLink
-              to={back.to}
-              className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-cyan-700 hover:text-cyan-800"
-            >
-              <ChevronLeftIcon className="h-4 w-4" aria-hidden />
-              {back.label}
-            </BackLink>
-          )}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold text-slate-900 lg:text-3xl">{title}</h1>
-              {subtitle && <p className="mt-1 text-slate-500">{subtitle}</p>}
-              {extra}
-            </div>
-            <div className="flex-shrink-0">
-              <div className="flex items-center gap-2">
-                <button type="button" aria-label="Previous day" disabled={saving} onClick={() => changeDate(shiftDay(date, -1))} className={iconButton}>
-                  <ChevronLeftIcon className="h-5 w-5" aria-hidden />
-                </button>
-                <input
-                  type="date"
-                  aria-label="Attendance date"
-                  value={date}
-                  disabled={saving}
-                  onChange={(e) => changeDate(e.target.value)}
-                  className="h-10 min-w-0 flex-1 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-transparent focus:ring-2 focus:ring-cyan-500 disabled:opacity-50"
-                />
-                <button type="button" aria-label="Next day" disabled={saving} onClick={() => changeDate(shiftDay(date, 1))} className={iconButton}>
-                  <ChevronRightIcon className="h-5 w-5" aria-hidden />
-                </button>
-                {date !== today && (
-                  <button type="button" disabled={saving} onClick={() => changeDate(today)} className={`${secondaryButton} h-10`}>
-                    Today
-                  </button>
-                )}
-              </div>
-              <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-500 sm:justify-end">
-                <CalendarDaysIcon className="h-4 w-4 text-slate-400" aria-hidden />
-                {longDay(date)}
-                {date === today ? (
-                  <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-700">Today</span>
-                ) : (
-                  // The roll can reopen on the day it was last left on: say plainly that it is not today.
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                    {date < today ? 'Past day' : 'Future day'}
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
+      <PageHeader
+        title={title}
+        meta={subtitle}
+        back={back && <BackLink to={back.to} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden /> {back.label}</BackLink>}
+        actions={(
+          <>
+            {extra}
+            <DayStepper label="Attendance date" date={date} today={today} onChange={changeDate} disabled={saving} />
+          </>
+        )}
+      />
 
-          {/* Counts */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatTile dense label="Present" value={tile(counts.PRESENT)} tone={ready && counts.PRESENT > 0 ? 'good' : 'neutral'} loading={tilesLoading} />
-            <StatTile dense label="Late" value={tile(counts.LATE)} tone={ready && counts.LATE > 0 ? 'warn' : 'neutral'} loading={tilesLoading} />
-            <StatTile dense label="Absent" value={tile(counts.ABSENT)} tone={ready && counts.ABSENT > 0 ? 'bad' : 'neutral'} loading={tilesLoading} />
-            <StatTile dense label="Unmarked" value={tile(counts.unmarked)} loading={tilesLoading} />
-          </div>
+      <div className={PAGE_GUTTER}>
+        {/* Pinned from tablet width up; on a phone it would take too much of the screen. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-white pb-2 pt-1 sm:sticky sm:top-page-bar sm:z-10">
+          <SearchField label="Find a student" value={search} onChange={setSearch} className="w-full sm:w-56" />
+          {byGrade && chips.length > 2 && <FilterChips label="Grade" options={chips} value={gradeFilter} onChange={(v) => setParams({ grade: v })} />}
+          <p className="text-sm text-slate-600 sm:ml-auto" role="status">
+            {counted && (
+              <>
+                <Count n={counts.PRESENT} /> present · <Count n={counts.LATE} /> late · <Count n={counts.ABSENT} /> absent · <Count n={counts.unmarked} /> not marked
+              </>
+            )}
+          </p>
+          {filtering && students && (
+            <p className="flex w-full items-center gap-3 text-sm text-slate-500">
+              Showing {shown.length} of {total} students
+              <button type="button" onClick={() => setParams({ q: null, grade: null })} className={textButton}>
+                Clear filters
+              </button>
+            </p>
+          )}
         </div>
 
-        {/* Roll */}
-        <div className="rounded-2xl border border-slate-100 bg-white shadow-sm">
-          {/* Pinned from tablet width up; on a phone it would take too much of the screen. */}
-          <div className="rounded-t-2xl border-b border-slate-100 bg-white px-4 py-4 sm:sticky sm:top-20 sm:z-10 sm:px-6">
-            <div className={`grid grid-cols-1 gap-3 ${byGrade ? 'sm:grid-cols-2' : ''}`}>
-              <div className="relative">
-                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-                <input
-                  type="search"
-                  aria-label="Search students"
-                  placeholder="Search by name..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-transparent focus:bg-white focus:ring-2 focus:ring-cyan-500"
-                />
-              </div>
-              {byGrade && (
-                <SearchableSelect
-                  value={gradeFilter}
-                  onChange={(v) => setParams({ grade: v })}
-                  options={getGradeOptions().map((g) => ({ value: String(g.value), label: `Grade ${g.label}` }))}
-                  allLabel="All Grades"
-                  ariaLabel="Filter by Grade"
-                  searchPlaceholder="Search grades…"
-                />
-              )}
-            </div>
-            {filtering && students && (
-              <div className="mt-3 flex items-center gap-3">
-                <span className="text-sm text-slate-500">
-                  Showing {shown.length} of {total} students
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setParams({ q: null, grade: null })}
-                  className="cursor-pointer text-sm font-medium text-cyan-600 hover:text-cyan-700"
-                >
-                  Clear filters
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="p-4 sm:p-6">
+        <div>
+          <div>
             {dayError && (
               <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-rose-100 bg-rose-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="flex items-start gap-2 text-sm text-rose-900">
                   <ExclamationTriangleIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-500" aria-hidden />
                   <span>This day&apos;s attendance couldn&apos;t be loaded, so marks can&apos;t be changed yet.</span>
                 </p>
-                <button type="button" onClick={() => setDayAttempt((n) => n + 1)} className={secondaryButton}>
+                <button type="button" onClick={() => setDayAttempt((n) => n + 1)} className={headerButton}>
                   Try again
                 </button>
               </div>
@@ -603,7 +513,7 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
                 title="The students couldn't be loaded"
                 description="Check your connection and try again."
                 action={
-                  <button type="button" onClick={() => setRosterAttempt((n) => n + 1)} className={secondaryButton}>
+                  <button type="button" onClick={() => setRosterAttempt((n) => n + 1)} className={headerButton}>
                     Try again
                   </button>
                 }
@@ -624,31 +534,32 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
                 title="No students match"
                 description="Try another name or grade."
                 action={
-                  <button type="button" onClick={() => setParams({ q: null, grade: null })} className={secondaryButton}>
+                  <button type="button" onClick={() => setParams({ q: null, grade: null })} className={headerButton}>
                     Clear filters
                   </button>
                 }
               />
             ) : (
-              <div className={`space-y-5 transition-opacity ${ready ? '' : 'opacity-60'}`} aria-busy={!ready}>
+              <div className={`space-y-4 transition-opacity ${ready ? '' : 'opacity-60'}`} aria-busy={!ready}>
                 {sections.map((section) => {
-                  const marked = byGrade ? section.students.filter((s) => marks[s.studentId]).length : 0
+                  const ids = section.students.map((s) => s.studentId)
+                  const rest = byGrade ? unmarkedOf(marks, ids) : []
                   return (
-                    <section key={section.key} className="space-y-2">
+                    <section key={section.key} aria-label={section.label || undefined}>
                       {byGrade && (
-                        <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2.5 text-white shadow-sm sm:px-5">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
-                              <ClipboardDocumentCheckIcon className="h-5 w-5" aria-hidden />
-                            </div>
-                            <h2 className="text-lg font-semibold">{section.label}</h2>
-                          </div>
-                          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-sm tabular-nums">
-                            {marked} of {section.students.length} marked
+                        <div className="flex min-h-10 items-center gap-2 border-b border-slate-300">
+                          <h2 className="text-sm font-semibold text-slate-900">{section.label}</h2>
+                          <span className="text-sm tabular-nums text-slate-500">
+                            {ids.length - rest.length} of {ids.length} marked
                           </span>
+                          {ready && rest.length > 0 && (
+                            <button type="button" onClick={() => markPresent(rest)} aria-label={`Mark the rest of ${section.label} present`} className={`ml-auto ${textButton}`}>
+                              {rest.length === ids.length ? 'Mark all present' : 'Mark rest present'}
+                            </button>
+                          )}
                         </div>
                       )}
-                      <ul className="space-y-2">
+                      <ul className={byGrade ? '' : 'border-t border-line'}>
                         {section.students.map((student) => (
                           <StudentRow
                             // Per day, so an open reason box closes when the day changes.
@@ -657,7 +568,7 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
                             status={marks[student.studentId] ?? null}
                             fromGeneral={showsGeneralMark(student.studentId, marks, { saved, fromGeneral, details: savedDetails }, typed)}
                             disabled={!ready}
-                            showGrade={!byGrade}
+                            showGrade={!byGrade && mixedGrades}
                             detail={typed[student.studentId] ?? NO_DETAIL}
                             reasons={reasons}
                             onPick={pick}
@@ -668,6 +579,7 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
                     </section>
                   )
                 })}
+                {note && <p className="text-sm text-slate-500">{note}</p>}
               </div>
             )}
           </div>
@@ -675,32 +587,23 @@ export default function AttendanceRoll({ title, subtitle, extra, back, loadRoste
       </div>
 
       {/* Actions, always in reach */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur-sm sm:p-4 lg:left-72">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <p
-            className={`flex items-center gap-1.5 text-sm ${dirty ? 'font-medium text-amber-700' : 'text-slate-500'}`}
-            role="status"
-          >
-            {dirty ? (
-              <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
-            ) : (
-              ready && Object.keys(saved).length > 0 && <CheckCircleIcon className="h-4 w-4 text-emerald-600" aria-hidden />
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-line bg-white lg:left-sidebar">
+        <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 ${PAGE_GUTTER}`}>
+          <p className={`flex min-w-0 flex-1 items-center gap-1.5 text-sm ${dirty ? 'text-slate-900' : 'text-slate-500'}`} role="status">
+            {!dirty && ready && Object.keys(saved).length > 0 && <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />}
+            {bulk && dirty ? `${bulk.ids.length} marked present` : saveNote}
+            {bulk && dirty && (
+              <button type="button" onClick={undo} disabled={saving} className={textButton}>
+                Undo
+              </button>
             )}
-            {saveNote}
           </p>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={markAllPresent}
-              disabled={!ready || saving || shownIds.length === 0}
-              className={`${secondaryButton} flex-1 py-2.5 sm:flex-none`}
-            >
-              <CheckCircleIcon className="hidden h-5 w-5 text-emerald-600 sm:block" aria-hidden />
-              Mark All Present
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={() => markPresent(shownIds)} disabled={!ready || saving || shownIds.length === 0 || counts.PRESENT === shownIds.length} className={headerButton}>
+              Mark all present
             </button>
-            <button type="button" onClick={submit} disabled={!ready || !dirty || saving} className={`${primaryButton} flex-1 sm:flex-none`}>
-              <ClipboardDocumentCheckIcon className="hidden h-5 w-5 sm:block" aria-hidden />
-              {saving ? 'Saving…' : 'Save Attendance'}
+            <button type="button" onClick={submit} disabled={!ready || !dirty || saving} className={headerPrimary}>
+              {saving ? 'Saving…' : <span>Save<span className="max-sm:hidden"> attendance</span></span>}
             </button>
           </div>
         </div>

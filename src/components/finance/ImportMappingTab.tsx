@@ -25,7 +25,7 @@ interface ImportMappingTabProps {
   onApplied: () => void
 }
 
-const sectionLabel = 'text-[11px] font-semibold uppercase tracking-wider text-slate-400'
+const sectionLabel = 'text-xs font-semibold text-slate-500'
 const nearKey = (familyNo: number | string, child: string) => `${familyNo}:${child}`
 
 /** The `data` of a 422 import response, when it has the plan in it. */
@@ -307,7 +307,7 @@ const ImportMappingTab: React.FC<ImportMappingTabProps> = ({ onApplied }) => {
               <h3 className={`${sectionLabel} mb-2`}>Near matches — choose the student, or skip</h3>
               <div className="overflow-x-auto rounded-xl border border-slate-100">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
                     <tr>
                       <th className="px-3 py-2 text-left">Family</th>
                       <th className="px-3 py-2 text-left">Child in roster</th>
@@ -399,7 +399,7 @@ const ImportMappingTab: React.FC<ImportMappingTabProps> = ({ onApplied }) => {
               {showFamilies && (
                 <div className="mt-2 overflow-x-auto rounded-xl border border-slate-100">
                   <table className="w-full text-sm">
-                    <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
                       <tr>
                         <th className="px-3 py-2 text-left">#</th>
                         <th className="px-3 py-2 text-left">Family</th>

@@ -5,8 +5,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownTrayIcon, ArrowLeftIcon, PrinterIcon, QrCodeIcon } from '@heroicons/react/24/outline'
-import { Button } from '@/components/shared/modalKit'
+import { ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { errorMessage } from '@/components/finance/format'
 import { can } from '@/lib/permissions'
 import { linkLabel } from '@/lib/shop'
@@ -14,7 +13,8 @@ import { getShopSettings } from '@/services/shopService'
 import { useUserStore } from '@/store/useUserStore'
 import PrintShell from './orders/PrintShell'
 import { downloadQr, qrImageSrc, useShopQr } from './ShopQr'
-import { shopCard } from './shopUi'
+import { ShopBack, shopCard } from './shopUi'
+import PageHeader, { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 export default function ShopQrPoster() {
   const user = useUserStore((s) => s.user)
@@ -32,33 +32,25 @@ export default function ShopQrPoster() {
     return () => { live = false }
   }, [ready])
 
-  const toolbar = (
-    <>
-      <Link href="/admin-panel/shop/settings" className="-mb-2 inline-flex items-center gap-1.5 self-start rounded text-sm font-medium text-cyan-700 hover:text-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-        <ArrowLeftIcon className="h-4 w-4" /> Shop settings
-      </Link>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <QrCodeIcon className="h-7 w-7 text-cyan-500" />
-            QR poster
-          </h1>
-          <p className="mt-1 text-slate-500">Put it up by the office or on the noticeboard. A phone’s camera opens your shop.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="secondary" disabled={!qr} onClick={() => qr && downloadQr(qr, name ?? 'Shop')} className="min-h-11 sm:min-h-0">
-            <ArrowDownTrayIcon className="h-4 w-4" />Download
-          </Button>
-          <Button onClick={() => window.print()} disabled={!qr || !name} className="min-h-11 sm:min-h-0">
-            <PrinterIcon className="h-4 w-4" />Print
-          </Button>
-        </div>
-      </div>
-    </>
+  const header = (
+    <PageHeader
+      title="QR poster"
+      back={<ShopBack href="/admin-panel/shop/settings">Shop settings</ShopBack>}
+      actions={(
+        <button type="button" disabled={!qr} onClick={() => qr && downloadQr(qr, name ?? 'Shop')} className={headerButton}>
+          <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />Download
+        </button>
+      )}
+      primary={(
+        <button type="button" onClick={() => window.print()} disabled={!qr || !name} className={headerPrimary}>
+          <PrinterIcon className="h-4 w-4" aria-hidden="true" />Print
+        </button>
+      )}
+    />
   )
 
   return (
-    <PrintShell toolbar={toolbar} width="max-w-3xl" pageStyle="@page { size: portrait; margin: 15mm; }">
+    <PrintShell header={header} toolbar={<p className="text-sm text-slate-500">Put it up by the office or on the noticeboard. A phone’s camera opens your shop.</p>} width="max-w-3xl" pageStyle="@page { size: portrait; margin: 15mm; }">
       {failed || error ? (
         <div className={`${shopCard} p-6 print:hidden`}>
           <p role="alert" className="text-sm text-slate-700">
@@ -68,7 +60,7 @@ export default function ShopQrPoster() {
         </div>
       ) : (
         <section className={`${shopCard} flex flex-col items-center gap-6 px-6 py-10 text-center print:rounded-none print:border-0 print:py-0 print:shadow-none`} aria-label="Poster">
-          <div className="h-2 w-24 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 print:hidden" aria-hidden="true" />
+          <div className="h-2 w-24 rounded-full bg-accent print:hidden" aria-hidden="true" />
           {name ? (
             <h2 className="font-display text-3xl font-bold text-slate-900 sm:text-4xl print:text-5xl">{name}</h2>
           ) : (

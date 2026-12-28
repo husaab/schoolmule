@@ -216,7 +216,7 @@ export default function RosterTable({ doc, rows, selectedIds, onToggle, onToggle
     <>
       {/* md and up: a table */}
       <table className="hidden w-full text-sm md:table">
-        <thead className="sticky top-20 z-10 bg-slate-50 shadow-[0_1px_0_0_#e2e8f0]">
+        <thead className="sticky top-page-bar z-10 bg-white shadow-[0_1px_0_0_#e2e8f0]">
           <tr className="text-left text-xs font-medium text-slate-500">
             <th scope="col" className="w-12 py-2.5 pl-4 pr-2">
               <input ref={allRef} type="checkbox" checked={allSelected} onChange={onToggleAll} aria-label="Select every student shown" className={checkboxClass} />

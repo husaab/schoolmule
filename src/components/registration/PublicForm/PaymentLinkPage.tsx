@@ -261,7 +261,7 @@ export default function PaymentLinkPage() {
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
             <Link
               href={order?.shopPath || payment.formPath || '/'}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-strong"
             >
               <BuildingStorefrontIcon className="h-5 w-5" />
               Back to the shop
@@ -347,7 +347,7 @@ export default function PaymentLinkPage() {
                 className={order && order.method === 'office'
                   // The office is the way this order is paid; paying online is the other way.
                   ? 'mt-4 w-full rounded-lg border border-slate-200 bg-white px-6 py-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50'
-                  : 'mt-4 w-full rounded-lg bg-cyan-600 px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-cyan-700 disabled:opacity-50'}
+                  : 'mt-4 w-full rounded-lg bg-accent px-6 py-3 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-strong disabled:opacity-50'}
               >
                 {starting ? 'Opening the payment page…' : hereFailed ? `Pay ${formatCents(payment.balanceCents)} on Stripe’s page` : `${payment.chosenMethod === 'offline' ? 'Pay online instead' : 'Pay'} ${formatCents(payment.balanceCents)}`}
               </button>

@@ -1,8 +1,8 @@
 'use client'
 // Muley's panel: the conversation, or the list of earlier ones. On a wide
 // screen there is no dimming, so the page stays in view and usable beside it:
-// a compact chat window in the bottom corner on the side Muley's button is on,
-// or the full height of the right edge, as the person picks (lib/muley/panelSize). On a phone it is a sheet
+// a compact chat window under the Ask Muley button at the top right (it stops
+// short of a Save bar pinned to the bottom), or the full height of the right edge, as the person picks (lib/muley/panelSize). On a phone it is a sheet
 // that rises to nearly the full height; dragged down by its top, it stops
 // halfway so the screen above shows and can be used.
 
@@ -23,7 +23,6 @@ import { muleyTone } from './tone'
 import { pageContextFor, pageLabel, startersFor } from '@/lib/muley/pageContext'
 import { noticeFor } from '@/lib/muley/notice'
 import { dragSheetTop, settleSheet, sheetStops, type SheetStop } from '@/lib/muley/panelSize'
-import type { LauncherSide } from '@/lib/muley/launcher'
 import type { Block, ChoiceOption } from '@/lib/muley/types'
 
 const onPhone = () => window.matchMedia('(max-width: 767px)').matches
@@ -32,14 +31,12 @@ const SHEET_GAP = 12
 
 // The window's place and shape, wider than a phone. Every class is written out in full so Tailwind finds it.
 const WIDE = {
-  compact: 'md:inset-x-auto md:top-auto md:bottom-4 md:h-[min(640px,calc(100dvh_-_2rem))] md:w-[380px] md:rounded-2xl md:border lg:bottom-6 lg:h-[min(640px,calc(100dvh_-_3rem))]',
+  compact: 'md:inset-x-auto md:bottom-auto md:right-4 md:top-16 md:h-[min(640px,calc(100dvh_-_9rem))] md:w-[380px] md:rounded-2xl md:border lg:right-6',
   full: 'md:inset-x-auto md:inset-y-0 md:right-0 md:top-0 md:w-[420px] md:rounded-none md:border-l',
 } as const
-/** The compact window's corner: the side the button is on (on the left, beside a docked sidebar: --muley-left). */
-const COMPACT_SIDE: Record<LauncherSide, string> = {
-  right: 'md:right-4 lg:right-6',
-  left: 'md:left-[calc(var(--muley-left)_+_1rem)] lg:left-[calc(var(--muley-left)_+_1.5rem)]',
-}
+/** The compact window's top (top-16), and how much of the height it leaves (9rem). */
+const COMPACT_TOP = 64
+const COMPACT_LEAVES = 144
 
 type Drag = { pointer: number; startY: number; startTop: number; lastY: number; lastAt: number; velocity: number; moved: boolean }
 
@@ -57,13 +54,10 @@ type Props = {
   pathname: string
   search?: string
   firstName: string | null
-  /** The side Muley's button is on, and where the page starts beside a docked sidebar. */
-  side?: LauncherSide
-  pageLeft?: number
   onClose: () => void
 }
 
-export default function MuleyPanel({ pathname, search = '', firstName, side = 'right', pageLeft = 0, onClose }: Props) {
+export default function MuleyPanel({ pathname, search = '', firstName, onClose }: Props) {
   const reduceMotion = useReducedMotion()
   const view = useMuleyStore((s) => s.view)
   const thread = useMuleyStore((s) => s.thread)
@@ -99,10 +93,9 @@ export default function MuleyPanel({ pathname, search = '', firstName, side = 'r
     const { width, height } = screen
     if (width < 768) return setMuley(null)
     if (size === 'full') return setMuley({ left: width - 420, top: 0, right: width, bottom: height })
-    const gap = width >= 1024 ? 24 : 16
-    const left = side === 'left' ? pageLeft + gap : width - gap - 380
-    setMuley({ left, top: height - gap - Math.min(640, height - (gap === 24 ? 48 : 32)), right: left + 380, bottom: height - gap })
-  }, [screen, size, side, pageLeft])
+    const right = width - (width >= 1024 ? 24 : 16)
+    setMuley({ left: right - 380, top: COMPACT_TOP, right, bottom: COMPACT_TOP + Math.min(640, height - COMPACT_LEAVES) })
+  }, [screen, size])
   // The phone sheet: where it stopped, and where its top is while a finger drags it.
   const panelRef = useRef<HTMLElement>(null)
   const [sheet, setSheet] = useState<SheetStop>('tall')
@@ -187,8 +180,8 @@ export default function MuleyPanel({ pathname, search = '', firstName, side = 'r
   const empty = thread.messages.length === 0
   const lastAnswerId = [...thread.messages].reverse().find((m) => m.role === 'assistant')?.id ?? null
 
-  // The compact window rises from the corner; the full panel slides in from the edge.
-  const away = reduceMotion ? { opacity: 0 } : size === 'compact' ? { opacity: 0, y: 24 } : { opacity: 0, x: 32 }
+  // The compact window drops from its button (on a phone it rises, as a sheet); the full panel slides in from the edge.
+  const away = reduceMotion ? { opacity: 0 } : size === 'compact' ? { opacity: 0, y: onPhone() ? 24 : -12 } : { opacity: 0, x: 32 }
   const sheetTop = dragTop !== null ? `${dragTop}px` : sheet === 'short' ? '50%' : `${SHEET_GAP}px`
 
   return (
@@ -218,8 +211,8 @@ export default function MuleyPanel({ pathname, search = '', firstName, side = 'r
             onClose()
           }
         }}
-        style={{ '--muley-top': sheetTop, '--muley-left': `${pageLeft}px` } as React.CSSProperties}
-        className={`fixed inset-x-0 bottom-0 top-[var(--muley-top)] z-[59] flex flex-col overflow-hidden rounded-t-2xl border-slate-200 bg-white shadow-2xl ${dragTop === null ? 'transition-[top] duration-200 ease-out' : ''} md:transition-none ${WIDE[size]} ${size === 'compact' ? COMPACT_SIDE[side] : ''} print:hidden`}
+        style={{ '--muley-top': sheetTop } as React.CSSProperties}
+        className={`fixed inset-x-0 bottom-0 top-[var(--muley-top)] z-[59] flex flex-col overflow-hidden rounded-t-2xl border-slate-200 bg-white shadow-2xl ${dragTop === null ? 'transition-[top] duration-200 ease-out' : ''} md:transition-none ${WIDE[size]} print:hidden`}
       >
         {/* On a phone the top is a handle: drag it down to see the page above, and back up. */}
         <header
@@ -290,7 +283,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, side = 'r
           </div>
         ) : view === 'history' ? (
           <div className="flex-1 overflow-y-auto px-3 py-3">
-            <h3 className="px-1 pb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Earlier conversations</h3>
+            <h3 className="px-1 pb-2 text-xs font-semibold text-slate-500">Earlier conversations</h3>
             {conversations === null ? (
               <p className="px-1 text-sm text-slate-500">Loading…</p>
             ) : conversations.length === 0 ? (

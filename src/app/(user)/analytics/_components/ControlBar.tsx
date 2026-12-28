@@ -1,11 +1,11 @@
 'use client'
 
-// Sticky global filter strip: term + compare-term selectors, grade/subject
-// filters, and the AI chat launcher. (The old grade-engine toggle is gone:
+// Sticky global filter strip: term + compare-term selectors and grade/subject
+// filters. (The old grade-engine toggle is gone:
 // there is one engine now — graded work only.)
 
 import React from 'react'
-import { SparklesIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import { TermPayload } from '@/services/types/term'
 import { UseAnalyticsParams } from '../_hooks/useAnalyticsParams'
 import StudentPicker, { PickerStudent } from './StudentPicker'
@@ -18,8 +18,6 @@ interface ControlBarProps {
   grades: string[]
   subjects: string[]
   students: PickerStudent[]
-  onOpenChat: () => void
-  onOpenReport: () => void
 }
 
 const triggerCls =
@@ -31,12 +29,10 @@ const ControlBar: React.FC<ControlBarProps> = ({
   grades,
   subjects,
   students,
-  onOpenChat,
-  onOpenReport,
 }) => {
   return (
-    <div className="sticky top-20 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-8 py-3 flex flex-wrap items-center gap-2.5">
+    <div className="sticky top-page-bar z-20 border-b border-line bg-white">
+      <div className="px-4 lg:px-8 pb-3 pt-1 flex flex-wrap items-center gap-2.5">
         {/* Term — single term or every term combined */}
         {/* Term. "All terms (combined)" is the single way to compare terms —
             pick it, then a grade + subject to see the Term 1 vs Term 2 view. */}
@@ -54,7 +50,7 @@ const ControlBar: React.FC<ControlBarProps> = ({
         />
 
         {params.termId === 'all' && (
-          <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-cyan-50 text-cyan-700 border border-cyan-100 rounded-full">
+          <span className="px-2 py-0.5 text-xs font-semibold bg-cyan-50 text-cyan-700 border border-cyan-100 rounded-full">
             combined
           </span>
         )}
@@ -100,22 +96,6 @@ const ControlBar: React.FC<ControlBarProps> = ({
         />
 
         <div className="flex-1" />
-
-        {/* AI actions */}
-        <button
-          onClick={onOpenReport}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors"
-        >
-          <DocumentTextIcon className="w-4 h-4" />
-          <span className="hidden sm:inline">AI Report</span>
-        </button>
-        <button
-          onClick={onOpenChat}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-cyan-500 to-teal-500 rounded-xl shadow-sm hover:shadow-md hover:from-cyan-600 hover:to-teal-600 transition-all"
-        >
-          <SparklesIcon className="w-4 h-4" />
-          <span className="hidden sm:inline">Ask AI</span>
-        </button>
 
         {/* Clear filters — far right, always reachable since the bar is sticky.
             Resets to the plain school overview; keeps term. */}

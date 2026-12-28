@@ -95,7 +95,7 @@ const ParentMeetings: React.FC<Props> = ({ event, onChange, notify, planOpen, se
   return (
     <div className="space-y-6">
       {/* When, where, how */}
-      <section data-tour="meetings.banner" className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-5">
+      <section data-tour="meetings.banner" className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5 text-sm text-amber-950">
             <p className="text-base font-semibold">
@@ -127,7 +127,7 @@ const ParentMeetings: React.FC<Props> = ({ event, onChange, notify, planOpen, se
           <div className="space-y-4">
             {byDay.map(({ day, bookings }) => (
               <div key={day.dayId}>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-700">{dayLong(day.date)}</p>
+                <p className="mb-1 text-xs font-semibold text-amber-700">{dayLong(day.date)}</p>
                 <ul className="divide-y divide-stone-100">
                   {bookings.map((b) => (
                     <li key={b.bookingId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">

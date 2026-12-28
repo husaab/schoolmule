@@ -214,7 +214,7 @@ const PeopleTab: FC<ClassTabProps> = ({ classId, data: page }) => {
                 type="button"
                 onClick={() => void startInvite()}
                 disabled={inviteLoading}
-                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-all hover:from-cyan-600 hover:to-teal-600 disabled:cursor-wait disabled:opacity-70"
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition-all hover:bg-accent-strong disabled:cursor-wait disabled:opacity-70"
               >
                 <PaperAirplaneIcon className="h-4 w-4" aria-hidden="true" />
                 {inviteLoading ? 'Loading…' : inviteButtonText(candidates.length)}

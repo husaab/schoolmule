@@ -66,7 +66,7 @@ export default function StudentHomePage() {
   const teacherOf = (classId: string) => data?.classes.find((c) => c.classId === classId)?.teacher ?? null
 
   return (
-    <StudentShell title="Home">
+    <StudentShell title={data ? <><span className="md:hidden">Home</span><span className="hidden md:inline">{greetingFor(now)}, {first}</span></> : 'Home'}>
       {home.error && !data ? (
         <LoadError title="We couldn't open your page" message={home.error.message} onRetry={home.reload} />
       ) : !data ? (
@@ -82,13 +82,8 @@ export default function StudentHomePage() {
         <div className="flex flex-col gap-7">
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <h2 className="font-display text-[30px] font-semibold leading-tight text-slate-900 md:text-[34px]">
-                <span className="md:hidden">Hi, {first}</span>
-                <span className="hidden md:inline">
-                  {greetingFor(now)}, {first}
-                </span>
-              </h2>
-              <p className="order-first text-sm text-slate-500 md:order-none md:text-base md:text-slate-600">
+              <h2 className="font-display text-[30px] font-semibold leading-tight text-slate-900 md:hidden">Hi, {first}</h2>
+              <p className="order-first text-sm text-slate-500 md:order-none">
                 {[longDateLine(now), homeDueLine(data.dueSoon, now)].filter(Boolean).join(' · ')}
               </p>
             </div>

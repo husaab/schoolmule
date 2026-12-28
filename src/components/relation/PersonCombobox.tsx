@@ -83,7 +83,7 @@ const PersonCombobox: React.FC<PersonComboboxProps> = ({
     return (
       <div className="flex items-center justify-between gap-3 p-3 bg-cyan-50 border border-cyan-200 rounded-xl">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center flex-shrink-0">
+          <span className="w-8 h-8 rounded-full bg-accent-soft flex items-center justify-center flex-shrink-0">
             <UserIcon className="w-4 h-4 text-cyan-700" />
           </span>
           <span className="min-w-0">
@@ -174,7 +174,7 @@ const PersonCombobox: React.FC<PersonComboboxProps> = ({
                   i === highlighted ? 'bg-cyan-50' : ''
                 }`}
               >
-                <span className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center flex-shrink-0">
+                <span className="w-7 h-7 rounded-full bg-accent-soft flex items-center justify-center flex-shrink-0">
                   <UserIcon className="w-3.5 h-3.5 text-cyan-700" />
                 </span>
                 <span className="min-w-0">

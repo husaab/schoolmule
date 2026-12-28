@@ -22,6 +22,7 @@ import type { MeetingSetup } from '@/services/types/meetings'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { dayShort, joinNames } from '@/lib/meetings'
+import PageHeader, { PAGE_GUTTER, headerBack } from '@/components/shell/PageHeader'
 
 const EventContent: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>()
@@ -66,43 +67,44 @@ const EventContent: React.FC = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-7xl p-6 lg:p-8">
-          <BackLink to="/admin-panel/parent-teacher-meetings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-cyan-700 hover:text-cyan-800">
-            <ArrowLeftIcon className="h-4 w-4" /> Parent–Teacher Meetings
-          </BackLink>
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <PageHeader
+          title={renaming != null ? (
+            <input autoFocus aria-label="Name" className={`${inputClass} !text-xl !font-semibold`} value={renaming}
+              onChange={(e) => setRenaming(e.target.value)} onBlur={() => void rename()} onKeyDown={(e) => { if (e.key === 'Enter') void rename(); if (e.key === 'Escape') setRenaming(null) }} />
+          ) : setup ? (
+            <span className="flex items-center gap-1">
+              {setup.title}
+              <button type="button" aria-label="Rename" onClick={() => setRenaming(setup.title)} className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-fill hover:text-slate-900"><PencilSquareIcon className="h-5 w-5" /></button>
+            </span>
+          ) : 'Parent–Teacher Meetings'}
+          meta={setup && renaming == null ? `${setup.days.length ? joinNames(setup.days.map((d) => dayShort(d.date))) : 'No days yet'} · ${setup.slotMinutes} minutes each` : undefined}
+          back={<BackLink to="/admin-panel/parent-teacher-meetings" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Parent–Teacher Meetings</BackLink>}
+          actions={setup && (
+            <>
+              <ShowMeHow tour="meetings-setup" fromStep="setup-days" />
+              <MeetingPhasePill phase={setup.phase} />
+            </>
+          )}
+        >
+          {setup && !error && (
+            <div data-tour="meetings.tabs" className={`${PAGE_GUTTER} flex gap-6 border-b border-line`} role="tablist">
+              {(['setup', 'meetings'] as const).map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setParams({ tab: t === 'setup' ? null : t })}
+                  className={`-mb-px cursor-pointer border-b-2 pb-2.5 pt-1.5 text-sm ${tab === t ? 'border-accent font-medium text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
+                  {t === 'setup' ? 'Setup' : `Meetings · ${setup.stats.bookings}`}
+                </button>
+              ))}
+            </div>
+          )}
+        </PageHeader>
+        <div className={`${PAGE_GUTTER} pb-10 pt-5`}>
           {error ? (
             <p className="py-16 text-center text-sm text-slate-500">{error}</p>
           ) : !setup ? (
             <div className="flex justify-center py-24"><Spinner size="lg" /></div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  {renaming != null ? (
-                    <input autoFocus aria-label="Name" className={`${inputClass} !text-xl !font-bold`} value={renaming}
-                      onChange={(e) => setRenaming(e.target.value)} onBlur={() => void rename()} onKeyDown={(e) => { if (e.key === 'Enter') void rename(); if (e.key === 'Escape') setRenaming(null) }} />
-                  ) : (
-                    <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 lg:text-3xl">
-                      {setup.title}
-                      <button type="button" aria-label="Rename" onClick={() => setRenaming(setup.title)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><PencilSquareIcon className="h-5 w-5" /></button>
-                    </h1>
-                  )}
-                  <p className="mt-1 text-slate-500">{setup.days.length ? joinNames(setup.days.map((d) => dayShort(d.date))) : 'No days yet'} · {setup.slotMinutes} minutes each</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  <ShowMeHow tour="meetings-setup" fromStep="setup-days" />
-                  <MeetingPhasePill phase={setup.phase} />
-                </div>
-              </div>
-              <div data-tour="meetings.tabs" className="mb-6 mt-5 flex gap-1 border-b border-slate-200" role="tablist">
-                {(['setup', 'meetings'] as const).map((t) => (
-                  <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setParams({ tab: t === 'setup' ? null : t })}
-                    className={`-mb-px border-b-2 px-4 py-2.5 text-sm ${tab === t ? 'border-cyan-600 font-medium text-cyan-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
-                    {t === 'setup' ? 'Setup' : `Meetings · ${setup.stats.bookings}`}
-                  </button>
-                ))}
-              </div>
               {tab === 'setup' ? (
                 <SetupTab setup={setup} onChange={setSetup} reload={reload} notify={(m, t) => showNotification(m, t)} />
               ) : (
@@ -118,7 +120,7 @@ const EventContent: React.FC = () => {
 
 export default function MeetingEventPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <EventContent />
     </Suspense>
   )

@@ -244,7 +244,7 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
           <button
             onClick={handleSave}
             disabled={!label.trim() || Boolean(paymentProblem) || listProblem}
-            className="px-4 py-2 text-sm font-medium text-white bg-cyan-600 hover:bg-cyan-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Save Field
           </button>

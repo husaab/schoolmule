@@ -185,7 +185,7 @@ export default function AnalyticsTable<T>({
                 <th
                   key={col.key}
                   onClick={() => handleSort(col)}
-                  className={`px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap bg-slate-50 ${
+                  className={`px-4 py-3 text-xs font-semibold text-slate-500 tracking-wide whitespace-nowrap bg-slate-50 ${
                     col.numeric ? 'text-right' : 'text-left'
                   } ${col.sortable === false ? '' : 'cursor-pointer select-none hover:text-slate-800'} ${
                     col.lowPriority ? 'hidden sm:table-cell' : ''

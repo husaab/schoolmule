@@ -260,7 +260,7 @@ const SessionEditorModal: React.FC<Props> = ({
             </button>
             <button
               onClick={handleSubmit}
-              className="px-4 py-2 bg-cyan-600 text-white text-sm font-medium rounded-lg hover:bg-cyan-700 cursor-pointer"
+              className="px-4 py-2 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-strong cursor-pointer"
             >
               {session ? 'Save changes' : 'Add session'}
             </button>

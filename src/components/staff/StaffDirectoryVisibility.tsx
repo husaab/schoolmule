@@ -74,7 +74,7 @@ const StaffDirectoryVisibility: React.FC<{ school: string }> = ({ school }) => {
               />
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  selected ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-500'
+                  selected ? 'bg-accent text-white' : 'bg-slate-100 text-slate-500'
                 }`}
                 aria-hidden="true"
               >

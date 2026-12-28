@@ -458,7 +458,7 @@ const PublishAssessmentsModal: React.FC<PublishAssessmentsModalProps> = ({
           <div className="flex justify-end">
             <button
               onClick={close}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-medium cursor-pointer hover:bg-slate-800"
+              className="px-5 py-2.5 rounded-xl bg-accent text-white font-medium cursor-pointer hover:bg-accent-strong"
             >
               Done
             </button>
@@ -536,7 +536,7 @@ const PublishAssessmentsModal: React.FC<PublishAssessmentsModalProps> = ({
               <button
                 onClick={handlePublish}
                 disabled={submitting || assessments.length === 0}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-medium cursor-pointer hover:from-cyan-600 hover:to-teal-600 disabled:opacity-50 shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-white font-medium cursor-pointer hover:bg-accent-strong disabled:opacity-50"
               >
                 <CheckCircleIcon className="w-4 h-4" />
                 {submitting

@@ -18,6 +18,7 @@ import ClassGroupsTab from '@/components/schedulePlanner/ClassGroupsTab'
 import DayTemplatesTab from '@/components/schedulePlanner/DayTemplatesTab'
 import RulesTab from '@/components/schedulePlanner/RulesTab'
 import SchedulesTab from '@/components/schedulePlanner/SchedulesTab'
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
 const TABS = [
   { key: 'schedules', label: 'Schedules' },
@@ -88,16 +89,13 @@ const SchedulePlannerContent = () => {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen p-4 lg:p-10 text-black">
-        <div className="max-w-6xl mx-auto">
-          <AdminBackLink />
-          <div className="mb-6">
-            <h1 className="text-2xl lg:text-3xl font-bold">Schedule Planner</h1>
-            <p className="text-gray-600 text-sm mt-1">
-              Define teachers, classes and school hours, then build a weekly timetable by hand or
-              generate options that satisfy your rules.
-            </p>
-          </div>
+      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen text-black">
+        <PageHeader title="Schedule Planner" back={<AdminBackLink />} />
+        <div className={`${PAGE_BODY} max-w-7xl`}>
+          <p className={PAGE_LEAD}>
+            Define teachers, classes and school hours, then build a weekly timetable by hand or
+            generate options that satisfy your rules.
+          </p>
 
           {loading ? (
             <p className="text-gray-500">Loading…</p>
@@ -165,7 +163,7 @@ const SchedulePlannerContent = () => {
 }
 
 const SchedulePlannerPage = () => (
-  <Suspense fallback={<main className="lg:ml-64 pt-32 lg:pt-40 bg-white min-h-screen" />}>
+  <Suspense fallback={<main className="lg:ml-sidebar pt-32 bg-white min-h-screen" />}>
     <SchedulePlannerContent />
   </Suspense>
 )

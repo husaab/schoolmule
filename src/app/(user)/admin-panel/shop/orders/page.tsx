@@ -8,7 +8,7 @@ import ShopOrders from '@/components/shop/orders/ShopOrders'
 
 export default function ShopOrdersPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ShopOrders />
     </Suspense>
   )

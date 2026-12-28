@@ -50,7 +50,7 @@ const ThreadContextCard: React.FC<ThreadContextCardProps> = ({ context, title, c
         <ClipboardDocumentCheckIcon className={`h-5 w-5 ${t.contextLabel}`} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-[10px] font-semibold uppercase tracking-wider ${t.contextLabel}`}>Assessment</p>
+        <p className={`text-xs font-semibold ${t.contextLabel}`}>Assessment</p>
         <p className="truncate text-sm font-medium text-slate-900">{context?.name ?? title}</p>
         <p className="truncate text-xs text-slate-500">{meta.filter(Boolean).join(' · ')}</p>
       </div>

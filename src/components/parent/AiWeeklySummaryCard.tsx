@@ -56,22 +56,22 @@ const AiWeeklySummaryCard: React.FC<AiWeeklySummaryCardProps> = ({
   const unavailable = !loading && (!summary || summary.unavailable || !summary.content)
 
   return (
-    <div className="h-full bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100 rounded-2xl p-5">
+    <div className="h-full rounded-2xl border border-line bg-white p-5">
       <div className="flex items-center gap-2 mb-3">
         <SparklesIcon className="w-4 h-4 text-amber-600" />
-        <h3 className="text-xs font-medium uppercase tracking-wider text-amber-700">
+        <h3 className="text-sm font-semibold text-slate-900">
           This Week for {childFirstName}
         </h3>
-        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-700 bg-white/70 px-1.5 py-0.5 rounded-full">
+        <span className="text-xs font-medium text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded-full">
           AI
         </span>
       </div>
 
       {loading ? (
         <div className="space-y-2">
-          <div className="h-3.5 bg-amber-100/80 rounded animate-pulse" />
-          <div className="h-3.5 bg-amber-100/80 rounded animate-pulse w-11/12" />
-          <div className="h-3.5 bg-amber-100/80 rounded animate-pulse w-3/4" />
+          <div className="h-3.5 bg-slate-100 rounded animate-pulse" />
+          <div className="h-3.5 bg-slate-100 rounded animate-pulse w-11/12" />
+          <div className="h-3.5 bg-slate-100 rounded animate-pulse w-3/4" />
         </div>
       ) : unavailable ? (
         <p className="text-sm text-slate-500">
@@ -80,7 +80,7 @@ const AiWeeklySummaryCard: React.FC<AiWeeklySummaryCardProps> = ({
       ) : (
         <>
           <p className="text-sm text-slate-700 leading-relaxed">{summary?.content}</p>
-          <p className="text-[10px] text-slate-500 mt-3">
+          <p className="mt-3 text-xs text-slate-500">
             AI-generated summary of the past week · always confirm details with your child&rsquo;s
             teacher.
           </p>

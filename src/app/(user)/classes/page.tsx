@@ -20,6 +20,7 @@ import ClassIdentityModal from '@/components/classes/identity/ClassIdentityModal
 import ArchiveClassModal from '@/components/classes/home/ArchiveClassModal'
 import ClassCardGrid from '@/components/classes/home/ClassCardGrid'
 import ClassListView from '@/components/classes/home/ClassListView'
+import { PAGE_BODY } from '@/components/shell/PageHeader'
 import ClassesHomeHeader, { type ClassesView } from '@/components/classes/home/ClassesHomeHeader'
 import ClassesToolbar from '@/components/classes/home/ClassesToolbar'
 import ComingUpPanel from '@/components/classes/home/ComingUpPanel'
@@ -272,20 +273,19 @@ function ClassesHomeContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-72 pt-20 min-h-screen bg-slate-50">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:gap-6 sm:p-6 lg:p-8">
-          <ClassesHomeHeader
-            title={isAdmin ? 'All classes' : 'Your classes'}
-            summary={homeSummary(termLabel(term, activeTerm?.name), shownActive)}
-            term={term}
-            terms={terms}
-            activeTerm={activeTerm}
-            onTermChange={(v) => setParams({ term: v === 'active' ? null : v })}
-            view={view}
-            onViewChange={(v) => setParams({ view: v === 'cards' ? null : v })}
-            onAdd={canWrite ? () => setShowAdd(true) : undefined}
-          />
-
+      <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
+        <ClassesHomeHeader
+          title={isAdmin ? 'All classes' : 'Your classes'}
+          summary={homeSummary(termLabel(term, activeTerm?.name), shownActive)}
+          term={term}
+          terms={terms}
+          activeTerm={activeTerm}
+          onTermChange={(v) => setParams({ term: v === 'active' ? null : v })}
+          view={view}
+          onViewChange={(v) => setParams({ view: v === 'cards' ? null : v })}
+          onAdd={canWrite ? () => setShowAdd(true) : undefined}
+        />
+        <div className={`${PAGE_BODY} flex flex-col gap-4`}>
           <ClassesToolbar
             grades={grades}
             total={pool.length}
@@ -391,7 +391,7 @@ function ClassesHomeContent() {
 
 export default function ClassesPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ClassesHomeContent />
     </Suspense>
   )

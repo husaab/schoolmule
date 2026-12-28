@@ -108,7 +108,7 @@ function Tick({ name, selected, always, current, className }: { name: string; se
       className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cyan-500 ${
         always ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'} ${className}`}
     >
-      <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-500 bg-white/90 text-transparent'}`}>
+      <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${selected ? 'border-cyan-600 bg-accent text-white' : 'border-slate-500 bg-white/90 text-transparent'}`}>
         <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
       </span>
     </button>

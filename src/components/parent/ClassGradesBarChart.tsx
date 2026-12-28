@@ -65,7 +65,7 @@ const ClassGradesBarChart: React.FC<{ classes: ChildClassGrades[] }> = ({ classe
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-5">
-      <h4 className="text-xs font-medium uppercase tracking-wider text-slate-400 mb-3">
+      <h4 className="text-xs font-medium text-slate-500 mb-3">
         Grades by Class
       </h4>
       <div style={{ width: '100%', height }}>

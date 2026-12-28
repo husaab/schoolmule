@@ -278,7 +278,7 @@ const AiReportComposer: React.FC<AiReportComposerProps> = ({
           <button
             onClick={generate}
             disabled={loading || dataLoading || sections.length === 0 || !serializedContext}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-cyan-500 to-teal-500 rounded-xl shadow-sm hover:from-cyan-600 hover:to-teal-600 disabled:opacity-50 transition-all"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-accent rounded-xl hover:bg-accent-strong disabled:opacity-50 transition-all"
           >
             <SparklesIcon className={`w-4 h-4 ${loading || dataLoading ? 'animate-pulse' : ''}`} />
             {loading ? 'Writing report…' : dataLoading ? 'Loading scope data…' : 'Generate Report'}
@@ -334,7 +334,7 @@ const AiReportComposer: React.FC<AiReportComposerProps> = ({
               onClick={print}
               disabled={editing}
               title={editing ? 'Switch to Preview before printing' : undefined}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-cyan-500 to-teal-500 rounded-xl shadow-sm hover:from-cyan-600 hover:to-teal-600 disabled:opacity-50 transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-accent rounded-xl hover:bg-accent-strong disabled:opacity-50 transition-all"
             >
               <PrinterIcon className="w-4 h-4" /> Save as PDF
             </button>

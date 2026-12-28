@@ -89,7 +89,7 @@ const EditRelationModal: React.FC<EditRelationModalProps> = ({
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1.5">Student</label>
           <div className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-100 rounded-xl">
-            <span className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center flex-shrink-0">
+            <span className="w-8 h-8 rounded-full bg-accent-soft flex items-center justify-center flex-shrink-0">
               <UserIcon className="w-4 h-4 text-cyan-700" />
             </span>
             <span className="min-w-0">
@@ -123,7 +123,7 @@ const EditRelationModal: React.FC<EditRelationModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all font-medium text-sm cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium text-sm cursor-pointer disabled:opacity-50"
           >
             {saving ? 'Saving…' : 'Save Changes'}
           </button>

@@ -9,7 +9,7 @@ import ShopHandOut from '@/components/shop/handout/ShopHandOut'
 
 export default function ShopHandOutPage() {
   return (
-    <Suspense fallback={<main className="lg:ml-72 pt-20 min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<main className="lg:ml-sidebar pt-page-top min-h-screen bg-white" />}>
       <ShopHandOut />
     </Suspense>
   )

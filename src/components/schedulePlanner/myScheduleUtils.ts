@@ -31,6 +31,13 @@ export const closureOn = (
   return closures.find((c) => c.startDate <= iso && iso <= c.endDate) ?? null
 }
 
+/** "Winter break, until Friday, January 1", or its name alone on its last day. */
+export const closureLine = (closure: ScheduleClosure, today: Date): string => {
+  if (closure.endDate <= toIsoDate(today)) return closure.title
+  const last = new Date(`${closure.endDate}T12:00:00`)
+  return `${closure.title}, until ${last.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}`
+}
+
 /** The Monday-based date for each weekday of the week `weekStart` begins. */
 export const dateForDay = (weekStart: string, day: number): Date => {
   const d = new Date(`${weekStart}T00:00:00`)

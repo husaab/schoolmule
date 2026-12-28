@@ -46,7 +46,7 @@ const AiInsightsPanel: React.FC = () => {
   }, [contextVersion, serializedContext, generate])
 
   return (
-    <div className="bg-gradient-to-br from-cyan-50 to-teal-50 border border-cyan-100 rounded-2xl p-5">
+    <div className="bg-accent-soft border border-cyan-100 rounded-2xl p-5">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-slate-900 inline-flex items-center gap-2">
           <SparklesIcon className="w-4 h-4 text-cyan-500" />
@@ -80,7 +80,7 @@ const AiInsightsPanel: React.FC = () => {
         <p className="text-sm text-slate-400">Insights will appear once data is loaded.</p>
       )}
 
-      <p className="text-[10px] text-slate-400 mt-3">Powered by GPT-4o mini · verify before acting</p>
+      <p className="mt-3 text-xs text-slate-500">Written by AI. Check before you act on it.</p>
     </div>
   )
 }

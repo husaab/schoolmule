@@ -45,7 +45,7 @@ const AttendanceMonthGrid: React.FC<AttendanceMonthGridProps> = ({ year, month, 
           {WEEKDAYS.map((d) => (
             <div
               key={d}
-              className="px-2 py-2 text-center text-xs font-semibold text-slate-500 uppercase"
+              className="px-2 py-2 text-center text-xs font-semibold text-slate-500"
             >
               {d}
             </div>

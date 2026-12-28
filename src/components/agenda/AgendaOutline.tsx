@@ -175,7 +175,7 @@ export default function AgendaOutline({
         </SortableContext>
         <button
           onClick={() => onAddPage(slot)}
-          className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-200 px-3 py-2 text-xs font-medium text-slate-400 hover:text-indigo-600 hover:border-indigo-300 hover:bg-indigo-50/30 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-200 px-3 py-2 text-xs font-medium text-slate-400 hover:text-accent hover:border-cyan-200 hover:bg-accent-soft transition-colors cursor-pointer"
         >
           <PlusIcon className="w-3.5 h-3.5" />
           {pages.length === 0 ? emptyHint : 'Add page'}
@@ -204,7 +204,7 @@ export default function AgendaOutline({
         {/* Intro slot */}
         <section className="bg-slate-50 rounded-2xl border border-slate-100 p-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2 px-1">
-            <DocumentTextIcon className="w-4 h-4 text-indigo-500" />
+            <DocumentTextIcon className="w-4 h-4 text-accent" />
             Introduction pages
           </h3>
           {renderSlot({ anchor: 'intro', anchorMonth: null }, 'Add welcome letter, code of conduct…')}
@@ -247,7 +247,7 @@ export default function AgendaOutline({
                       <button
                         key={row.seq}
                         onClick={() => onJumpToSeq(row.seq)}
-                        className="w-full flex items-center justify-between px-3 py-1.5 text-left cursor-pointer hover:bg-indigo-50/40"
+                        className="w-full flex items-center justify-between px-3 py-1.5 text-left cursor-pointer hover:bg-accent-soft"
                         title="Show in preview"
                       >
                         <span className="text-xs text-slate-500">{row.label}</span>
@@ -271,7 +271,7 @@ export default function AgendaOutline({
         {/* Closing slot */}
         <section className="bg-slate-50 rounded-2xl border border-slate-100 p-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2 px-1">
-            <DocumentTextIcon className="w-4 h-4 text-indigo-500" />
+            <DocumentTextIcon className="w-4 h-4 text-accent" />
             Closing pages
           </h3>
           {renderSlot({ anchor: 'closing', anchorMonth: null }, 'Add resources, directory…')}
@@ -280,7 +280,7 @@ export default function AgendaOutline({
 
       <DragOverlay>
         {activePage && (
-          <div className="bg-white rounded-xl border border-indigo-300 shadow-xl px-3 py-2.5 text-sm font-medium text-slate-800">
+          <div className="bg-white rounded-xl border border-cyan-200 shadow-xl px-3 py-2.5 text-sm font-medium text-slate-800">
             {activePage.title || 'Untitled page'}
           </div>
         )}
@@ -312,7 +312,7 @@ function QuotesEditor({
         onChange={(e) => { setValue(e.target.value); setDirty(true); }}
         rows={3}
         placeholder={'"To acquire knowledge is binding upon all Muslims…" —PROPHET MUHAMMAD(S)'}
-        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-accent"
       />
       {dirty && (
         <button
@@ -320,7 +320,7 @@ function QuotesEditor({
             onSave(value.split('\n').map((q) => q.trim()).filter(Boolean));
             setDirty(false);
           }}
-          className="mt-1 px-3 py-1 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer"
+          className="mt-1 px-3 py-1 text-xs font-medium text-white bg-accent hover:bg-accent-strong rounded-lg cursor-pointer"
         >
           Save quotes
         </button>

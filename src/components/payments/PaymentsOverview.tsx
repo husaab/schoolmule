@@ -104,7 +104,7 @@ function CollectionRow({ c, onOpen }: { c: PaymentsCollection; onOpen: () => voi
           </div>
           <div className="mt-1 flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-500" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
             </div>
             <span className="shrink-0 text-xs tabular-nums text-slate-500">{c.stats.settled}/{c.stats.count}</span>
           </div>
