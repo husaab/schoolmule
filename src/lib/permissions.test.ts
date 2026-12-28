@@ -257,6 +257,8 @@ describe('canOpenPath', () => {
       expect(canOpenPath(p, fullAdmin), p).toBe(true)
     }
     expect(TEACHER_DEFAULT).not.toContain('shop')
+    expect(TEACHER_DEFAULT).toContain('media')
+    expect(TEACHER_DEFAULT).not.toContain('media.manage')
   })
 
   it('hand out opens the Hand out screen and nothing else of the shop', () => {
