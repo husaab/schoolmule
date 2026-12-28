@@ -421,8 +421,8 @@ const ApprovalsContent = () => {
                                 title="Change the role they signed up for"
                                 className={`cursor-pointer rounded-lg border-0 py-0.5 pl-2 pr-7 text-xs font-medium ring-1 ring-inset focus:outline-none focus:ring-2 focus:ring-cyan-500 disabled:opacity-50 ${
                                   u.role === 'PARENT'
-                                    ? 'bg-cyan-50 text-cyan-700 ring-cyan-200/60'
-                                    : 'bg-purple-50 text-purple-700 ring-purple-200/60'
+                                    ? 'bg-amber-50 text-amber-700 ring-amber-200/60'
+                                    : 'bg-cyan-50 text-cyan-700 ring-cyan-200/60'
                                 }`}
                               >
                                 <option value="TEACHER">Teacher</option>

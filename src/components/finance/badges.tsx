@@ -11,7 +11,7 @@ const pill = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px
 
 export const SubsidyBadge = () => <span className={`${pill} bg-cyan-50 text-cyan-700 ring-cyan-200/60`}>Subsidy</span>
 
-export const TeacherBadge = () => <span className={`${pill} bg-purple-50 text-purple-700 ring-purple-200/60`}>Teacher</span>
+export const TeacherBadge = () => <span className={`${pill} bg-slate-100 text-slate-700 ring-slate-200`}>Teacher</span>
 
 export const WarningCountBadge = ({ warnings }: { warnings: LedgerWarning[] }) =>
   warnings.length === 0 ? null : (

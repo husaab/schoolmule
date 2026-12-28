@@ -165,7 +165,7 @@ export default function JKDomainEditModal({
                 type="text"
                 value={domainName}
                 onChange={(e) => setDomainName(e.target.value)}
-                className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleSaveDomainName()
@@ -230,7 +230,7 @@ export default function JKDomainEditModal({
                 /* Inline edit form for existing skill */
                 <div
                   key={skill.skillId}
-                  className="p-3 border-2 border-purple-200 bg-purple-50 rounded-xl space-y-2"
+                  className="p-3 border-2 border-cyan-200 bg-cyan-50 rounded-xl space-y-2"
                 >
                   <input
                     type="text"
@@ -239,7 +239,7 @@ export default function JKDomainEditModal({
                       setEditingSkill({ ...editingSkill, name: e.target.value })
                     }
                     placeholder="Skill name"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                     autoFocus
                   />
                   {domain.documentType === 'report_card' && (
@@ -250,7 +250,7 @@ export default function JKDomainEditModal({
                         setEditingSkill({ ...editingSkill, description: e.target.value })
                       }
                       placeholder="Description (optional)"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                     />
                   )}
                   <div className="flex justify-end gap-2">

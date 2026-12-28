@@ -226,7 +226,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
                       {details.homeroom.map((h) => (
                         <span
                           key={h.grade}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-2 py-1 text-sm font-medium text-purple-700"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-fill px-2 py-1 text-sm font-medium text-slate-700"
                         >
                           <HomeIcon className="h-4 w-4" />
                           Homeroom {getGradeDisplayName(h.grade)} · {h.studentCount} student
@@ -355,7 +355,7 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
                   key={view}
                   variant="secondary"
                   onClick={() => onImpersonate(view)}
-                  className={view === 'PARENT' && views.length > 1 ? 'text-amber-700 hover:bg-amber-50' : 'text-violet-700 hover:bg-violet-50'}
+                  className={view === 'PARENT' && views.length > 1 ? 'text-amber-700 hover:bg-amber-50' : 'text-slate-700 hover:bg-slate-100'}
                   title={
                     view === 'PARENT' && views.length > 1
                       ? 'See the parent portal exactly as this user does (read-only)'

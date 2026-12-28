@@ -56,7 +56,7 @@ const TONE: Partial<Record<RowAction, string>> = {
   unlink: 'text-amber-700 hover:bg-amber-50',
   archive: 'text-amber-700 hover:bg-amber-50',
   delete: 'text-rose-700 hover:bg-rose-50',
-  view_as: 'text-violet-700 hover:bg-violet-50',
+  view_as: 'text-slate-700 hover:bg-slate-100',
 }
 
 const MENU_WIDTH = 224

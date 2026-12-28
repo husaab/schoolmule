@@ -16,7 +16,6 @@ import { ArrowLeftIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon } from '@hero
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import Spinner from '@/components/Spinner';
-import { Button, inputClass } from '@/components/shared/modalKit';
 import CertificatePreview from '@/components/certificates/CertificatePreview';
 import CertificateControls from '@/components/certificates/CertificateControls';
 import CertificateSuggest from '@/components/certificates/CertificateSuggest';

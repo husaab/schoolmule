@@ -6,7 +6,7 @@
 // (A teacher's page leads with what needs them instead: NeedsYou.)
 
 import React from 'react'
-import StatTile, { toneForRate, toneForScore } from '@/components/ui/StatTile'
+import StatTile, { toneForRate } from '@/components/ui/StatTile'
 import type { DashboardSummaryData } from '@/services/types/dashboard'
 import type { OverviewData } from '@/services/types/analytics'
 import type { HookState } from '@/components/analytics/useAnalyticsData'
@@ -70,7 +70,6 @@ const HeadlineTiles: React.FC<HeadlineTilesProps> = ({
         <StatTile
           label="Average grade"
           value={score(avgShown)}
-          tone={toneForScore(avgShown)}
           href={analyticsHref({ termId })}
           loading={pending || overview.loading}
           delta={delta}

@@ -56,7 +56,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
         >
           <Avatar student name={student.name} avatar={avatar} photoUrl={student.photoUrl} size={32} />
           <p className="truncate font-semibold text-slate-900">{student.name}</p>
-          <span className="hidden flex-shrink-0 rounded-md bg-purple-50 px-1.5 py-0.5 text-xs font-medium text-purple-700 sm:inline">{gradeLabel}</span>
+          <span className="hidden flex-shrink-0 rounded-md bg-fill px-1.5 py-0.5 text-xs font-medium text-slate-700 sm:inline">{gradeLabel}</span>
           {archived && <span className="flex-shrink-0 rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700">Archived</span>}
         </div>
       </div>
@@ -68,7 +68,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-bold text-slate-900">{student.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-purple-50 px-2 py-1 text-sm font-medium text-purple-700">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-fill px-2 py-1 text-sm font-medium text-slate-700">
                 <AcademicCapIcon className="h-4 w-4" />
                 {gradeLabel}
               </span>

@@ -218,7 +218,7 @@ const RolesPage = () => {
                                 }
                                 title="Start a custom role from this one"
                                 aria-label={`Start a custom role from ${b.name}`}
-                                className={`${iconButton} hover:bg-violet-50 hover:text-violet-600`}
+                                className={`${iconButton} hover:bg-slate-100 hover:text-slate-700`}
                               >
                                 <DocumentDuplicateIcon className="h-4 w-4" />
                               </button>
@@ -277,7 +277,7 @@ const RolesPage = () => {
                                 }
                                 title="Duplicate"
                                 aria-label={`Duplicate ${r.name}`}
-                                className={`${iconButton} hover:bg-violet-50 hover:text-violet-600`}
+                                className={`${iconButton} hover:bg-slate-100 hover:text-slate-700`}
                               >
                                 <DocumentDuplicateIcon className="h-4 w-4" />
                               </button>

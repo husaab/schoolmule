@@ -122,7 +122,7 @@ export default function ClassListView({
                   <button
                     type="button"
                     onClick={() => onDuplicate(card)}
-                    className={`${action} text-violet-500 hover:bg-violet-50 hover:text-violet-700`}
+                    className={`${action} text-slate-500 hover:bg-slate-100 hover:text-slate-700`}
                     title="Duplicate"
                     aria-label={`Duplicate ${card.subject}`}
                   >

@@ -404,7 +404,7 @@ const UsersContent = () => {
                                   onClick={() => setPreviewing({ user: u })}
                                   title="View as (read-only)"
                                   aria-label={`View SchoolMule as ${u.fullName}`}
-                                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-violet-50 hover:text-violet-600 cursor-pointer"
+                                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                                 >
                                   <EyeIcon className="h-4 w-4" />
                                 </button>

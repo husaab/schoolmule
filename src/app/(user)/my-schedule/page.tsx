@@ -20,6 +20,7 @@ import { useFilterParams } from '@/hooks/useFilterParams'
 import { dayLabel, formatMin } from '@/components/schedulePlanner/timeUtils'
 import {
   SCHOOL_SCHEDULE_PATH,
+  closureLine,
   closureOn,
   dateForDay,
   fillableByDay,
@@ -32,6 +33,7 @@ import {
 } from '@/components/schedulePlanner/myScheduleUtils'
 import { CalendarDaysIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
+import ClosedNotice from '@/components/shell/ClosedNotice'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 const MyScheduleContent: React.FC = () => {
@@ -97,14 +99,9 @@ const MyScheduleContent: React.FC = () => {
     return (
       <>
         {closure && (
-          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p className="text-sm font-semibold text-amber-900">
-              School is closed today — {closure.title}
-            </p>
-            <p className="text-xs text-amber-700">
-              Your usual {dayLabel(todayIso)} periods are shown below for reference.
-            </p>
-          </div>
+          <ClosedNotice className="mb-4">
+            <strong className="font-semibold">School is closed today.</strong> {closureLine(closure, new Date())}. These are your usual {dayLabel(todayIso)} periods.
+          </ClosedNotice>
         )}
 
         {tab === 'today' ? (

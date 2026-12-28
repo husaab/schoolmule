@@ -11,8 +11,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { listStudentViews, deleteStudentView } from '@/services/studentViewService'
 import type { StudentViewPayload } from '@/services/types/studentView'
 import {
-  TrophyIcon,
-  PlusIcon,
+    PlusIcon,
   EyeIcon,
   PencilSquareIcon,
   TrashIcon,
@@ -466,11 +465,6 @@ function ViewCard({
     <div
       className={`group relative rounded-2xl border p-5 transition-all hover:shadow-md hover:-translate-y-0.5 ${cardStyles}`}
     >
-      {/* Accent stripe on featured */}
-      {variant === 'featured' && (
-        <div className="absolute left-0 top-5 bottom-5 w-1 rounded-full bg-amber-500" />
-      )}
-
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-1">

@@ -110,7 +110,7 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, catalog,
           title={readOnly ? `${builtIn?.name} (built-in)` : isEdit ? `Edit ${role?.name}` : 'New role'}
           subtitle={subtitle}
           icon={readOnly ? LockClosedIcon : isEdit ? PencilSquareIcon : KeyIcon}
-          tone={readOnly ? 'brand' : 'violet'}
+          tone="brand"
         />
 
         <ModalBody>
@@ -162,7 +162,7 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, catalog,
                   key={preset.id}
                   type="button"
                   onClick={() => startFrom(preset)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700 transition-colors hover:bg-violet-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
                 >
                   <SparklesIcon className="h-3.5 w-3.5" />
                   {preset.name}
@@ -238,7 +238,7 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, catalog,
             {readOnly ? 'Close' : 'Cancel'}
           </Button>
           {!readOnly && (
-            <Button type="submit" variant="violet" loading={saving} disabled={touched && Boolean(nameProblem)}>
+            <Button type="submit" loading={saving} disabled={touched && Boolean(nameProblem)}>
               {isEdit ? 'Save changes' : 'Create role'}
             </Button>
           )}

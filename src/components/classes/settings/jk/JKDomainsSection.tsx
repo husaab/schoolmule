@@ -101,11 +101,11 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
           ) : (
             <>
               {/* Info Banner */}
-              <div className="flex items-start gap-3 p-4 bg-purple-50 border border-purple-100 rounded-xl">
-                <AcademicCapIcon className="h-5 w-5 text-purple-500 flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-purple-700">
+              <div className="flex items-start gap-3 p-4 bg-fill rounded-xl">
+                <AcademicCapIcon className="h-5 w-5 text-slate-500 flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-slate-800">
                   <p className="font-medium mb-1">Skill-based grading for {getGradeDisplayName(grade)}</p>
-                  <p className="text-purple-600">These domains and skills are used for progress reports and report cards. To enter ratings for students, open the gradebook.</p>
+                  <p className="text-slate-600">These domains and skills are used for progress reports and report cards. To enter ratings for students, open the gradebook.</p>
                 </div>
               </div>
 

@@ -26,6 +26,7 @@ import { useFilterParams } from '@/hooks/useFilterParams'
 import { useMinuteOfDay } from '@/components/schedulePlanner/useMinuteOfDay'
 import { dayLabel } from '@/components/schedulePlanner/timeUtils'
 import {
+  closureLine,
   closureOn,
   dateForDay,
   isoDayOf,
@@ -58,6 +59,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { format } from 'date-fns'
 import Segmented from '@/components/shared/Segmented'
+import ClosedNotice from '@/components/shell/ClosedNotice'
 import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const WEEK = 'week'
@@ -327,14 +329,9 @@ function SchoolScheduleContent() {
 
         {/* ─── Live context, today only ─────────────────────────────────────── */}
         {closure && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p className="text-sm font-semibold text-amber-900">
-              School is closed {isToday ? 'today' : `on ${dayLabel(day)}`} — {closure.title}
-            </p>
-            <p className="text-xs text-amber-700">
-              The usual {dayLabel(day)} timetable is shown below for reference.
-            </p>
-          </div>
+          <ClosedNotice>
+            <strong className="font-semibold">School is closed {isToday ? 'today' : `on ${dayLabel(day)}`}.</strong> {closureLine(closure, selectedDate)}. This is the usual {dayLabel(day)} timetable.
+          </ClosedNotice>
         )}
         {isToday && !closure && daySessions.length > 0 && (
           <SchoolNowStrip sessions={daySessions} nowMin={nowMin} />

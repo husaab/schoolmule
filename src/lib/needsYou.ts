@@ -41,7 +41,7 @@ export function needsYou(classes: readonly Health[], review: readonly Review[]):
       key: 'review',
       count: total(waiting, (r) => r.turnedInCount),
       label: 'turned in, ready to grade',
-      detail: waiting.length === 1 ? what : `${top.turnedInCount} of them ${what}`,
+      detail: waiting.length === 1 ? what : `${top.turnedInCount} of them in ${what}`,
       to: { classId: top.classId, itemId: top.itemId },
     })
   }

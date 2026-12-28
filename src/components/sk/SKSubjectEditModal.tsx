@@ -163,7 +163,7 @@ export default function SKSubjectEditModal({
                 type="text"
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
-                className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                className="flex-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 autoFocus
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleSaveSubjectName()
@@ -227,7 +227,7 @@ export default function SKSubjectEditModal({
                 /* Inline edit form for existing standard */
                 <div
                   key={standard.standardId}
-                  className="p-3 border-2 border-purple-200 bg-purple-50 rounded-xl space-y-2"
+                  className="p-3 border-2 border-cyan-200 bg-cyan-50 rounded-xl space-y-2"
                 >
                   <input
                     type="text"
@@ -236,7 +236,7 @@ export default function SKSubjectEditModal({
                       setEditingStandard({ ...editingStandard, name: e.target.value })
                     }
                     placeholder="Standard name"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                     autoFocus
                   />
                   <input
@@ -246,7 +246,7 @@ export default function SKSubjectEditModal({
                       setEditingStandard({ ...editingStandard, description: e.target.value })
                     }
                     placeholder="Description (optional)"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                   />
                   <div className="flex justify-end gap-2">
                     <button

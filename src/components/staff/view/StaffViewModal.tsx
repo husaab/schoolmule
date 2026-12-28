@@ -122,7 +122,7 @@ const StaffViewModal: React.FC<StaffViewModalProps> = ({
 
         {staff.homeroomGrade && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-purple-50 px-2 py-1 text-sm font-medium text-purple-700">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-fill px-2 py-1 text-sm font-medium text-slate-700">
               <AcademicCapIcon className="h-4 w-4" />
               Homeroom {homeroomLabel(staff.homeroomGrade)}
             </span>

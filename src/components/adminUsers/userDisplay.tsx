@@ -14,9 +14,9 @@ export const ROLE_OPTIONS: { value: SchoolRole; label: string; description: stri
 ]
 
 const roleStyles: Record<string, string> = {
-  ADMIN: 'bg-amber-50 text-amber-700 ring-amber-200/60',
-  TEACHER: 'bg-purple-50 text-purple-700 ring-purple-200/60',
-  PARENT: 'bg-cyan-50 text-cyan-700 ring-cyan-200/60',
+  ADMIN: 'bg-slate-100 text-slate-700 ring-slate-200',
+  TEACHER: 'bg-cyan-50 text-cyan-700 ring-cyan-200/60',
+  PARENT: 'bg-amber-50 text-amber-700 ring-amber-200/60',
 }
 
 // Student logins are managed on Admin Panel → Student accounts, never added
@@ -40,7 +40,7 @@ export const RoleBadge = ({ role, title }: { role: string; title?: string | null
 export const TeachesChip = ({ user }: { user: Pick<SchoolUser, 'role' | 'alsoTeaches'> }) =>
   user.role === 'ADMIN' && user.alsoTeaches ? (
     <span
-      className="inline-flex items-center rounded-lg bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-200/60"
+      className="inline-flex items-center rounded-lg bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-700 ring-1 ring-inset ring-cyan-200/60"
       title="Also teaches: offered as a class and homeroom teacher"
     >
       Teaches

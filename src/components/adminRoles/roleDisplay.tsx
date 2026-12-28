@@ -17,7 +17,7 @@ export const RoleKindBadge = ({ builtIn }: { builtIn: boolean }) =>
       Built-in
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200/60">
+    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200">
       <KeyIcon className="h-3 w-3" />
       Custom
     </span>
@@ -27,7 +27,7 @@ export const RoleKindBadge = ({ builtIn }: { builtIn: boolean }) =>
 export const AccessRoleChip = ({ name }: { name: string | null | undefined }) =>
   name ? (
     <span
-      className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-200/60"
+      className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200"
       title="Access role: what this account can see and do"
     >
       <KeyIcon className="h-3 w-3" />

@@ -24,7 +24,7 @@ describe('needsYou', () => {
   it('puts turned-in work first and opens the item with the most', () => {
     const [row] = needsYou([cls('c1', 'Art', 1)], [item('i1', 'Sketch', 2), item('i2', 'Poster', 5)])
     expect(row).toEqual({
-      key: 'review', count: 7, label: 'turned in, ready to grade', detail: '5 of them Poster, Grade 5 Art', to: { classId: 'c1', itemId: 'i2' },
+      key: 'review', count: 7, label: 'turned in, ready to grade', detail: '5 of them in Poster, Grade 5 Art', to: { classId: 'c1', itemId: 'i2' },
     })
   })
 })

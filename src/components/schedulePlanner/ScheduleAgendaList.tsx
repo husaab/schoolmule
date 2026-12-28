@@ -62,10 +62,10 @@ const ScheduleAgendaList: React.FC<ScheduleAgendaListProps> = ({
                       className={`rounded-xl border border-slate-200 bg-white px-3 py-2 ${
                         mine ? 'ring-2 ring-cyan-500' : ''
                       }`}
-                      style={{ borderLeft: `4px solid ${colorForLabel(s.courseName)}` }}
                     >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <p className="truncate text-sm font-semibold text-slate-900">{s.courseName}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-900/20" style={{ background: colorForLabel(s.courseName) }} aria-hidden />
+                        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{s.courseName}</p>
                         <p className="shrink-0 tabular-nums text-[11px] font-medium text-slate-700">
                           until {formatMin(s.endMin)}
                         </p>

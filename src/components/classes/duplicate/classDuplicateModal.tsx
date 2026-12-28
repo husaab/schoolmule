@@ -166,12 +166,12 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
         title="Duplicate class"
         subtitle={`From ${sourceClass.subject}`}
         icon={DocumentDuplicateIcon}
-        tone="violet"
+        tone="brand"
       />
 
       <form onSubmit={handleSubmit}>
         <ModalBody>
-          <div className="rounded-xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-sm text-violet-900">
+          <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 px-4 py-3 text-sm text-cyan-900">
             <p className="font-medium">The copy brings across:</p>
             <ul className="mt-2 space-y-1.5 opacity-90">
               <li className="flex gap-2">
@@ -271,7 +271,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
           <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="violet" loading={submitting} disabled={loadingData}>
+          <Button type="submit" loading={submitting} disabled={loadingData}>
             {submitting ? 'Duplicating' : 'Duplicate class'}
           </Button>
         </ModalFooter>

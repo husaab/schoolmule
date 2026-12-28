@@ -25,7 +25,7 @@ const SessionRow: React.FC<{ s: PublishedSession; time: string; compact: boolean
 }) => (
   <li className={`flex items-center gap-3 rounded-xl ${compact ? 'px-2 py-1.5' : 'px-3 py-2'} hover:bg-slate-50`}>
     <span
-      className="h-8 w-1 shrink-0 rounded-full"
+      className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-900/20"
       style={{ background: colorForLabel(s.courseName) }}
       aria-hidden
     />

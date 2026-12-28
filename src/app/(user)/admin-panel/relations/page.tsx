@@ -237,7 +237,7 @@ const ParentStudentRelationsContent = () => {
                                   ? `${relation.parentUser.firstName} ${relation.parentUser.lastName}`
                                   : 'Unnamed parent')}
                             </span>
-                            <span className="text-xs px-2 py-0.5 rounded-lg bg-purple-50 text-purple-700">
+                            <span className="text-xs px-2 py-0.5 rounded-lg bg-fill text-slate-700">
                               {relation.relation}
                             </span>
                             {relation.parentUser && (

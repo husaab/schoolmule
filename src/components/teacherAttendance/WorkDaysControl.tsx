@@ -65,7 +65,7 @@ const WorkDaysControl: React.FC<WorkDaysControlProps> = ({ workDays, source, onS
       >
         <span
           className={`px-2 py-0.5 rounded-md font-medium ${
-            partTime ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600'
+            partTime ? 'bg-cyan-50 text-cyan-700' : 'bg-slate-100 text-slate-600'
           }`}
         >
           Works {formatWorkDays(workDays)}

@@ -65,7 +65,7 @@ export default function SKSubjectAddModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Mathematics"
-            className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
             autoFocus
             onKeyDown={(e) => {
               if (e.key === 'Enter' && name.trim()) handleSave()
