@@ -1,7 +1,7 @@
 // src/services/observeService.ts
 import apiClient from './apiClient'
 import type {
-  ActivityData, AlertIncident, AlertIncidentsData, AlertRule, AlertRulePatch, AlertStatusData, AlertTestResult,
+  ActivityData, AlertIncident, AlertIncidentsData, AlertRule, AlertRulePatch, AlertStatusData, AlertTestResult, AppUsersData,
   ErrorGroupData, ErrorRangeData, ErrorsData, FeaturesData, HealthData, InfraData, LoginsData,
   ObserveResponse, OverviewData, ScannerData, ScannerSeriesData, UserDetailData, UsersData, WindowKey,
 } from './types/observe'
@@ -13,6 +13,7 @@ export const getOverview = (window: WindowKey) => unwrap(apiClient<ObserveRespon
 export const getActivity = (window: WindowKey) => unwrap(apiClient<ObserveResponse<ActivityData>>(`/observe/activity${w(window)}`))
 export const getUsers = (window: WindowKey) => unwrap(apiClient<ObserveResponse<UsersData>>(`/observe/users${w(window)}`))
 export const getUser = (id: string, window: WindowKey) => unwrap(apiClient<ObserveResponse<UserDetailData>>(`/observe/users/${encodeURIComponent(id)}${w(window)}`))
+export const getAppUsers = (window: WindowKey) => unwrap(apiClient<ObserveResponse<AppUsersData>>(`/observe/app-users${w(window)}`))
 export const getFeatures = (window: WindowKey) => unwrap(apiClient<ObserveResponse<FeaturesData>>(`/observe/features${w(window)}`))
 export const getErrors = (window: WindowKey) => unwrap(apiClient<ObserveResponse<ErrorsData>>(`/observe/errors${w(window)}`))
 export const getErrorsRange = (from: string, to: string) =>

@@ -40,6 +40,18 @@ export interface ObserveUserRow {
 }
 export interface UsersData { window: ObserveWindow; users: ObserveUserRow[] }
 
+export type AppPlatform = 'ios' | 'android'
+export interface AppDevice { platform: AppPlatform; version: string | null; build: string | null; lastUsedAt: string; notifications: boolean }
+export interface AppPerson {
+  id: string; name: string; email: string; school: string; role: string
+  firstUsedAt: string; lastUsedAt: string
+  /** One entry per platform, the last one used first. */
+  devices: AppDevice[]
+}
+/** Of the people in one role at one school who used SchoolMule lately, how many used the app. */
+export interface AppReachRow { school: string; schoolName: string; role: string; active: number; onApp: number }
+export interface AppUsersData { window: ObserveWindow; people: AppPerson[]; reachDays: number; reach: AppReachRow[] }
+
 export interface UserDetailData {
   window: ObserveWindow
   user: { id: string; name: string; email: string; school: string; role: string; lastSeenAt: string | null; lastLoginAt: string | null; createdAt: string | null; isArchived: boolean }
