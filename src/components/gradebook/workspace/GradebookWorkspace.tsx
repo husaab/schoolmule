@@ -897,7 +897,8 @@ export default function GradebookWorkspace({
         {/* isolate keeps the grid's layers to itself. */}
         <div
           className="frozen-grid relative isolate overflow-x-auto"
-          style={{ '--frozen-top': classStickyTop() } as React.CSSProperties}
+          // --score-h: a score's box, so it leaves white above and below in either density.
+          style={{ '--frozen-top': classStickyTop(), '--score-h': density === 'compact' ? '1.75rem' : '2rem' } as React.CSSProperties}
           ref={gridRef}
         >
           <table className="w-full border-separate border-spacing-0">

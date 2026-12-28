@@ -63,7 +63,7 @@ interface ScoreCellProps {
   statsLeftOut?: StatsLeftOutControl
   /** Mark as modified in the menu, and how the cell shows it. */
   modified?: ModifiedCellControl
-  /** The class's main grid: a plain number whose box shows when it is empty, hovered or typed in. The column's name says what it is out of. */
+  /** The class's main grid: every score in a box of its own, so it reads as something to type in. The column's name says what it is out of. */
   quiet?: boolean
 }
 
@@ -85,7 +85,9 @@ const IN_TONE = { bg: 'bg-cyan-100', text: 'text-cyan-800', placeholder: 'placeh
 const MODIFIED_TONE = { bg: 'bg-violet-50', text: 'text-violet-800', placeholder: 'placeholder:text-slate-400' }
 // Scores read at a glance in a wide grid (UX review E1): a larger figure than the form inputs.
 const cellInputClass = inputClass.replace('text-sm', 'text-base font-medium')
-const QUIET_INPUT = '!h-8 !rounded-md !px-2 !py-0 !text-sm text-right tabular-nums'
+const QUIET_INPUT = '!h-(--score-h,2rem) !rounded-md !px-1 !py-0 !text-sm text-center tabular-nums hover:border-slate-400'
+// A white box with a line around it: grey on grey didn't look like somewhere to type.
+const QUIET_BOX = '!border-slate-300 !bg-white focus:!border-transparent'
 const toned = (tone: typeof BASE_TONE) =>
   cellInputClass.replace(BASE_TONE.bg, tone.bg).replace(BASE_TONE.text, tone.text).replace(BASE_TONE.placeholder, tone.placeholder)
 
@@ -204,7 +206,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
         </div>
       ) : (
         <div className={`flex items-center gap-1 ${quiet ? '' : 'justify-center'}`}>
-          <div className={`relative ${quiet ? 'w-14 rounded-md' : 'w-[4.5rem] rounded-xl'} ${failed ? 'ring-2 ring-rose-400' : ''}`}>
+          <div className={`relative ${quiet ? 'w-16 rounded-md' : 'w-[4.5rem] rounded-xl'} ${failed ? 'ring-2 ring-rose-400' : ''}`}>
             <input
               id={inputId}
               type="number"
@@ -213,7 +215,7 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
               step="1"
               aria-label={isIn ? `${label} (turned in${mark?.late ? ' late' : ''}, not graded yet)` : isDraft && value != null ? `${label} (draft)` : showsModified ? `${label} (modified)` : label}
               aria-invalid={failed || undefined}
-              className={`${isIn ? toned(IN_TONE) : isDraft && value != null ? toned(DRAFT_TONE) : showsModified ? toned(MODIFIED_TONE) : cellInputClass} ${quiet ? QUIET_INPUT : 'text-center'} ${quiet && value != null && !isDraft && !showsModified && !failed ? '!border-transparent !bg-transparent hover:!border-slate-300 focus:!border-transparent focus:!bg-white' : ''} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+              className={`${isIn ? toned(IN_TONE) : isDraft && value != null ? toned(DRAFT_TONE) : showsModified ? toned(MODIFIED_TONE) : cellInputClass} ${quiet ? QUIET_INPUT : 'text-center'} ${quiet && !isIn && !isDraft && !showsModified && !failed ? QUIET_BOX : ''} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
                 value == null && !isIn ? 'border-dashed' : ''
               } ${failed ? 'border-rose-300' : ''}`}
               value={value ?? ''}

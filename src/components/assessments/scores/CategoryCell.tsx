@@ -9,9 +9,10 @@
 // (flagged, or classwork past due), else "To grade" when classwork inside is
 // turned in or holds a draft, waiting for the teacher. In the category window
 // the score is large and coloured by band; in the class's grid (`quiet`) it is
-// a plain number, so the words are what stands out.
+// a plain number in a box with an arrow: it opens, where a score's box is typed in.
 
 import React, { useState } from 'react'
+import { ChevronRightIcon } from '@heroicons/react/20/solid'
 import type { AssessmentResult, CellState, ScoreStatus } from '@/lib/gradeEngine'
 import type { CategoryDot } from '@/lib/gridOverlay'
 import { categoryFlag, scoreTone } from '@/lib/gradesLayout'
@@ -37,7 +38,7 @@ interface CategoryCellProps {
   dot?: CategoryDot
   className?: string
   title?: string
-  /** The class's main grid: a plain number with the words beside it. The column's name says what it is out of. */
+  /** The class's main grid: a plain number in a box, with the words beside it. The column's name says what it is out of. */
   quiet?: boolean
   /** "Leave out of the class average" in the menu (the gradebook's grid only). */
   statsLeftOut?: StatsLeftOutControl
@@ -85,8 +86,12 @@ const CategoryCell: React.FC<CategoryCellProps> = ({
       Excused
     </span>
   ) : quiet ? (
-    <span className={`inline-block w-14 px-2 text-right text-sm tabular-nums ${earned != null ? 'text-slate-900' : 'text-slate-400'}`} title={earned != null ? undefined : 'Nothing graded yet'}>
+    <span
+      className={`inline-flex h-(--score-h,2rem) w-16 items-center justify-center gap-0.5 rounded-md border border-slate-300 bg-slate-50 pl-1 text-sm font-medium tabular-nums transition-colors group-hover:border-slate-400 group-hover:bg-white ${earned != null ? 'text-slate-900' : 'border-dashed text-slate-400'}`}
+      title={earned != null ? undefined : 'Nothing graded yet'}
+    >
       {earned != null ? earned.toFixed(1) : '—'}
+      <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
     </span>
   ) : earned != null ? (
     <span className="inline-flex items-baseline gap-1 tabular-nums">
@@ -99,7 +104,7 @@ const CategoryCell: React.FC<CategoryCellProps> = ({
     </span>
   )
   const value = (
-    <span className={`inline-flex items-center ${quiet ? 'gap-1' : 'flex-col gap-0.5 px-1'}`}>
+    <span className={`inline-flex items-center ${quiet ? 'gap-2' : 'flex-col gap-0.5 px-1'}`}>
       {score}
       {flag && <span className={`whitespace-nowrap text-xs font-medium ${flag.className}`}>{flag.text}</span>}
       {modified?.effective && <span className="text-xs font-medium text-violet-700">Includes modified</span>}
@@ -108,7 +113,7 @@ const CategoryCell: React.FC<CategoryCellProps> = ({
   // An open menu lifts its cell over the grid's frozen header row and pinned columns.
   return (
     <td
-      className={`group relative px-2 has-[[aria-expanded=true]]:z-50 ${quiet ? '' : 'py-2 text-center'} ${onClick ? 'cursor-pointer' : ''} ${failed ? 'ring-2 ring-inset ring-rose-400' : ''} ${className}`}
+      className={`group relative px-2 has-[[aria-expanded=true]]:z-50 ${quiet ? 'pointer-coarse:pr-10' : 'py-2 text-center'} ${onClick ? 'cursor-pointer' : ''} ${failed ? 'ring-2 ring-inset ring-rose-400' : ''} ${className}`}
       onClick={onClick}
       onContextMenu={(e) => {
         if (toggleDisabled || isToggling || window.getSelection()?.toString()) return
