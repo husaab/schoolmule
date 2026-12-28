@@ -1,15 +1,16 @@
 // src/components/studentPortal/StudentSidebar.tsx
-// The student portal's desktop sidebar (md and up): logo, main nav, the
-// "My classes" list and the student's card with a Sign out menu. Below md the
-// shell shows StudentBottomNav instead.
+// The student portal's desktop sidebar (md and up): the school, main nav, the
+// "My classes" list, then SchoolMule's logo and the student's card with a Sign
+// out menu. Below md the shell shows StudentBottomNav instead.
 'use client'
 
 import { navTourTarget } from '@/components/tours/navTargets'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { ArrowRightStartOnRectangleIcon, EllipsisVerticalIcon, FaceSmileIcon } from '@heroicons/react/24/outline'
+import SchoolLogo from '@/components/branding/SchoolLogo'
+import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
 import LogoutModal from '@/components/logout/logoutModal'
 import Avatar from '@/components/avatar/Avatar'
 import AvatarPickerModal from '@/components/avatar/AvatarPickerModal'
@@ -17,6 +18,7 @@ import { saveAvatar } from '@/services/profileService'
 import type { AvatarSpec } from '@/services/types/profile'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
+import { userSchoolName } from '@/lib/schoolUtils'
 import { gradeLabel } from '@/lib/studentAccounts'
 import BackLink from '@/components/shared/BackLink'
 import { STUDENT_NAV, isStudentNavActive } from './studentNav'
@@ -28,12 +30,14 @@ export default function StudentSidebar() {
   const pathname = usePathname()
   const badges = useStudentBadges()
   const classes = useStudentClassLinks()
+  const user = useUserStore((s) => s.user)
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line bg-side md:flex">
-      <div className="flex h-20 shrink-0 items-center px-5">
-        <Link href="/student" aria-label="SchoolMule home">
-          <Image src="/logo/trimmedlogo.png" alt="SchoolMule" width={178} height={56} className="h-14 w-auto" priority />
+      <div className="shrink-0 px-3 pb-1 pt-3">
+        <Link href="/student" className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
+          <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={64} />
+          <span className="line-clamp-2 min-w-0 flex-1 text-[15px] font-medium leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
         </Link>
       </div>
 
@@ -88,7 +92,10 @@ export default function StudentSidebar() {
         )}
       </div>
 
-      <StudentUserCard />
+      <div className="shrink-0 space-y-2 border-t border-line px-3 py-(--nav-gap)">
+        <SchoolMuleHome href="/student" />
+        <StudentUserCard />
+      </div>
     </aside>
   )
 }
@@ -157,9 +164,9 @@ function StudentUserCard() {
   }
 
   return (
-    <div ref={cardRef} className="relative shrink-0 border-t border-line px-4 py-3">
-      <div className="flex items-center gap-3">
-        <Avatar student name={name || 'You'} avatar={shownAvatar} photoUrl={photoUrl} size={36} />
+    <div ref={cardRef} className="relative">
+      <div className="flex items-center gap-3 p-1.5">
+        <Avatar student name={name || 'You'} avatar={shownAvatar} photoUrl={photoUrl} size={40} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium text-slate-900">{name}</span>
           <span className="truncate text-xs text-slate-500">
@@ -186,7 +193,7 @@ function StudentUserCard() {
         role="menu"
         aria-label="Account"
         onKeyDown={onMenuKey}
-        className={`absolute bottom-full right-4 mb-2 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg ${
+        className={`absolute bottom-full right-1.5 mb-1 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg ${
           menuOpen ? '' : 'hidden'
         }`}
       >

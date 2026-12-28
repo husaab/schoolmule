@@ -42,6 +42,7 @@ import { HANDOUT_PATH } from '@/lib/shopOrders'
 import { currentOfficeEvents, officeMeetingsHref, useMeetingsStore, upcomingMeetingCount } from '@/store/useMeetingsStore'
 import { inboxBadgeCount, inboxBadgeLabel } from '@/components/messaging/formatters'
 import { getNewSubmissionCount } from '@/services/registrationService'
+import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
 import ChildSwitcher from '@/components/parent/ChildSwitcher'
 import ScheduleMenu from '@/components/schedulePlanner/ScheduleMenu'
 import HelpMenu from '@/components/tours/HelpMenu'
@@ -50,6 +51,7 @@ import AccountMenu from './AccountMenu'
 import SchoolMenu from './SchoolMenu'
 import { NavItem, NavRule, NavSection, SubNavGroup, SubNavItem } from './rows'
 import { useParentClassesSeen } from '@/lib/parentClassesSeen'
+import { roleHome } from '@/lib/authRouting'
 import { accessInfo, canOpenPath } from '@/lib/permissions'
 import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
@@ -447,8 +449,9 @@ const Sidebar = () => {
         <NavItem href="/settings" label="Settings" icon={Cog6ToothIcon} isActive={pathname === '/settings'} />
       </nav>
 
-      {/* The person: settings, the SchoolMule website and signing out. For staff who are also parents, the switch sits above it. */}
+      {/* SchoolMule, then the person: settings, the SchoolMule website and signing out. For staff who are also parents, the switch sits above it. */}
       <div className="space-y-2 border-t border-line px-3 py-(--nav-gap)">
+        <SchoolMuleHome href={roleHome(user.role)} onClick={closeSidebar} />
         <ViewSwitchRow />
         <AccountMenu />
       </div>

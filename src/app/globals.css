@@ -138,13 +138,13 @@
     --page-bar: 4rem;
   }
 }
-@media (min-height: 63rem) {
+@media (min-height: 66rem) {
   :root {
     --nav-row: 2.375rem;
     --nav-gap: 0.625rem;
   }
 }
-@media (min-height: 65.5rem) {
+@media (min-height: 68.5rem) {
   :root {
     --nav-row: 2.5rem;
   }
