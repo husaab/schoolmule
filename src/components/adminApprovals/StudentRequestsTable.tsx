@@ -60,7 +60,7 @@ const StudentRequestsTable: FC<Props> = ({ rows, tab, heading, onReview, onDecli
           </h2>
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full">
           <thead className="bg-white shadow-[0_1px_0_0_#f1f5f9]">
             <tr>

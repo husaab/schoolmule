@@ -154,7 +154,7 @@ const RolesPage = () => {
                   }
                 />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-white shadow-[0_1px_0_0_#f1f5f9]">
                       <tr>

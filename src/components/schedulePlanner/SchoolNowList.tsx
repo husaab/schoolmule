@@ -16,6 +16,8 @@ interface SchoolNowListProps {
   nowMin: number
   /** Tighter rows for the navbar popover */
   compact?: boolean
+  /** "Monday, January 4": these are that day's classes, not today's (a closed day). Shows its first ones. */
+  dayLabel?: string
 }
 
 const SessionRow: React.FC<{ s: PublishedSession; time: string; compact: boolean }> = ({
@@ -54,9 +56,23 @@ const SectionLabel: React.FC<{ children: React.ReactNode; live?: boolean }> = ({
   </p>
 )
 
-const SchoolNowList: React.FC<SchoolNowListProps> = ({ sessions, nowMin, compact = false }) => {
+const SchoolNowList: React.FC<SchoolNowListProps> = ({ sessions, nowMin, compact = false, dayLabel }) => {
   if (sessions.length === 0) {
     return <p className="px-3 py-6 text-sm text-slate-400 text-center">No classes scheduled today.</p>
+  }
+
+  if (dayLabel) {
+    const { next: first } = periodsAround(sessions, -1)
+    return (
+      <div>
+        <SectionLabel>Next school day: {dayLabel}, from {formatMin(first[0].startMin)}</SectionLabel>
+        <ul className="grid gap-x-6 lg:grid-cols-2">
+          {first.map((s) => (
+            <SessionRow key={s.sessionId} s={s} time={`${formatMin(s.startMin)}–${formatMin(s.endMin)}`} compact={compact} />
+          ))}
+        </ul>
+      </div>
+    )
   }
 
   const { now, next } = periodsAround(sessions, nowMin)

@@ -208,11 +208,11 @@ const StudentsContent = () => {
                                         <tr
                                             key={student.studentId}
                                             onClick={() => openProfile(student.studentId)}
-                                            className="h-12 cursor-pointer border-b border-line transition-colors hover:bg-side"
+                                            className="h-14 cursor-pointer border-b border-line transition-colors hover:bg-side"
                                         >
                                             <td className="py-1.5 pr-3">
                                                 <div className="flex min-w-0 items-center gap-2.5">
-                                                    <Avatar student name={student.name} avatar={studentAvatar(student)} photoUrl={student.photoUrl} size={28} />
+                                                    <Avatar student name={student.name} avatar={studentAvatar(student)} photoUrl={student.photoUrl} size={32} />
                                                     <div className="min-w-0">
                                                         <StudentNameLink studentId={student.studentId} className="block truncate font-medium text-slate-900 hover:underline">
                                                             {student.name}

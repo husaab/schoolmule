@@ -38,6 +38,26 @@ export const closureLine = (closure: ScheduleClosure, today: Date): string => {
   return `${closure.title}, until ${last.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}`
 }
 
+const DAYS_AHEAD = 100
+
+/**
+ * The first day after today with classes on it: past the rest of a closure,
+ * weekends and any closure right behind it. Null when none is near (summer).
+ */
+export const nextSchoolDay = (
+  data: Pick<MySchedule, 'sessions' | 'closures'>,
+  today: Date
+): { date: Date; label: string; sessions: PublishedSession[] } | null => {
+  for (let ahead = 1; ahead <= DAYS_AHEAD; ahead++) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead, 12)
+    const sessions = closureOn(data.closures, date) ? [] : sessionsOn(data.sessions, isoDayOf(date))
+    if (sessions.length > 0) {
+      return { date, label: date.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' }), sessions }
+    }
+  }
+  return null
+}
+
 /** The Monday-based date for each weekday of the week `weekStart` begins. */
 export const dateForDay = (weekStart: string, day: number): Date => {
   const d = new Date(`${weekStart}T00:00:00`)

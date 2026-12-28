@@ -21,10 +21,11 @@ import EmptyState from '@/components/ui/EmptyState'
 import ClosedNotice from '@/components/shell/ClosedNotice'
 import { colorForLabel, formatMin } from './timeUtils'
 import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
-import { closureLine, closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
+import { closureLine, closureOn, isoDayOf, nextSchoolDay, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 
-const DayRibbon: React.FC = () => {
+/** `quietWhenClosed`: the school's day, below, already says so (an admin who also teaches). */
+const DayRibbon: React.FC<{ quietWhenClosed?: boolean }> = ({ quietWhenClosed = false }) => {
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const { data, load, loaded } = useMyScheduleStore()
@@ -94,11 +95,13 @@ const DayRibbon: React.FC = () => {
     )
   }
 
-  // A closed day takes one line.
+  // A closed day takes one line, and keeps the way to the timetable.
   if (closure) {
+    if (quietWhenClosed) return null
+    const back = nextSchoolDay(data, today)
     return (
-      <ClosedNotice className="mb-6">
-        <strong className="font-semibold">School is closed today.</strong> {closureLine(closure, today)}.
+      <ClosedNotice className="mb-6" link={{ href: '/my-schedule', text: 'Full schedule' }}>
+        <strong className="font-semibold">School is closed today.</strong> {closureLine(closure, today)}.{back && ` Next classes: ${back.label}.`}
       </ClosedNotice>
     )
   }

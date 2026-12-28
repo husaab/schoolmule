@@ -226,8 +226,8 @@ const DashboardPage: React.FC = () => {
           )}
 
           {/* Today: the teacher's own day, and who is where across the school */}
-          {teaches && <DayRibbon />}
-          {isAdmin && <SchoolDayPanel quietWhenClosed={teaches} />}
+          {teaches && <DayRibbon quietWhenClosed={isAdmin} />}
+          {isAdmin && <SchoolDayPanel />}
 
           {isAdmin && (
             <HeadlineTiles

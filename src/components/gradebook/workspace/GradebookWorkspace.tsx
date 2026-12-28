@@ -896,7 +896,7 @@ export default function GradebookWorkspace({
         {overflows && <AssessmentJumper assessments={displayedAssessments} onJump={handleJumpToAssessment} />}
         {/* isolate keeps the grid's layers to itself. */}
         <div
-          className="frozen-grid isolate overflow-x-auto"
+          className="frozen-grid relative isolate overflow-x-auto"
           style={{ '--frozen-top': classStickyTop() } as React.CSSProperties}
           ref={gridRef}
         >

@@ -147,8 +147,8 @@ const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disa
   const detailed = takesDetail(status)
   return (
     <li className="border-b border-line">
-      <div className="flex min-h-[52px] items-center gap-2.5 py-1 sm:min-h-11">
-        <Avatar student name={student.name} avatar={student.avatar} photoUrl={student.photoUrl} size={28} />
+      <div className="flex min-h-14 items-center gap-3 py-1.5">
+        <Avatar student name={student.name} avatar={student.avatar} photoUrl={student.photoUrl} size={32} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 text-xs text-slate-500">
           <span className="min-w-0 max-w-full text-sm font-medium leading-5 text-slate-900">
             <StudentNameLink studentId={student.studentId}>{student.name}</StudentNameLink>
