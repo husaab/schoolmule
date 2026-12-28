@@ -125,7 +125,10 @@
 }
 
 :root {
-  --sidebar-w: 16rem;
+  --sidebar-w: 17rem;
+  /* A row of the sidebar from lg, and the space around its dividers. They grow once the window is tall enough for an admin's whole list, so a small laptop scrolls less. */
+  --nav-row: 2.25rem;
+  --nav-gap: 0.5rem;
   --page-top: 3.5rem;
   --page-bar: 3.5rem;
 }
@@ -133,6 +136,17 @@
   :root {
     --page-top: 0px;
     --page-bar: 4rem;
+  }
+}
+@media (min-height: 63rem) {
+  :root {
+    --nav-row: 2.375rem;
+    --nav-gap: 0.625rem;
+  }
+}
+@media (min-height: 65.5rem) {
+  :root {
+    --nav-row: 2.5rem;
   }
 }
 

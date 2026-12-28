@@ -30,14 +30,14 @@ export default function SchoolMenu() {
 
   const face = (
     <>
-      <SchoolLogo schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={36} />
+      <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={64} />
       <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-sm font-medium leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
-        {under && <span className={`block truncate text-xs leading-4 ${past || !selected ? 'text-amber-700' : 'text-slate-500'}`}>{under}</span>}
+        <span className="line-clamp-2 text-[15px] font-medium leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
+        {under && <span className={`mt-0.5 block truncate text-[13px] leading-4 ${past || !selected ? 'text-amber-700' : 'text-slate-500'}`}>{under}</span>}
       </span>
     </>
   )
-  const box = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent'
+  const box = 'flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent'
 
   return (
     <div className="min-w-0 flex-1">

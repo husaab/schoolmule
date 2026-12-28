@@ -281,7 +281,7 @@ const Sidebar = () => {
       `}
     >
       {/* The school, the year and the view */}
-      <div className="flex items-start gap-1 px-2.5 pb-1.5 pt-2.5">
+      <div className="flex items-start gap-1 px-3 pb-1 pt-3">
         <SchoolMenu />
         <button
           type="button"
@@ -293,7 +293,7 @@ const Sidebar = () => {
         </button>
       </div>
 
-      <nav aria-label="Main" className="flex-1 space-y-px overflow-y-auto px-2.5 pb-4 pt-1.5">
+      <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2 pt-1">
         {isParent && <ChildSwitcher />}
 
         {mainLinks.map(link => (
@@ -448,7 +448,7 @@ const Sidebar = () => {
       </nav>
 
       {/* The person: settings, the SchoolMule website and signing out. For staff who are also parents, the switch sits above it. */}
-      <div className="space-y-1.5 border-t border-line px-2.5 py-2">
+      <div className="space-y-2 border-t border-line px-3 py-(--nav-gap)">
         <ViewSwitchRow />
         <AccountMenu />
       </div>

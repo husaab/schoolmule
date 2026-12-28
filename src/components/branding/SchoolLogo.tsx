@@ -1,7 +1,7 @@
 'use client'
 import { FC } from 'react';
 import Image from 'next/image';
-import { getSchoolName, resolveSchoolLogo } from '@/lib/schoolUtils';
+import { getSchoolName, resolveSchoolLogo, resolveSchoolMark } from '@/lib/schoolUtils';
 
 interface SchoolLogoProps {
   /** School enum code (e.g. "ALHAADIACADEMY"). Null renders a neutral fallback. */
@@ -12,6 +12,8 @@ interface SchoolLogoProps {
   name?: string | null;
   /** Rendered square size in px. Defaults to 40. */
   size?: number;
+  /** The emblem without the logo's own words, for a small place beside the school's name. */
+  mark?: boolean;
   /** Extra classes for the outer container. */
   className?: string;
 }
@@ -21,8 +23,8 @@ interface SchoolLogoProps {
  * otherwise an initial-letter avatar in the SchoolMule teal so
  * every tenant still looks intentional. Reusable across header, login, etc.
  */
-const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40, className = '' }) => {
-  const logoSrc = resolveSchoolLogo(schoolCode, logoUrl);
+const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40, mark = false, className = '' }) => {
+  const logoSrc = (mark ? resolveSchoolMark : resolveSchoolLogo)(schoolCode, logoUrl);
   const schoolName = name?.trim() || (schoolCode ? getSchoolName(schoolCode) : null);
   const dimensions = { width: size, height: size };
 
@@ -38,7 +40,7 @@ const SchoolLogo: FC<SchoolLogoProps> = ({ schoolCode, logoUrl, name, size = 40,
           width={size}
           height={size}
           unoptimized
-          className="w-full h-full object-contain p-0.5"
+          className={`w-full h-full object-contain ${mark ? 'p-1' : 'p-0.5'}`}
         />
       </div>
     );

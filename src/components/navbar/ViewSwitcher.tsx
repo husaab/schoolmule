@@ -127,11 +127,11 @@ export const ViewSwitchRow: React.FC = () => {
       type="button"
       onClick={() => go(target)}
       disabled={busy}
-      className={`flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-wait disabled:opacity-60 lg:h-9 ${
+      className={`flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-wait disabled:opacity-60 lg:h-(--nav-row) ${
         toParent ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-accent-soft text-accent-strong hover:bg-cyan-200'
       }`}
     >
-      <ArrowsRightLeftIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+      <ArrowsRightLeftIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span className="truncate">{toParent ? 'Switch to Parent view' : `Back to ${viewLabelFor(target)}`}</span>
     </button>
   )

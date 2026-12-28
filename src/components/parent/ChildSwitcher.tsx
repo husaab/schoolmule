@@ -45,13 +45,13 @@ const ChildSwitcher: React.FC = () => {
   if (!hydrated || children.length === 0) return null
 
   const rowClass = (active: boolean) =>
-    `flex w-full min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 lg:min-h-10 ${
+    `flex w-full min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-1 text-left text-[15px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 lg:min-h-11 ${
       active ? 'bg-amber-100 font-medium text-amber-800' : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
     }`
 
   return (
     <div role="group" aria-label="Whose information to show">
-      <div className="space-y-px">
+      <div className="space-y-0.5">
         <button type="button" aria-pressed={selectedChildId === ALL_CHILDREN} onClick={() => selectChild(ALL_CHILDREN)} className={rowClass(selectedChildId === ALL_CHILDREN)}>
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-700">
             <Squares2X2Icon className="h-4 w-4 text-white" aria-hidden="true" />
@@ -70,7 +70,7 @@ const ChildSwitcher: React.FC = () => {
           )
         })}
       </div>
-      <div className="mx-2.5 my-2 border-t border-line" />
+      <div className="mx-3 my-2.5 border-t border-line" />
     </div>
   )
 }

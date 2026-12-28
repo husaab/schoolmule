@@ -29,6 +29,20 @@ export const schoolLogos: Record<string, string> = {
 };
 
 /**
+ * The emblem alone, cut from the logo above, for small places where the
+ * school's name is written beside it (the sidebar, the phone's top bar): the
+ * words inside a whole logo can't be read there and leave the emblem tiny.
+ */
+export const schoolMarks: Record<string, string> = {
+  ALHAADIACADEMY:         '/schools/alhaadiacademy/AlHaadiAcademyMark.webp',
+  JCC:                    '/schools/jcc/JaffariCommunityCentreMark.webp',
+  ALZAHRAINSTITUTE:       '/schools/alzahrainstitute/AlZahraInstituteMark.webp',
+  PETERBOROUGHMONTESSORI: '/schools/peterboroughmontessori/PeterboroughMontessoriMark.webp',
+  BLISSCARMANPS:          '/schools/blisscarmanps/BlissCarmanMark.webp',
+  GREENHILLISLAMICSCHOOL: '/schools/greenhillislamicschool/GreenhillIslamicSchoolMark.webp',
+};
+
+/**
  * Get the static public path to a school's logo, or null if none is configured.
  */
 export function getSchoolLogo(raw: string | null | undefined): string | null {
@@ -43,6 +57,11 @@ export function getSchoolLogo(raw: string | null | undefined): string | null {
  */
 export function resolveSchoolLogo(code: string | null | undefined, uploadedUrl?: string | null): string | null {
   return uploadedUrl || getSchoolLogo(code);
+}
+
+/** The emblem for a small place beside the school's name; a school without one shows its logo. */
+export function resolveSchoolMark(code: string | null | undefined, uploadedUrl?: string | null): string | null {
+  return uploadedUrl || (code ? schoolMarks[code] : undefined) || getSchoolLogo(code);
 }
 
 /**

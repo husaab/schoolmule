@@ -30,7 +30,7 @@ const NavBar: FC = () => {
       >
         <Bars3Icon className="h-6 w-6" />
       </button>
-      <SchoolLogo schoolCode={user?.school ?? null} logoUrl={user?.schoolLogoUrl} name={user?.schoolName} size={32} />
+      <SchoolLogo schoolCode={user?.school ?? null} logoUrl={user?.schoolLogoUrl} name={user?.schoolName} size={40} mark />
       <div className="ml-1.5 min-w-0 flex-1">
         <p className="truncate text-sm font-medium leading-5 text-slate-900">{(user && userSchoolName(user)) || 'SchoolMule'}</p>
         {past && <p className="truncate text-xs leading-4 text-amber-700">{past.label}{past.note && `, ${past.note}`}</p>}
