@@ -139,6 +139,8 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
   const showsModified = Boolean(modified?.effective) && status === 'graded'
   const isIn = Boolean(mark?.turnedIn) && value == null
   const pastDue = Boolean(mark?.derivedMissing) && value == null && status === 'graded'
+  // Saved before a lower maximum was refused: it counts for more than full marks.
+  const aboveMax = value != null && status === 'graded' && Number(value) > maxScore
   const guarded = (next: ScoreStatus) => {
     if (toggleDisabled) return
     onSetStatus(next)
@@ -214,10 +216,10 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
               max={maxScore}
               step="1"
               aria-label={isIn ? `${label} (turned in${mark?.late ? ' late' : ''}, not graded yet)` : isDraft && value != null ? `${label} (draft)` : showsModified ? `${label} (modified)` : label}
-              aria-invalid={failed || undefined}
-              className={`${isIn ? toned(IN_TONE) : isDraft && value != null ? toned(DRAFT_TONE) : showsModified ? toned(MODIFIED_TONE) : cellInputClass} ${quiet ? QUIET_INPUT : 'text-center'} ${quiet && !isIn && !isDraft && !showsModified && !failed ? QUIET_BOX : ''} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+              aria-invalid={failed || aboveMax || undefined}
+              className={`${isIn ? toned(IN_TONE) : isDraft && value != null ? toned(DRAFT_TONE) : showsModified ? toned(MODIFIED_TONE) : cellInputClass} ${quiet ? QUIET_INPUT : 'text-center'} ${quiet && !isIn && !isDraft && !showsModified && !failed && !aboveMax ? QUIET_BOX : ''} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
                 value == null && !isIn ? 'border-dashed' : ''
-              } ${failed ? 'border-rose-300' : ''}`}
+              } ${failed ? 'border-rose-300' : ''} ${aboveMax && !failed ? '!border-rose-400 !bg-white !text-rose-700' : ''}`}
               value={value ?? ''}
               onChange={(e) => onValue(clampScoreInput(e.target.value, maxScore))}
               onBlur={onCommit}
@@ -234,6 +236,8 @@ const ScoreCell: React.FC<ScoreCellProps> = ({
               title={
                 failed
                   ? "This score didn't save. Use Retry above the grid."
+                  : aboveMax
+                  ? `Above the maximum of ${maxScore}`
                   : isIn
                     ? `Turned in${mark?.late ? ' late' : ''}, not graded yet`
                     : isDraft && value != null

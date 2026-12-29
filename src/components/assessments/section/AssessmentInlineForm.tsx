@@ -259,6 +259,12 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
         </div>
       )}
 
+      {form.maxError && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          {form.maxError}
+        </p>
+      )}
+
       {/* Actions */}
       <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
         <button

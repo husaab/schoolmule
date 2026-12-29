@@ -56,6 +56,7 @@ import { mergeAssessmentMutation } from '@/lib/assessmentMutation'
 import type { AssessmentMutation } from '@/components/assessments/section/useAssessmentForm'
 import { buildScoreLookups, type ScoreRow } from '@/components/assessments/scores/types'
 import { buildScoreLookup, computeAssessmentForStudent, computeClassGrade, formatCoverage } from '@/lib/gradeEngine'
+import { aboveMaxLine, scoresAboveMax } from '@/lib/scoresAboveMax'
 import { groupRowsByStudent, liveRowsForStudent, toEngineAssessments } from '@/components/assessments/scores/liveGrade'
 import ScoreCell from '@/components/assessments/scores/ScoreCell'
 import CategoryCell from '@/components/assessments/scores/CategoryCell'
@@ -97,6 +98,7 @@ import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import GridLegend from '@/components/gradebook/GridLegend'
 import {
+  ExclamationTriangleIcon,
   MinusCircleIcon,
   AcademicCapIcon,
   UserGroupIcon,
@@ -526,6 +528,10 @@ export default function GradebookWorkspace({
     if (!loading && !error) onClassAverage?.(classAverage)
   }, [classAverage, loading, error, onClassAverage])
 
+  // Saved marks above their assessment's maximum, which push totals too high.
+  const aboveMax = useMemo(() => scoresAboveMax(assessments, scoresMatrix), [assessments, scoresMatrix])
+  const aboveMaxIds = useMemo(() => new Set(aboveMax.map((a) => a.assessmentId)), [aboveMax])
+
   // Comfortable or compact rows, remembered for this browser (read after
   // mount so the server render and the first client render agree).
   const [density, setDensity] = useState<GridDensity>('comfortable')
@@ -890,6 +896,20 @@ export default function GradebookWorkspace({
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{exportError}</div>
       )}
 
+      {aboveMax.map((a) => (
+        <div key={a.assessmentId} role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-rose-50 px-3.5 py-2.5 text-sm text-rose-900">
+          <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{aboveMaxLine(a)}</span>
+          <button
+            type="button"
+            onClick={() => setStandaloneAssessmentId(a.assessmentId)}
+            className="shrink-0 cursor-pointer rounded font-medium underline underline-offset-4 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+          >
+            Fix {a.name}
+          </button>
+        </div>
+      ))}
+
       {/* overflow-clip, not -hidden: a hidden box counts as a scroller, and the
           frozen header row follows the page's own scroll. */}
       <div className="overflow-clip bg-white">
@@ -948,7 +968,7 @@ export default function GradebookWorkspace({
                         </button>
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-1 text-xs font-normal text-slate-500">
-                      <span className="whitespace-nowrap">{detail}</span>
+                      <span className={`whitespace-nowrap ${aboveMaxIds.has(a.assessmentId) ? 'font-medium text-rose-700' : ''}`}>{detail}</span>
                       <span aria-hidden="true">·</span>
                       {notPosted[a.assessmentId] && (
                         <span className="whitespace-nowrap">

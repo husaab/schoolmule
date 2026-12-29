@@ -17,6 +17,8 @@ import type {
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { ON_ITS_OWN, canBecomeCategory } from '@/lib/assessmentGroups'
 import { replaceAllMutation } from '@/lib/assessmentMutation'
+import { SCORES_ABOVE_MAX } from '@/lib/scoresAboveMax'
+import { isApiError } from '@/services/apiClient'
 
 export interface AssessmentMutation {
   updated: AssessmentPayload[]
@@ -82,6 +84,8 @@ export function useAssessmentForm({
   const [childrenData, setChildrenData] = useState<ChildDraft[]>([])
   const [childPointsError, setChildPointsError] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
+  // A maximum below marks already given: it says what to do, so it stays in the form.
+  const [maxError, setMaxError] = useState('')
 
   // Prefill when editing
   useEffect(() => {
@@ -431,10 +435,15 @@ export function useAssessmentForm({
     e?.preventDefault()
     if (submitting || !validate()) return
     setSubmitting(true)
+    setMaxError('')
     try {
       if (mode === 'add') await submitAdd()
       else await submitEdit()
     } catch (err) {
+      if (isApiError(err) && err.code === SCORES_ABOVE_MAX) {
+        setMaxError(err.message)
+        return
+      }
       console.error(`Error ${mode === 'add' ? 'creating' : 'updating'} assessment:`, err)
       // The server's reason (e.g. "Choose one of this class's categories.") beats a generic line.
       showNotification(
@@ -473,6 +482,7 @@ export function useAssessmentForm({
     removeChild,
     distributeEqually,
     childPointsError,
+    maxError,
     // submit
     submitting,
     handleSubmit,
