@@ -52,7 +52,7 @@ describe('adminToolsFor', () => {
 
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {
     expect(labels(officeStaff)).toEqual([
-      ['People', ['Users', 'Staff Directory', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
+      ['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations', 'All Messages']],
       ['School setup', ['School Settings', 'School Calendar', 'Attendance Reasons', 'School Bells', 'School Assets', 'Report Templates', 'Certificate Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
       ['Forms & finance', ['Forms', 'Shop']],
@@ -108,6 +108,8 @@ describe('searchTools', () => {
     expect(found('quickbooks')).toEqual(['Tuition'])
     expect(found('ptm')).toEqual(['Parent–Teacher Meetings'])
     expect(found('holidays')).toEqual(['School Calendar'])
+    expect(found('poster')).toEqual(['Sign-up page'])
+    expect(found('qr code')).toEqual(['Sign-up page'])
   })
 
   it('needs every word to match', () => {

@@ -288,6 +288,18 @@ describe('canOpenPath', () => {
     expect(TEACHER_DEFAULT).not.toContain('shop.handout')
   })
 
+  it('Get started is for full admins; the sign-up page and its poster for whoever manages users', () => {
+    expect(canOpenPath('/get-started', fullAdmin)).toBe(true)
+    expect(canOpenPath('/get-started', restrictedAdmin([...PERMISSIONS]))).toBe(false)
+    expect(canOpenPath('/get-started', builtInTeacher)).toBe(false)
+    for (const p of ['/admin-panel/sign-up-page', '/admin-panel/sign-up-page/poster']) {
+      expect(canOpenPath(p, restrictedAdmin(['users'])), p).toBe(true)
+      expect(canOpenPath(p, restrictedAdmin(['school_setup'])), p).toBe(false)
+      expect(canOpenPath(p, builtInTeacher), p).toBe(false)
+      expect(matchRoute(p)?.path, p).toBe('/admin-panel/sign-up-page')
+    }
+  })
+
   it('any admin-panel key opens the overview', () => {
     for (const key of ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all'] as Permission[]) {
       expect(canOpenPath('/admin-panel', restrictedAdmin([key])), key).toBe(true)
@@ -322,7 +334,7 @@ describe('Office Staff test user (spec section 7)', () => {
     '/dashboard', '/students', '/student-views', '/attendance/general', '/attendance/absences', '/attendance/class',
     '/reports', '/report-cards', '/staff-attendance', '/my-attendance', '/my-schedule', '/school-schedule',
     '/messages', '/admin-panel/messages', '/admin-panel/users', '/admin-panel/staff-directory', '/admin-panel/student-accounts',
-    '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
+    '/admin-panel/sign-up-page', '/admin-panel/sign-up-page/poster', '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
     '/admin-panel/school-calendar', '/admin-panel/attendance-reasons', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/certificate-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
     '/admin-panel/shop',

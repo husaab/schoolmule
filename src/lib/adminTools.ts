@@ -36,6 +36,7 @@ export const ADMIN_TOOL_ICONS = [
   'bell',
   'trophy',
   'tag',
+  'qr',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -90,6 +91,11 @@ const META: Record<string, ToolMeta> = {
     keywords: ['student logins', 'invites', 'qr cards', 'consent', 'classroom'],
     icon: 'key',
   },
+  '/admin-panel/sign-up-page': {
+    description: 'Your school’s own sign-up link, with a QR code and a poster to print.',
+    keywords: ['signup page', 'signup link', 'qr code', 'poster', 'share', 'join'],
+    icon: 'qr',
+  },
   '/admin-panel/approvals': {
     description: 'New signups waiting to be let in, and student account requests.',
     keywords: ['manage user approvals', 'approve', 'signups', 'pending', 'registrations'],
@@ -107,7 +113,7 @@ const META: Record<string, ToolMeta> = {
   },
   '/admin-panel/school-settings': {
     description: 'School years, terms and their dates.',
-    keywords: ['terms', 'school year', 'academic year', 'new year', 'rollover', 'next term', 'term 2'],
+    keywords: ['terms', 'school year', 'academic year', 'new year', 'rollover', 'next term', 'term 2', 'logo'],
     icon: 'cog',
   },
   '/admin-panel/school-calendar': {

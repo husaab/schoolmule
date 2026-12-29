@@ -1,6 +1,7 @@
 'use client'
 
-// Copying the shop's links, for the office's quick links. A Copy button says
+// Copying a link the office hands out: the shop's, and the school's sign-up
+// page (components/signupShare). A Copy button says
 // "Copied" where it is; when the browser refuses the clipboard, the link is
 // shown selected so it can be copied by hand. "View" links open the shop in
 // a new tab (staff see their closed shop as a preview). Slice 8: a discount
@@ -132,16 +133,28 @@ export function ViewLink({ path, label = 'View shop', className = '', header = f
   )
 }
 
+interface LinkFieldProps {
+  path: string
+  viewLabel?: string
+  ariaLabel?: string
+  /** Runs on each press of Copy. */
+  onCopy?: () => void
+  /** The buttons under the link at every width, for a narrow column. */
+  stacked?: boolean
+}
+
 /**
- * The shop's link as people read it, with Copy and View. When copying is
- * refused, the full link is put in the box and selected.
+ * A link as people read it, with Copy and View. When copying is refused, the
+ * full link is put in the box and selected.
  */
-export function LinkField({ path, viewLabel = 'View shop' }: { path: string; viewLabel?: string }) {
+export function LinkField({ path, viewLabel = 'View shop', ariaLabel = 'Shop link', onCopy, stacked = false }: LinkFieldProps) {
   const url = absoluteUrl(path)
   const [copied, flash] = useCopied()
   const [full, setFull] = useState(false)
   const box = useRef<HTMLInputElement>(null)
+  const button = stacked ? 'min-h-11 flex-1 lg:min-h-0' : 'min-h-11 flex-1 sm:min-h-0 sm:flex-none'
   const copy = async () => {
+    onCopy?.()
     if (await copyText(url)) {
       flash()
       return
@@ -154,20 +167,20 @@ export function LinkField({ path, viewLabel = 'View shop' }: { path: string; vie
   }
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className={`flex flex-col gap-2 ${stacked ? '' : 'sm:flex-row'}`}>
         <input
           ref={box}
           readOnly
           value={full ? url : linkLabel(url)}
           onFocus={(e) => e.currentTarget.select()}
-          aria-label="Shop link"
+          aria-label={ariaLabel}
           className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
         />
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => void copy()} className="min-h-11 flex-1 sm:min-h-0 sm:flex-none">
+          <Button variant="secondary" onClick={() => void copy()} className={button}>
             <CopyLabel copied={copied} label="Copy link" />
           </Button>
-          <ViewLink path={path} label={viewLabel} className="min-h-11 flex-1 sm:min-h-0 sm:flex-none" />
+          <ViewLink path={path} label={viewLabel} className={button} />
         </div>
       </div>
       {full && <p className="text-xs text-slate-500">Your browser didn’t let SchoolMule copy it. It’s selected: press Ctrl+C (⌘C on a Mac).</p>}

@@ -238,6 +238,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/users', rule: NEEDS('users') },
   { path: '/admin-panel/staff-directory', rule: NEEDS('users') },
   { path: '/admin-panel/student-accounts', rule: NEEDS('users') },
+  { path: '/admin-panel/sign-up-page', rule: NEEDS('users') },
   { path: '/admin-panel/approvals', rule: NEEDS('users') },
   { path: '/admin-panel/relations', rule: NEEDS('users') },
   { path: '/admin-panel/messages', rule: NEEDS('messages.all') },

@@ -17,6 +17,7 @@ import {
   KeyIcon,
   LockClosedIcon,
   PhotoIcon,
+  QrCodeIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   SparklesIcon,
@@ -51,6 +52,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   tag: TagIcon,
   contacts: IdentificationIcon,
   bell: BellAlertIcon,
+  qr: QrCodeIcon,
 }
 
 /** The small square behind a tool's icon. */
