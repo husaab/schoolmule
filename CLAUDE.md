@@ -201,6 +201,7 @@ A full admin drops in the school's own spreadsheets (students, staff, classes); 
 - **Corrections** save by themselves and send only what changed, in the order it was changed (`useSheetEdits`; the rules and the save loop are `lib/listImportSaves.ts`, tested without a page): a column or value left out stays as it is. A field comes from one column, except the ones that are put together (`JOINED`); picking it for another column makes the first let go. A change the server refuses is dropped and the sheet is read again; an answer never replaces a newer change.
 - **Only what was checked comes in.** A check is kept with what it was about (`setupOf`). "Bring them in" reads the import again first, and asks for a new check when anything differs. The cards are locked while a check runs.
 - **Problems**: `rowComesIn: false` leaves the row out, `true` brings it in without that value; neither holds up the rest. Only `BLOCKING_CODES`, or nothing new, stop the import (`importBlocker`). What to do about each code is `problemAdvice`: never send someone to their file for something the page can fix.
+- **What goes to OpenAI**: the file's name, its headings and the first rows of each sheet, as typed (owner, 2026-12-29). What we found says so and links to the privacy policy's AI section (`AI_PRIVACY_PATH`). If what is sent changes, change both, and the date in `privacy/page.tsx` and `PAGE_UPDATED`.
 - Never show how a sheet was understood (`kindSource`), and never draw more than the first five rows (`sampleOf`).
 
 ## Custom Types (Enums)

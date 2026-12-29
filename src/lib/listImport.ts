@@ -15,6 +15,9 @@ import type {
 import type { SchoolYear } from '@/services/types/schoolYear'
 
 export const IMPORT_PATH = '/admin-panel/import'
+/** The privacy policy's AI section: what an import sends to OpenAI. */
+export const AI_PRIVACY_PATH = '/privacy#ai'
+
 export const importPath = (batchId: string): string => `${IMPORT_PATH}/${encodeURIComponent(batchId)}`
 
 const count = (n: number, one: string, many: string): string => `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`
