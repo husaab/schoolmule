@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import type { NextTermPlan, NextTermPreview } from '@/services/types/nextTerm'
 import {
-  START_CHOICE, buildRequest, confirmLines, extraDecisions, gradeBlocks, gradesPhrase, hasChanges, matchingGradesLine, nameList,
-  onlyInNextNotes, preparableTermIds, resultLine, teacherDecisions, totalRows, totalsOf, withFlip,
+  START_CHOICE, afterwards, buildRequest, confirmLines, extraDecisions, gradeBlocks, gradesPhrase, hasChanges, matchingGradesLine, nameList,
+  nothingToCompare, notesOf, preparableTermIds, resultLine, teacherDecisions, termsLine, totalRows, totalsOf, viewOf, withFlip,
 } from './nextTerm'
 
 const from = { termId: 't1', name: 'Term 1', startDate: '2026-09-02', endDate: '2027-01-31', isActive: true }
 const to = { termId: 't2', name: 'Term 2', startDate: '2027-02-01', endDate: '2027-06-30', isActive: false }
 const EMPTY: NextTermPlan = {
-  fromCount: 0, toCount: 0, grades: [], newClasses: [], studentsToAdd: [], coTeachersToAdd: [], teacherChanges: [], extraStudents: [], onlyInNext: [], emptyGradebooks: [],
+  fromCount: 0, toCount: 0, grades: [], newClasses: [], studentsToAdd: [], coTeachersToAdd: [], teacherChanges: [], extraStudents: [], movedStudents: [], onlyInNext: [], emptyGradebooks: [],
 }
 const add = (studentId: string, grade: string, ...subjects: string[]) =>
-  subjects.map((subject) => ({ classId: `${grade}-${subject}`, grade, subject, studentId, studentName: `Student ${studentId}` }))
+  subjects.map((subject) => ({ classId: `${grade}-${subject}`, grade, subject, section: null, studentId, studentName: `Student ${studentId}` }))
 const PLAN: NextTermPlan = {
   ...EMPTY,
   grades: ['1', 'JK', '5', '7'],
-  newClasses: [{ classId: 'jk-q', grade: 'JK', subject: 'Quran', teacherName: 'Ms Q', studentCount: 19, hasAssessments: true }],
+  newClasses: [{ classId: 'jk-q', grade: 'JK', subject: 'Quran', section: null, teacherName: 'Ms Q', studentCount: 19, hasAssessments: true }],
   studentsToAdd: [...add('a', '1', 'Art', 'Math'), ...add('b', '1', 'Math', 'Art'), ...add('c', '1', 'Art'), ...add('d', 'JK', 'Junior Kindergarten')],
-  coTeachersToAdd: [{ classId: 'jk-k', grade: 'JK', subject: 'Junior Kindergarten', teacherId: 'h', teacherName: 'Mr H' }],
+  coTeachersToAdd: [{ classId: 'jk-k', grade: 'JK', subject: 'Junior Kindergarten', section: null, teacherId: 'h', teacherName: 'Mr H' }],
   teacherChanges: ['4', '5', '6'].map((grade) => ({
-    classId: `${grade}-fr`, grade, subject: 'French', from: { teacherId: 'n', name: 'Ms New' }, current: { teacherId: 'o', name: 'Ms Old' },
+    classId: `${grade}-fr`, grade, subject: 'French', section: null, from: { teacherId: 'n', name: 'Ms New' }, current: { teacherId: 'o', name: 'Ms Old' },
   })),
   extraStudents: [
     { ...add('x', 'SK', 'Senior Kindergarten')[0], hasMarks: false },
     { ...add('y', 'SK', 'Senior Kindergarten')[0], hasMarks: false },
     { ...add('z', '2', 'Art')[0], hasMarks: true },
   ],
-  onlyInNext: [{ classId: 'o', grade: '8', subject: 'Quran', teacherName: 'Mr O', studentCount: 1, archivedBefore: true }],
-  emptyGradebooks: [{ classId: '1-Art', grade: '1', subject: 'Art' }],
+  onlyInNext: [{ classId: 'o', grade: '8', subject: 'Quran', section: null, teacherName: 'Mr O', studentCount: 1, archivedBefore: true }],
+  emptyGradebooks: [{ classId: '1-Art', grade: '1', subject: 'Art', section: null }],
 }
 const preview = (plan: NextTermPlan): NextTermPreview => ({ from, to, reason: null, plan })
 
@@ -55,7 +55,7 @@ describe('gradeBlocks', () => {
   it('sums each grade up in a line', () => {
     expect(blocks[0].summary).toBe('1 new class, 1 student missing from Junior Kindergarten, 1 co-teacher missing')
     expect(blocks[1].summary).toBe('3 students missing')
-    expect(matchingGradesLine(PLAN, blocks, 'Term 1')).toBe('Grades 5 and 7 already match Term 1.')
+    expect(matchingGradesLine(PLAN, blocks, 'Term 1')).toBe('Grade 7 already matches Term 1.')
   })
 })
 
@@ -66,16 +66,29 @@ describe('decisions', () => {
       keepLabel: 'Keep Ms Old', changeLabel: 'Use Ms New', classIds: ['4-fr', '5-fr', '6-fr'],
     }])
   })
-  it('asks about extra students, and only mentions the ones with marks', () => {
-    const { ask, stay } = extraDecisions(PLAN, from, to)
+  it('asks about extra students, and only mentions the ones with work there', () => {
+    const ask = extraDecisions(PLAN, from, to)
     expect(ask).toHaveLength(1)
     expect(ask[0].title).toBe('2 students are in Senior Kindergarten only in Term 2')
     expect(ask[0].places).toHaveLength(2)
-    expect(stay).toEqual(['Student z is in Grade 2 Art only in Term 2, with marks there already, so they stay.'])
+    expect(notesOf(PLAN, from, to).map((n) => n.body)).toEqual([
+      'Student z is in Grade 2 Art only in Term 2, with work there already, so they stay.',
+      "Mr O, 1 student. Its Term 1 class is archived. It stays as it is; if you don't need it, delete it from Classes.",
+    ])
   })
-  it('mentions classes only the next term has', () => {
-    expect(onlyInNextNotes(PLAN, from, to)[0]).toMatchObject({ title: 'Grade 8 Quran is only in Term 2' })
-    expect(onlyInNextNotes(PLAN, from, to)[0].body).toContain('Mr O, 1 student. Its Term 1 class is archived.')
+  it('can still take a student out of the classes where they have no work', () => {
+    const places = add('q', '3', 'Art', 'Math').map((p, i) => ({ ...p, hasMarks: i === 0 }))
+    const plan = { ...EMPTY, extraStudents: places }
+    expect(extraDecisions(plan, from, to)[0].places).toEqual([{ classId: '3-Math', studentId: 'q' }])
+    expect(notesOf(plan, from, to)[0].body).toContain('Grade 3 Art')
+  })
+  it('names the section where a grade has two of a subject, and leaves a change of section alone', () => {
+    const plan = { ...EMPTY, movedStudents: add('m', '4', 'Math').map((p) => ({ ...p, section: 'Mr B' })) }
+    expect(notesOf(plan, from, to)[0].body).toBe('Student m is in Grade 4 Math (Mr B) in Term 2, another section than in Term 1, so they stay there.')
+  })
+  it('asks about a class with no teacher in words that make sense', () => {
+    const plan = { ...EMPTY, teacherChanges: [{ ...PLAN.teacherChanges[0], current: { teacherId: null, name: 'No teacher' } }] }
+    expect(teacherDecisions(plan, from, to)[0]).toMatchObject({ body: 'Term 1 has Ms New. Term 2 has no teacher.', keepLabel: 'Leave it without one' })
   })
 })
 
@@ -90,7 +103,7 @@ describe('the request', () => {
   it('leaves out what was unticked and includes what was picked', () => {
     const choice = {
       off: withFlip(withFlip(new Set(), 's:1:a', true), 'c:jk-q', true),
-      change: new Set([teacherDecisions(PLAN, from, to)[0].key, extraDecisions(PLAN, from, to).ask[0].key]),
+      change: new Set([teacherDecisions(PLAN, from, to)[0].key, extraDecisions(PLAN, from, to)[0].key]),
       copyAssessments: true,
     }
     const r = buildRequest(preview(PLAN), choice)!
@@ -106,10 +119,36 @@ describe('the request', () => {
   })
   it('says when teachers stay, and has nothing to do for two terms that match', () => {
     expect(confirmLines(preview(PLAN), START_CHOICE)).toContain('3 classes keep the teacher they have in Term 2')
+    const onlyMarksbook = { ...EMPTY, emptyGradebooks: PLAN.emptyGradebooks }
+    expect(totalRows(totalsOf(preview(onlyMarksbook), { ...START_CHOICE, copyAssessments: true }), onlyMarksbook)).toEqual([{ key: 'gradebooks', n: 1, label: 'gradebook gets assessments' }])
     expect(hasChanges(totalsOf(preview(EMPTY), { ...START_CHOICE, copyAssessments: true }))).toBe(false)
     expect(totalRows(totalsOf(preview(EMPTY), START_CHOICE), EMPTY)).toEqual([])
     expect(totalRows(totalsOf(preview(PLAN), { ...START_CHOICE, off: new Set(['c:jk-q']) }), PLAN).map((r) => [r.key, r.n])).toEqual([['classes', 0], ['students', 4], ['coTeachers', 1]])
     expect(buildRequest({ from, to: null, reason: 'no_next_term', plan: null }, START_CHOICE)).toBeNull()
+  })
+})
+
+describe('the page', () => {
+  it('says what it is showing, truthfully in every case', () => {
+    const lead = (plan: NextTermPlan) => viewOf(preview(plan))!.lead
+    expect(lead({ ...PLAN, fromCount: 9, toCount: 8 })).toBe("Term 2 already has 8 classes. Here is what's different from Term 1. Nothing changes until you press Prepare Term 2, and Term 1 stays as it is.")
+    expect(lead({ ...PLAN, fromCount: 9 })).toContain("Term 2 has no classes yet. These are Term 1's")
+    expect(lead({ ...EMPTY, fromCount: 9, toCount: 9 })).toBe('Term 2 already has every class, student and teacher Term 1 has.')
+    expect(lead(EMPTY)).toBe('Term 1 has no classes yet, so there is nothing to copy.')
+    expect(viewOf({ from, to: null, reason: 'no_next_term', plan: null })).toBeNull()
+    expect(nothingToCompare('no_next_term').title).toBe('There is no next term yet')
+  })
+  it('knows whether the term has started and who sees it', () => {
+    expect(termsLine(from, to, '2026-12-29')).toBe('From Term 1 · starts February 1, 2027')
+    expect(termsLine(from, to, '2027-02-01')).toBe('From Term 1 · started February 1, 2027')
+    expect(afterwards(from, to, '2026-12-29')).toMatchObject({ title: 'Teachers still see Term 1', body: expect.stringContaining('On February 1, 2027, set Term 2 to Active') })
+    expect(afterwards(from, to, '2027-02-03').body).toContain("When you're ready, set Term 2 to Active")
+    expect(afterwards(from, { ...to, isActive: true }, '2027-02-03').title).toBe('Teachers see these classes now')
+    // Preparing Term 3 while Term 1 is active: never say Term 2 is what people see.
+    const waiting = { ...from, isActive: false }
+    expect(afterwards(waiting, to, '2026-12-29').title).toBe("Term 2 isn't active yet")
+    expect(viewOf({ ...preview(PLAN), from: waiting })!.audience).toBe("Teachers and parents don't move to Term 2 until you set it to Active.")
+    expect(viewOf(preview(PLAN))!.notes.map((n) => n.title)).toEqual([undefined, 'Grade 8 Quran is only in Term 2'])
   })
 })
 

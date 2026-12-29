@@ -2,13 +2,13 @@
 // The pieces of "Prepare next term": the questions, a grade's additions, and
 // what will happen. The page holds the picks; lib/nextTerm does the working out.
 
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import GroupHeading from '@/components/shared/GroupHeading'
 import Segmented from '@/components/shared/Segmented'
 import { count, totalRows, type Decision, type GradeBlock, type NextTermTotals } from '@/lib/nextTerm'
 import type { NextTermPlan } from '@/services/types/nextTerm'
 
-const CHECK = 'h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-slate-300 accent-cyan-600'
+export const CHECK = 'h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-slate-300 accent-cyan-600'
 
 export function DecisionRow({ decision, changed, onChange }: { decision: Decision; changed: boolean; onChange: (changed: boolean) => void }) {
   return (
@@ -22,7 +22,8 @@ export function DecisionRow({ decision, changed, onChange }: { decision: Decisio
         options={[{ id: 'keep', label: decision.keepLabel }, { id: 'change', label: decision.changeLabel }]}
         value={changed ? 'change' : 'keep'}
         onChange={(v) => onChange(v === 'change')}
-        className="max-w-full overflow-x-auto"
+        // On a phone two full names don't fit side by side.
+        className="max-sm:h-auto max-sm:w-full max-sm:flex-col max-sm:[&>button]:min-h-10"
       />
     </div>
   )
@@ -56,7 +57,6 @@ interface GradeSectionProps {
 }
 
 export function GradeSection({ block, open, onToggle, off, onFlip }: GradeSectionProps) {
-  const id = useId()
   const keys = [
     ...block.newClasses.map((c) => c.key),
     ...block.studentGroups.flatMap((g) => g.students.map((s) => s.key)),
@@ -66,9 +66,11 @@ export function GradeSection({ block, open, onToggle, off, onFlip }: GradeSectio
   const flip = (key: string) => (on: boolean) => onFlip([key], on)
   return (
     <section className="border-b border-line">
-      <GroupHeading label={<span className="whitespace-nowrap">{block.label}</span>} count={block.summary} collapsed={!open} onToggle={onToggle} className="py-1.5" />
+      <h3>
+        <GroupHeading label={<span className="whitespace-nowrap">{block.label}</span>} count={block.summary} collapsed={!open} onToggle={onToggle} className="py-1.5" />
+      </h3>
       {open && (
-        <div id={id} className="space-y-4 pb-5 pt-1">
+        <div className="space-y-4 pb-5 pt-1">
           {block.newClasses.length > 0 && (
             <div>
               <h4 className="text-sm font-semibold text-slate-900">New classes</h4>

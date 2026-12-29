@@ -14,6 +14,8 @@ interface NextTermClass {
   classId: string
   grade: string
   subject: string
+  /** What tells this class from another section of the same subject; null when there is only one. */
+  section: string | null
 }
 
 export interface NextTermNewClass extends NextTermClass {
@@ -28,7 +30,7 @@ export interface NextTermStudentPlace extends NextTermClass {
 }
 
 export interface NextTermExtraStudent extends NextTermStudentPlace {
-  /** They have marks in the later term's class, so they can't be taken out here. */
+  /** They have marks or work in the later term's class, so they can't be taken out here. */
   hasMarks: boolean
 }
 
@@ -59,6 +61,8 @@ export interface NextTermPlan {
   coTeachersToAdd: NextTermCoTeacher[]
   teacherChanges: NextTermTeacherChange[]
   extraStudents: NextTermExtraStudent[]
+  /** In another section of the same subject than before; left there. The class is the one they are in now. */
+  movedStudents: NextTermStudentPlace[]
   onlyInNext: NextTermOnlyClass[]
   emptyGradebooks: NextTermClass[]
 }
