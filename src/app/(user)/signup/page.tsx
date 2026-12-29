@@ -24,7 +24,7 @@ const SignupDirectoryPage: FC = () => {
   const router = useRouter()
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const { schools, searching } = useSchoolSearch(query)
+  const { schools, searching, failed, retry } = useSchoolSearch(query)
 
   const handleSelect = (school: SignupSchool) => {
     router.push(`/signup/${getSchoolSlug(school.schoolCode)}`)
@@ -78,6 +78,8 @@ const SignupDirectoryPage: FC = () => {
             schools={schools}
             hasQuery={query.trim().length > 0}
             searching={searching}
+            failed={failed}
+            onRetry={retry}
             onSelect={handleSelect}
           />
         </div>

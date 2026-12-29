@@ -8,18 +8,18 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useSignupSchool } from '@/hooks/useSignupSchools'
 import type { SignupRole } from '@/services/types/adminApproval'
-import SignupShell, { UnknownSchool } from './SignupShell'
+import SignupShell, { UncheckedSchool, UnknownSchool } from './SignupShell'
 import SignupForm from './SignupForm'
 import { SIGNUP_ROLE_PAGES } from './signupCopy'
 
 const SignupRolePage: FC<{ role: SignupRole }> = ({ role }) => {
   const params = useParams<{ schoolSlug: string }>()
   const slug = params?.schoolSlug ?? ''
-  const { school, pending } = useSignupSchool(slug)
+  const { school, pending, failed, retry } = useSignupSchool(slug)
   const page = SIGNUP_ROLE_PAGES[role]
 
   if (pending) return null
-  if (!school) return <UnknownSchool />
+  if (!school) return failed ? <UncheckedSchool onRetry={retry} /> : <UnknownSchool />
 
   return (
     <SignupShell school={school} variant={page.variant} back={{ href: `/signup/${slug}`, label: page.backLabel }}>

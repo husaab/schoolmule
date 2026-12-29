@@ -13,6 +13,9 @@ interface SchoolPickerGridProps {
   hasQuery: boolean
   /** The server is still being asked, so "no match" can't be said yet. */
   searching: boolean
+  /** It couldn't be asked: a school may be missing from what is shown. */
+  failed: boolean
+  onRetry: () => void
   onSelect: (school: SignupSchool) => void
 }
 
@@ -21,10 +24,10 @@ const gridClass = 'grid grid-cols-2 sm:grid-cols-3 gap-4'
 /**
  * Responsive grid of selectable schools, always capped with a "Start it here"
  * tile. When a search yields nothing, shows an empty state but still offers
- * the way to start a school.
+ * the way to start a school. A search that failed says so, and never "no match".
  */
-const SchoolPickerGrid: FC<SchoolPickerGridProps> = ({ schools, hasQuery, searching, onSelect }) => {
-  if (hasQuery && schools.length === 0) {
+const SchoolPickerGrid: FC<SchoolPickerGridProps> = ({ schools, hasQuery, searching, failed, onRetry, onSelect }) => {
+  if (hasQuery && schools.length === 0 && !failed) {
     if (searching) return <p role="status" className="py-10 text-center text-sm text-slate-500">Searching…</p>
     return (
       <div role="status" className="text-center py-10">
@@ -43,12 +46,20 @@ const SchoolPickerGrid: FC<SchoolPickerGridProps> = ({ schools, hasQuery, search
   }
 
   return (
-    <div className={gridClass}>
-      {schools.map(school => (
-        <SchoolCard key={school.schoolCode} school={school} onSelect={onSelect} />
-      ))}
-      <RequestSchoolCard />
-    </div>
+    <>
+      {failed && (
+        <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          We couldn&apos;t check right now.{' '}
+          <button type="button" onClick={onRetry} className="cursor-pointer font-semibold underline underline-offset-2">Try again</button>
+        </p>
+      )}
+      <div className={gridClass}>
+        {schools.map(school => (
+          <SchoolCard key={school.schoolCode} school={school} onSelect={onSelect} />
+        ))}
+        <RequestSchoolCard />
+      </div>
+    </>
   )
 }
 

@@ -4,7 +4,7 @@
 // content column; SignupShell adds the per-school lockup. Pages only decide
 // the copy variant and the content.
 
-import { FC, ReactNode } from 'react'
+import { FC, ReactNode, useState } from 'react'
 import Link from 'next/link'
 import NavBar from '@/components/prenavbar/navbar/Navbar'
 import SchoolLogo from '@/components/branding/SchoolLogo'
@@ -122,23 +122,42 @@ const SignupShell: FC<SignupShellProps> = ({ school, variant, back, children }) 
 
 export default SignupShell
 
-/** The "we couldn't find that school" state, shared by every slug page. */
-export const UnknownSchool: FC = () => (
+/** A message in place of a school's page: the school couldn't be shown. */
+const NoSchool: FC<{ title: string; text: string; children: ReactNode }> = ({ title, text, children }) => (
   <div className="min-h-screen flex flex-col bg-slate-50">
     <NavBar />
     <div className="flex-1 flex items-center justify-center px-6 pt-32 pb-12">
       <div className="text-center max-w-md">
-        <h2 className="text-2xl font-bold text-slate-900 mb-2">We couldn&apos;t find that school</h2>
-        <p className="text-slate-600 text-sm mb-6">
-          The link may be out of date. Pick your school from the directory to continue.
-        </p>
-        <Link
-          href="/signup"
-          className="inline-block py-2.5 px-6 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all"
-        >
-          Browse schools
-        </Link>
+        <h2 className="text-2xl font-bold text-slate-900 mb-2">{title}</h2>
+        <p className="text-slate-600 text-sm mb-6">{text}</p>
+        {children}
       </div>
     </div>
   </div>
 )
+
+const noSchoolButton = 'inline-block py-2.5 px-6 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all'
+
+/** The "we couldn't find that school" state, shared by every slug page. */
+export const UnknownSchool: FC = () => (
+  <NoSchool title="We couldn't find that school" text="The link may be out of date. Pick your school from the directory to continue.">
+    <Link href="/signup" className={noSchoolButton}>Browse schools</Link>
+  </NoSchool>
+)
+
+/** The school's link couldn't be checked (no connection, or the server didn't answer): it may well be right. */
+export const UncheckedSchool: FC<{ onRetry: () => Promise<void> }> = ({ onRetry }) => {
+  const [busy, setBusy] = useState(false)
+  const again = async () => {
+    setBusy(true)
+    await onRetry()
+    setBusy(false)
+  }
+  return (
+    <NoSchool title="We couldn't check right now" text="Your school’s link may be fine. Try again.">
+      <button type="button" onClick={() => void again()} disabled={busy} className={`${noSchoolButton} cursor-pointer disabled:cursor-default disabled:opacity-60`}>
+        {busy ? 'Checking…' : 'Try again'}
+      </button>
+    </NoSchool>
+  )
+}

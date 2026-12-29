@@ -2,9 +2,8 @@
 // The signup directory for the /signup pages (store/useSchoolDirectoryStore).
 
 import { useEffect, useState } from 'react'
-import { directorySettled, schoolForSlug, useSchoolDirectoryStore } from '@/store/useSchoolDirectoryStore'
-import { searchSchools } from '@/services/publicSchoolService'
-import { searchSignupSchools, type SignupSchool } from '@/lib/schoolUtils'
+import { directorySettled, schoolForSlug, schoolsForSearch, searchTerm, useSchoolDirectoryStore } from '@/store/useSchoolDirectoryStore'
+import type { SignupSchool } from '@/lib/schoolUtils'
 
 /** Every school on the directory, in order; `settled` once the live list is in (or failed). */
 export function useSignupSchools(): { schools: SignupSchool[]; settled: boolean } {
@@ -19,9 +18,10 @@ export function useSignupSchools(): { schools: SignupSchool[]; settled: boolean 
  * The school a /signup/<slug> link names. A school that isn't on the
  * directory (made on /start) is asked for by its link once the list has
  * settled, failed or not. `pending` until then: show nothing yet, rather than
- * "school not found".
+ * "school not found". `failed` when the link couldn't be checked: say so, and
+ * offer `retry`.
  */
-export function useSignupSchool(slug: string): { school: SignupSchool | null; pending: boolean } {
+export function useSignupSchool(slug: string): { school: SignupSchool | null; pending: boolean; failed: boolean; retry: () => Promise<void> } {
   const { schools, settled } = useSignupSchools()
   const status = useSchoolDirectoryStore(s => s.status)
   const linked = useSchoolDirectoryStore(s => s.linked)
@@ -31,36 +31,34 @@ export function useSignupSchool(slug: string): { school: SignupSchool | null; pe
   useEffect(() => {
     if (settled && unknown) void resolveLink(slug)
   }, [settled, unknown, slug, resolveLink])
-  return answer
+  return { ...answer, retry: () => resolveLink(slug) }
 }
 
-/** Letters before the server is asked too, and how long a pause in typing counts as done. */
-const SEARCH_MIN = 3
-const SEARCH_MAX = 60
+/** How long a pause in typing counts as done. */
 const SEARCH_PAUSE_MS = 300
 
 /**
  * What a search on /signup shows. The directory answers at once; from three
- * letters on the server is asked too, for schools that aren't on it.
- * `searching` until that answer is in; if it can't be read, the directory's
- * matches are all there is.
+ * letters on the server is asked too, for schools that aren't on it. Typing on
+ * cancels the question before. `failed` when it couldn't be asked: say so, and
+ * offer `retry`.
  */
-export function useSchoolSearch(query: string): { schools: SignupSchool[]; searching: boolean } {
+export function useSchoolSearch(query: string): { schools: SignupSchool[]; searching: boolean; failed: boolean; retry: () => void } {
   const { schools } = useSignupSchools()
-  const [answer, setAnswer] = useState<{ q: string; found: SignupSchool[] }>({ q: '', found: [] })
-  const q = query.trim().slice(0, SEARCH_MAX)
-  const ask = q.length >= SEARCH_MIN
+  const search = useSchoolDirectoryStore(s => s.search)
+  const searchFor = useSchoolDirectoryStore(s => s.searchFor)
+  const [tries, setTries] = useState(0)
+  const q = searchTerm(query)
 
   useEffect(() => {
-    if (!ask) return
-    let current = true
-    const keep = (found: SignupSchool[]) => { if (current) setAnswer({ q, found }) }
-    const timer = setTimeout(() => { searchSchools(q).then(keep, () => keep([])) }, SEARCH_PAUSE_MS)
+    if (!q) return
+    const cancel = new AbortController()
+    const timer = setTimeout(() => void searchFor(q, cancel.signal), SEARCH_PAUSE_MS)
     return () => {
-      current = false
       clearTimeout(timer)
+      cancel.abort()
     }
-  }, [q, ask])
+  }, [q, tries, searchFor])
 
-  return { schools: searchSignupSchools(schools, query, ask ? answer.found : []), searching: ask && answer.q !== q }
+  return { ...schoolsForSearch({ schools, search }, query), retry: () => setTries(n => n + 1) }
 }
