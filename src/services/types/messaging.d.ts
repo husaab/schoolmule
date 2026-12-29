@@ -145,6 +145,9 @@ export interface InviteResult {
   linkId: string;
   name: string;
   status: InviteStatus;
+  /** With `failed`: INVITES_FULL when the school's invites for the day are used up. */
+  code?: string;
+  message?: string;
 }
 
 export interface AssessmentContext {

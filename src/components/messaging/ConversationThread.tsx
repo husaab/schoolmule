@@ -24,6 +24,7 @@ import {
 import { useMediaViewer } from '@/components/media/useMediaViewer'
 import { classItemHref } from '@/lib/classroomRoutes'
 import { threadFiles } from '@/lib/mediaViewer'
+import { INVITE_NOTE_MS, inviteLimitNote } from '@/lib/messageInvites'
 import { parentItemHref } from '@/lib/portalRoutes'
 import { useMessagingStore } from '@/store/useMessagingStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -206,6 +207,8 @@ const ConversationThread: React.FC<ConversationThreadProps> = ({ conversationId,
     setThread(res.data)
     void bump()
     onChangedRef.current?.()
+    const note = inviteLimitNote(res.data.invites)
+    if (note) showNotification(`Message sent. ${note}`, 'info', INVITE_NOTE_MS)
   }
 
   const edit = async (message: Message, input: EditMessageInput) => {

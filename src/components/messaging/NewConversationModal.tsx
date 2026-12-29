@@ -9,6 +9,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { can } from '@/lib/permissions'
 import { useMessagingStore } from '@/store/useMessagingStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { INVITE_NOTE_MS, inviteLimitNote } from '@/lib/messageInvites'
 import { createConversation, getParentTargets, getStaffRoster, getStaffTargets, getStaffTargetsForStudent } from '@/services/messagingService'
 import type { ParentTargets, SenderRole, StaffTargetGuardian, StaffTargets, Thread } from '@/services/types/messaging'
 import SearchableSelect from '@/components/ui/SearchableSelect'
@@ -271,10 +272,10 @@ const NewConversationModal: React.FC<NewConversationModalProps> = ({
     if (res.status !== 'success' || !res.data) throw new Error(res.message || 'Could not send message')
     void bump()
     const invited = (res.data.invites ?? []).filter((i) => i.status === 'invited').length
-    showNotification(
-      existingId ? 'Added to the existing conversation' : invited > 0 ? `Message sent · ${invited} guardian${invited === 1 ? '' : 's'} invited` : 'Message sent',
-      'success',
-    )
+    const said = existingId ? 'Added to the existing conversation' : invited > 0 ? `Message sent · ${invited} guardian${invited === 1 ? '' : 's'} invited` : 'Message sent'
+    const note = inviteLimitNote(res.data.invites)
+    if (note) showNotification(`${said}. ${note}`, 'info', INVITE_NOTE_MS)
+    else showNotification(said, 'success')
     onCreated(res.data)
   }
 

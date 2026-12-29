@@ -24,7 +24,6 @@ import StudentArchiveModal from '@/components/student/archive/studentArchiveModa
 import StudentUnarchiveModal from '@/components/student/archive/studentUnarchiveModal'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
-import { useNotificationStore } from '@/store/useNotificationStore'
 import { useStudentProfileStore } from '@/store/useStudentProfileStore'
 import { getStudentOverview, getStudentTermGrades } from '@/services/studentProfileService'
 import { listConversations } from '@/services/messagingService'
@@ -56,7 +55,6 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
   const router = useRouter()
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
-  const showNotification = useNotificationStore((s) => s.showNotification)
   const notifyChanged = useStudentProfileStore((s) => s.notifyChanged)
 
   const access = accessInfo(user)
@@ -326,9 +324,8 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
         role={effectiveStaffRole(user, 'messages.all')}
         preset={{ studentId, mode: 'general' }}
         onCreated={() => {
-          // Stay on the profile: the new thread shows up on its Messages tab.
+          // Stay on the profile: the new thread shows up on its Messages tab. The dialog has said it was sent.
           setModal(null)
-          showNotification('Message sent', 'success')
           onView({ tab: 'messages', classId: null })
           reload()
         }}
