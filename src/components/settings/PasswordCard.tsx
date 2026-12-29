@@ -1,91 +1,21 @@
 // src/components/settings/PasswordCard.tsx
 // Settings → password. "Change password" (with the current one) for someone
-// who has a password; "Set a password" for someone who joined with Google or
-// Apple, so they can also sign in with their email (lib/passwordSettings).
+// who has a password; "Set a password" for someone who joined with Google,
+// Apple or an email code, so they can also sign in with their email
+// (lib/passwordSettings).
 'use client'
 
-import { useState } from 'react'
-import { CheckIcon, EyeIcon, EyeSlashIcon, KeyIcon } from '@heroicons/react/24/outline'
-import { updatePassword } from '@/services/userService'
-import { passwordDraftError, passwordModeFor, passwordSaveFailure } from '@/lib/passwordSettings'
+import { CheckIcon, KeyIcon } from '@heroicons/react/24/outline'
+import { noPasswordText, passwordModeFor } from '@/lib/passwordSettings'
 import { useUserStore } from '@/store/useUserStore'
-import { useNotificationStore } from '@/store/useNotificationStore'
-
-const fieldClass =
-  'w-full border border-slate-200 rounded-xl px-4 py-2.5 pr-12 text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent text-slate-900 bg-slate-50'
-
-function PasswordField({ id, label, value, onChange, placeholder, autoComplete }: {
-  id: string
-  label: string
-  value: string
-  onChange: (v: string) => void
-  placeholder: string
-  autoComplete: string
-}) {
-  const [shown, setShown] = useState(false)
-  return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-2">{label}</label>
-      <div className="relative">
-        <input
-          id={id}
-          type={shown ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          className={fieldClass}
-        />
-        <button
-          type="button"
-          onClick={() => setShown((s) => !s)}
-          aria-label={shown ? 'Hide password' : 'Show password'}
-          className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-slate-600 cursor-pointer"
-        >
-          {shown ? <EyeIcon className="w-5 h-5" /> : <EyeSlashIcon className="w-5 h-5" />}
-        </button>
-      </div>
-    </div>
-  )
-}
+import PasswordError from './PasswordError'
+import PasswordField from './PasswordField'
+import { usePasswordForm } from './usePasswordForm'
 
 export default function PasswordCard() {
   const user = useUserStore((s) => s.user)
-  const setUser = useUserStore((s) => s.setUser)
-  const showNotification = useNotificationStore((s) => s.showNotification)
   const mode = passwordModeFor(user.hasPassword)
-
-  const [oldPassword, setOldPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const save = async () => {
-    const problem = passwordDraftError(mode, { oldPassword, newPassword, confirmPassword })
-    if (problem) {
-      setError(problem)
-      return
-    }
-    if (!user.id) return
-    setSaving(true)
-    setError(null)
-    try {
-      await updatePassword(String(user.id), mode === 'change' ? { oldPassword, newPassword } : { newPassword })
-      setUser({ ...useUserStore.getState().user, hasPassword: true })
-      setOldPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      showNotification(
-        mode === 'set' ? `Password set. You can now sign in with ${user.email ?? 'your email'} and this password.` : 'Password changed',
-        'success',
-      )
-    } catch (err) {
-      setError(passwordSaveFailure(err).message)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const form = usePasswordForm(mode)
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mb-6">
@@ -95,7 +25,7 @@ export default function PasswordCard() {
       </div>
       {mode === 'set' ? (
         <p className="text-sm text-slate-500 mb-6 max-w-md">
-          You sign in with Google or Apple. Add a password to also sign in with {user.email ?? 'your email'}.
+          {noPasswordText(user.email)}
         </p>
       ) : (
         <div className="mb-4" />
@@ -105,7 +35,7 @@ export default function PasswordCard() {
         className="space-y-4 max-w-md"
         onSubmit={(e) => {
           e.preventDefault()
-          void save()
+          void form.save()
         }}
       >
         {/* Lets password managers file the new password under the right account. */}
@@ -114,8 +44,8 @@ export default function PasswordCard() {
           <PasswordField
             id="current-password"
             label="Current Password"
-            value={oldPassword}
-            onChange={setOldPassword}
+            value={form.draft.oldPassword}
+            onChange={(oldPassword) => form.change({ oldPassword })}
             placeholder="Enter current password"
             autoComplete="current-password"
           />
@@ -123,29 +53,29 @@ export default function PasswordCard() {
         <PasswordField
           id="new-password"
           label={mode === 'set' ? 'Password' : 'New Password'}
-          value={newPassword}
-          onChange={setNewPassword}
+          value={form.draft.newPassword}
+          onChange={(newPassword) => form.change({ newPassword })}
           placeholder={mode === 'set' ? 'At least 6 characters' : 'Enter new password'}
           autoComplete="new-password"
         />
         <PasswordField
           id="confirm-password"
           label={mode === 'set' ? 'Confirm Password' : 'Confirm New Password'}
-          value={confirmPassword}
-          onChange={setConfirmPassword}
+          value={form.draft.confirmPassword}
+          onChange={(confirmPassword) => form.change({ confirmPassword })}
           placeholder="Type it again"
           autoComplete="new-password"
         />
 
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <PasswordError {...form} />
 
         <button
           type="submit"
-          disabled={saving}
+          disabled={form.saving}
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <CheckIcon className="w-4 h-4" />
-          {saving ? 'Saving...' : mode === 'set' ? 'Set Password' : 'Update Password'}
+          {form.saving ? 'Saving...' : mode === 'set' ? 'Set Password' : 'Update Password'}
         </button>
       </form>
     </div>
