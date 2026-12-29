@@ -46,6 +46,8 @@ export type RouteUser = {
   accessRole?: AccessRoleRef | null
   teachesClasses?: boolean
   isTeachingStaff?: boolean
+  /** A new school's setup checklist is open, for this person. */
+  schoolSetupOpen?: boolean
 }
 
 export type RouteState = {
@@ -100,10 +102,16 @@ export const START_SCHOOL_PATH = '/start'
 // address carries no link.
 export const RESET_PASSWORD_PATH = '/reset-password'
 
+// Where a new school's founder lands from /start: the setup checklist.
+export const GET_STARTED_PATH = '/get-started'
+
 const ANY_SESSION_PATHS = [STUDENT_INVITE_PATH, EMAIL_LOGIN_PATH, BELL_SCREEN_PATH, START_SCHOOL_PATH, RESET_PASSWORD_PATH]
 
 /** Opens signed out and whoever is signed in, half-finished accounts too: the page itself decides what happens next. */
 export const opensInAnySession = (path: string): boolean => ANY_SESSION_PATHS.includes(path)
+
+/** What's New stays closed here: someone is on their way in, or on the first screen of their new school. */
+export const newsWaits = (path: string): boolean => opensInAnySession(path) || path === GET_STARTED_PATH
 
 // Known top-level app route segments (to distinguish from public form slugs).
 // Every folder under src/app/(user) must be listed, or its two-segment pages
@@ -228,10 +236,11 @@ const prefsQuery = (search: string) => {
   const set = parseSetParam(new URLSearchParams(search).get('set'))
   return set ? `?set=${set}` : ''
 }
-// A copied Media Library link does the same for staff.
+// A copied Media Library link does the same for staff, and so does "Open
+// SchoolMule" in a new school's welcome email.
 const MEDIA_LINK_PATH = '/media-library/open'
 export const signInDetourFor = (path: string, search: string): string | null => {
-  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH) return null
+  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH && path !== GET_STARTED_PATH) return null
   const query = path === PARENT_PREFS_PATH ? prefsQuery(search) : search
   const next = safeNextPath(`${path}${query}`)
   return next ? `/login?next=${encodeURIComponent(next)}` : null
@@ -263,6 +272,8 @@ export const landingFor = (user: RouteUser, next?: string | null): string => {
   const target = safeNextPath(next)
   if (!target) return home
   const pathname = target.split(/[?#]/)[0]
+  // Once the checklist is hidden, or for a school without one, there is nothing to land on.
+  if (pathname === GET_STARTED_PATH && !user.schoolSetupOpen) return home
   return resolveRedirect(pathname, { hasToken: true, user }) === null ? target : home
 }
 

@@ -3,12 +3,12 @@
 // the trial line, and who sees each. Pure (schoolSetup.test.ts).
 // Days are the school's: Toronto's calendar.
 
+import { GET_STARTED_PATH } from '@/lib/authRouting'
 import { firstNameOf } from '@/lib/classroomText'
 import { canOpenPath, isFullAdmin, type AccessUser } from '@/lib/permissions'
 import { torontoDateKey } from '@/lib/studentAccounts'
 import type { SchoolSetup } from '@/services/types/schoolSetup'
 
-export const GET_STARTED_PATH = '/get-started'
 /** Admin Panel → Sign-up page, and the poster to print from it. */
 export const SIGN_UP_PAGE_PATH = '/admin-panel/sign-up-page'
 export const SIGN_UP_POSTER_PATH = `${SIGN_UP_PAGE_PATH}/poster`

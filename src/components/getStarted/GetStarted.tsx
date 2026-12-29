@@ -13,7 +13,7 @@ import Spinner from '@/components/Spinner'
 import StartStepper from '@/components/start/StartStepper'
 import EmptyState from '@/components/ui/EmptyState'
 import { roleHome } from '@/lib/authRouting'
-import { nextPeople, readyTitle, setupComplete, trialLineFor } from '@/lib/schoolSetup'
+import { nextPeople, readyTitle, setupComplete } from '@/lib/schoolSetup'
 import { userSchoolName } from '@/lib/schoolUtils'
 import { dismissSetup, getSchoolSetup, reopenSetup } from '@/services/schoolSetupService'
 import { refreshSession } from '@/services/sessionSync'
@@ -125,7 +125,7 @@ export default function GetStarted() {
   const complete = setupComplete(setup)
   return (
     <>
-      <PageHeader title={readyTitle(setup.school.name || userSchoolName(user), user.fullName)} meta={trialLineFor(user, new Date())} />
+      <PageHeader title={readyTitle(setup.school.name || userSchoolName(user), user.fullName)} />
       <div className={`${PAGE_BODY} max-w-6xl`}>
         <p className={PAGE_LEAD}>
           {complete ? 'Everything on the list is done, so you can hide this page now.' : 'Now add your students, classes and staff. Start small: you can add more, or change anything, whenever you like.'}

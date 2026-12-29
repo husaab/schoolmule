@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { headerButton } from '@/components/shell/PageHeader'
-import { GET_STARTED_PATH } from '@/lib/schoolSetup'
+import { GET_STARTED_PATH } from '@/lib/authRouting'
 import { getSchoolSetup, reopenSetup } from '@/services/schoolSetupService'
 import { refreshSession } from '@/services/sessionSync'
 import { useNotificationStore } from '@/store/useNotificationStore'

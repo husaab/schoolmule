@@ -11,6 +11,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { getTermsBySchool, updateTermStatus } from '@/services/termService'
 import { getSchoolByCode, updateSchool } from '@/services/schoolService'
+import { refreshSession } from '@/services/sessionSync'
 import type { TermPayload } from '@/services/types/term'
 import type { SchoolPayload } from '@/services/types/school'
 import { PlusIcon, PencilIcon, TrashIcon, BuildingOfficeIcon } from '@heroicons/react/24/outline'
@@ -25,7 +26,7 @@ import StudentCustomFieldsCard from '@/components/settings/StudentCustomFieldsCa
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 import { useAccess } from '@/hooks/useAccess'
 import { preparableTermIds } from '@/lib/nextTerm'
-import { GET_STARTED_PATH } from '@/lib/schoolSetup'
+import { GET_STARTED_PATH } from '@/lib/authRouting'
 import { torontoDateKey } from '@/lib/studentAccounts'
 
 const SchoolSettingsPage = () => {
@@ -164,6 +165,8 @@ const SchoolSettingsPage = () => {
         showNotification('School information updated successfully', 'success')
         setIsEditingSchool(false)
         fetchSchoolData()
+        // The menu and the sign-up poster take the school's name from the session.
+        void refreshSession()
       } else {
         showNotification('Failed to update school information', 'error')
       }

@@ -9,6 +9,7 @@ import {
   isAccessDenied,
   isPublicFormPath,
   isPublicShopPath,
+  newsWaits,
   opensInAnySession,
   type RouteState,
   type RouteUser,
@@ -492,6 +493,25 @@ describe("a parent email's portal link opened signed out", () => {
     expect(landingFor(parent(), nextOf(detour))).not.toContain('media-library')
   })
 
+  it('a new school’s founder opens the welcome email’s button on another device, and signs in to Get started', () => {
+    const detour = signInDetourFor('/get-started', '')
+    expect(detour).toBe('/login?next=%2Fget-started')
+    const next = nextOf(detour)
+    const admin: RouteUser = { id: 'f1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null }
+    expect(landingFor({ ...admin, schoolSetupOpen: true }, next)).toBe('/get-started')
+    // The checklist is hidden, or the school never had one.
+    expect(landingFor({ ...admin, schoolSetupOpen: false }, next)).toBe('/dashboard')
+    expect(landingFor(admin, next)).toBe('/dashboard')
+    const office = { ...admin, isFullAdmin: false, accessRole: { id: 'r', name: 'Everything' }, schoolSetupOpen: true }
+    expect(landingFor(office, next)).toBe('/dashboard')
+    expect(landingFor({ ...admin, role: 'TEACHER', isFullAdmin: false, schoolSetupOpen: true }, next)).toBe('/dashboard')
+    expect(landingFor(parent({ schoolSetupOpen: true }), next)).toBe('/parent/dashboard')
+    expect(landingFor({ ...admin, role: 'STUDENT', schoolSetupOpen: true }, next)).toBe('/student')
+    // Only the page itself: nothing under it, and nothing that merely starts the same.
+    expect(signInDetourFor('/get-started/x', '')).toBeNull()
+    expect(signInDetourFor('/get-startedx', '')).toBeNull()
+  })
+
   it('leaves pages outside the parent portal going to the front page', () => {
     expect(signInDetourFor('/dashboard', '?thread=t1')).toBeNull()
     expect(signInDetourFor('/settings', '')).toBeNull()
@@ -705,6 +725,13 @@ describe('a password link', () => {
   it('is one of the pages a dead session doesn’t take anyone away from', () => {
     for (const p of ['/reset-password', '/start', '/student-invite', '/email-login', '/bell']) expect(opensInAnySession(p), p).toBe(true)
     for (const p of ['/', '/login', '/forgot-password', '/dashboard', '/settings', '/student']) expect(opensInAnySession(p), p).toBe(false)
+  })
+})
+
+describe('What’s New', () => {
+  it('waits while someone is on their way in or setting up their school', () => {
+    for (const p of ['/start', '/get-started', '/reset-password', '/student-invite', '/email-login', '/bell']) expect(newsWaits(p), p).toBe(true)
+    for (const p of ['/dashboard', '/parent/dashboard', '/students', '/settings', '/admin-panel/sign-up-page']) expect(newsWaits(p), p).toBe(false)
   })
 })
 
