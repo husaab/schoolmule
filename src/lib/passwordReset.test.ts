@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ApiError } from '@/services/apiClient'
-import { minPasswordLength, passwordRuleFrom, resetFailure } from './passwordReset'
+import { minPasswordLength, passwordRuleFrom, resetFailure, resetPageKind } from './passwordReset'
 
 const apiError = (status: number, message: string, code: string | null = null) => new ApiError(message, { status, code })
 
@@ -15,6 +15,21 @@ describe('passwordRuleFrom', () => {
   it('matches the server minimums', () => {
     expect(minPasswordLength('student')).toBe(8)
     expect(minPasswordLength('standard')).toBe(6)
+  })
+})
+
+describe('resetPageKind', () => {
+  const account = { email: 'admin@example.test' }
+
+  it('an invitation is one only when its email says so (invite=1)', () => {
+    expect(resetPageKind(true, account)).toBe('join')
+    // The welcome email's link, and "Forgot your password?" before an invite was taken up.
+    expect(resetPageKind(false, account)).toBe('first')
+  })
+
+  it('keeps its words for an ordinary reset, and for an invite link the server says nothing about', () => {
+    expect(resetPageKind(false, null)).toBe('reset')
+    expect(resetPageKind(true, null)).toBe('welcome')
   })
 })
 

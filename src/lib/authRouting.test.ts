@@ -9,6 +9,7 @@ import {
   isAccessDenied,
   isPublicFormPath,
   isPublicShopPath,
+  opensInAnySession,
   type RouteState,
   type RouteUser,
 } from './authRouting'
@@ -124,13 +125,14 @@ describe('guarded pages stay protected', () => {
         r !== '/student-invite' &&
         r !== '/email-login' &&
         r !== '/start' &&
+        r !== '/reset-password' &&
         !['/parent', '/settings', '/support', '/contact-us'].some((pre) => r === pre || r.startsWith(`${pre}/`)) &&
         resolveRedirect(r, { hasToken: true, user: p }) === null,
     )
     expect(leaks).toEqual([])
   })
 
-  it('a student is kept out of every guarded page except the student portal, /qr, /student-invite and /start', () => {
+  it('a student is kept out of every guarded page except the student portal and the pages open to any session', () => {
     const s = { id: 's1', role: 'STUDENT', isVerifiedEmail: true, isVerifiedSchool: true }
     const leaks = GUARDED_ROUTES.filter(
       (r) =>
@@ -139,6 +141,7 @@ describe('guarded pages stay protected', () => {
         r !== '/student-invite' &&
         r !== '/email-login' &&
         r !== '/start' &&
+        r !== '/reset-password' &&
         !(r === '/student' || r.startsWith('/student/')) &&
         resolveRedirect(r, { hasToken: true, user: s }) === null,
     )
@@ -273,6 +276,9 @@ const PAGE_REDIRECTS: { from: string; to: string; signedIn: boolean; roles: (str
   { from: '/verify-email-token', to: '/login', signedIn: true, roles: ROLES },
   { from: '/verify-email-token', to: '/login', signedIn: false, roles: [null] },
   { from: '/reset-password', to: '/login?next=%2Fdashboard', signedIn: false, roles: [null] },
+  // Signed in: the password is set, or the address carries no link. Both go home.
+  { from: '/reset-password', to: '/dashboard', signedIn: true, roles: ROLES },
+  { from: '/reset-password', to: '/login', signedIn: true, roles: ROLES },
   { from: '/signup/x-schoolSlug', to: '/signup/x-schoolSlug/parent', signedIn: false, roles: [null] },
   // Logout and delete-account: token removed, then a push to /login or /signup.
   { from: '/verify-email', to: '/login', signedIn: false, roles: [null] },
@@ -662,6 +668,43 @@ describe('the bell screen', () => {
   })
   it('is not a school’s form', () => {
     expect(isPublicFormPath('/bell/setup')).toBe(false)
+  })
+})
+
+// "Email me a link" in Settings and the welcome email's "Choose a password"
+// are opened by people who are signed in, often as someone else on that computer.
+describe('a password link', () => {
+  const visitor = (over: Partial<RouteUser>): RouteUser => ({ id: 'u1', role: 'TEACHER', isVerifiedEmail: true, isVerifiedSchool: true, ...over })
+
+  it('opens signed out and from any session, half-finished ones too', () => {
+    expect(resolveRedirect('/reset-password', { hasToken: false, user: anonymous })).toBeNull()
+    expect(resolveRedirect('/reset-password', { hasToken: true, user: anonymous })).toBeNull()
+    for (const role of ROLES) {
+      expect(resolveRedirect('/reset-password', signedInState(visitor({ role }))), String(role)).toBeNull()
+      expect(resolveRedirect('/reset-password', signedInState(visitor({ role, isVerifiedEmail: false, isVerifiedSchool: false }))), String(role)).toBeNull()
+    }
+  })
+
+  it('once the password is set, everyone lands at home and stays there', () => {
+    for (const user of users) {
+      const landed = landingFor(user, null)
+      expect(landed).toBe(homeFor(user))
+      expect(settle(landed, signedInState(user))).toBe(landed)
+      expect(settle('/login', signedInState(user))).toBe(landed)
+    }
+  })
+
+  it('asking for another link is still for people who are signed out', () => {
+    expect(resolveRedirect('/forgot-password', signedInState(visitor({})))).toBe('/dashboard')
+    // So a signed-in person with a dead link is pointed at Settings, where there is one.
+    expect(landingFor(visitor({ role: 'ADMIN' }), '/settings')).toBe('/settings')
+    expect(landingFor(visitor({ role: 'PARENT' }), '/settings')).toBe('/settings')
+    expect(landingFor(visitor({ role: 'STUDENT' }), '/settings')).toBe('/student')
+  })
+
+  it('is one of the pages a dead session doesn’t take anyone away from', () => {
+    for (const p of ['/reset-password', '/start', '/student-invite', '/email-login', '/bell']) expect(opensInAnySession(p), p).toBe(true)
+    for (const p of ['/', '/login', '/forgot-password', '/dashboard', '/settings', '/student']) expect(opensInAnySession(p), p).toBe(false)
   })
 })
 

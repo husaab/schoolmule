@@ -1,7 +1,9 @@
 // services/sessionExpiry.ts
 // One place that decides what a dead session means for the signed-in user.
 //
-// 401: the token is dead, so sign out and send the user to the front page.
+// 401: the token is dead, so sign out and send the user to the front page. On
+// a page that needs no session (an emailed password link, opened over a
+// sign-in from weeks ago) they stay where they are.
 // 403 ACCOUNT_NOT_VERIFIED while the app believes the user is approved: the
 // token was minted before the school approved the account, and only a fresh
 // sign-in mints one with the new claims, so sign out and say so on the login
@@ -18,6 +20,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import { useSelectedChildStore } from '@/store/useSelectedChildStore';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useImpersonationStore } from '@/store/useImpersonationStore';
+import { opensInAnySession } from '@/lib/authRouting';
 import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_APPROVED, LOGIN_NOTICE_SUSPENDED } from '@/lib/loginNotice';
 
 // True when the token this request was sent with is still the live session.
@@ -47,6 +50,7 @@ const endSession = async (sentToken: string | null, leave: () => void): Promise<
 
 export const handleUnauthorized = (sentToken: string | null): Promise<void> =>
   endSession(sentToken, () => {
+    if (opensInAnySession(window.location.pathname)) return;
     useNotificationStore.getState().showNotification('Your login session has expired, please login again', 'error');
     window.location.href = '/';
   });
