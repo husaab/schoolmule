@@ -33,8 +33,9 @@ export async function createBatch(files: File[]): Promise<ImportBatch> {
 
 export const getBatch = async (batchId: string): Promise<ImportBatch> => (await apiClient<Envelope<ImportBatch>>(one(batchId))).data
 
-export const updateSheet = async (batchId: string, sheetId: string, patch: SheetPatch): Promise<ImportSheet> =>
-  (await apiClient<Envelope<ImportSheet>>(`${one(batchId)}/sheets/${encodeURIComponent(sheetId)}`, { method: 'PATCH', body: patch })).data
+/** Answers the sheet as it is now: another kind brings its own columns, and a grade column the values in it. */
+export const updateSheet = async (batchId: string, sheetId: string, patch: SheetPatch, options: { keepalive?: boolean } = {}): Promise<ImportSheet> =>
+  (await apiClient<Envelope<ImportSheet>>(`${one(batchId)}/sheets/${encodeURIComponent(sheetId)}`, { method: 'PATCH', body: patch, ...options })).data
 
 /** What would come in. Changes nothing. */
 export const checkBatch = (batchId: string) => post<ImportCheck>(`${one(batchId)}/check`)

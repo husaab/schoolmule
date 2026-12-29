@@ -1,9 +1,10 @@
 // Bringing in a school's own lists: what each screen says and allows.
 import { describe, expect, it } from 'vitest'
+import { ApiError } from '@/services/apiClient'
 import {
-  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, appliedSummary, canUndo, checkBlocker, checkFiles, columnNote, draftSummary,
+  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, appliedSummary, canUndo, checkBlocker, checkFiles, columnName, columnNote, draftSummary, failureText,
   doubledFields, fieldGroups, fieldLabel, filledLine, importBlocker, importState, invitesLine, keptReason, lookTwice, mergePatches,
-  problemText, problemsLeft, readings, sampleOf, sheetSays, sheetTitle, stillNeeded, summaryLine, takeSheet, unsureColumns, valueChoices, withPatch,
+  problemText, problemsLeft, readings, sampleOf, sheetSays, sheetTitle, startsOver, stillNeeded, summaryLine, takeSheet, unsureColumns, valueChoices, withPatch,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
 
@@ -76,6 +77,8 @@ describe('what a sheet still needs', () => {
   it('finds a field two columns go to', () => {
     expect(doubledFields('students', [column(0, 'name'), column(1, 'grade'), column(2, 'grade'), column(3, null), column(4, null)])).toEqual(['Grade'])
     expect(doubledFields('students', [column(0, 'name'), column(1, null)])).toEqual([])
+    // "Address", "City" and "Postal code" are put together.
+    expect(doubledFields('students', [column(0, 'address'), column(1, 'address'), column(2, 'medicalNotes'), column(3, 'medicalNotes')])).toEqual([])
   })
 
   it('says it in one line on the sheet', () => {
@@ -118,6 +121,12 @@ describe('sheet titles', () => {
 })
 
 describe('a column', () => {
+  it('goes by its heading, or its letter in the spreadsheet', () => {
+    expect(columnName({ heading: ' Student  Name ', index: 0 })).toBe('Student Name')
+    expect(columnName({ heading: '', index: 2 })).toBe('Column C')
+    expect(columnName({ heading: null, index: 27 })).toBe('Column AB')
+  })
+
   it('says what is in it', () => {
     expect(columnNote(column(0, null, { type: 'email' }))).toBe('142 filled · email addresses')
     expect(columnNote(column(0, null, { type: 'postal_code' }))).toBe('142 filled · postal codes')
@@ -203,6 +212,12 @@ describe('changing a sheet', () => {
     // The old kind's columns mean nothing to the new one.
     expect(mergePatches({ a: { mapping: { 0: 'motherEmail' } } }, { a: { kind: 'staff' } })).toEqual({ a: { kind: 'staff' } })
     expect(mergePatches({ a: { kind: 'staff' } }, { a: { mapping: { 0: 'email' } } })).toEqual({ a: { kind: 'staff', mapping: { 0: 'email' } } })
+    // Other headings are other columns, of the same kind.
+    expect(mergePatches({ a: { kind: 'staff', mapping: { 0: 'email' } } }, { a: { headerRow: 2 } })).toEqual({ a: { kind: 'staff', headerRow: 2 } })
+    expect(startsOver({ kind: 'staff' })).toBe(true)
+    expect(startsOver({ headerRow: 0 })).toBe(true)
+    expect(startsOver({ mapping: {} })).toBe(false)
+    expect(startsOver(undefined)).toBe(false)
   })
 
   it('the server’s answer brings back values to read, without doubting what the admin just chose', () => {
@@ -265,6 +280,15 @@ describe('files, before they are sent', () => {
     const { files, problems } = checkFiles(many)
     expect(files).toEqual(many.slice(0, 6))
     expect(problems).toEqual(['You can bring in 6 files at a time. list-6.csv and list-7.csv can go in next.'])
+  })
+})
+
+describe('a call that failed', () => {
+  it('says what the server said, unless the server itself broke', () => {
+    expect(failureText(new ApiError('This file has more than 1,000 rows.', { status: 400 }), 'x')).toBe('This file has more than 1,000 rows.')
+    expect(failureText(new ApiError('relation does not exist', { status: 500 }), 'Try again.')).toBe('Try again.')
+    expect(failureText(new ApiError('Something went wrong', { status: 413 }), 'Try again.')).toBe('Try again.')
+    expect(failureText(new TypeError('Failed to fetch'), 'Try again.')).toBe("We couldn't reach SchoolMule. Check your connection and try again.")
   })
 })
 

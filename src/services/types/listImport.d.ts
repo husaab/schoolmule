@@ -17,7 +17,8 @@ export type ValueMaps = Partial<Record<ReadField, Record<string, string | null>>
 export interface ImportColumn {
   /** The column's place in the sheet, from 0. */
   index: number
-  heading: string
+  /** Null for a column, or a whole list, without one. */
+  heading: string | null
   /** What its values look like: 'email', 'phone', 'date', 'number', 'postal_code', 'text'. */
   type: string
   /** Rows with something in this column. */
@@ -37,6 +38,8 @@ export interface ImportSheet {
   kind: SheetKind
   kindSource: 'ai' | 'rules' | 'admin'
   rowCount: number
+  /** The row the headings are in, from 1; 0 when the list has none. */
+  headerRow?: number
   columns: ImportColumn[]
   valueMaps: ValueMaps
   /** The first rows, as they are in the file, a cell for each column. */

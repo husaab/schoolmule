@@ -7,6 +7,7 @@
 // (services/listImport in the backend): change them on both sides.
 
 import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
+import { isApiError } from '@/services/apiClient'
 import type {
   ImportApplied, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
   ImportSheet, ImportStatus, ImportSummary, ReadField, SheetKind, SheetPatch, ValueMaps,
@@ -140,9 +141,12 @@ export function stillNeeded(kind: ImportKind, columns: readonly ImportColumn[]):
   return [...needed, ...REQUIRED[kind].filter((f) => !has(f)).map((f) => `the ${inSentence(fieldLabel(kind, f))}`)]
 }
 
-/** The names of fields that more than one column goes to. */
+/** Several columns may go to these: "Address", "City" and "Postal code" are put together, in their order. */
+const JOINED = ['address', 'medicalNotes', 'emergencyContact']
+
+/** The names of fields that more than one column goes to, where only one can. */
 export const doubledFields = (kind: ImportKind, columns: readonly ImportColumn[]): string[] =>
-  FIELDS[kind].filter((f) => columns.filter((c) => c.mappedTo === f.key).length > 1).map((f) => f.label)
+  FIELDS[kind].filter((f) => !JOINED.includes(f.key) && columns.filter((c) => c.mappedTo === f.key).length > 1).map((f) => f.label)
 
 const andList = (parts: readonly string[]): string =>
   parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
@@ -196,6 +200,14 @@ export function columnNote({ filled, distinct, type }: Pick<ImportColumn, 'fille
       : type === 'text' && distinct <= filled / 2 ? count(distinct, 'different value', 'different values')
         : null)
   return [`${filled.toLocaleString('en-CA')} filled`, what].filter(Boolean).join(' · ')
+}
+
+/** The column's heading, or its letter in the spreadsheet when it has none: "Column C". */
+export function columnName({ heading, index }: Pick<ImportColumn, 'heading' | 'index'>): string {
+  const typed = (heading ?? '').replace(/\s+/g, ' ').trim()
+  if (typed) return typed
+  const first = Math.floor(index / 26)
+  return `Column ${first ? String.fromCharCode(64 + first) : ''}${String.fromCharCode(65 + (index % 26))}`
 }
 
 /** Under this, a mapping is worth a second look. */
@@ -257,6 +269,7 @@ export function withPatch(sheet: ImportSheet, patch: SheetPatch): ImportSheet {
       next.columns = next.columns.map((c) => (takes(c.mappedTo) ? c : { ...c, mappedTo: null, confidence: null }))
     }
   }
+  if (patch.headerRow !== undefined) next.headerRow = patch.headerRow
   const { mapping } = patch
   if (mapping) {
     next.columns = next.columns.map((c) => {
@@ -280,10 +293,16 @@ export const takeSheet = (mine: ImportSheet, theirs: ImportSheet): ImportSheet =
 /** Changes waiting to be saved, by sheet. */
 export type SheetPatches = Record<string, SheetPatch>
 
-/** An older set of changes with a newer one over it. A new kind makes the older columns meaningless. */
+/** Another kind, or headings in another row: the server works the columns out again. */
+export const startsOver = (patch: SheetPatch | undefined): boolean => patch?.kind !== undefined || patch?.headerRow !== undefined
+
+/** An older set of changes with a newer one over it. What was chosen for the columns goes when they start over. */
 export function mergePatches(older: SheetPatches, newer: SheetPatches): SheetPatches {
   const merged = { ...older }
-  for (const [sheetId, patch] of Object.entries(newer)) merged[sheetId] = patch.kind ? patch : { ...older[sheetId], ...patch }
+  for (const [sheetId, patch] of Object.entries(newer)) {
+    const was = older[sheetId]
+    merged[sheetId] = { ...(was && startsOver(patch) ? { kind: was.kind, headerRow: was.headerRow } : was), ...patch }
+  }
   return merged
 }
 
@@ -344,6 +363,17 @@ export function checkFiles<F extends { name: string; size: number }>(picked: rea
   const problems = picked.map(fileProblem).filter((p): p is string => p !== null)
   if (over.length) problems.push(`You can bring in ${MAX_IMPORT_FILES} files at a time. ${andList(over.map((f) => f.name))} can go in next.`)
   return { files: good.slice(0, MAX_IMPORT_FILES), problems }
+}
+
+// ── A call that failed ─────────────────────────────────────────────────────
+
+/** What apiClient says when the server gave no words of its own. */
+const NO_WORDS = 'Something went wrong'
+
+/** The server's sentence for a refusal; `fallback` when it broke, and a line about the connection when it wasn't reached. */
+export function failureText(err: unknown, fallback: string): string {
+  if (!isApiError(err)) return "We couldn't reach SchoolMule. Check your connection and try again."
+  return err.status < 500 && err.message && err.message !== NO_WORDS ? err.message : fallback
 }
 
 // ── Problems ───────────────────────────────────────────────────────────────
