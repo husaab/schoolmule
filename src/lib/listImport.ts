@@ -12,6 +12,7 @@ import type {
   ImportApplied, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
   ImportSheet, ImportStatus, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
+import type { SchoolYear } from '@/services/types/schoolYear'
 
 export const IMPORT_PATH = '/admin-panel/import'
 export const importPath = (batchId: string): string => `${IMPORT_PATH}/${encodeURIComponent(batchId)}`
@@ -31,6 +32,14 @@ export const KIND_CHOICES: readonly { id: SheetKind; label: string }[] = [
 ]
 
 export const kindLabel = (kind: ImportKind): string => KIND_CHOICES.find((k) => k.id === kind)?.label ?? kind
+
+/** Said where lists would go into a school year that isn't the current one. */
+export function yearNote(year: { id: string; label: string } | null | undefined, years: readonly Pick<SchoolYear, 'schoolYearId' | 'label' | 'isActive'>[]): string | null {
+  const known = years.find((y) => y.schoolYearId === year?.id)
+  if (!year || !known || known.isActive) return null
+  const current = years.find((y) => y.isActive)
+  return `These lists go into ${year.label}, which isn’t the current school year${current ? ` (${current.label})` : ''}.`
+}
 
 export interface ImportField {
   key: string
@@ -209,8 +218,6 @@ const SURE = 0.7
 export const lookTwice = (column: Pick<ImportColumn, 'mappedTo' | 'confidence'>): boolean =>
   column.mappedTo !== null && column.confidence !== null && column.confidence < SURE
 
-export const unsureColumns = (sheet: ImportSheet): number => (isImportKind(sheet.kind) ? sheet.columns.filter(lookTwice).length : 0)
-
 export const SAMPLE_ROWS = 5
 
 /** The first rows, a cell under each heading. Never more than five, whatever was sent. */
@@ -235,6 +242,19 @@ export function readings(sheet: Pick<ImportSheet, 'kind' | 'columns' | 'valueMap
   })
 }
 
+/** What is worth a look on a sheet that could go on as it is: columns we weren't sure of, and values that will leave their rows out. */
+export function sheetDoubts(sheet: ImportSheet): string | null {
+  if (!isImportKind(sheet.kind)) return null
+  const unread = (field: ReadField) => readings(sheet).find((r) => r.field === field)?.values.filter((v) => v.to === null).length ?? 0
+  const [columns, grades, roles] = [sheet.columns.filter(lookTwice).length, unread('grade'), unread('role')]
+  const parts = [
+    columns && count(columns, 'column', 'columns'),
+    grades && `${count(grades, 'grade', 'grades')} we couldn't read`,
+    roles && `${count(roles, 'role', 'roles')} we couldn't read`,
+  ].filter((p): p is string => Boolean(p))
+  return parts.length ? `Worth a look before you go on: ${andList(parts)}.` : null
+}
+
 const VALUE_CHOICES: Record<ReadField, { none: string; options: { value: string; label: string }[] }> = {
   grade: { none: 'Not a grade we have', options: GRADE_CODES.map((g) => ({ value: g, label: gradeLabel(g) })) },
   gender: { none: 'Leave blank', options: [{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }] },
@@ -256,7 +276,7 @@ export function sendTo(columns: readonly ImportColumn[], index: number, field: s
 }
 
 /** Value maps with some values read another way. */
-const withValues = (maps: ValueMaps, changes: ValueMaps): ValueMaps => {
+export const withValues = (maps: ValueMaps, changes: ValueMaps): ValueMaps => {
   const next = { ...maps }
   for (const field of READ_FIELDS) if (changes[field]) next[field] = { ...maps[field], ...changes[field] }
   return next
@@ -284,30 +304,6 @@ export function withPatch(sheet: ImportSheet, patch: SheetPatch): ImportSheet {
   }
   if (patch.valueMaps) next.valueMaps = withValues(sheet.valueMaps, patch.valueMaps)
   return next
-}
-
-/** Changes waiting to be saved, by sheet. */
-export type SheetPatches = Record<string, SheetPatch>
-
-/** Another kind, or headings in another row: the server works the columns out again. */
-export const startsOver = (patch: SheetPatch | undefined): boolean => patch?.kind !== undefined || patch?.headerRow !== undefined
-
-/** An older set of changes with a newer one over it. What was chosen for the columns goes when they start over. */
-export function mergePatches(older: SheetPatches, newer: SheetPatches): SheetPatches {
-  const merged = { ...older }
-  for (const [sheetId, patch] of Object.entries(newer)) {
-    const was = older[sheetId]
-    if (was && startsOver(patch)) merged[sheetId] = { kind: was.kind, headerRow: was.headerRow, ...patch }
-    else {
-      merged[sheetId] = {
-        ...was,
-        ...patch,
-        ...(was?.mapping && { mapping: { ...was.mapping, ...patch.mapping } }),
-        ...(was?.valueMaps && { valueMaps: withValues(was.valueMaps, patch.valueMaps ?? {}) }),
-      }
-    }
-  }
-  return merged
 }
 
 // ── Counting ───────────────────────────────────────────────────────────────
@@ -377,7 +373,7 @@ export function failureText(err: unknown, fallback: string): string {
 
 // ── Problems ───────────────────────────────────────────────────────────────
 
-/** Every reason a row (or a whole sheet) can't come in. The server uses these codes. */
+/** Everything that can be wrong with a row, a value in it, or a whole sheet. The server uses these codes. */
 export const PROBLEM_CODES = [
   'MISSING_NAME',
   'MISSING_GRADE',
@@ -393,6 +389,7 @@ export const PROBLEM_CODES = [
   'MISSING_SUBJECT',
   'MISSING_TEACHER',
   'TEACHER_NOT_FOUND',
+  'HOMEROOM_NOT_FOUND',
   'DUPLICATE_IN_FILE',
   'NO_MAPPING_FOR_REQUIRED',
   'NO_ACTIVE_TERM',
@@ -418,6 +415,7 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string) => string> =
   MISSING_SUBJECT: () => 'There is no subject in this row.',
   MISSING_TEACHER: () => 'There is no teacher in this row. Every class needs one.',
   TEACHER_NOT_FOUND: (_f, v) => `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
+  HOMEROOM_NOT_FOUND: (_f, v) => `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
   DUPLICATE_IN_FILE: () => 'This is in your lists more than once. Only the first one comes in.',
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
   NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings.",
@@ -431,20 +429,82 @@ export function problemText({ code, field, value, message }: ImportProblem, kind
   return SENTENCES[code](label, value ? `“${value}”` : '')
 }
 
-/** How many problems there are beyond the `shown` first ones. The server lists 200 at most, but counts them all. */
-export function problemsLeft({ counts, problems }: ImportCheck, shown: number): number {
-  const counted = IMPORT_KINDS.reduce((n, k) => n + counts[k].problems, 0)
-  return Math.max(0, Math.max(counted, problems.length) - Math.min(shown, problems.length))
+const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
+
+/** What stops everything, the rows left out, and the rows that come in without the value that is wrong. */
+export const splitProblems = (problems: readonly ImportProblem[]) => ({
+  blocking: problems.filter(isBlocking),
+  leftOut: problems.filter((p) => !isBlocking(p) && !p.rowComesIn),
+  withoutValue: problems.filter((p) => !isBlocking(p) && p.rowComesIn),
+})
+
+/** Rows left out, counted by the server. */
+export const leftOutCount = ({ counts }: Pick<ImportCheck, 'counts'>): number => IMPORT_KINDS.reduce((n, k) => n + counts[k].problems, 0)
+
+/** The server lists this many problems at most. */
+export const PROBLEMS_LISTED = 200
+
+/** Of `count` rows left out, how many aren't among these problems. */
+export const unlistedRows = (count: number, leftOut: readonly ImportProblem[]): number =>
+  Math.max(0, count - new Set(leftOut.map((p) => `${p.sheetId} ${p.row}`)).size)
+
+export interface Advice {
+  text: string
+  /** It is put right on "What we found": the page shows the way back beside it. */
+  goBack: boolean
+}
+
+const GO_BACK: Partial<Record<ProblemCode, string>> = {
+  NO_MAPPING_FOR_REQUIRED: 'Choose the missing column.',
+  GRADE_NOT_READ: 'Say which grade each one is.',
+  ROLE_NOT_READ: 'Say who is a teacher and who is an administrator.',
+}
+const NOT_HERE_YET: readonly string[] = ['TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND']
+const IN_THE_FILE: readonly string[] = [
+  'MISSING_NAME', 'MISSING_GRADE', 'MISSING_EMAIL', 'MISSING_SUBJECT', 'MISSING_TEACHER',
+  'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
+] satisfies ProblemCode[]
+/** The codes that a column sent to the wrong field gives, row after row. */
+const WRONG_COLUMN: readonly string[] = ['BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'GRADE_NOT_READ', 'ROLE_NOT_READ']
+
+/** Columns where so many rows are wrong that the column is likelier than the typing. */
+function wrongColumns(problems: readonly ImportProblem[], sheets: readonly ImportSheet[]) {
+  return sheets.flatMap((sheet) => sheet.columns.flatMap((column) => {
+    const field = column.mappedTo
+    if (!field || !isImportKind(sheet.kind)) return []
+    const theirs = problems.filter((p) => p.sheetId === sheet.sheetId && p.field === field && WRONG_COLUMN.includes(p.code))
+    const enough = Math.max(3, Math.min(sheet.rowCount / 2, PROBLEMS_LISTED / 2))
+    return theirs.length >= enough ? [{ theirs, text: `Much of “${columnName(column)}” doesn't fit the ${inSentence(fieldLabel(sheet.kind, field))}. Check that it is the right column.` }] : []
+  }))
+}
+
+/** How to put these problems right, each piece once: first what is done on the page, then the rest. */
+export function problemAdvice(problems: readonly ImportProblem[], sheets: readonly ImportSheet[], rowsComeIn: boolean): Advice[] {
+  const columns = wrongColumns(problems, sheets)
+  const rest = problems.filter((p) => !columns.some((c) => c.theirs.includes(p)))
+  const has = (codes: readonly string[]) => rest.some((p) => codes.includes(p.code))
+  const advice: Advice[] = columns.map(({ text }) => ({ text, goBack: true }))
+  for (const [code, text] of Object.entries(GO_BACK)) if (has([code])) advice.push({ text, goBack: true })
+  if (has(NOT_HERE_YET)) advice.push({ text: 'Bring in your staff list with these files, or add the teacher in Users. Then check again.', goBack: false })
+  if (has(IN_THE_FILE)) {
+    advice.push({
+      text: rowsComeIn
+        ? 'Fix a mistake in your file first, or add the value by hand afterwards.'
+        : "What is wrong in the file itself has to be fixed there. Bring it in again afterwards: whoever is already here isn't added twice.",
+      goBack: false,
+    })
+  }
+  return advice
 }
 
 /** Why the lists can't come in, or null when they can. A row with a problem is left out; it doesn't hold up the others. */
 export function importBlocker(check: ImportCheck, fillBlanks: boolean, sheets: readonly ImportSheet[]): string | null {
-  const blocking = check.problems.find((p) => (BLOCKING_CODES as readonly string[]).includes(p.code))
+  const blocking = check.problems.find(isBlocking)
   if (blocking) return problemText(blocking, sheets.find((s) => s.sheetId === blocking.sheetId)?.kind ?? 'unknown')
   const total = (what: 'create' | 'already' | 'problems') => IMPORT_KINDS.reduce((n, k) => n + check.counts[k][what], 0)
   if (!total('create') && !(fillBlanks && check.counts.students.already)) {
     if (total('already')) return 'Everyone and everything in these lists is already here.'
-    return total('problems') ? 'None of these rows can come in yet. Fix them in your file and bring it in again.' : 'There are no rows to bring in.'
+    return total('problems') ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
   }
   return check.ready ? null : 'Something in these lists still needs fixing.'
 }

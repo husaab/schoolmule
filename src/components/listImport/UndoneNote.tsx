@@ -6,7 +6,8 @@ import type { ImportUndone } from '@/services/types/listImport'
 const WHAT: Record<string, string> = { student: 'Student', user: 'Staff', class: 'Class', guardian_link: 'Parent' }
 const SHOWN = 50
 
-export default function UndoneNote({ undone }: { undone: ImportUndone }) {
+export default function UndoneNote({ undone }: { /** Null when it was undone and nothing more is known. */ undone: ImportUndone | null }) {
+  if (!undone) return <p role="status" className="text-sm text-slate-600">What it added was taken out, except anything that had been changed since.</p>
   const { removed, kept } = undone
   const left = kept.length - SHOWN
   return (

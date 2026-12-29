@@ -8,7 +8,7 @@ import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/ou
 import Segmented from '@/components/shared/Segmented'
 import {
   DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, fieldGroups, fieldLabel, FIELDS, lookTwice, readings,
-  sampleOf, sendTo, sheetSays, unsureColumns, valueChoices, type Reading,
+  sampleOf, sendTo, sheetDoubts, sheetSays, valueChoices, type Reading,
 } from '@/lib/listImport'
 import type { ImportColumn, ImportKind, ImportSheet, SheetPatch } from '@/services/types/listImport'
 
@@ -87,7 +87,7 @@ function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind
 const READING_TITLES: Record<Reading['field'], string> = { grade: 'How we read the grades', gender: 'How we read the genders', role: 'How we read the roles' }
 const FEW = 12
 
-function Values({ reading: { field, values }, onChange }: { reading: Reading; onChange: (patch: SheetPatch) => void }) {
+function Values({ reading: { field, values }, disabled, onChange }: { reading: Reading; disabled: boolean; onChange: (patch: SheetPatch) => void }) {
   const [all, setAll] = useState(false)
   const id = useId()
   const { none, options } = valueChoices(field)
@@ -102,6 +102,7 @@ function Values({ reading: { field, values }, onChange }: { reading: Reading; on
               <span className="min-w-0 flex-1 break-words">We read <span className="font-medium text-slate-900">“{from}”</span> as</span>
               <select
                 value={to ?? ''}
+                disabled={disabled}
                 onChange={(e) => onChange({ valueMaps: { [field]: { [from]: e.target.value || null } } })}
                 className={`${select} w-48 shrink-0 ${to === null && field !== 'gender' ? LOOK.unsure : LOOK.plain}`}
               >
@@ -166,14 +167,15 @@ interface Props {
   startingOver: boolean
   /** And that didn't save. */
   failed: boolean
+  /** The lists are being checked as they are. */
+  locked: boolean
   onChange: (patch: SheetPatch) => void
 }
 
-export default function SheetCard({ sheet, title, startingOver, failed, onChange }: Props) {
+export default function SheetCard({ sheet, title, startingOver, failed, locked, onChange }: Props) {
   const id = useId()
   const { kind } = sheet
-  const says = startingOver ? null : sheetSays(sheet)
-  const doubts = startingOver ? 0 : unsureColumns(sheet)
+  const says = startingOver ? null : sheetSays(sheet) ?? sheetDoubts(sheet)
   const { headerRow } = sheet
   // "Grade now comes from …", until the next change.
   const [moved, setMoved] = useState<string | null>(null)
@@ -202,7 +204,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
                 <span aria-hidden="true">·</span> Headings
                 <select
                   value={headerRow}
-                  disabled={startingOver}
+                  disabled={startingOver || locked}
                   onChange={(e) => change({ headerRow: Number(e.target.value) })}
                   className="cursor-pointer rounded-md border-0 bg-fill py-1 pl-2 pr-7 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -214,14 +216,14 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
           </div>
         </div>
         <div className="max-w-full overflow-x-auto p-0.5">
-          <Segmented label={`What ${title} holds`} options={KIND_CHOICES} value={kind} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
+          <Segmented label={`What ${title} holds`} options={KIND_CHOICES} value={kind} disabled={locked} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
         </div>
       </div>
 
-      {(says || doubts > 0) && (
+      {says && (
         <p className="flex items-start gap-2 border-t border-line bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {says ?? (doubts === 1 ? 'One column is worth a look before you go on.' : `${doubts} columns are worth a look before you go on.`)}
+          {says}
         </p>
       )}
       {moved && <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{moved}</p>}
@@ -237,10 +239,10 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
         <>
           {kind !== 'unknown' && sheet.columns.length > 0 && (
             <div className="border-t border-line pb-1">
-              <Columns sheet={sheet} kind={kind} disabled={startingOver} onChange={send} />
+              <Columns sheet={sheet} kind={kind} disabled={startingOver || locked} onChange={send} />
             </div>
           )}
-          {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} reading={reading} onChange={change} />)}
+          {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} reading={reading} disabled={locked} onChange={change} />)}
           <FirstRows key={kind === 'unknown' ? 'open' : 'closed'} sheet={sheet} startOpen={kind === 'unknown'} />
         </>
       )}

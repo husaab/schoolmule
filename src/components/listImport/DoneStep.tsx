@@ -6,9 +6,10 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-import { canUndo, failureText, importTime, invitesLine, listCounts, summaryLine } from '@/lib/listImport'
+import { canUndo, failureText, importTime, invitesLine, listCounts, splitProblems, summaryLine, unlistedRows } from '@/lib/listImport'
 import { sendBatchInvites } from '@/services/listImportService'
 import type { ImportBatch } from '@/services/types/listImport'
+import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 
 export const SEE_THEM = [
@@ -35,6 +36,8 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
   // Without a count from the server, the staff it made are the ones who may need one.
   const { invitesPending } = batch
   const toInvite = invitesPending ?? created?.staff ?? 0
+  const { leftOut } = batch.summary ?? {}
+  const leftOutRows = splitProblems(leftOut?.problems ?? []).leftOut
 
   const invite = async () => {
     setSending(true)
@@ -59,6 +62,7 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
       <p className="mt-2 text-[15px] text-slate-700">
         {made ? `We added ${made}.` : created && 'Everyone in your lists was already here.'}
         {filled && ` ${filled}`}
+        {Boolean(leftOut?.count) && ` ${leftOut?.count.toLocaleString('en-CA')} ${leftOut?.count === 1 ? 'row was' : 'rows were'} left out.`}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-slate-600">See them in</span>
@@ -82,6 +86,12 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
             </button>
           )}
         </section>
+      )}
+
+      {leftOut && leftOut.count > 0 && (
+        <ProblemList title="Left out" problems={leftOutRows} unlisted={unlistedRows(leftOut.count, leftOutRows)} sheets={batch.sheets}>
+          <p>To add these, bring the file in again and put right what is listed here, or add them by hand. Whoever is already here isn’t added twice.</p>
+        </ProblemList>
       )}
 
       <section aria-labelledby="undo-import" className="mt-10 max-w-3xl border-t border-line pt-5">

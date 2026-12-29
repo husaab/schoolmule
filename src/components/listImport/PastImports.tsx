@@ -29,11 +29,12 @@ interface Props {
 
 export default function PastImports({ imports, onChange }: Props) {
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
-  const [undone, setUndone] = useState<ImportUndone | null>(null)
+  // What the last undo took out and kept; 'unknown' when only that much is known.
+  const [undone, setUndone] = useState<ImportUndone | 'unknown' | null>(null)
   const now = useMemo(() => new Date(), [imports]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const askUndo = (item: ImportListItem) => setAsking(undoRequest(item, (result) => {
-    setUndone(result)
+    setUndone(result ?? 'unknown')
     onChange(imports.map((i) => (i.batchId === item.batchId ? { ...i, status: 'undone' } : i)))
   }))
   const askDiscard = (item: ImportListItem) => setAsking(discardRequest(item, () => onChange(imports.filter((i) => i.batchId !== item.batchId))))
@@ -41,7 +42,7 @@ export default function PastImports({ imports, onChange }: Props) {
   if (!imports.length) return null
   return (
     <PageSection title="Your imports">
-      {undone && <div className="mb-4 rounded-lg bg-side px-4 py-3"><UndoneNote undone={undone} /></div>}
+      {undone && <div className="mb-4 rounded-lg bg-side px-4 py-3"><UndoneNote undone={undone === 'unknown' ? null : undone} /></div>}
       <ul className="border-t border-line">
         {imports.map((item) => {
           const { label, tone } = importState(item.status)

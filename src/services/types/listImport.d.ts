@@ -56,6 +56,8 @@ export interface ImportSummary {
   rows?: ImportCounts
   /** Records it made, once it has come in. */
   created?: ImportCounts
+  /** Rows that didn't come in with it. */
+  leftOut?: { count: number; problems: ImportProblem[] }
 }
 
 export interface ImportListItem {
@@ -68,6 +70,8 @@ export interface ImportListItem {
 
 export interface ImportBatch extends ImportListItem {
   sheets: ImportSheet[]
+  /** The year its lists go into. Absent from a server that doesn't say. */
+  schoolYear?: { id: string; label: string }
   /** Staff this batch made who have no invitation yet. Absent from a server that doesn't say. */
   invitesPending?: number
 }
@@ -91,7 +95,7 @@ export interface CheckCounts {
   create: number
   /** Rows for someone or something the school already has. */
   already: number
-  /** Rows that won't come in. */
+  /** Rows left out. A row that comes in without a value isn't one. */
   problems: number
 }
 
@@ -105,6 +109,8 @@ export interface ImportProblem {
   message: string
   /** What is in the cell, when that helps to say it. */
   value?: string | null
+  /** The record comes in and only this value is left out; false: the row is left out. */
+  rowComesIn: boolean
 }
 
 export interface ImportCheck {

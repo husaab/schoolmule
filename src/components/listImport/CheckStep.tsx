@@ -1,36 +1,54 @@
 'use client'
 
-// Step 2, Check: what would come in, what is here already, and the rows that
-// can't come in and why.
+// Step 2, Check: what would come in, what is here already, the rows that are
+// left out, and the ones that come in without a value. The lists can only be
+// brought in as they were checked: once they are changed, they are checked again.
 
 import { useState } from 'react'
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { BLOCKING_CODES, IMPORT_KINDS, importBlocker, kindLabel, problemText, problemsLeft, sheetTitle } from '@/lib/listImport'
-import type { ImportCheck, ImportSheet } from '@/services/types/listImport'
+import { IMPORT_KINDS, PROBLEMS_LISTED, importBlocker, kindLabel, leftOutCount, problemAdvice, splitProblems, unlistedRows } from '@/lib/listImport'
+import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
+import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 
-const FEW = 25
 const number = (n: number) => n.toLocaleString('en-CA')
 const cell = 'px-3 py-2.5 text-right tabular-nums'
+const heading = 'px-3 py-2 text-right font-medium'
 
 interface Props {
   sheets: ImportSheet[]
   check: ImportCheck
-  applying: boolean
+  /** The lists were changed after this check. */
+  outdated: boolean
+  busy: 'check' | 'apply' | null
   error: string | null
   onBack: () => void
+  onCheck: () => void
   onApply: (fillBlanks: boolean) => void
 }
 
-export default function CheckStep({ sheets, check, applying, error, onBack, onApply }: Props) {
+export default function CheckStep({ sheets, check, outdated, busy, error, onBack, onCheck, onApply }: Props) {
   const [fillBlanks, setFillBlanks] = useState(false)
-  const [all, setAll] = useState(false)
   const { counts, problems } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
-  const blocker = importBlocker(check, fillBlanks, sheets)
-  const shown = all ? problems : problems.slice(0, FEW)
-  const more = problemsLeft(check, shown.length)
-  const blocked = problems.some((p) => (BLOCKING_CODES as readonly string[]).includes(p.code))
+  const blocker = outdated ? null : importBlocker(check, fillBlanks, sheets)
+  const { blocking, leftOut, withoutValue } = splitProblems(problems)
+  const unlisted = unlistedRows(leftOutCount(check), leftOut)
+
+  const advice = (list: ImportProblem[], rowsComeIn = false) => problemAdvice(list, sheets, rowsComeIn).map(({ text, goBack }) => (
+    <p key={text}>
+      {text}
+      {goBack && (
+        <>
+          {' '}
+          <button type="button" disabled={busy !== null} onClick={onBack} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60">
+            Back to what we found
+          </button>
+        </>
+      )}
+    </p>
+  ))
 
   return (
     <>
@@ -41,20 +59,20 @@ export default function CheckStep({ sheets, check, applying, error, onBack, onAp
         <thead className="border-b border-line text-xs text-slate-500">
           <tr>
             <td className="py-2" />
-            <th scope="col" className="px-3 py-2 text-right font-medium">New</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Already here</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Can’t come in</th>
+            <th scope="col" className={heading}>New</th>
+            <th scope="col" className={heading}>Already here</th>
+            <th scope="col" className={heading}>Left out</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line border-b border-line">
           {kinds.map((kind) => {
-            const { create, already, problems: wrong } = counts[kind]
+            const { create, already, problems: out } = counts[kind]
             return (
               <tr key={kind}>
                 <th scope="row" className="py-2.5 text-left font-medium text-slate-900">{kindLabel(kind)}</th>
                 <td className={`${cell} font-semibold text-slate-900`}>{number(create)}</td>
                 <td className={`${cell} text-slate-600`}>{number(already)}</td>
-                <td className={`${cell} ${wrong ? 'font-semibold text-amber-800' : 'text-slate-600'}`}>{number(wrong)}</td>
+                <td className={`${cell} ${out ? 'font-semibold text-amber-800' : 'text-slate-600'}`}>{number(out)}</td>
               </tr>
             )
           })}
@@ -67,7 +85,7 @@ export default function CheckStep({ sheets, check, applying, error, onBack, onAp
           <input
             type="checkbox"
             checked={fillBlanks}
-            disabled={applying}
+            disabled={busy !== null}
             onChange={(e) => setFillBlanks(e.target.checked)}
             className="h-5 w-5 shrink-0 cursor-pointer accent-accent"
           />
@@ -78,48 +96,47 @@ export default function CheckStep({ sheets, check, applying, error, onBack, onAp
         </label>
       )}
 
+      {outdated && (
+        <p role="alert" className="mt-6 flex max-w-2xl gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          These lists were changed after this check. Check them again before you bring them in.
+        </p>
+      )}
       {error && <p role="alert" className="mt-6 max-w-2xl rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" disabled={applying} onClick={onBack} className={headerButton}>Back to what we found</button>
-        <button type="button" disabled={applying || blocker !== null} onClick={() => onApply(fillBlanks)} aria-describedby={blocker ? 'import-blocker' : undefined} className={headerPrimary}>
-          {applying ? 'Bringing them in…' : 'Bring them in'}
-        </button>
-        {applying
+        <button type="button" disabled={busy !== null} onClick={onBack} className={headerButton}>Back to what we found</button>
+        {outdated ? (
+          <button type="button" disabled={busy !== null} onClick={onCheck} className={headerPrimary}>{busy === 'check' ? 'Checking…' : 'Check again'}</button>
+        ) : (
+          <button type="button" disabled={busy !== null || blocker !== null} onClick={() => onApply(fillBlanks)} aria-describedby={blocker ? 'import-blocker' : undefined} className={headerPrimary}>
+            {busy === 'apply' ? 'Bringing them in…' : 'Bring them in'}
+          </button>
+        )}
+        {busy === 'apply'
           ? <p role="status" className="text-sm text-slate-600">This can take a minute. Keep this page open.</p>
           : blocker && <p id="import-blocker" className="min-w-0 text-sm text-slate-600">{blocker}</p>}
       </div>
 
-      {problems.length > 0 && (
-        <section aria-labelledby="import-problems" className="mt-10">
-          <h3 id="import-problems" className="font-display text-lg font-semibold text-slate-900">{blocked ? 'What needs fixing' : 'Rows that can’t come in'}</h3>
-          <p className="max-w-[68ch] text-sm text-slate-600">
-            {blocked
-              ? 'Nothing can come in until this is fixed.'
-              : 'These are left out and the rest still come in. Fix them in your file and bring it in again later: whoever is already here isn’t added twice.'}
-          </p>
-          <ul className="mt-3 border-t border-line">
-            {shown.map((problem, i) => {
-              const sheet = sheets.find((s) => s.sheetId === problem.sheetId)
-              return (
-                <li key={`${problem.sheetId}-${problem.row}-${problem.code}-${i}`} className="flex flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-2.5 text-sm">
-                  <span className="w-20 shrink-0 font-medium tabular-nums text-slate-900">{problem.row === null ? 'All rows' : `Row ${problem.row}`}</span>
-                  <span className="min-w-0 flex-1 basis-72 break-words text-slate-700">{problemText(problem, sheet?.kind ?? 'unknown')}</span>
-                  {sheets.length > 1 && sheet && <span className="min-w-0 break-words text-slate-500">{sheetTitle(sheet, sheets)}</span>}
-                </li>
-              )
-            })}
-          </ul>
-          {more > 0 && (
-            <p className="mt-2 text-sm text-slate-600">
-              and {number(more)} more
-              {shown.length < problems.length && (
-                <button type="button" onClick={() => setAll(true)} className="ml-3 cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                  {problemsLeft(check, problems.length) ? `Show the first ${problems.length}` : 'Show them all'}
-                </button>
-              )}
-            </p>
-          )}
-        </section>
+      {blocking.length > 0 && (
+        <ProblemList title="What needs fixing first" problems={blocking} sheets={sheets}>
+          <p>Nothing can come in until this is fixed.</p>
+          {advice(blocking)}
+        </ProblemList>
+      )}
+      {(leftOut.length > 0 || unlisted > 0) && (
+        <ProblemList title="Left out" problems={leftOut} unlisted={unlisted} sheets={sheets}>
+          <p>These rows don’t come in. The rest still do.</p>
+          {advice(leftOut)}
+        </ProblemList>
+      )}
+      {withoutValue.length > 0 && (
+        <ProblemList title="Comes in without this value" problems={withoutValue} sheets={sheets}>
+          <p>These rows come in. Only what is listed here is left blank.</p>
+          {advice(withoutValue, true)}
+        </ProblemList>
+      )}
+      {problems.length >= PROBLEMS_LISTED && (
+        <p className="mt-4 text-sm text-slate-600">We list the first {PROBLEMS_LISTED}. Fix some of them and check again to see the rest.</p>
       )}
     </>
   )

@@ -21,7 +21,7 @@ interface Props {
 export default function FoundStep({ sheets, edits, movedHere, checking, error, onCheck }: Props) {
   const nothing = sheets.length > 0 && sheets.every((s) => s.kind === 'unknown')
   const settling = sheets.some((s) => edits.startingOver(s.sheetId))
-  const blocker = settling ? 'One moment.' : checkBlocker(sheets)
+  const blocker = !settling ? checkBlocker(sheets) : edits.status === 'error' ? 'Your last change didn’t save. Press Retry at the top.' : 'One moment.'
 
   return (
     <>
@@ -41,6 +41,7 @@ export default function FoundStep({ sheets, edits, movedHere, checking, error, o
             title={sheetTitle(sheet, sheets)}
             startingOver={edits.startingOver(sheet.sheetId)}
             failed={edits.status === 'error'}
+            locked={checking}
             onChange={(patch) => edits.change(sheet.sheetId, patch)}
           />
         ))}
