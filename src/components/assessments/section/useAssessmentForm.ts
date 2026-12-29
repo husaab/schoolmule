@@ -17,6 +17,7 @@ import type {
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { ON_ITS_OWN, canBecomeCategory } from '@/lib/assessmentGroups'
 import { replaceAllMutation } from '@/lib/assessmentMutation'
+import { maxChangesOf, type MaxChange, type MaxChangeMode } from '@/lib/maxChange'
 import { SCORES_ABOVE_MAX } from '@/lib/scoresAboveMax'
 import { isApiError } from '@/services/apiClient'
 
@@ -86,6 +87,7 @@ export function useAssessmentForm({
   const [submitting, setSubmitting] = useState(false)
   // A maximum below marks already given: it says what to do, so it stays in the form.
   const [maxError, setMaxError] = useState('')
+  const [maxChanges, setMaxChanges] = useState<MaxChange[] | null>(null)
 
   // Prefill when editing
   useEffect(() => {
@@ -314,10 +316,11 @@ export function useAssessmentForm({
   // three separate requests — so a failure after step 1 left the deletions
   // committed with no way back.
   const childrenToDelete = childrenData.filter((child) => child.toDelete && !child.isNew)
-  const saveCategory = (categoryId: string) => {
+  const saveCategory = (categoryId: string, maxChange: MaxChangeMode) => {
     const newChildren = childrenData.filter((child) => child.isNew && !child.toDelete)
     const existingChildren = childrenData.filter((c) => !c.toDelete && !c.isNew)
     return batchUpdateAssessments({
+      maxChange,
       deleteIds: childrenToDelete.map((child) => child.assessmentId),
       creates: newChildren.map((newChild) => ({
         classId,
@@ -356,7 +359,12 @@ export function useAssessmentForm({
   }
 
   // An assessment that counts on its own becomes a multiple assessment holding it.
-  const submitConvert = async (current: AssessmentPayload) => {
+  const submitConvert = async (current: AssessmentPayload, maxChange: MaxChangeMode) => {
+    // A new maximum for it is asked about before it turns into a category, not halfway through.
+    const own = childrenData.find((child) => child.assessmentId === current.assessmentId)
+    if (own && Number(own.maxScore) !== Number(current.maxScore)) {
+      await updateAssessment(current.assessmentId, { maxScore: Number(own.maxScore), maxChange })
+    }
     const made = await makeAssessmentCategory(classId, current.assessmentId)
     const categoryId = made.data?.categoryId
     if (made.status !== 'success' || !categoryId) {
@@ -365,7 +373,7 @@ export function useAssessmentForm({
     }
     let saved = false
     try {
-      saved = (await saveCategory(categoryId)).status === 'success'
+      saved = (await saveCategory(categoryId, 'confirmed')).status === 'success'
     } catch {
       saved = false
     }
@@ -378,18 +386,18 @@ export function useAssessmentForm({
     )
   }
 
-  const submitEdit = async () => {
+  const submitEdit = async (maxChange: MaxChangeMode) => {
     if (!assessment) return
     const trimmedName = name.trim()
     const parsedWeightPoints = Number(weightPoints)
 
     if (converting) {
-      await submitConvert(assessment)
+      await submitConvert(assessment, maxChange)
       return
     }
 
     if (assessment.isParent && childrenData.length > 0) {
-      const res = await saveCategory(assessment.assessmentId)
+      const res = await saveCategory(assessment.assessmentId, maxChange)
 
       if (res.status !== 'success') {
         showNotification(res.message || 'Failed to update assessments', 'error')
@@ -409,6 +417,7 @@ export function useAssessmentForm({
         weightPoints: parsedWeightPoints,
         maxScore: Number(maxScore),
         date: date || null,
+        maxChange,
       })
       if (res.status !== 'success') {
         showNotification(res.message || 'Failed to update assessment', 'error')
@@ -431,15 +440,19 @@ export function useAssessmentForm({
     }
   }
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    e?.preventDefault()
+  const submit = async (maxChange: MaxChangeMode) => {
     if (submitting || !validate()) return
     setSubmitting(true)
     setMaxError('')
     try {
       if (mode === 'add') await submitAdd()
-      else await submitEdit()
+      else await submitEdit(maxChange)
     } catch (err) {
+      const asked = isApiError(err) ? maxChangesOf(err) : null
+      if (asked) {
+        setMaxChanges(asked)
+        return
+      }
       if (isApiError(err) && err.code === SCORES_ABOVE_MAX) {
         setMaxError(err.message)
         return
@@ -453,6 +466,20 @@ export function useAssessmentForm({
     } finally {
       setSubmitting(false)
     }
+  }
+
+  // The question about a maximum that changes under marks already given.
+  const confirmMaxChange = () => {
+    setMaxChanges(null)
+    void submit('confirmed')
+  }
+  // The maximums go back to what they were; anything else typed stays, not yet saved.
+  const keepMax = () => {
+    for (const c of maxChanges ?? []) {
+      if (!isParent && c.assessmentId === assessment?.assessmentId) setMaxScore(String(c.oldMax))
+      else updateChild(c.assessmentId, 'maxScore', String(c.oldMax))
+    }
+    setMaxChanges(null)
   }
 
   return {
@@ -483,8 +510,14 @@ export function useAssessmentForm({
     distributeEqually,
     childPointsError,
     maxError,
+    maxChanges,
+    confirmMaxChange,
+    keepMax,
     // submit
     submitting,
-    handleSubmit,
+    handleSubmit: (e?: React.FormEvent) => {
+      e?.preventDefault()
+      void submit('ask')
+    },
   }
 }

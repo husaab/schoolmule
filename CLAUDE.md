@@ -47,6 +47,9 @@ School Mule is a comprehensive school management system with separate frontend a
 - **Fields**: score, status ('graded' | 'missing' | 'excused')
 - **Purpose**: Individual student assessment scores. A blank cell (no row, or null score with status graded) is "not yet graded" and carries NO weight; `missing` counts as 0; `excused` never counts. The one grade engine is `schoolmule-backend/services/gradeEngine.js` (TS port for the live grid: `src/lib/gradeEngine.ts`). `student_excluded_assessments` is legacy and no longer read.
 
+#### Changing a maximum under marks already given (2026-12-29)
+A teacher edited a project out of 20 to 10 with its marks of 17 to 20 still there, and the class average passed 100%. Every edit of an assessment's maximum now goes through `schoolmule-backend/services/assessmentMax.js`: a save sent with `maxChange: 'ask'` (`PATCH /api/assessments/:id` and `/batch`) is refused with 409 `CONFIRM_MAX_CHANGE` and `data.changes` when a maximum changes on work that has marks; the form asks in the words of `lib/maxChange.ts` (`MaxChangeDialog`) and sends `'confirmed'` on a yes. A client that sends neither (an older app) is refused with `SCORES_ABOVE_MAX` only when a mark would end up above. Each change is kept in `audit_log` (`assessment.max_score`, before and after). Marks that are above their maximum anyway are named over the gradebook (`lib/scoresAboveMax.ts`). A new way to edit a maximum must do the same.
+
 ### Attendance System
 
 #### class_attendance

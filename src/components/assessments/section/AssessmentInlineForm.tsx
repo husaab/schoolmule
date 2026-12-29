@@ -6,6 +6,7 @@ import { PlusIcon } from '@heroicons/react/24/outline'
 import type { AssessmentPayload } from '@/services/types/assessment'
 import Spinner from '@/components/Spinner'
 import ChildRowEditor from './ChildRowEditor'
+import MaxChangeDialog from './MaxChangeDialog'
 import { useAssessmentForm, AssessmentMutation } from './useAssessmentForm'
 import { countsTowardOptions, moveSummary } from '@/lib/assessmentGroups'
 
@@ -50,6 +51,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
     : undefined
 
   return (
+    <>
     <form
       onSubmit={form.handleSubmit}
       className="p-4 bg-white border-2 border-cyan-200 rounded-xl space-y-4 shadow-sm"
@@ -285,6 +287,8 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
         </button>
       </div>
     </form>
+    <MaxChangeDialog changes={form.maxChanges} onKeep={form.keepMax} onConfirm={form.confirmMaxChange} />
+    </>
   )
 }
 

@@ -1,5 +1,6 @@
 // src/services/assessmentService.ts
 
+import type { MaxChangeMode } from '@/lib/maxChange'
 import apiClient from './apiClient'
 import {
   AssessmentPayload,
@@ -62,7 +63,7 @@ export const updateAssessment = async (
   id: string,
   payload: Partial<
     Omit<AssessmentPayload, 'assessmentId' | 'createdAt' | 'lastModifiedAt'>
-  >
+  > & { maxChange?: MaxChangeMode }
 ): Promise<AssessmentResponse> => {
   return apiClient<AssessmentResponse>(`/assessments/${id}`, {
     method: 'PATCH',
@@ -150,6 +151,8 @@ export const getStudentAssessment = async (
  * PATCH /assessments/batch
  */
 export interface BatchUpdateRequest {
+  /** 'ask' has the server refuse a maximum that changes under marks (lib/maxChange). */
+  maxChange?: MaxChangeMode
   updates?: Array<{
     assessmentId: string
     name?: string
