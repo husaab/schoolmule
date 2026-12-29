@@ -22,6 +22,7 @@ School Mule is a comprehensive school management system with separate frontend a
 - **Primary Key**: `student_id` (UUID)
 - **Fields**: name, homeroom_teacher_id, grade, oen, mother_name, mother_email, mother_number, father_name, father_email, father_number, emergency_contact, school
 - **Foreign Keys**: homeroom_teacher_id → users(user_id)
+- **Homeroom for many (2026-12-29)**: Students → a small "Assign homeroom" link, shown only while someone in the list has no homeroom (the owner wants it quiet: no tick boxes or banner until it is pressed). `PUT /api/students/homeroom { studentIds, homeroomTeacherId | null }` (`students`) replaces the teacher they had, all or nothing: 409 and nobody changed if one is archived, deleted or not of this school and year. Rules and words: `lib/homeroom.ts`. On `PATCH /api/students/:id` a `homeroomTeacherId` left out is kept and null takes it away.
 - **Purpose**: Student profile and contact information
 
 #### classes

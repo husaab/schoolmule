@@ -48,6 +48,20 @@ export const updateStudent = async (
 };
 
 /**
+ * Give many students the same homeroom teacher, or none (null). Replaces the
+ * one they have. All or nothing: a student who left the list fails the whole call.
+ */
+export const setHomeroom = async (
+  studentIds: string[],
+  homeroomTeacherId: string | null
+): Promise<{ status: string; data: { changed: number } }> =>
+  apiClient(`/students/homeroom`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: { studentIds, homeroomTeacherId },
+  });
+
+/**
  * Delete a student by ID
  * @param id The student ID
  */
