@@ -178,6 +178,19 @@ A photo and file drive for staff: `/media-library`. **People see only what they 
 - **Large uploads**: over 500 MB asks first, and a batch that doesn't fit is refused before anything is sent (`checkUpload`). A try that got further starts the retry count again, so a long upload outlives drops and its two-hour ticket.
 - Migrations: `media_library_migration.sql`, `media_library_drive_migration.sql`, `media_library_sharing_migration.sql`, `media_library_videos_migration.sql`, `media_library_families_migration.sql`. Tests: `mediaAlbums.routes.test.js` (families), `mediaLibrary.routes.test.js`, `mediaVideos.routes.test.js`, `mediaSharing.routes.test.js` (every kind of access against every route: add a new route there), `lib/media/*.test.ts`.
 
+## Self-serve schools (2026-12-29)
+
+A principal makes their own school at `/start` and lands signed in as its first admin on `/get-started`. Schools made in Observe → Schools are "founder" schools. The API is open only while the backend's `SELF_SERVE_SIGNUP` is `on`.
+
+- **`/start`** (`components/start/`, rules `lib/schoolStart.ts`, calls `services/schoolSignupService.ts`): account (Google or a 6-digit code), then the school. Nobody is signed in until the school exists; until then the server's ticket carries the proof of their email, in the body, never in an address. The link name they pick is the school code in small letters and never changes.
+- **Its sign-up page**: `/signup/<link name>` works at once. A self-serve school is not in the grid on `/signup` unless the owner lists it, but turns up in search there.
+- **Get started** (`components/getStarted/`, `lib/schoolSetup.ts`, `services/schoolSetupService.ts`; full admins): the checklist is ticked from `GET /school-setup`. "Hide this page" hides it for every admin; School Settings brings it back. The list drop zone has a place in `NextSteps` behind `features.listImport`; nothing fills it yet.
+- **Sign-up page tool** (Admin Panel → People → Sign-up page, `users`; every school has it): `components/signupShare/`, the link, QR code and poster. Each copy, download and print posts `/school-setup/shared`.
+- **Session fields** (`SessionExtras`, `services/sessionSync.ts`): `schoolSlug`, `schoolTrialEndsAt`, `schoolSetupOpen`. After changing something the session carries (the logo, the checklist), call `refreshSession()`.
+- **The trial line and Get started never show for a school that wasn't self-made.** The server sends such a school a null `schoolTrialEndsAt` and a false `schoolSetupOpen`: read those (`trialLineFor`, `getStartedShows`), never the school's code. The trial line is for full admins, on the web only; the app shows no trial wording. Nothing is blocked when a trial ends.
+- **No password yet**: a founder who joined with a code sets one on Get started, in Settings, or from an emailed link. `/reset-password` opens for signed-in people too, and says "Join …" only when its address has `invite=1`.
+- **Suspended** (Observe → Schools): any 403 `SCHOOL_SUSPENDED` signs the person out to `/login?notice=suspended`.
+
 ## Custom Types (Enums)
 
 - **school**: Enum for different schools
