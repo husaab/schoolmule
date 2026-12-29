@@ -7,6 +7,7 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import Modal from '@/components/shared/modal';
 import CategoryTag from '@/components/patchNotes/CategoryTag';
+import { isApiError } from '@/services/apiClient';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { prepareUploads, uploadSizeLabel } from '@/lib/uploadPrep';
 import {
@@ -57,6 +58,13 @@ const toLocalDatetimeString = (date: Date) => {
   return local.toISOString().slice(0, 16);
 };
 
+/**
+ * The server's own words when it refuses the person rather than the note: What's
+ * New goes to every school, so an admin of a school that made itself can't write it.
+ */
+const refusalOf = (err: unknown): string | null =>
+  isApiError(err) && err.status === 403 && err.message ? err.message : null;
+
 const emptyForm: FormState = {
   title: '',
   body: '',
@@ -77,6 +85,9 @@ export default function AdminPatchNotesPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
+  /** Why the server won't let this person read the list, and why it refused what the form sent. */
+  const [locked, setLocked] = useState<string | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   // The screenshot is resized (PNG kept, 2400 px) as soon as it is picked; Save waits for it.
   const [preparingImage, setPreparingImage] = useState(false);
 
@@ -98,8 +109,10 @@ export default function AdminPatchNotesPage() {
     try {
       const res = await getAllPatchNotesAdmin();
       setNotes(res.data);
-    } catch {
-      notify('Failed to load patch notes', 'error');
+    } catch (err) {
+      const refusal = refusalOf(err);
+      setLocked(refusal);
+      if (!refusal) notify('Failed to load patch notes', 'error');
     } finally {
       setLoading(false);
     }
@@ -112,10 +125,12 @@ export default function AdminPatchNotesPage() {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setRefused(null);
     setFormOpen(true);
   };
 
   const openEdit = (note: PatchNote) => {
+    setRefused(null);
     setEditingId(note.patchNoteId);
     setForm({
       title: note.title,
@@ -136,6 +151,7 @@ export default function AdminPatchNotesPage() {
       return;
     }
     setSubmitting(true);
+    setRefused(null);
     try {
       const payload: CreatePatchNotePayload = {
         title: form.title,
@@ -163,8 +179,10 @@ export default function AdminPatchNotesPage() {
       notify(editingId ? 'Patch note updated' : 'Patch note created', 'success');
       setFormOpen(false);
       loadNotes();
-    } catch {
-      notify('Failed to save patch note', 'error');
+    } catch (err) {
+      const refusal = refusalOf(err);
+      setRefused(refusal);
+      if (!refusal) notify('Failed to save patch note', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -177,8 +195,8 @@ export default function AdminPatchNotesPage() {
       notify('Patch note deleted', 'success');
       setDeleteId(null);
       loadNotes();
-    } catch {
-      notify('Failed to delete patch note', 'error');
+    } catch (err) {
+      notify(refusalOf(err) ?? 'Failed to delete patch note', 'error');
     }
   };
 
@@ -199,7 +217,7 @@ export default function AdminPatchNotesPage() {
         <PageHeader
           title="Patch Notes"
           back={<AdminBackLink />}
-          primary={(
+          primary={!locked && (
             <button type="button" onClick={openCreate} className={headerPrimary}>
               <PlusIcon className="h-4 w-4" />
               New Patch Note
@@ -211,6 +229,8 @@ export default function AdminPatchNotesPage() {
           {/* Table */}
           {loading ? (
             <p className="text-slate-400">Loading...</p>
+          ) : locked ? (
+            <p role="alert" className="py-20 text-center text-slate-600">{locked}</p>
           ) : notes.length === 0 ? (
             <p className="text-slate-400 text-center py-20">No patch notes yet. Create your first one!</p>
           ) : (
@@ -377,6 +397,8 @@ export default function AdminPatchNotesPage() {
               <p className="mt-1 text-xs text-slate-500">{uploadSizeLabel(form.imageFile)}</p>
             ) : null}
           </div>
+
+          {refused && <p role="alert" className="text-sm text-rose-700">{refused}</p>}
 
           <div className="flex justify-end gap-3 pt-2">
             <button
