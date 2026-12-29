@@ -9,7 +9,7 @@
 import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
 import { isApiError } from '@/services/apiClient'
 import type {
-  ImportAdmin, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
+  ImportAdmin, ImportCheck, ImportColumn, ImportCounts, ImportFill, ImportInvites, ImportKind, ImportListItem, ImportProblem,
   ImportSheet, ImportStatus, KeptRecord, NameOrder, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
 import type { SchoolYear } from '@/services/types/schoolYear'
@@ -347,6 +347,9 @@ export const listCounts = ({ status, summary }: Pick<ImportListItem, 'status' | 
   (status === 'applied' || status === 'undone' ? summary?.created : summary?.rows) ?? null
 
 export const fillLine = (n: number): string => `${kindCount('students', n)} ${n === 1 ? 'gets' : 'get'} missing details filled in`
+/** The student's name, and how the file writes it when that is another way. */
+export const fillName = ({ name, rowName }: Pick<ImportFill, 'name' | 'rowName'>): string =>
+  (rowName ? `${name}, written “${rowName}” in your list` : name)
 export const filledLine = (n: number): string => `${kindCount('students', n)} who ${n === 1 ? 'was' : 'were'} already here had missing details filled in`
 
 // ── Files ──────────────────────────────────────────────────────────────────
@@ -436,6 +439,7 @@ export const PROBLEM_CODES = [
   'DUPLICATE_IN_FILE',
   'POSSIBLE_DUPLICATE',
   'OEN_OF_ANOTHER',
+  'OEN_SHARED',
   'NO_MAPPING_FOR_REQUIRED',
   'NO_ACTIVE_TERM',
 ] as const
@@ -443,6 +447,9 @@ export type ProblemCode = (typeof PROBLEM_CODES)[number]
 
 /** These are about a whole sheet or the school, so nothing can come in until they are dealt with. */
 export const BLOCKING_CODES: readonly ProblemCode[] = ['NO_MAPPING_FOR_REQUIRED', 'NO_ACTIVE_TERM']
+
+/** The server's sentence, after what it is about unless it says so itself. */
+const about = (value: string, message: string): string => (value && !message.includes(value) ? `${value}: ${message}` : message)
 
 /** `field` is the field's name mid-sentence, `value` what is in the cell, in quotes, `message` the server's words; any can be ''. */
 const SENTENCES: Record<ProblemCode, (field: string, value: string, message: string) => string> = {
@@ -466,8 +473,10 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   TEACHER_NOT_FOUND: (_f, v) => `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
   HOMEROOM_NOT_FOUND: (_f, v) => `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
   DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This row is in your file more than once. It comes in once.`,
-  POSSIBLE_DUPLICATE: (_f, v) => `${v && `${v}: `}A student with this name and grade is already here, but their OEN or birth date is different. This row comes in as a new student.`,
-  OEN_OF_ANOTHER: (_f, v) => `${v && `${v}: `}This OEN belongs to a different student already here. Nothing was changed on that student.`,
+  // The reason varies, and only the server knows it. Ours is for an answer without one, and true of them all.
+  POSSIBLE_DUPLICATE: (_f, v, m) => about(v, m || 'This may be a student you already have. The row comes in as a new student.'),
+  OEN_OF_ANOTHER: (_f, v, m) => about(v, m || 'This OEN is on another student. Check both.'),
+  OEN_SHARED: (_f, v, m) => about(v, m || 'More than one student has this OEN. Check them all.'),
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
   NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings.",
 }
@@ -483,7 +492,7 @@ export function problemText({ code, field, value, message }: ImportProblem, kind
 const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
 
 /** These are about who a student is. The row counts as it is, and no value is left blank. */
-const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER'] satisfies ProblemCode[]
+const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED'] satisfies ProblemCode[]
 const isWhoIsWho = ({ code }: ImportProblem): boolean => WHO_IS_WHO.includes(code)
 
 /** What stops everything, the rows left out, the students to make sure of, and the rows that come in without the value that is wrong. */
@@ -511,6 +520,8 @@ export interface Advice {
   text: string
   /** It is put right on "What we found": the page shows the way back beside it. */
   goBack: boolean
+  /** The sheet, when it is about one of them. */
+  sheetId?: string
 }
 
 /** By code; "ROLE_NOT_READ title" is that code on a job title. */
@@ -536,7 +547,9 @@ function wrongColumns(problems: readonly ImportProblem[], sheets: readonly Impor
     if (!field || !isImportKind(sheet.kind)) return []
     const theirs = problems.filter((p) => p.sheetId === sheet.sheetId && p.field === field && WRONG_COLUMN.includes(p.code))
     const enough = Math.max(3, Math.min(sheet.rowCount / 2, PROBLEMS_LISTED / 2))
-    return theirs.length >= enough ? [{ theirs, text: `Much of “${columnName(column)}” doesn't fit the ${inSentence(fieldLabel(sheet.kind, field))}. Check that it is the right column.` }] : []
+    if (theirs.length < enough) return []
+    const where = sheets.length > 1 ? ` in ${sheetTitle(sheet, sheets)}` : ''
+    return [{ theirs, sheetId: sheet.sheetId, text: `Much of “${columnName(column)}”${where} doesn't fit the ${inSentence(fieldLabel(sheet.kind, field))}. Check that it is the right column.` }]
   }))
 }
 
@@ -545,7 +558,7 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
   const columns = wrongColumns(problems, sheets)
   const rest = problems.filter((p) => !columns.some((c) => c.theirs.includes(p)))
   const has = (codes: readonly string[]) => rest.some((p) => codes.includes(p.code))
-  const advice: Advice[] = columns.map(({ text }) => ({ text, goBack: true }))
+  const advice: Advice[] = columns.map(({ text, sheetId }) => ({ text, goBack: true, sheetId }))
   const keys = new Set(rest.map((p) => (p.code === 'ROLE_NOT_READ' && p.field === 'title' ? `${p.code} title` : p.code)))
   for (const [key, text] of Object.entries(GO_BACK)) if (keys.has(key)) advice.push({ text, goBack: true })
   if (has(NOT_HERE_YET)) advice.push({ text: 'Bring in your staff list with these files, or add the teacher in Users. Then check again.', goBack: false })

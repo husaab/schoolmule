@@ -63,7 +63,7 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
         <StepTitle take={justNow}>{made || !created ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
       </div>
       <p className="mt-2 text-[15px] text-slate-700">
-        {made ? `We added ${made}.` : created && 'Everyone in your lists was already here.'}
+        {made ? `We added ${made}.` : created && !leftOut?.rows && 'Everyone in your lists was already here.'}
         {Boolean(leftOut?.rows) && ` ${leftOut?.rows.toLocaleString('en-CA')} ${leftOut?.rows === 1 ? 'row was' : 'rows were'} left out.`}
       </p>
       {filled > 0 && <div className="mt-2"><FillsList line={filledLine(filled)} fills={fills} total={fillsTotal} /></div>}
@@ -90,7 +90,8 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
         </section>
       )}
 
-      {leftOut && leftOut.rows > 0 && (
+      {/* What was wrong with them is kept for 30 days; how many there were, for good. */}
+      {leftOut?.problems && leftOut.rows > 0 && (
         <ProblemList title="Left out" problems={leftOutRows} unlisted={unlistedRows(leftOut.rows, leftOutRows)} sheets={batch.sheets}>
           <p>To add these, bring the file in again and put right what is listed here, or add them by hand. Whoever is already here isn’t added twice.</p>
         </ProblemList>

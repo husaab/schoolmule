@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
   FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, dropFailure, failureText,
-  fieldGroups, fieldLabel, fillLine, filledLine, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText,
+  fieldGroups, fieldLabel, fillLine, fillName, filledLine, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText,
   readings, rowCounts, sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, unlistedRows, valueChoices, withPatch, yearNote,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
@@ -245,6 +245,11 @@ describe('the summary line', () => {
     expect(listCounts({ status: 'draft', summary: null })).toBeNull()
   })
 
+  it('says how a name is written in the file when that is another way', () => {
+    expect(fillName({ name: 'Test Amina' })).toBe('Test Amina')
+    expect(fillName({ name: 'Amina Test', rowName: 'Test, Amina' })).toBe('Amina Test, written “Test, Amina” in your list')
+  })
+
   it('says how many get missing details, before and after', () => {
     expect(fillLine(12)).toBe('12 students get missing details filled in')
     expect(fillLine(1)).toBe('1 student gets missing details filled in')
@@ -304,7 +309,7 @@ describe('problems', () => {
     expect(PROBLEM_CODES).toEqual(expect.arrayContaining([
       'MISSING_NAME', 'MISSING_GRADE', 'GRADE_OUTSIDE_RANGE', 'BAD_EMAIL', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
       'DUPLICATE_IN_FILE', 'TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND', 'MISSING_SUBJECT', 'NO_MAPPING_FOR_REQUIRED',
-      'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
+      'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
     ]))
   })
 
@@ -322,9 +327,17 @@ describe('problems', () => {
     expect(problemText(problem('GENDER_NOT_READ', { value: 'Z' }), 'students')).toBe("We couldn't read “Z” as a gender.")
     expect(problemText(problem('DUPLICATE_IN_FILE'), 'students')).toBe('This row is in your file more than once. It comes in once.')
     // Who it is about, so nobody has to look the row up.
-    expect(problemText(problem('POSSIBLE_DUPLICATE', { value: 'Test Amina' }), 'students')).toMatch(/^“Test Amina”: A student with this name and grade is already here/)
-    expect(problemText(problem('OEN_OF_ANOTHER', { value: '123456782' }), 'students')).toBe('“123456782”: This OEN belongs to a different student already here. Nothing was changed on that student.')
     expect(problemText(problem('ALREADY_AS_OTHER_ROLE', { value: 'p@example.test' }), 'staff')).toBe('“p@example.test”: This person already has an account here as a parent or under another role.')
+  })
+
+  it('gives the server’s own reason for a doubt about who a student is, with what it is about', () => {
+    const says = (code: string, value: string, message: string) => problemText(problem(code, { value, message, rowComesIn: true }), 'students')
+    expect(says('OEN_OF_ANOTHER', '123456782', 'This OEN is already on another student, so it was left off this one. Check both.'))
+      .toBe('“123456782”: This OEN is already on another student, so it was left off this one. Check both.')
+    expect(says('OEN_SHARED', '123456782', 'More than one student at your school has this OEN, so we went by the name and birth date.')).toMatch(/^“123456782”: More than one student/)
+    // Said in the sentence already.
+    const named = 'Your school has “Test Amina” in this grade with another OEN or birth date. This one comes in as a new student.'
+    expect(says('POSSIBLE_DUPLICATE', 'Test Amina', named)).toBe(named)
   })
 
   it('names the column a sheet has none for', () => {
@@ -342,11 +355,11 @@ describe('problems', () => {
       problem('MISSING_NAME'), problem('BAD_PHONE', { rowComesIn: true }), problem('NO_MAPPING_FOR_REQUIRED', { row: null }),
       problem('HOMEROOM_NOT_FOUND', { rowComesIn: true }), problem('GRADE_NOT_READ'),
       // Nothing is left blank on these: they are about who the student is.
-      problem('POSSIBLE_DUPLICATE', { rowComesIn: true }), problem('OEN_OF_ANOTHER', { rowComesIn: true }),
+      problem('POSSIBLE_DUPLICATE', { rowComesIn: true }), problem('OEN_OF_ANOTHER', { rowComesIn: true }), problem('OEN_SHARED', { rowComesIn: true }),
     ]
     const { blocking, leftOut, whoIsWho, withoutValue } = splitProblems(all)
     expect([blocking, leftOut, whoIsWho, withoutValue].map((list) => list.map((p) => p.code))).toEqual([
-      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
+      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
     ])
   })
 
@@ -378,9 +391,20 @@ describe('what to do about a problem', () => {
 
   it('a column where most rows are wrong is probably the wrong column', () => {
     const wrong = [2, 3, 4, 5, 6].map((row) => at('BAD_PHONE', row, { field: 'motherPhone', rowComesIn: true }))
-    expect(advice(wrong, true)).toEqual([{ text: "Much of “Notes” doesn't fit the mother's phone. Check that it is the right column.", goBack: true }])
+    expect(advice(wrong, true)).toEqual([{ text: "Much of “Notes” doesn't fit the mother's phone. Check that it is the right column.", goBack: true, sheetId: 's1' }])
     // One or two are typing mistakes.
     expect(advice(wrong.slice(0, 2), true)).toEqual([{ text: 'Fix a mistake in your file first, or add the value by hand afterwards.', goBack: false }])
+  })
+
+  it('two lists with the same mistake are told apart', () => {
+    const twin = { ...phones, sheetId: 's9', fileName: 'Grade 4.csv', sheetName: null }
+    const wrong = ['s1', 's9'].flatMap((sheetId) => [2, 3, 4, 5, 6].map((row) => at('BAD_PHONE', row, { sheetId, field: 'motherPhone', rowComesIn: true })))
+    const both = problemAdvice(wrong, [phones, twin], true)
+    expect(both.map((a) => a.sheetId)).toEqual(['s1', 's9'])
+    expect(both.map((a) => a.text)).toEqual([
+      "Much of “Notes” in Students 2026.xlsx doesn't fit the mother's phone. Check that it is the right column.",
+      "Much of “Notes” in Grade 4.csv doesn't fit the mother's phone. Check that it is the right column.",
+    ])
   })
 
   it('what is wrong in the file is said to be', () => {
@@ -520,7 +544,9 @@ describe('a drop the server turned down', () => {
     expect(dropFailure(refused(400, 'TOO_MANY_ROWS', 'This file has more than 1,000 rows.', { file: 1 }), files)).toEqual({
       text: 'Staff.csv: This file has more than 1,000 rows.', others: [files[0]], retry: false, tooMany: false,
     })
-    expect(dropFailure(refused(400, 'FILE_TOO_BIG', 'Each file has to be 2 MB or smaller.'), files)).toMatchObject({ text: 'Each file has to be 2 MB or smaller.', others: [], retry: false })
+    expect(dropFailure(refused(400, 'FILE_TOO_BIG', 'Each file has to be 2 MB or smaller.', { file: 0 }), files)).toMatchObject({ text: 'Students.xlsx: Each file has to be 2 MB or smaller.', others: [files[1]] })
+    // No one file is the cause.
+    expect(dropFailure(refused(400, 'TOO_MANY_FILES', 'Bring in up to 6 files at a time.'), files)).toMatchObject({ text: 'Bring in up to 6 files at a time.', others: [], retry: false })
   })
 
   it('says when there are too many unfinished ones, and when to come back', () => {

@@ -43,6 +43,27 @@ describe('list import', () => {
     expect((body as FormData).getAll('files').map((f) => (f as File).name)).toEqual(['Students.csv', 'Staff.csv'])
   })
 
+  it('stops waiting for a check after a minute, and says so', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn((_url: string, { signal }: RequestInit) => new Promise((_answer, fail) => {
+        signal?.addEventListener('abort', () => fail(new DOMException('Aborted', 'AbortError')))
+      })))
+      const said = expect(checkBatch('b1')).rejects.toMatchObject({ code: 'TIMEOUT', message: 'The check took longer than a minute, so we stopped waiting. Nothing was brought in. Check again.' })
+      await vi.advanceTimersByTimeAsync(59_000)
+      expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1_000)
+      await said
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a check that fails in time fails as it is', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(checkBatch('b1')).rejects.toBeInstanceOf(TypeError)
+  })
+
   it('keeps which file a refusal was about', async () => {
     vi.stubGlobal('fetch', answer(400, { status: 'failed', code: 'EMPTY_FILE', message: 'This file is empty.', file: 1 }))
     await expect(createBatch([new File(['Name'], 'Students.csv'), new File([''], 'Staff.csv')])).rejects.toMatchObject({ code: 'EMPTY_FILE', data: { file: 1 } })

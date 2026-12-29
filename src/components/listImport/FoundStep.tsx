@@ -52,7 +52,7 @@ export default function FoundStep({ sheets, edits, movedHere, checking, error, o
           {error && <p role="alert" className="mt-6 rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" disabled={checking || blocker !== null} onClick={onCheck} aria-describedby={blocker ? 'check-blocker' : undefined} className={headerPrimary}>
-              {checking ? 'Checking…' : 'Check these lists'}
+              {checking ? 'Checking…' : error ? 'Check again' : 'Check these lists'}
             </button>
             {blocker && <p id="check-blocker" className="min-w-0 text-sm text-slate-600">{blocker}</p>}
           </div>

@@ -46,8 +46,8 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       Back to what we found
     </button>
   )
-  const advice = (list: ImportProblem[], rowsComeIn = false) => problemAdvice(list, sheets, rowsComeIn).map(({ text, goBack }) => (
-    <p key={text}>{text}{goBack && <> {wayBack}</>}</p>
+  const advice = (list: ImportProblem[], rowsComeIn = false) => problemAdvice(list, sheets, rowsComeIn).map(({ text, goBack, sheetId = '' }) => (
+    <p key={`${sheetId} ${text}`}>{text}{goBack && <> {wayBack}</>}</p>
   ))
 
   return (

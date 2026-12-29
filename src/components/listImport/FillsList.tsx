@@ -5,7 +5,7 @@
 
 import { useId, useState } from 'react'
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
-import { fieldLabel } from '@/lib/listImport'
+import { fieldLabel, fillName } from '@/lib/listImport'
 import type { ImportFill } from '@/services/types/listImport'
 
 interface Props {
@@ -35,10 +35,10 @@ export default function FillsList({ line, fills, total }: Props) {
       {open && (
         <div id={id} role="region" aria-label={line} tabIndex={0} className="mt-2 max-h-80 overflow-y-auto border-y border-line focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <ul className="divide-y divide-line">
-            {fills.map(({ sheetId, row, name, fields }) => (
-              <li key={`${sheetId}-${row}`} className="flex flex-wrap gap-x-3 py-2">
-                <span className="font-medium text-slate-900">{name}</span>
-                <span className="text-slate-600">{fields.map((f) => fieldLabel('students', f)).join(', ')}</span>
+            {fills.map((fill) => (
+              <li key={`${fill.sheetId}-${fill.row}`} className="flex flex-wrap gap-x-3 py-2">
+                <span className="min-w-0 break-words font-medium text-slate-900">{fillName(fill)}</span>
+                <span className="text-slate-600">{fill.fields.map((f) => fieldLabel('students', f)).join(', ')}</span>
               </li>
             ))}
           </ul>

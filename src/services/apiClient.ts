@@ -71,11 +71,13 @@ interface ApiClientOptions<T = unknown> {
   keepalive?: boolean;
   /** Statuses that are an answer here, not something gone wrong (a feature that is off): thrown, never reported. */
   expected?: readonly number[];
+  /** Stops waiting for the answer. The server may still finish the work. */
+  signal?: AbortSignal;
 }
 
 async function apiClient<T, B = unknown>(
     endpoint: string,
-        { method = 'GET', body, headers = {}, keepalive, expected = [] }: ApiClientOptions<B> = {}
+        { method = 'GET', body, headers = {}, keepalive, expected = [], signal }: ApiClientOptions<B> = {}
 ): Promise<T> {
     const token = getToken();
 
@@ -92,6 +94,7 @@ async function apiClient<T, B = unknown>(
         },
         // Remove credentials since we're using JWT tokens instead of cookies
         ...(keepalive && { keepalive: true }),
+        ...(signal && { signal }),
     };
 
     if (body) {

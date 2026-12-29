@@ -47,7 +47,7 @@ export interface ImportSheet {
   skippedAbove?: number
   columns: ImportColumn[]
   valueMaps: ValueMaps
-  /** Null when no column holds whole names (today, on anything but a student list). */
+  /** Null unless one column of a student or staff list holds whole names. */
   nameOrder?: NameOrder | null
   /** The first rows, as they are in the file, a cell for each column. */
   sampleRows: (string | null)[][]
@@ -77,6 +77,8 @@ export interface ImportFill {
   row: number
   /** As it is at the school. */
   name: string
+  /** As the file writes it, when that is different in any way. */
+  rowName?: string
   fields: string[]
 }
 

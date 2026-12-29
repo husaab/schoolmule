@@ -103,6 +103,8 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
   /** A call failed. It may have gone through though the answer never came, or the import was finished in another tab. */
   const lookInto = async (err: unknown, fallback: string, cantTell: string) => {
     if (endedBy(err) === 'expired') return end('expired')
+    // It has waited a minute already: say so, rather than ask the same server again first.
+    if (isApiError(err) && err.code === 'TIMEOUT') return setError(err.message)
     const now = await lookAgain()
     if (now === 'over') return
     if (now && now.status !== 'draft') {

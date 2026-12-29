@@ -3,7 +3,7 @@
 // understood, the admin corrects and checks it, and it comes in (or is undone).
 // Always the caller's own school and the selected school year.
 
-import apiClient, { isApiError } from './apiClient'
+import apiClient, { ApiError, isApiError } from './apiClient'
 import { apiUpload } from './apiUpload'
 import type {
   ImportApplied, ImportBatch, ImportCheck, ImportInvites, ImportList, ImportUndone, SheetPatch,
@@ -37,8 +37,21 @@ export const getBatch = async (batchId: string): Promise<ImportBatch> => (await 
 export const updateSheet = async (batchId: string, sheetId: string, patch: SheetPatch, options: { keepalive?: boolean } = {}): Promise<ImportBatch> =>
   (await apiClient<Envelope<ImportBatch>>(`${one(batchId)}/sheets/${encodeURIComponent(sheetId)}`, { method: 'PATCH', body: patch, ...options })).data
 
-/** What would come in. Changes nothing. */
-export const checkBatch = (batchId: string) => post<ImportCheck>(`${one(batchId)}/check`)
+const CHECK_WAIT_MS = 60_000
+
+/** What would come in. Changes nothing, so one that takes too long can simply be asked again. */
+export async function checkBatch(batchId: string): Promise<ImportCheck> {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), CHECK_WAIT_MS)
+  try {
+    return (await apiClient<Envelope<ImportCheck>>(`${one(batchId)}/check`, { method: 'POST', signal: abort.signal })).data
+  } catch (err) {
+    if (!abort.signal.aborted) throw err
+    throw new ApiError('The check took longer than a minute, so we stopped waiting. Nothing was brought in. Check again.', { status: 408, code: 'TIMEOUT' })
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** `checkToken` is the last check's. 409 CHECK_AGAIN when anything it said has changed. */
 export const applyBatch = (batchId: string, options: { checkToken: string; fillBlanks: boolean }) => post<ImportApplied>(`${one(batchId)}/apply`, options)
