@@ -580,6 +580,12 @@ export const SHARE = {
   failed: "Couldn't make a link. Try again.",
   link: 'Share link',
   close: 'Close',
+  stop: 'Stop sharing',
+  stopAsk: "Turn this link off? Anyone who has it won't be able to open it.",
+  stopYes: 'Turn it off',
+  stopNo: 'Keep it',
+  stopping: 'Turning it off',
+  stopped: 'Link turned off.',
 }
 
 export const NOTHING_FITS = {

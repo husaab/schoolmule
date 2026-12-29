@@ -38,6 +38,8 @@ export interface FlowService {
   saveSchedule?: (scheduleId: string, sessions: TimetableSession[]) => Promise<Outcome<unknown>>
   exportFile?: (scheduleId: string, options: ExportOptions) => Promise<Outcome<Blob>>
   share?: (scheduleId: string) => Promise<Outcome<{ url: string }>>
+  /** Public only: "Stop sharing" turns the link off; sharing again makes a new one. */
+  unshare?: (scheduleId: string) => Promise<Outcome<unknown>>
   /** Public only: keeps the setup in the workspace (Undo my change on Nothing fits). */
   saveSetup?: (setup: TimetableSetup) => Promise<Outcome<unknown>>
   /** Public only: whether this browser holds a workspace token. Without one, a build asks for Save first. */
@@ -92,6 +94,7 @@ const publicService: FlowService = {
     }
   },
   share: (id) => toOutcome<{ url: string }>(() => tt.share(id)),
+  unshare: (id) => toOutcome<unknown>(() => tt.unshare(id)),
   saveSetup: (setup) => toOutcome<unknown>(() => tt.saveSetup(setup)),
   signedIn: () => !!tt.getToken(),
   workspace: () => toOutcome<unknown>(() => tt.getWorkspace()),

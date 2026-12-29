@@ -113,6 +113,35 @@ describe('timetableService', () => {
     expect(memory.get('sm.timetable.token')).toBe('tok-1')
   })
 
+  it('turns a share link off with DELETE on its share route, with the workspace token', async () => {
+    memory.set('sm.timetable.token', 'tok-1')
+    reply(200, { ok: true })
+    const out = await service.unshare('s 1')
+    expect(last().url.endsWith('/timetable/workspace/schedules/s%201/share')).toBe(true)
+    expect(last().init.method).toBe('DELETE')
+    expect(last().init.headers['X-Workspace-Token']).toBe('tok-1')
+    expect(last().init.headers['Content-Type']).toBeUndefined()
+    expect(out).toEqual({ ok: true })
+    // The workspace stays signed in.
+    expect(memory.get('sm.timetable.token')).toBe('tok-1')
+  })
+
+  it('turning a link off: a 401 clears the token, a 429 reads its message', async () => {
+    memory.set('sm.timetable.token', 'old')
+    reply(401, { message: 'Sign in again.' })
+    const expired = await service.unshare('s1')
+    expect(service.isWorkspaceExpired(expired)).toBe(true)
+    expect(memory.has('sm.timetable.token')).toBe(false)
+    expect(handleUnauthorized).not.toHaveBeenCalled()
+
+    memory.set('sm.timetable.token', 'tok-1')
+    reply(429, { error: 'RATE_LIMITED', message: 'Too many tries. Wait a minute.', retryAfterSeconds: 60 })
+    expect(await service.unshare('s1')).toEqual({ rateLimited: true, message: 'Too many tries. Wait a minute.' })
+
+    reply(404, { ok: false, message: 'That timetable is gone.' })
+    await expect(service.unshare('s1')).rejects.toMatchObject({ status: 404, message: 'That timetable is gone.' })
+  })
+
   it('a timetable that is gone is a normal error with the backend words', async () => {
     memory.set('sm.timetable.token', 'tok-1')
     reply(404, { ok: false, message: 'That timetable is gone.' })

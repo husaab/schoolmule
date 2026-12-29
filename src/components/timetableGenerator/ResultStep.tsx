@@ -261,7 +261,7 @@ export default function ResultStep({
           <ExportMenu scheduleId={scheduleId} view={view} by={by} title={optionName} template={setup.template} exportFile={service.exportFile} />
         )}
         {service.share && scheduleId && (
-          <SharePanel scheduleId={scheduleId} template={setup.template} lessons={sessions.length} share={service.share} />
+          <SharePanel scheduleId={scheduleId} template={setup.template} lessons={sessions.length} share={service.share} unshare={service.unshare} />
         )}
         {actions?.(option, sessions)}
       </FlowBar>

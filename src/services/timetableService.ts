@@ -264,6 +264,10 @@ export const saveSchedule = (id: string, sessions: TimetableSession[]) =>
 export const share = (scheduleId: string) =>
   guard(() => send<{ url: string }>('POST', `${PUBLIC}/workspace/schedules/${encodeURIComponent(scheduleId)}/share`))
 
+/** "Stop sharing": the link stops working. Sharing again makes a new link. Answers `{ ok: true }`. */
+export const unshare = (scheduleId: string) =>
+  guard(() => send<{ ok: true }>('DELETE', `${PUBLIC}/workspace/schedules/${encodeURIComponent(scheduleId)}/share`))
+
 export const getShared = (token: string) => guard(() => get<unknown>(`${PUBLIC}/share/${encodeURIComponent(token)}`))
 
 /**

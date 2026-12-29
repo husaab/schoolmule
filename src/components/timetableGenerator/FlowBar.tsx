@@ -13,6 +13,8 @@ export const BTN_PRIMARY = `inline-flex min-h-11 cursor-pointer items-center jus
 export const BTN_SECONDARY = `inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`
 /** A second action that still matters: cyan outline. */
 export const BTN_OUTLINE = `inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-accent bg-white px-3.5 text-sm font-medium text-accent transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`
+/** The yes of a confirm that takes something away: red, white words. */
+export const BTN_DANGER = `inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-rose-700 px-3.5 text-sm font-medium text-white transition-colors hover:bg-rose-800 disabled:cursor-wait disabled:opacity-70 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2`
 /** A link-like button in the brand colour. */
 export const BTN_LINK = `inline-flex min-h-10 cursor-pointer items-center self-start rounded-md text-[15px] font-medium text-accent underline-offset-4 hover:underline ${FOCUS}`
 
