@@ -4,7 +4,7 @@
 // fields the same way, and so a reissued token is never dropped (the old one
 // 403s once the account's claims changed).
 
-import { getToken, setToken, removeToken, type SessionValidationResponse } from './authService'
+import { getToken, setToken, removeToken, validateSession, type SessionValidationResponse } from './authService'
 import type { LoginResponse, RegisterResponse } from './types/auth'
 import type { AvatarSpec } from './types/profile'
 import { useUserStore, type User } from '@/store/useUserStore'
@@ -23,13 +23,19 @@ const sessionChangedSince = (sentToken: string | null) => !sentToken || getToken
 
 type SignInData = SessionData | LoginResponse['data'] | RegisterResponse['data']
 
-// The school's name and logo and whether the account has a password. A
-// payload from an older backend has none of them: keep what the stored user
-// had (or nothing; `hasPassword` stays unknown rather than guessed).
-const sessionExtrasOf = (data: SignInData, current?: User): Pick<User, 'schoolName' | 'schoolLogoUrl' | 'hasPassword'> => ({
+type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen'
+
+// What the session says about the school, and whether the account has a
+// password. A payload from an older backend lacks some or all of them: keep
+// what the stored user had (or nothing; `hasPassword` stays unknown rather
+// than guessed).
+const sessionExtrasOf = (data: SignInData, current?: User): Pick<User, Extras> => ({
   schoolName: data.schoolName !== undefined ? data.schoolName : (current?.schoolName ?? null),
   schoolLogoUrl: data.schoolLogoUrl !== undefined ? data.schoolLogoUrl : (current?.schoolLogoUrl ?? null),
   hasPassword: data.hasPassword ?? current?.hasPassword,
+  schoolSlug: data.schoolSlug !== undefined ? data.schoolSlug : (current?.schoolSlug ?? null),
+  schoolTrialEndsAt: data.schoolTrialEndsAt !== undefined ? data.schoolTrialEndsAt : (current?.schoolTrialEndsAt ?? null),
+  schoolSetupOpen: data.schoolSetupOpen ?? current?.schoolSetupOpen,
 })
 
 // The stored user and school years for a session payload. Every response that
@@ -114,9 +120,26 @@ export const refreshAccessFlags = (data: SessionData, sentToken: string | null):
     next.schoolName !== (current.schoolName ?? null) ||
     next.schoolLogoUrl !== (current.schoolLogoUrl ?? null) ||
     next.hasPassword !== current.hasPassword ||
+    next.schoolSlug !== (current.schoolSlug ?? null) ||
+    next.schoolTrialEndsAt !== (current.schoolTrialEndsAt ?? null) ||
+    next.schoolSetupOpen !== current.schoolSetupOpen ||
     !sameAccess(next, current)
   if (changed) useUserStore.getState().setUser(next)
   return changed
+}
+
+// Reads the session again after this person changed something it carries (the
+// school's logo, the Get started checklist). A preview keeps the claims it
+// started with, as in AuthGuard; a failed read changes nothing.
+export const refreshSession = async (): Promise<void> => {
+  const token = getToken()
+  if (!token || useImpersonationStore.getState().session) return
+  try {
+    const res = await validateSession()
+    if (res.success && res.data) refreshAccessFlags(res.data, token)
+  } catch {
+    // The next /auth/me catches up.
+  }
 }
 
 // Signs this browser out: token, user and every per-user store. Ends an

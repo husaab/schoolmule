@@ -5,8 +5,6 @@
 // has the sentences).
 
 import apiClient from './apiClient'
-import { apiUpload } from './apiUpload'
-import type { SchoolLogoResult } from './types/observeSchools'
 import type {
   CodeRequest, CodeSent, CreateSchoolRequest, LinkNameCheck, NewSchoolSession, SignupProof, SignupStatus,
 } from './types/schoolSignup'
@@ -30,10 +28,3 @@ export const checkLinkName = (body: { ticket: string; name: string; linkName?: s
 
 /** Makes the school and its first admin, and answers what a sign-in does. */
 export const createSchool = (body: CreateSchoolRequest) => post<NewSchoolSession>('/school', body)
-
-/** The logo picked on /start, once the founder is signed in to the new school. */
-export const uploadNewSchoolLogo = async (file: File): Promise<SchoolLogoResult> => {
-  const form = new FormData()
-  form.append('logo', file, file.name)
-  return (await apiUpload<Envelope<SchoolLogoResult>>('/school-setup/logo', form, { method: 'PUT' })).data
-}

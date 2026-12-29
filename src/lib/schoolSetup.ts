@@ -1,0 +1,87 @@
+// src/lib/schoolSetup.ts
+// Setting up a new school: the Get started checklist from the server's answer,
+// the trial line, and who sees each. Pure (schoolSetup.test.ts).
+// Days are the school's: Toronto's calendar.
+
+import { firstNameOf } from '@/lib/classroomText'
+import { canOpenPath, isFullAdmin, type AccessUser } from '@/lib/permissions'
+import { torontoDateKey } from '@/lib/studentAccounts'
+import type { SchoolSetup } from '@/services/types/schoolSetup'
+
+export const GET_STARTED_PATH = '/get-started'
+/** Admin Panel → Sign-up page, and the poster to print from it. */
+export const SIGN_UP_PAGE_PATH = '/admin-panel/sign-up-page'
+export const SIGN_UP_POSTER_PATH = `${SIGN_UP_PAGE_PATH}/poster`
+
+/** Where families and staff sign up for one school. */
+export const signupPath = (slug: string): string => `/signup/${slug}`
+
+export type SetupRowId = 'password' | 'school' | 'students' | 'staff' | 'share' | 'logo'
+
+export interface SetupRow {
+  id: SetupRowId
+  label: string
+  detail: string
+  done: boolean
+  /** The page that does it. A row without one opens where it is. */
+  href?: string
+}
+
+const added = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many} added`
+
+/** The checklist, in order. Choosing a password is on it only for someone who has none. */
+export function setupRows({ steps }: Pick<SchoolSetup, 'steps'>): SetupRow[] {
+  const rows: SetupRow[] = [
+    { id: 'school', label: 'Create your school', detail: 'Done', done: true },
+    {
+      id: 'students',
+      label: 'Add your students',
+      detail: steps.students > 0 ? added(steps.students, 'student', 'students') : 'Their names, grades and parents',
+      done: steps.students > 0,
+      href: '/students',
+    },
+    {
+      id: 'staff',
+      label: 'Invite your staff',
+      detail: steps.staff > 0 ? added(steps.staff, 'person', 'people') : 'They get an email to set a password',
+      done: steps.staff > 0,
+      href: '/admin-panel/users',
+    },
+    { id: 'share', label: 'Share your sign-up page', detail: 'A link, QR code and poster for families', done: steps.shared },
+    { id: 'logo', label: 'Add your logo', detail: 'For emails, report cards and your sign-up page', done: steps.logo },
+  ]
+  if (steps.password) return rows
+  return [{ id: 'password', label: 'Choose a password', detail: 'So you can sign in with your email next time', done: false }, ...rows]
+}
+
+export const setupComplete = (setup: Pick<SchoolSetup, 'steps'>): boolean => setupRows(setup).every((r) => r.done)
+
+/** Who to bring in next: the students, then the staff, then nobody is missing. */
+export const nextPeople = ({ steps }: Pick<SchoolSetup, 'steps'>): 'students' | 'staff' | null =>
+  steps.students === 0 ? 'students' : steps.staff === 0 ? 'staff' : null
+
+/** "Maple Grove Academy is ready, Sara." */
+export function readyTitle(schoolName: string | null, fullName: string | null | undefined): string {
+  const first = firstNameOf(fullName)
+  return `${schoolName ?? 'Your school'} is ready${first ? `, ${first}` : ''}.`
+}
+
+const dayNumber = (key: string): number => Date.parse(`${key}T00:00:00Z`) / 86_400_000
+
+/** "Free trial · 12 days left", or null for a school without a trial. */
+export function trialLabel(trialEndsAt: string | null, now: Date): string | null {
+  const ends = trialEndsAt ? new Date(trialEndsAt) : null
+  if (!ends || Number.isNaN(ends.getTime())) return null
+  if (now >= ends) return 'Free trial ended'
+  const days = dayNumber(torontoDateKey(ends)) - dayNumber(torontoDateKey(now))
+  if (days === 0) return 'Free trial ends today'
+  return `Free trial · ${days} ${days === 1 ? 'day' : 'days'} left`
+}
+
+/** The trial line for this person. Full admins only: nobody else at the school can do anything about it. */
+export const trialLineFor = (user: AccessUser & { schoolTrialEndsAt?: string | null }, now: Date): string | null =>
+  isFullAdmin(user) ? trialLabel(user.schoolTrialEndsAt ?? null, now) : null
+
+/** Whether Get started is in the menu. */
+export const getStartedShows = (user: AccessUser & { schoolSetupOpen?: boolean }): boolean =>
+  Boolean(user.schoolSetupOpen) && canOpenPath(GET_STARTED_PATH, user)

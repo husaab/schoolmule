@@ -16,7 +16,8 @@ import {
 } from '@/lib/schoolStart'
 import { isApiError } from '@/services/apiClient'
 import { getToken } from '@/services/authService'
-import { createSchool, getSignupStatus, uploadNewSchoolLogo } from '@/services/schoolSignupService'
+import { uploadSchoolLogo } from '@/services/schoolSetupService'
+import { createSchool, getSignupStatus } from '@/services/schoolSignupService'
 import { startSession } from '@/services/sessionSync'
 import type { CodeSent, SignupProof } from '@/services/types/schoolSignup'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -38,7 +39,7 @@ const LOGO_WAIT_MS = 20_000
 /** Saves the logo and shows it in the menu. False when it wasn't saved, or took too long. */
 async function saveLogo(file: File): Promise<boolean> {
   const logoUrl = await Promise.race([
-    uploadNewSchoolLogo(file).then((saved) => saved.logoUrl, () => null),
+    uploadSchoolLogo(file).then((saved) => saved.logoUrl, () => null),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), LOGO_WAIT_MS)),
   ])
   if (!logoUrl) return false

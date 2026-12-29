@@ -41,12 +41,16 @@ export type User = {
     accessRole?: AccessRoleRef | null;
     teachesClasses?: boolean;
     isTeachingStaff?: boolean;
-    // The school's name and uploaded logo (Observe → Schools) and whether the
-    // account has a password (Settings offers "Set a password" when not).
+    // The school's name, uploaded logo, sign-up link and trial, whether its
+    // Get started checklist is open for this person, and whether the account
+    // has a password (Settings offers "Set a password" when not).
     // Optional: absent until /auth/me fills them in.
     schoolName?: string | null;
     schoolLogoUrl?: string | null;
     hasPassword?: boolean;
+    schoolSlug?: string | null;
+    schoolTrialEndsAt?: string | null;
+    schoolSetupOpen?: boolean;
 }
 
 type UserStore = {

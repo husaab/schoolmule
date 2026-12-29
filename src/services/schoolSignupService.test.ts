@@ -4,18 +4,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sessionEnded = vi.fn()
-vi.mock('./sessionExpiry', () => ({ handleUnauthorized: sessionEnded, handleAccountNotVerified: sessionEnded }))
+vi.mock('./sessionExpiry', () => ({ handleUnauthorized: sessionEnded, handleAccountNotVerified: sessionEnded, handleSchoolSuspended: sessionEnded }))
 vi.mock('./clientErrors', () => ({ reportClientEvent: vi.fn() }))
 
 import {
-  checkLinkName, continueWithGoogle, createSchool, getSignupStatus, requestCode, uploadNewSchoolLogo, verifyCode,
+  checkLinkName, continueWithGoogle, createSchool, getSignupStatus, requestCode, verifyCode,
 } from './schoolSignupService'
 
 const fetchMock = vi.fn()
 const answer = (status: number, body: unknown) => ({ ok: status < 400, status, statusText: '', headers: new Headers(), json: async () => body })
 const lastCall = () => {
   const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
-  return { path: url.replace(/^.*?(?=\/public|\/school-setup)/, ''), method: init.method, body: init.body, headers: init.headers as Record<string, string> }
+  return { path: url.replace(/^.*?(?=\/public)/, ''), method: init.method, body: init.body, headers: init.headers as Record<string, string> }
 }
 
 describe('schoolSignupService', () => {
@@ -50,16 +50,6 @@ describe('schoolSignupService', () => {
     fetchMock.mockResolvedValue(answer(200, { status: 'success', data: { open: false } }))
     expect(await getSignupStatus()).toEqual({ open: false })
     expect(lastCall()).toMatchObject({ path: '/public/school-signup/status', method: 'GET' })
-  })
-
-  it('sends the logo with the session the new school just started', async () => {
-    vi.stubGlobal('window', {})
-    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'auth_token' ? 'new-session' : null) })
-    fetchMock.mockResolvedValue(answer(200, { status: 'success', data: { logoUrl: 'https://files.test/logo.png' } }))
-    const file = new File(['x'], 'logo.png', { type: 'image/png' })
-    expect(await uploadNewSchoolLogo(file)).toMatchObject({ logoUrl: 'https://files.test/logo.png' })
-    expect(lastCall()).toMatchObject({ path: '/school-setup/logo', method: 'PUT', headers: { Authorization: 'Bearer new-session' } })
-    expect((lastCall().body as FormData).get('logo')).toBeInstanceOf(File)
   })
 
   it('a refusal keeps its code and data, and never ends a session', async () => {
