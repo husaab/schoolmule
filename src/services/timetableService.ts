@@ -157,9 +157,30 @@ export interface RunOption {
   metrics?: unknown
 }
 
+/**
+ * Nothing fits: the week with the most lessons placed and every Must kept. To look at only: never
+ * saved, never counted, never a run (flow.ts `closestFrom` reads it).
+ */
+export interface ClosestReply {
+  sessions: TimetableSession[]
+  /** `text`: "9 French lessons for Grade 7". */
+  unplaced: { activityId: string; groupId: string; count: number; text: string }[]
+  placedCount: number
+  unplacedCount: number
+  /** True when it is proved the closest possible; false when it is only the best found in time. */
+  best: boolean
+}
+
 export type BuildResult =
   | { ok: true; run: { id: string; options: RunOption[] }; runsLeft: number }
-  | { ok: false; reason: 'infeasible'; explanation: { causes: { text: string; numbers?: unknown }[]; fixes: Fix[] }; message?: string; runsLeft: number }
+  | {
+      ok: false
+      reason: 'infeasible'
+      explanation: { causes: { text: string; numbers?: unknown }[]; fixes: Fix[] }
+      closest?: ClosestReply
+      message?: string
+      runsLeft: number
+    }
   | { ok: false; reason: 'busy' | 'timeout' | 'limit' | 'error'; message: string; runsLeft: number }
 
 export interface BuildInput {

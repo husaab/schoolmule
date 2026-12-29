@@ -2,7 +2,7 @@
 // Nothing fits: what doesn't fit, with its numbers as two bars (lessons needed against periods free),
 // and fixes the backend checked before showing them. "Use this fix" changes the setup and builds;
 // "Say it differently" goes back to Check with the cursor in the Change box. A try that doesn't fit
-// never counts.
+// never counts. On the free page only, the closest week (ClosestTimetable) can show under the causes.
 
 import type { ReactNode } from 'react'
 import { causeBars } from '@/lib/timetable/nothingFits'
@@ -34,7 +34,7 @@ export interface NothingFitsProps {
   onSayDifferently: () => void
   /** Puts the setup back as it was before the change in words. */
   onUndoChange?: () => void
-  /** Task 19: the closest timetable, with what it leaves out. Nothing shows without it. */
+  /** The closest timetable, with what it leaves out (ClosestTimetable). Free page only: never shown inside SchoolMule. */
   closest?: ReactNode
 }
 
@@ -88,7 +88,7 @@ export default function NothingFits({
             </div>
           )
         })}
-        {closest}
+        {mode !== 'app' && closest}
       </section>
 
       <section aria-labelledby="tt-fixes" className="flex flex-col gap-3">

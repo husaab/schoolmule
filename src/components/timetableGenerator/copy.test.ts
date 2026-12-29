@@ -175,3 +175,26 @@ describe('the words after Check come from the template', () => {
     expect(AFTER.call).toBe('Book a 15-minute call')
   })
 })
+
+describe('the closest timetable link', () => {
+  it('says the closest when it is proved the closest, and the best found when it is not', () => {
+    expect(NOTHING_FITS.closest(9, true)).toBe('See the closest timetable: everything placed except 9 lessons.')
+    expect(NOTHING_FITS.closest(9, false)).toBe('See the best timetable we found: everything placed except 9 lessons.')
+  })
+
+  it('says lesson for one', () => {
+    expect(NOTHING_FITS.closest(1, true)).toBe('See the closest timetable: everything placed except 1 lesson.')
+    expect(NOTHING_FITS.closest(1, false, TEMPLATE_COPY.school)).toBe('See the best timetable we found: everything placed except 1 lesson.')
+  })
+
+  it("uses the template's word for a lesson, and schedule for camps, events and leagues", () => {
+    expect(NOTHING_FITS.closest(3, true, TEMPLATE_COPY.event)).toBe('See the closest schedule: everything placed except 3 sessions.')
+    expect(NOTHING_FITS.closest(1, false, TEMPLATE_COPY.league)).toBe('See the best schedule we found: everything placed except 1 game.')
+    expect(NOTHING_FITS.closest(4, true, TEMPLATE_COPY.camp)).toBe('See the closest schedule: everything placed except 4 activities.')
+  })
+
+  it('heads the list of what it leaves out, and hides it again', () => {
+    expect(NOTHING_FITS.leftOut).toBe('Left out')
+    expect(NOTHING_FITS.hide).toBe('Hide')
+  })
+})

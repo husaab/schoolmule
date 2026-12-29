@@ -599,6 +599,15 @@ export const NOTHING_FITS = {
   different: 'Say it differently',
   undo: 'Undo my change',
   fixFailed: 'This fix no longer fits your setup. Try Say it differently.',
+  /** The link to the closest week (free page only). `best`: proved the closest possible, not only the best found. */
+  closest: (n: number, best = true, words: Pick<TemplateCopy, 'thing' | 'lesson'> = TEMPLATE_COPY.school) => {
+    const left = countOf(n, words.lesson.one, words.lesson.many)
+    return best
+      ? `See the closest ${words.thing.one}: everything placed except ${left}.`
+      : `See the best ${words.thing.one} we found: everything placed except ${left}.`
+  },
+  leftOut: 'Left out',
+  hide: 'Hide',
 }
 
 export const AFTER = {

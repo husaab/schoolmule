@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import {
-  SCHEDULE_TITLE_MAX, fixedSetup, normalizeBuild, runsLeftOf, scheduleFrom, scheduleTitle, schedulesFrom, sharedFrom,
+  SCHEDULE_TITLE_MAX, closestFor, closestFrom, fixedSetup, normalizeBuild, runsLeftOf, scheduleFrom, scheduleTitle, schedulesFrom, sharedFrom,
   stepAfterBuild, workspaceInfo,
   type BuildMessages, type BuildOutcome, type Fix,
 } from './flow'
@@ -69,6 +69,89 @@ describe('normalizeBuild', () => {
   it('unwraps { status, data }', () => {
     const out = normalizeBuild({ status: 'success', data: { ok: true, run: { id: 'run1', options: [option] } } }, MESSAGES)
     expect(out.ok).toBe(true)
+  })
+})
+
+describe('the closest timetable when nothing fits', () => {
+  const leftOut = { activityId: 'math', groupId: 'g5', count: 2, text: '2 Math lessons for Grade 5' }
+  const closest = () => ({ sessions: mapleSessions(), unplaced: [leftOut], placedCount: 3, unplacedCount: 2, best: true })
+  const infeasible = (extra: Record<string, unknown> = {}) => ({
+    ok: false, reason: 'infeasible', explanation: { causes: [], fixes: [] }, runsLeft: 2, ...extra,
+  })
+
+  it('keeps a closest timetable that reads, proved closest or only the best found', () => {
+    const out = normalizeBuild(infeasible({ closest: closest() }), MESSAGES)
+    expect(out).toEqual({
+      ok: false, reason: 'infeasible', message: 'Nothing fits yet.', explanation: { causes: [], fixes: [] }, runsLeft: 2, closest: closest(),
+    })
+    expect(closestFrom({ ...closest(), best: false })).toEqual({ ...closest(), best: false })
+  })
+
+  it('reads either spelling', () => {
+    const snake = {
+      sessions: mapleSessions(),
+      unplaced: [{ activity_id: 'math', group_id: 'g5', count: 2, text: '2 Math lessons for Grade 5' }],
+      placed_count: 3,
+      unplaced_count: 2,
+      best: true,
+    }
+    expect(closestFrom(snake)).toEqual(closest())
+  })
+
+  it('shows nothing when it is missing or malformed', () => {
+    const noBest: Record<string, unknown> = closest()
+    delete noBest.best
+    const bad: unknown[] = [
+      undefined, null, 'closest', [], {}, noBest,
+      { ...closest(), sessions: 'all of them' },
+      { ...closest(), sessions: [] },
+      { ...closest(), sessions: [...mapleSessions(), { courseId: 'math' }] },
+      { ...closest(), sessions: [{ ...mapleSessions()[0], day: 'Monday' }] },
+      { ...closest(), unplaced: [] },
+      { ...closest(), unplaced: 'French' },
+      { ...closest(), unplaced: [leftOut, 'French'] },
+      { ...closest(), unplaced: [{ ...leftOut, text: undefined }] },
+      { ...closest(), unplaced: [{ ...leftOut, text: '   ' }] },
+      { ...closest(), unplaced: [{ ...leftOut, count: 0 }] },
+      { ...closest(), unplaced: [{ ...leftOut, count: 1.5 }] },
+      { ...closest(), unplaced: [{ ...leftOut, activityId: 7 }] },
+      { ...closest(), unplaced: [{ ...leftOut, groupId: undefined }] },
+      { ...closest(), unplacedCount: 0 },
+      { ...closest(), unplacedCount: '2' },
+      { ...closest(), placedCount: 0 },
+      { ...closest(), placedCount: -1 },
+      { ...closest(), best: 'yes' },
+    ]
+    for (const c of bad) {
+      expect(closestFrom(c), JSON.stringify(c)).toBeNull()
+      const out = normalizeBuild(infeasible({ closest: c }), MESSAGES)
+      expect(out, JSON.stringify(c)).not.toHaveProperty('closest')
+      // The rest of Nothing fits still reads.
+      expect(out).toMatchObject({ ok: false, reason: 'infeasible', explanation: { causes: [], fixes: [] }, runsLeft: 2 })
+    }
+  })
+
+  it('is only read on a run where nothing fits', () => {
+    expect(normalizeBuild({ ok: false, reason: 'busy', closest: closest() }, MESSAGES)).not.toHaveProperty('closest')
+    expect(normalizeBuild({ ok: true, run: { id: 'run1', options: [option] }, closest: closest() }, MESSAGES)).not.toHaveProperty('closest')
+  })
+
+  it('is never a run, an option or a saved timetable', () => {
+    const sneaky = { ...closest(), scheduleId: 's9', index: 0, title: 'Closest', runId: 'run9' }
+    const out = normalizeBuild(infeasible({ closest: sneaky }), MESSAGES)
+    expect(out.ok).toBe(false)
+    expect(out).not.toHaveProperty('run')
+    // Only the contract's fields come through: nothing to save it, share it or count it by.
+    expect(out.ok === false && out.closest).toEqual(closest())
+    expect(stepAfterBuild(out, 'public')).toBe('nothingFits')
+  })
+
+  it('shows on the free page only, never inside SchoolMule', () => {
+    const out = normalizeBuild(infeasible({ closest: closest() }), MESSAGES)
+    expect(closestFor(out, 'public')).toEqual(closest())
+    expect(closestFor(out, 'app')).toBeNull()
+    expect(closestFor(normalizeBuild(infeasible(), MESSAGES), 'public')).toBeNull()
+    expect(closestFor({ ok: true, run: { id: 'r', options: [option] } }, 'public')).toBeNull()
   })
 })
 

@@ -36,6 +36,27 @@ export interface Explanation {
   fixes: Fix[]
 }
 
+/** One line under "Left out": `text` is the backend's own, such as "9 French lessons for Grade 7". */
+export interface LeftOut {
+  activityId: string
+  groupId: string
+  count: number
+  text: string
+}
+
+/**
+ * Nothing fits, free page only: the week with the most lessons placed and every Must kept. To look
+ * at only. It is never saved, never counted and never a run, an option or a scheduleId. `best` is
+ * true when the solver proved it the closest possible.
+ */
+export interface Closest {
+  sessions: TimetableSession[]
+  unplaced: LeftOut[]
+  placedCount: number
+  unplacedCount: number
+  best: boolean
+}
+
 export type BuildFailReason = 'infeasible' | 'busy' | 'timeout' | 'limit' | 'error'
 export type BuildMessages = Record<BuildFailReason, string>
 
@@ -46,6 +67,8 @@ export type BuildOutcome =
       reason: BuildFailReason
       message: string
       explanation?: Explanation
+      /** Nothing fits only, when the backend found a week close to it. */
+      closest?: Closest
       runsLeft?: number
       /** A 429: try again later. Never counts. */
       rateLimited?: true
@@ -108,6 +131,38 @@ function explanationFrom(raw: unknown): Explanation {
   return { causes, fixes }
 }
 
+const isWhole = (v: unknown, min: number): v is number => isNumber(v) && Number.isInteger(v) && v >= min
+
+/** Enough of a lesson for the grid to draw it. */
+const isSession = (v: unknown): v is TimetableSession =>
+  isObject(v) && typeof v.courseId === 'string' && typeof v.classGroupId === 'string' && typeof v.teacherId === 'string'
+  && isNumber(v.sessionIndex) && isNumber(v.day) && isNumber(v.startMin) && isNumber(v.endMin)
+
+function leftOutFrom(raw: unknown): LeftOut | null {
+  if (!isObject(raw)) return null
+  const activityId = first(raw, 'activityId', 'activity_id')
+  const groupId = first(raw, 'groupId', 'group_id')
+  const text = str(raw.text).trim()
+  if (typeof activityId !== 'string' || typeof groupId !== 'string' || !text || !isWhole(raw.count, 1)) return null
+  return { activityId, groupId, count: raw.count, text }
+}
+
+/**
+ * A build's `closest`, or null when it is missing or anything in it is malformed: then Nothing fits
+ * shows no link at all. Only the contract's fields are kept, so nothing (a scheduleId, an index)
+ * could make it a saved timetable or a run.
+ */
+export function closestFrom(raw: unknown): Closest | null {
+  if (!isObject(raw) || !Array.isArray(raw.sessions) || !Array.isArray(raw.unplaced)) return null
+  const placedCount = first(raw, 'placedCount', 'placed_count')
+  const unplacedCount = first(raw, 'unplacedCount', 'unplaced_count')
+  if (!isWhole(placedCount, 1) || !isWhole(unplacedCount, 1) || typeof raw.best !== 'boolean') return null
+  if (raw.sessions.length === 0 || !raw.sessions.every(isSession)) return null
+  const unplaced = raw.unplaced.map(leftOutFrom)
+  if (unplaced.length === 0 || unplaced.some((u) => u === null)) return null
+  return { sessions: raw.sessions, unplaced: unplaced as LeftOut[], placedCount, unplacedCount, best: raw.best }
+}
+
 /** A build's reply as one of the outcomes the flow knows. Anything unreadable is an error that never counts. */
 export function normalizeBuild(raw: unknown, messages: BuildMessages): BuildOutcome {
   const v = unwrap(raw)
@@ -124,8 +179,17 @@ export function normalizeBuild(raw: unknown, messages: BuildMessages): BuildOutc
   const reason = REASONS.includes(v.reason as BuildFailReason) ? (v.reason as BuildFailReason) : 'error'
   const message = str(v.message).trim() || messages[reason]
   const setup = isSetup(v.setup) ? { setup: v.setup } : {}
-  if (reason === 'infeasible') return { ok: false, reason, message, explanation: explanationFrom(v.explanation), ...runsLeft, ...setup }
+  if (reason === 'infeasible') {
+    const closest = closestFrom(v.closest)
+    return { ok: false, reason, message, explanation: explanationFrom(v.explanation), ...(closest ? { closest } : {}), ...runsLeft, ...setup }
+  }
   return { ok: false, reason, message, ...runsLeft, ...setup }
+}
+
+/** The closest timetable Nothing fits may show: the free page's only. Inside SchoolMule there is none. */
+export function closestFor(outcome: BuildOutcome, mode: 'public' | 'app'): Closest | null {
+  if (mode === 'app' || outcome.ok || outcome.reason !== 'infeasible') return null
+  return outcome.closest ?? null
 }
 
 /**
