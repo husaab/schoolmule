@@ -107,7 +107,7 @@ const META: Record<string, ToolMeta> = {
   },
   '/admin-panel/school-settings': {
     description: 'School years, terms and their dates.',
-    keywords: ['terms', 'school year', 'academic year', 'new year', 'rollover'],
+    keywords: ['terms', 'school year', 'academic year', 'new year', 'rollover', 'next term', 'term 2'],
     icon: 'cog',
   },
   '/admin-panel/school-calendar': {

@@ -557,7 +557,7 @@ describe('permission-aware routing', () => {
   })
 
   it('the Office Staff test user gets her section 7 pages and nothing else', () => {
-    for (const p of ['/admin-panel', '/admin-panel/users', '/admin-panel/student-accounts', '/admin-panel/forms/submissions', '/admin-panel/school-settings/new-year', '/admin-panel/agendas/x-agendaId', '/staff-attendance', '/attendance/class/x-classId', '/report-cards/view', '/students']) {
+    for (const p of ['/admin-panel', '/admin-panel/users', '/admin-panel/student-accounts', '/admin-panel/forms/submissions', '/admin-panel/school-settings/new-year', '/admin-panel/school-settings/next-term', '/admin-panel/agendas/x-agendaId', '/staff-attendance', '/attendance/class/x-classId', '/report-cards/view', '/students']) {
       expect(resolveRedirect(p, signedInState(officeStaffTestUser)), p).toBeNull()
     }
     for (const p of ['/classes', '/classes/x-classId', '/gradebook/x-classId', '/analytics', '/finance/tuition', '/admin-panel/patch-notes', '/admin-panel/roles', '/observe']) {

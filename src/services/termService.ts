@@ -10,6 +10,7 @@ import {
   TermDeleteResponse,
   TermActivateResponse
 } from './types/term';
+import type { NextTermApplyRequest, NextTermPreview, NextTermResult } from './types/nextTerm';
 
 /**
  * Get all terms for a school
@@ -140,6 +141,27 @@ export const updateTermStatus = async (
 export const deleteTerm = async (id: string): Promise<TermDeleteResponse> => {
   return apiClient<TermDeleteResponse>(`/terms/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+  });
+};
+
+/**
+ * What a term is missing compared with the one before it (Prepare next term).
+ * Without `toTermId`, the term after the active one.
+ * GET /api/terms/next-term/preview
+ */
+export const getNextTermPreview = async (toTermId?: string | null): Promise<{ status: string; data: NextTermPreview }> => {
+  return apiClient(`/terms/next-term/preview${toTermId ? `?to=${encodeURIComponent(toTermId)}` : ''}`);
+};
+
+/**
+ * Make the picked changes, all or none.
+ * POST /api/terms/next-term/apply
+ */
+export const applyNextTerm = async (body: NextTermApplyRequest): Promise<{ status: string; data: NextTermResult }> => {
+  return apiClient('/terms/next-term/apply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
   });
 };
 

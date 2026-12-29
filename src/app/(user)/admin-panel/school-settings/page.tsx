@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
@@ -20,6 +21,8 @@ import SchoolYearsSection from '@/components/school-years/SchoolYearsSection'
 import ClassroomSettingsCard from '@/components/studentAccounts/ClassroomSettingsCard'
 import StudentCustomFieldsCard from '@/components/settings/StudentCustomFieldsCard'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import { preparableTermIds } from '@/lib/nextTerm'
+import { torontoDateKey } from '@/lib/studentAccounts'
 
 const SchoolSettingsPage = () => {
   const router = useRouter()
@@ -53,6 +56,8 @@ const SchoolSettingsPage = () => {
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [selectedTerm, setSelectedTerm] = useState<TermPayload | null>(null)
+  // A term with one before it can be filled from it (Prepare next term).
+  const canPrepare = preparableTermIds(terms, torontoDateKey(new Date()))
 
     const fetchSchoolData = useCallback(async () => {
     if (!user?.school) return
@@ -552,7 +557,7 @@ const SchoolSettingsPage = () => {
                         term.isActive ? 'border-green-300 bg-green-50' : 'border-gray-200'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex-1">
                           <div className="flex items-center gap-3">
                             <h3 className="text-lg font-semibold">{term.name}</h3>
@@ -562,7 +567,15 @@ const SchoolSettingsPage = () => {
                             {new Date(term.startDate).toLocaleDateString()} - {new Date(term.endDate).toLocaleDateString()}
                           </p>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          {canPrepare.includes(term.termId) && (
+                            <Link
+                              href={`/admin-panel/school-settings/next-term?to=${term.termId}`}
+                              className="rounded-lg bg-accent-soft px-4 py-2 text-sm font-medium text-accent-strong transition-colors hover:bg-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                            >
+                              Prepare {term.name}
+                            </Link>
+                          )}
                           <div className="flex flex-col items-end gap-2">
                             <label className="text-sm font-medium text-gray-700">Status</label>
                             <select
