@@ -1,36 +1,38 @@
 'use client'
 // "Share with staff": a read-only link, copied for you. One link per timetable for the visit, so
 // pressing again doesn't make another. "Stop sharing" asks first, then turns the link off; sharing
-// again makes a new link. The steps are lib/timetable/shareLink.ts.
+// again makes a new link. Every step, with the backend in it, is createShareFlow in
+// lib/timetable/shareLink.ts (tested there); this file draws it and moves the keyboard.
 
-import { useEffect, useId, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { inputClass } from '@/components/shared/modalKit'
-import { NO_LINKS, shareLinks, shareView } from '@/lib/timetable/shareLink'
+import {
+  createShareFlow, shareFlowView, type ShareFlowDeps, type ShareFlowView, type ShareReply, type ShareSaid,
+} from '@/lib/timetable/shareLink'
 import type { TimetableSetup } from '@/lib/timetable/types'
 import { trackTimetable } from '../analytics'
 import { SHARE, thingOf } from '../copy'
 import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY } from '../FlowBar'
 import { copyText } from './files'
 
-type Result<T> = { ok: true; value: T } | { ok: false; message: string }
-
 const STOP =
   'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[10px] px-3 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2'
+/** Waiting, but still focusable, so the keyboard stays where it was while the backend answers. */
+const WAITING = 'aria-disabled:cursor-wait aria-disabled:opacity-70'
+
+type ButtonRef = RefObject<HTMLButtonElement | null>
 
 export interface SharePopoverProps {
   inputId: string
   /** "timetable", or "schedule" for a camp. */
   thing: string
-  url: string | null
-  copied: boolean
-  busy: 'making' | 'stopping' | null
-  error: string | null
-  /** "Turn this link off?" is showing. */
-  asking: boolean
-  /** The link was just turned off. */
-  turnedOff: boolean
+  view: ShareFlowView
   /** Stop sharing is offered only where a link can be turned off. */
   canStop: boolean
+  /** Where the keyboard goes: Keep it when it asks, Stop sharing after Keep it, Close once it's off. */
+  keepRef?: ButtonRef
+  stopRef?: ButtonRef
+  closeRef?: ButtonRef
   onCopy: () => void
   onStop: () => void
   onKeep: () => void
@@ -38,17 +40,24 @@ export interface SharePopoverProps {
   onClose: () => void
 }
 
+const saidText = (said: ShareSaid, thing: string): string | null => {
+  switch (said) {
+    case 'asking': return SHARE.stopAsk
+    case 'making': return SHARE.working
+    case 'copied': return SHARE.copied(thing)
+    case 'copyThis': return SHARE.copyThis(thing)
+    case 'turnedOff': return SHARE.stopped
+    default: return null
+  }
+}
+
 /** What the open panel shows: the link and its buttons, the question, or "Link turned off." */
 export function SharePopover({
-  inputId, thing, url, copied, busy, error, asking, turnedOff, canStop, onCopy, onStop, onKeep, onTurnOff, onClose,
+  inputId, thing, view, canStop, keepRef, stopRef, closeRef, onCopy, onStop, onKeep, onTurnOff, onClose,
 }: SharePopoverProps) {
-  const said = asking
-    ? SHARE.stopAsk
-    : turnedOff
-      ? SHARE.stopped
-      : url
-        ? copied ? SHARE.copied(thing) : SHARE.copyThis(thing)
-        : busy === 'making' ? SHARE.working : null
+  const { url, copied, busy, asking } = view
+  const said = saidText(view.said, thing)
+  const error = view.expired ? SHARE.expired : view.error
   return (
     <div className="absolute right-0 z-20 mt-1.5 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2.5 rounded-xl border border-line bg-white p-3.5 shadow-lg">
       <div aria-live="polite" className="flex flex-col gap-1.5 text-sm leading-snug text-slate-700">
@@ -63,10 +72,12 @@ export function SharePopover({
       )}
       {asking ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy !== null} onClick={onTurnOff} className={BTN_DANGER}>
+          <button type="button" aria-disabled={busy !== null || undefined} onClick={onTurnOff} className={`${BTN_DANGER} ${WAITING}`}>
             {busy === 'stopping' ? SHARE.stopping : SHARE.stopYes}
           </button>
-          <button type="button" disabled={busy !== null} onClick={onKeep} className={BTN_SECONDARY}>{SHARE.stopNo}</button>
+          <button ref={keepRef} type="button" aria-disabled={busy !== null || undefined} onClick={onKeep} className={`${BTN_SECONDARY} ${WAITING}`}>
+            {SHARE.stopNo}
+          </button>
         </div>
       ) : (
         busy === null && (
@@ -76,8 +87,8 @@ export function SharePopover({
                 {copied ? SHARE.copiedShort : SHARE.copy}
               </button>
             )}
-            {url && canStop && <button type="button" className={STOP} onClick={onStop}>{SHARE.stop}</button>}
-            <button type="button" className={BTN_SECONDARY} onClick={onClose}>{SHARE.close}</button>
+            {url && canStop && <button ref={stopRef} type="button" className={STOP} onClick={onStop}>{SHARE.stop}</button>}
+            <button ref={closeRef} type="button" className={BTN_SECONDARY} onClick={onClose}>{SHARE.close}</button>
           </div>
         )
       )}
@@ -85,38 +96,60 @@ export function SharePopover({
   )
 }
 
-export default function SharePanel({
-  scheduleId, template, lessons, share, unshare,
-}: {
+export interface SharePanelProps {
   scheduleId: string
   template: TimetableSetup['template']
   /** How many lessons it has, for the analytics count. */
   lessons: number
-  share: (scheduleId: string) => Promise<Result<{ url: string }>>
+  share: (scheduleId: string) => Promise<ShareReply<{ url: string }>>
   /** Turns the link off. Without it there is no Stop sharing. */
-  unshare?: (scheduleId: string) => Promise<Result<unknown>>
-}) {
+  unshare?: (scheduleId: string) => Promise<ShareReply<unknown>>
+  /** The free workspace's session ended: ask for the email again. */
+  onExpired?: () => void
+}
+
+const depsOf = ({ share, unshare, template, lessons, onExpired }: SharePanelProps): ShareFlowDeps => ({
+  share,
+  unshare,
+  copy: copyText,
+  onShared: () => trackTimetable('tt_share', template, { lessons }),
+  onExpired: () => onExpired?.(),
+  failed: SHARE.failed,
+})
+
+export default function SharePanel(props: SharePanelProps) {
+  const { scheduleId, template, unshare } = props
   const id = useId()
-  const [state, dispatch] = useReducer(shareLinks, NO_LINKS)
-  const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState<'making' | 'stopping' | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const box = useRef<HTMLDivElement>(null)
-  const { url, asking, turnedOff } = shareView(state, scheduleId)
+  const [flow] = useState(() => createShareFlow(depsOf(props)))
+  useEffect(() => {
+    flow.update(depsOf(props))
+  })
+  const state = useSyncExternalStore(flow.subscribe, flow.getState, flow.getState)
+  const view = shareFlowView(state, scheduleId)
   const thing = thingOf(template)
 
+  const box = useRef<HTMLDivElement>(null)
+  const shareRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const stopRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  // Each step that takes a button away hands the keyboard to the next one.
+  const focus = state.focus
   useEffect(() => {
-    if (!open) return
-    const shut = () => {
-      setOpen(false)
-      dispatch({ type: 'close' })
-    }
+    if (!focus) return
+    ;({ share: shareRef, keep: keepRef, stop: stopRef, close: closeRef })[focus.on].current?.focus()
+  }, [focus])
+
+  // Escape and a click elsewhere close it, except while a request is out: the flow ignores them
+  // then, so an answer (and any failure) lands on a panel that is still open.
+  useEffect(() => {
+    if (!view.open) return
     const onDown = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) shut()
+      if (!box.current?.contains(e.target as Node)) flow.close(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') shut()
+      if (e.key === 'Escape') flow.close(true)
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -124,66 +157,35 @@ export default function SharePanel({
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [view.open, flow])
 
-  const start = async () => {
-    setError(null)
-    setOpen(true)
-    dispatch({ type: 'keep' })
-    if (url) {
-      setCopied(await copyText(url))
-      return
-    }
-    setBusy('making')
-    const out = await share(scheduleId)
-    setBusy(null)
-    if (!out.ok || !out.value?.url) return setError(out.ok ? SHARE.failed : out.message)
-    dispatch({ type: 'made', scheduleId, url: out.value.url })
-    setCopied(await copyText(out.value.url))
-    trackTimetable('tt_share', template, { lessons })
-  }
-
-  const turnOff = async () => {
-    if (!unshare || busy) return
-    setError(null)
-    setBusy('stopping')
-    const out = await unshare(scheduleId)
-    setBusy(null)
-    if (!out.ok) return setError(out.message)
-    setCopied(false)
-    dispatch({ type: 'turnedOff', scheduleId })
-  }
-
+  const { busy, url, error, turnedOff } = view
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => void start()} disabled={busy !== null} aria-expanded={open} className={`${BTN_PRIMARY} min-h-10 text-sm`}>
+      <button
+        ref={shareRef}
+        type="button"
+        onClick={() => void flow.start(scheduleId)}
+        aria-disabled={busy !== null || undefined}
+        aria-expanded={view.open}
+        className={`${BTN_PRIMARY} ${WAITING} min-h-10 text-sm`}
+      >
         {busy === 'making' ? SHARE.working : SHARE.button}
       </button>
-      {open && (busy || url || error || turnedOff) && (
+      {view.open && (busy || url || error || turnedOff) && (
         <SharePopover
           inputId={id}
           thing={thing}
-          url={url}
-          copied={copied}
-          busy={busy}
-          error={error}
-          asking={asking}
-          turnedOff={turnedOff}
+          view={view}
           canStop={!!unshare}
-          onCopy={async () => setCopied(await copyText(url ?? ''))}
-          onStop={() => {
-            setError(null)
-            dispatch({ type: 'stop', scheduleId })
-          }}
-          onKeep={() => {
-            setError(null)
-            dispatch({ type: 'keep' })
-          }}
-          onTurnOff={() => void turnOff()}
-          onClose={() => {
-            setOpen(false)
-            dispatch({ type: 'close' })
-          }}
+          keepRef={keepRef}
+          stopRef={stopRef}
+          closeRef={closeRef}
+          onCopy={() => void flow.copyAgain(scheduleId)}
+          onStop={() => flow.stop(scheduleId)}
+          onKeep={() => flow.keep()}
+          onTurnOff={() => void flow.turnOff(scheduleId)}
+          onClose={() => flow.close(true)}
         />
       )}
     </div>

@@ -6,8 +6,8 @@
 // swap, save, download, print, share or "Use this". Its view and pick are its own: nothing here
 // reads or writes the generator's store.
 
-import { useId, useMemo, useRef, useState } from 'react'
-import type { Closest } from '@/lib/timetable/flow'
+import { useId, useMemo, useRef, useState, type ReactElement } from 'react'
+import type { Closest, NothingFitsFailure } from '@/lib/timetable/flow'
 import { scheduleGrid, viewChoices } from '@/lib/timetable/grid'
 import type { TimetableSetup } from '@/lib/timetable/types'
 import { NOTHING_FITS, RESULT, type TemplateCopy } from './copy'
@@ -22,6 +22,22 @@ export interface ClosestTimetableProps {
   copy: TemplateCopy
   /** Start open. */
   defaultOpen?: boolean
+}
+
+/** The link opens and closes it; Hide closes it and hands the keyboard back to the link. */
+export function closestToggle(open: boolean, press: 'link' | 'hide'): { open: boolean; focusLink: boolean } {
+  return press === 'hide' ? { open: false, focusLink: true } : { open: !open, focusLink: false }
+}
+
+/**
+ * What GeneratorFlow hands Nothing fits: the closest week of this failure, on the free page only.
+ * Keyed on the failure, so a new Nothing fits starts closed, by class, on the first class.
+ */
+export function closestSlot(
+  failure: NothingFitsFailure | null, mode: 'public' | 'app', setup: TimetableSetup, copy: TemplateCopy,
+): ReactElement | undefined {
+  if (mode === 'app' || !failure?.closest) return undefined
+  return <ClosestTimetable key={failure.seq} closest={failure.closest} setup={failure.base ?? setup} copy={copy} />
 }
 
 export default function ClosestTimetable({ closest, setup, copy, defaultOpen = false }: ClosestTimetableProps) {
@@ -40,9 +56,10 @@ export default function ClosestTimetable({ closest, setup, copy, defaultOpen = f
   )
   const by = { class: copy.one.groups, teacher: copy.one.people, room: copy.one.places }[view]
 
-  const hide = () => {
-    setOpen(false)
-    toggle.current?.focus()
+  const press = (which: 'link' | 'hide') => {
+    const next = closestToggle(open, which)
+    setOpen(next.open)
+    if (next.focusLink) toggle.current?.focus()
   }
 
   return (
@@ -52,7 +69,7 @@ export default function ClosestTimetable({ closest, setup, copy, defaultOpen = f
         type="button"
         aria-expanded={open}
         aria-controls={regionId}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => press('link')}
         className={`${BTN_LINK} text-left`}
       >
         {NOTHING_FITS.closest(closest.unplacedCount, closest.best, copy)}
@@ -83,7 +100,7 @@ export default function ClosestTimetable({ closest, setup, copy, defaultOpen = f
                 ))}
               </ul>
             </section>
-            <button type="button" aria-controls={regionId} onClick={hide} className={`${BTN_SECONDARY} self-start`}>
+            <button type="button" aria-controls={regionId} onClick={() => press('hide')} className={`${BTN_SECONDARY} self-start`}>
               {NOTHING_FITS.hide}
             </button>
           </div>

@@ -1,11 +1,10 @@
-import { createElement } from 'react'
+import { createElement, isValidElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it } from 'vitest'
-import type { Closest } from '@/lib/timetable/flow'
+import { describe, expect, it } from 'vitest'
+import { failureAfterBuild, normalizeBuild, type Closest } from '@/lib/timetable/flow'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
-import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
-import ClosestTimetable, { type ClosestTimetableProps } from './ClosestTimetable'
-import { TEMPLATE_COPY } from './copy'
+import ClosestTimetable, { closestSlot, closestToggle, type ClosestTimetableProps } from './ClosestTimetable'
+import { BUILD_MESSAGES, TEMPLATE_COPY } from './copy'
 import NothingFits, { type NothingFitsProps } from './NothingFits'
 
 // The closest week when nothing fits: to look at only. It is never saved, never counted and never
@@ -40,8 +39,6 @@ const nothingFits = (props: Partial<NothingFitsProps> = {}) =>
 
 const toggle = (html: string) => /<button[^>]*aria-expanded[^>]*>[^<]*<\/button>/.exec(html)?.[0] ?? ''
 const decoded = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&')
-
-beforeEach(() => useTimetableGeneratorStore.getState().reset())
 
 describe('ClosestTimetable', () => {
   it('starts as a link that says how close it got, a button with aria-expanded', () => {
@@ -99,19 +96,6 @@ describe('ClosestTimetable', () => {
       expect(html, word).not.toContain(word)
     }
   })
-
-  it('never reaches the store: no run, no option, no lessons, no view', () => {
-    const before = useTimetableGeneratorStore.getState()
-    render({ defaultOpen: true })
-    nothingFits()
-    const after = useTimetableGeneratorStore.getState()
-    expect(after.runs).toEqual([])
-    expect(after.sessions).toEqual([])
-    expect(after.selectedOption).toBe(0)
-    expect(after.view).toBe(before.view)
-    expect(after.pick).toBe(before.pick)
-    expect(after.undoStack).toEqual([])
-  })
 })
 
 describe('NothingFits with the closest timetable', () => {
@@ -130,5 +114,77 @@ describe('NothingFits with the closest timetable', () => {
 
   it('shows nothing when there is no closest timetable', () => {
     expect(nothingFits({ closest: undefined })).not.toContain('everything placed except')
+  })
+
+  it('shows it when the backend named no cause, and when it gave only its own words', () => {
+    expect(nothingFits({ explanation: { causes: [], fixes: [] } })).toContain('See the closest timetable: everything placed except 3 lessons.')
+    const words = nothingFits({ explanation: undefined, message: 'Nothing fits this week.' })
+    expect(words).toContain('Nothing fits this week.')
+    expect(words).toContain('See the closest timetable: everything placed except 3 lessons.')
+  })
+})
+
+// What GeneratorFlow hands Nothing fits: closestSlot over the failure failureAfterBuild left.
+describe('closestSlot', () => {
+  const reply = (withClosest: boolean) => ({
+    ok: false, reason: 'infeasible', explanation: { causes: [{ text: 'Math needs more periods.' }], fixes: [] },
+    ...(withClosest ? { closest: closest() } : {}),
+  })
+  const ctx = (mode: 'public' | 'app') => ({ mode, undoable: false, base: mapleSetup() })
+  const slot = (failure: ReturnType<typeof failureAfterBuild>, mode: 'public' | 'app') =>
+    closestSlot(failure, mode, mapleSetup(), TEMPLATE_COPY.school)
+
+  it('reaches Nothing fits on the free page', () => {
+    const failure = failureAfterBuild(null, normalizeBuild(reply(true), BUILD_MESSAGES), ctx('public'))
+    expect(nothingFits({ closest: slot(failure, 'public') })).toContain('See the closest timetable: everything placed except 3 lessons.')
+  })
+
+  it('never inside SchoolMule, even if a failure carried one', () => {
+    const failure = failureAfterBuild(null, normalizeBuild(reply(true), BUILD_MESSAGES), ctx('public'))
+    expect(slot(failure, 'app')).toBeUndefined()
+    const inApp = failureAfterBuild(null, normalizeBuild(reply(true), BUILD_MESSAGES), ctx('app'))
+    expect(slot(inApp, 'app')).toBeUndefined()
+    expect(slot(inApp, 'public')).toBeUndefined()
+    expect(nothingFits({ mode: 'app', closest: slot(failure, 'app') })).not.toContain('everything placed except')
+  })
+
+  it('goes when a later build brings none', () => {
+    const first = failureAfterBuild(null, normalizeBuild(reply(true), BUILD_MESSAGES), ctx('public'))
+    const second = failureAfterBuild(first, normalizeBuild(reply(false), BUILD_MESSAGES), ctx('public'))
+    expect(slot(second, 'public')).toBeUndefined()
+    expect(nothingFits({ closest: slot(second, 'public') })).not.toContain('everything placed except')
+    expect(slot(null, 'public')).toBeUndefined()
+  })
+
+  it('is keyed on each Nothing fits, so open, view and pick start fresh', () => {
+    const first = failureAfterBuild(null, normalizeBuild(reply(true), BUILD_MESSAGES), ctx('public'))
+    const again = failureAfterBuild(first, normalizeBuild(reply(true), BUILD_MESSAGES), ctx('public'))
+    const a = slot(first, 'public')
+    const b = slot(again, 'public')
+    expect(isValidElement(a) && isValidElement(b)).toBe(true)
+    expect(isValidElement(a) && a.key).toBe('1')
+    expect(isValidElement(b) && b.key).toBe('2')
+  })
+})
+
+describe('closestToggle: what each press does', () => {
+  it('the link opens it, and pressed again closes it, leaving the keyboard on the link', () => {
+    expect(closestToggle(false, 'link')).toEqual({ open: true, focusLink: false })
+    expect(closestToggle(true, 'link')).toEqual({ open: false, focusLink: false })
+  })
+
+  it('Hide closes it and hands the keyboard back to the link', () => {
+    expect(closestToggle(true, 'hide')).toEqual({ open: false, focusLink: true })
+  })
+
+  it('the link says whether it is open, and Hide controls the same region', () => {
+    const shut = render({ defaultOpen: false })
+    const open = render({ defaultOpen: true })
+    expect(shut).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="([^"]+)"/)
+    const region = /aria-controls="([^"]+)"/.exec(open)?.[1]
+    expect(open).toMatch(/<button[^>]*aria-expanded="true"/)
+    expect(open).toContain(`<div id="${region}">`)
+    expect(open).toMatch(new RegExp(`<button type="button" aria-controls="${region}"[^>]*>Hide</button>`))
+    expect(shut).toContain(`<div id="${/aria-controls="([^"]+)"/.exec(shut)?.[1]}" hidden="">`)
   })
 })

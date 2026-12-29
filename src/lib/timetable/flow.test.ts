@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import {
-  SCHEDULE_TITLE_MAX, closestFor, closestFrom, fixedSetup, normalizeBuild, runsLeftOf, scheduleFrom, scheduleTitle, schedulesFrom, sharedFrom,
-  stepAfterBuild, workspaceInfo,
+  SCHEDULE_TITLE_MAX, closestFor, closestFrom, failureAfterBuild, fixedSetup, normalizeBuild, runToKeep, runsLeftOf, scheduleFrom, scheduleTitle,
+  schedulesFrom, sharedFrom, stepAfterBuild, workspaceInfo,
   type BuildMessages, type BuildOutcome, type Fix,
 } from './flow'
 
@@ -152,6 +152,46 @@ describe('the closest timetable when nothing fits', () => {
     expect(closestFor(out, 'app')).toBeNull()
     expect(closestFor(normalizeBuild(infeasible(), MESSAGES), 'public')).toBeNull()
     expect(closestFor({ ok: true, run: { id: 'r', options: [option] } }, 'public')).toBeNull()
+  })
+})
+
+describe('failureAfterBuild and runToKeep: what a build leaves behind', () => {
+  const leftOut = { activityId: 'math', groupId: 'g5', count: 2, text: '2 Math lessons for Grade 5' }
+  const withClosest = normalizeBuild({
+    ok: false, reason: 'infeasible', explanation: { causes: [{ text: 'Math needs more periods.' }], fixes: [] },
+    closest: { sessions: mapleSessions(), unplaced: [leftOut], placedCount: 3, unplacedCount: 2, best: true },
+  }, MESSAGES)
+  const without = normalizeBuild({ ok: false, reason: 'infeasible', explanation: { causes: [{ text: 'Still too much Math.' }], fixes: [] } }, MESSAGES)
+  const ok = normalizeBuild({ ok: true, run: { id: 'run1', options: [option] } }, MESSAGES)
+  const busy = normalizeBuild({ ok: false, reason: 'busy' }, MESSAGES)
+  const ctx = (mode: 'public' | 'app' = 'public') => ({ mode, undoable: false, base: mapleSetup() })
+
+  it('a Nothing fits keeps its closest week on the free page, and none inside SchoolMule', () => {
+    const failure = failureAfterBuild(null, withClosest, ctx())
+    expect(failure).toMatchObject({ message: 'Nothing fits yet.', undoable: false, seq: 1 })
+    expect(failure?.closest?.unplaced).toEqual([leftOut])
+    expect(failureAfterBuild(null, withClosest, ctx('app'))?.closest).toBeNull()
+  })
+
+  it('a later Nothing fits without one clears it, and counts up so the page starts fresh', () => {
+    const first = failureAfterBuild(null, withClosest, ctx())
+    const second = failureAfterBuild(first, without, { ...ctx(), instruction: 'No Math on Monday', undoable: true })
+    expect(second).toMatchObject({ closest: null, seq: 2, instruction: 'No Math on Monday', undoable: true })
+    expect(second?.explanation?.causes).toEqual([{ text: 'Still too much Math.' }])
+    expect(failureAfterBuild(second, withClosest, ctx())?.seq).toBe(3)
+  })
+
+  it('a timetable that worked clears it; busy, a timeout or an error leave it as it was', () => {
+    const first = failureAfterBuild(null, withClosest, ctx())
+    expect(failureAfterBuild(first, ok, ctx())).toBeNull()
+    expect(failureAfterBuild(first, busy, ctx())).toBe(first)
+    expect(failureAfterBuild(null, busy, ctx())).toBeNull()
+  })
+
+  it('only a timetable that worked is kept as a run; the closest week never is', () => {
+    expect(runToKeep(ok)).toEqual({ id: 'run1', options: [option] })
+    expect(runToKeep(withClosest)).toBeNull()
+    expect(runToKeep(busy)).toBeNull()
   })
 })
 

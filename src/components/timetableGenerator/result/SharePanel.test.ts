@@ -1,31 +1,29 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { createShareFlow, shareFlowView, type ShareFlowView } from '@/lib/timetable/shareLink'
 import SharePanel, { SharePopover, type SharePopoverProps } from './SharePanel'
 
-// "Share with staff" and "Stop sharing". The steps between are shareLink.ts (tested there); these
-// pin what each step shows.
+// "Share with staff" and "Stop sharing". The steps between are createShareFlow in shareLink.ts
+// (tested there, with the backend in them); these pin what each step shows.
 
 const LINK = 'https://maple.example.test/timetable/abc123'
 
-const popover = (props: Partial<SharePopoverProps> = {}) =>
-  renderToStaticMarkup(createElement(SharePopover, {
-    inputId: 'share-link',
-    thing: 'timetable',
-    url: LINK,
-    copied: true,
-    busy: null,
-    error: null,
-    asking: false,
-    turnedOff: false,
-    canStop: true,
-    onCopy: () => {},
-    onStop: () => {},
-    onKeep: () => {},
-    onTurnOff: () => {},
-    onClose: () => {},
-    ...props,
+type Shown = Partial<ShareFlowView> & Partial<Pick<SharePopoverProps, 'canStop' | 'thing'>>
+
+/** The popover for a view; `said` is worked out the way shareFlowView does unless given. */
+const popover = ({ canStop = true, thing = 'timetable', ...shown }: Shown = {}) => {
+  const view: ShareFlowView = {
+    open: true, url: LINK, asking: false, turnedOff: false, busy: null, copied: true, error: null, expired: false, said: null, ...shown,
+  }
+  if (!('said' in shown)) {
+    view.said = view.asking ? 'asking' : view.busy === 'making' ? 'making' : view.url ? (view.copied ? 'copied' : 'copyThis') : view.turnedOff ? 'turnedOff' : null
+  }
+  return renderToStaticMarkup(createElement(SharePopover, {
+    inputId: 'share-link', thing, view, canStop,
+    onCopy: () => {}, onStop: () => {}, onKeep: () => {}, onTurnOff: () => {}, onClose: () => {},
   })).replace(/&#x27;/g, "'")
+}
 
 const button = (html: string, text: string) => new RegExp(`<button[^>]*>${text}</button>`).exec(html)?.[0] ?? null
 
@@ -55,10 +53,13 @@ describe('SharePopover', () => {
     for (const text of ['Copied', 'Copy link', 'Stop sharing']) expect(button(html, text), text).toBeNull()
   })
 
-  it('says so while it turns the link off, and both buttons wait', () => {
+  it('says so while it turns the link off, and both buttons wait but keep the keyboard', () => {
     const html = popover({ asking: true, busy: 'stopping' })
-    expect(button(html, 'Turning it off')).toContain('disabled=""')
-    expect(button(html, 'Keep it')).toContain('disabled=""')
+    // aria-disabled, not disabled: a disabled button drops focus to the page.
+    expect(button(html, 'Turning it off')).toContain('aria-disabled="true"')
+    expect(button(html, 'Keep it')).toContain('aria-disabled="true"')
+    expect(button(html, 'Turning it off')).not.toContain('disabled=""')
+    expect(button(popover({ asking: true }), 'Turn it off')).not.toContain('aria-disabled="')
   })
 
   it("keeps the question, with the backend's words, when it couldn't turn the link off", () => {
@@ -75,6 +76,35 @@ describe('SharePopover', () => {
     expect(html).not.toContain('<input')
     expect(button(html, 'Stop sharing')).toBeNull()
     expect(button(html, 'Close')).not.toBeNull()
+  })
+
+  it('a session that ended says so, not the backend words', () => {
+    const html = popover({ asking: true, error: 'Workspace token expired', expired: true })
+    expect(html).toMatch(/role="alert"[^>]*>Your session ended\. Enter your email again to keep going\./)
+    expect(html).not.toContain('Workspace token expired')
+  })
+
+  it('making a new link after one was turned off says Making a link, not Link turned off', () => {
+    const html = popover({ url: null, turnedOff: true, busy: 'making' })
+    expect(html).toContain('Making a link')
+    expect(html).not.toContain('Link turned off.')
+  })
+
+  it('draws each step the flow goes through', async () => {
+    const flow = createShareFlow({
+      share: async () => ({ ok: true, value: { url: LINK } }),
+      unshare: async () => ({ ok: true, value: { ok: true } }),
+      copy: async () => true,
+      failed: "Couldn't make a link. Try again.",
+    })
+    const shown = () => popover(shareFlowView(flow.getState(), 's1'))
+    await flow.start('s1')
+    expect(shown()).toContain('Link copied.')
+    flow.stop('s1')
+    expect(shown()).toContain('Turn this link off?')
+    await flow.turnOff('s1')
+    expect(shown()).toContain('Link turned off.')
+    expect(shown()).not.toContain(LINK)
   })
 })
 

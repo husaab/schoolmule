@@ -11,8 +11,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import HeaderBack from '@/components/shell/HeaderBack'
 import { patchFrom } from '@/lib/timetable/edits'
 import {
-  closestFor, fixedSetup, schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
-  type BuildOutcome, type Closest, type Explanation, type Fix, type FlowRun, type SavedSchedule,
+  failureAfterBuild, fixedSetup, runToKeep, schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
+  type BuildOutcome, type Fix, type FlowRun, type NothingFitsFailure, type SavedSchedule,
 } from '@/lib/timetable/flow'
 import { FREE_RUNS } from '@/lib/timetable/swapUi'
 import type { TimetableSetup } from '@/lib/timetable/types'
@@ -20,7 +20,7 @@ import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import AfterFree from './AfterFree'
 import { trackTimetable } from './analytics'
 import CheckStep from './CheckStep'
-import ClosestTimetable from './ClosestTimetable'
+import { closestSlot } from './ClosestTimetable'
 import { AFTER, BUILDING, ERRORS, HOME, NOTHING_FITS, RESULT, TEMPLATE_COPY, thingOf, type Template, type TemplateCopy } from './copy'
 import DescribeStep from './DescribeStep'
 import { BTN_LINK, BTN_SECONDARY } from './FlowBar'
@@ -53,18 +53,6 @@ export interface GeneratorFlowProps {
    * visit before a build replaces the planner's setup.
    */
   beforeBuild?: () => Promise<boolean>
-}
-
-interface Failure {
-  explanation?: Explanation
-  message: string
-  instruction?: string
-  /** The change was taken into the setup, so Undo my change can put it back. */
-  undoable: boolean
-  /** The setup this was explained against: every fix is applied to it, so none is applied twice or stacked. */
-  base: TimetableSetup | null
-  /** Free page only: the closest week, to look at. It stays here and never goes into the store as a run. */
-  closest: Closest | null
 }
 
 const noSubscribe = () => () => {}
@@ -105,7 +93,7 @@ export default function GeneratorFlow({
   const [problem, setProblem] = useState<string | null>(null)
   const lastRequest = useRef<BuildRequest>({})
   const pendingRequest = useRef<BuildRequest | null>(null)
-  const [failure, setFailure] = useState<Failure | null>(null)
+  const [failure, setFailure] = useState<NothingFitsFailure | null>(null)
   const [busyFix, setBusyFix] = useState<string | null>(null)
   const [fixError, setFixError] = useState<string | null>(null)
   const [builtIn, setBuiltIn] = useState<number | null>(null)
@@ -213,10 +201,12 @@ export default function GeneratorFlow({
   const finish = (out: BuildOutcome, request: BuildRequest, started: number, changedHere: boolean) => {
     if (out.runsLeft !== undefined) setRunsLeft(out.runsLeft)
     const next = stepAfterBuild(out, mode)
+    // Only a timetable that worked becomes a run; a Nothing fits (and its closest week) never does.
+    const run = runToKeep(out)
     if (out.ok) {
       if (out.setup) adopt(out.setup)
       const st = useTimetableGeneratorStore.getState()
-      st.addRun(out.run)
+      if (run) st.addRun(run)
       setBuiltIn((Date.now() - started) / 1000)
       setNotice(request.fixTitle ? RESULT.fixed(request.fixTitle, isPublic) : undefined)
       setFailure(null)
@@ -241,10 +231,8 @@ export default function GeneratorFlow({
     if (next === 'nothingFits') {
       const taken = out.setup ? adopt(out.setup) : false
       const base = useTimetableGeneratorStore.getState().setup ?? out.setup ?? null
-      setFailure({
-        explanation: out.explanation, message: out.message, instruction: request.instruction, undoable: taken || changedHere, base,
-        closest: closestFor(out, mode),
-      })
+      // A new Nothing fits: its own closest week (free page only), or none.
+      setFailure((previous) => failureAfterBuild(previous, out, { mode, instruction: request.instruction, undoable: taken || changedHere, base }))
       return go('nothingFits')
     }
     // Busy, timeout or an error: say so where they are. After Save, that's back where they pressed build.
@@ -496,6 +484,7 @@ export default function GeneratorFlow({
               } : undefined}
               actions={resultActions}
               onCheckingChange={setSwapPending}
+              onExpired={isPublic ? () => askToSignIn(HOME.expired) : undefined}
             />
           </div>
         )
@@ -524,9 +513,7 @@ export default function GeneratorFlow({
                 setFocusChange(true)
               }}
               onUndoChange={failure?.undoable ? undoChange : undefined}
-              closest={isPublic && failure?.closest ? (
-                <ClosestTimetable closest={failure.closest} setup={failure.base ?? setup} copy={copy} />
-              ) : undefined}
+              closest={closestSlot(failure, mode, setup, copy)}
             />
           </div>
         ) : null

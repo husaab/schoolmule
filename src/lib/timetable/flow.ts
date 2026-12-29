@@ -138,6 +138,19 @@ const isSession = (v: unknown): v is TimetableSession =>
   isObject(v) && typeof v.courseId === 'string' && typeof v.classGroupId === 'string' && typeof v.teacherId === 'string'
   && isNumber(v.sessionIndex) && isNumber(v.day) && isNumber(v.startMin) && isNumber(v.endMin)
 
+/** A lesson's own fields only. */
+const sessionOf = (v: TimetableSession): TimetableSession => ({
+  courseId: v.courseId,
+  sessionIndex: v.sessionIndex,
+  classGroupId: v.classGroupId,
+  ...(typeof v.courseName === 'string' ? { courseName: v.courseName } : {}),
+  day: v.day,
+  startMin: v.startMin,
+  endMin: v.endMin,
+  teacherId: v.teacherId,
+  ...(typeof v.roomId === 'string' || v.roomId === null ? { roomId: v.roomId } : {}),
+})
+
 function leftOutFrom(raw: unknown): LeftOut | null {
   if (!isObject(raw)) return null
   const activityId = first(raw, 'activityId', 'activity_id')
@@ -160,7 +173,7 @@ export function closestFrom(raw: unknown): Closest | null {
   if (raw.sessions.length === 0 || !raw.sessions.every(isSession)) return null
   const unplaced = raw.unplaced.map(leftOutFrom)
   if (unplaced.length === 0 || unplaced.some((u) => u === null)) return null
-  return { sessions: raw.sessions, unplaced: unplaced as LeftOut[], placedCount, unplacedCount, best: raw.best }
+  return { sessions: raw.sessions.map(sessionOf), unplaced: unplaced as LeftOut[], placedCount, unplacedCount, best: raw.best }
 }
 
 /** A build's reply as one of the outcomes the flow knows. Anything unreadable is an error that never counts. */
@@ -190,6 +203,50 @@ export function normalizeBuild(raw: unknown, messages: BuildMessages): BuildOutc
 export function closestFor(outcome: BuildOutcome, mode: 'public' | 'app'): Closest | null {
   if (mode === 'app' || outcome.ok || outcome.reason !== 'infeasible') return null
   return outcome.closest ?? null
+}
+
+/** What Nothing fits shows, kept by the page until the next build that fits or fails anew. */
+export interface NothingFitsFailure {
+  explanation?: Explanation
+  message: string
+  /** The change in words that led here, if it was one. */
+  instruction?: string
+  /** The change was taken into the setup, so Undo my change can put it back. */
+  undoable: boolean
+  /** The setup this was explained against: every fix is applied to it, so none is applied twice or stacked. */
+  base: TimetableSetup | null
+  /** Free page only: the closest week, to look at. It stays here and never goes into the store as a run. */
+  closest: Closest | null
+  /** One more for each Nothing fits, so what it shows (the closest week open, its view and pick) starts fresh. */
+  seq: number
+}
+
+/**
+ * What a build leaves for Nothing fits: a new failure (with its own closest week, or none) when
+ * nothing fits, nothing after a timetable that worked, and the same failure after busy, a timeout,
+ * an error or the limit, which keep the person where they are.
+ */
+export function failureAfterBuild(
+  previous: NothingFitsFailure | null,
+  outcome: BuildOutcome,
+  { mode, instruction, undoable, base }: { mode: 'public' | 'app'; instruction?: string; undoable: boolean; base: TimetableSetup | null },
+): NothingFitsFailure | null {
+  if (outcome.ok) return null
+  if (outcome.reason !== 'infeasible') return previous
+  return {
+    explanation: outcome.explanation,
+    message: outcome.message,
+    ...(instruction ? { instruction } : {}),
+    undoable,
+    base,
+    closest: closestFor(outcome, mode),
+    seq: (previous?.seq ?? 0) + 1,
+  }
+}
+
+/** The run a build adds to the store: only a timetable that worked. A closest week never is one. */
+export function runToKeep(outcome: BuildOutcome): FlowRun | null {
+  return outcome.ok ? outcome.run : null
 }
 
 /**

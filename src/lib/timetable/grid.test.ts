@@ -138,3 +138,36 @@ describe('viewChoices', () => {
     expect(viewChoices(setup, 'day')).toEqual([{ id: 'mon', name: 'Monday' }, { id: 'tue', name: 'Tuesday' }])
   })
 })
+
+describe('scheduleGrid with lessons the setup does not name', () => {
+  // A closest week (or any reply) can name a subject, teacher, class, room or day the setup on
+  // screen doesn't have. The grid still draws, with plain words where a name is missing.
+  const strays = (): TimetableSession[] => [
+    ...mapleSessions(),
+    { courseId: 'gone-subject', sessionIndex: 0, classGroupId: 'g4', day: 1, startMin: 550, endMin: 590, teacherId: 'gone-teacher', roomId: 'gone-room' },
+    { courseId: 'math', sessionIndex: 9, classGroupId: 'gone-class', day: 2, startMin: 510, endMin: 550, teacherId: 't1' },
+    { courseId: 'art', courseName: 'Art', sessionIndex: 0, classGroupId: 'g4', day: 5, startMin: 510, endMin: 550, teacherId: 't1' },
+  ]
+
+  it('draws every view without throwing', () => {
+    const setup = mapleSetup()
+    for (const [view, id] of [['class', 'g4'], ['class', 'gone-class'], ['teacher', 't1'], ['teacher', 'gone-teacher'], ['room', 'gym'], ['room', 'gone-room']] as const) {
+      expect(() => scheduleGrid(setup, strays(), view, id), `${view} ${id}`).not.toThrow()
+    }
+  })
+
+  it('names what it can and falls back for the rest', () => {
+    const grid = scheduleGrid(mapleSetup(), strays(), 'class', 'g4')
+    const lessons = grid.rows.flatMap((r) => r.cells).flatMap((c) => (c.kind === 'lessons' ? c.lessons : []))
+    expect(lessons.find((l) => l.key === 'gone-subject:0')).toMatchObject({ title: 'Lesson', sub: '' })
+    expect(lessons.find((l) => l.key === 'art:0')).toMatchObject({ title: 'Art', sub: 'Test Teacher' })
+    // A day the setup doesn't have still gets a column.
+    expect(grid.days.map((d) => d.label)).toEqual(['Monday', 'Tuesday', 'Friday'])
+  })
+
+  it("shows a stray teacher's or room's lessons only when that one is picked", () => {
+    expect(scheduleGrid(mapleSetup(), strays(), 'teacher', 'gone-teacher').lessonCount).toBe(1)
+    expect(scheduleGrid(mapleSetup(), strays(), 'room', 'gone-room').lessonCount).toBe(1)
+    expect(scheduleGrid(mapleSetup(), strays(), 'class', 'gone-class').lessonCount).toBe(1)
+  })
+})

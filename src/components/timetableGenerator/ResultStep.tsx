@@ -50,13 +50,15 @@ export interface ResultStepProps {
   actions?: (option: FlowOption, sessions: TimetableSession[]) => ReactNode
   /** A swap is being checked: the page holds back Try again until it's answered. */
   onCheckingChange?: (checking: boolean) => void
+  /** Free page: the workspace's session ended (a share link couldn't be made or turned off). */
+  onExpired?: () => void
 }
 
 type Line = { tone: SwapTone; text: string } | null
 const SAVE_DELAY_MS = 800
 
 export default function ResultStep({
-  mode, service, copy, runsLeft, schoolName, builtIn, notice, building, onRebuild, onSeeIncluded, actions, onCheckingChange,
+  mode, service, copy, runsLeft, schoolName, builtIn, notice, building, onRebuild, onSeeIncluded, actions, onCheckingChange, onExpired,
 }: ResultStepProps) {
   const setup = useTimetableGeneratorStore((s) => s.setup)
   const runs = useTimetableGeneratorStore((s) => s.runs)
@@ -261,7 +263,7 @@ export default function ResultStep({
           <ExportMenu scheduleId={scheduleId} view={view} by={by} title={optionName} template={setup.template} exportFile={service.exportFile} />
         )}
         {service.share && scheduleId && (
-          <SharePanel scheduleId={scheduleId} template={setup.template} lessons={sessions.length} share={service.share} unshare={service.unshare} />
+          <SharePanel scheduleId={scheduleId} template={setup.template} lessons={sessions.length} share={service.share} unshare={service.unshare} onExpired={onExpired} />
         )}
         {actions?.(option, sessions)}
       </FlowBar>

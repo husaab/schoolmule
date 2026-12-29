@@ -586,6 +586,7 @@ export const SHARE = {
   stopNo: 'Keep it',
   stopping: 'Turning it off',
   stopped: 'Link turned off.',
+  expired: 'Your session ended. Enter your email again to keep going.',
 }
 
 export const NOTHING_FITS = {
