@@ -171,7 +171,7 @@ describe('checkSaved', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const answer: ImportCheck = {
     counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, classes: none }, problems: [], ready: true,
-    admins: [], fills: [], fillsTotal: 0, enrolSummary: null, checkToken: 't1',
+    admins: [], enrolSummary: null, checkToken: 't1',
   }
   const flow = (over: Partial<Parameters<typeof checkSaved>[0]> = {}) => {
     const now = { sheets: [sheet('a', 'name')] }

@@ -9,7 +9,7 @@
 import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
 import { isApiError } from '@/services/apiClient'
 import type {
-  ImportAdmin, ImportCheck, ImportColumn, ImportCounts, ImportFill, ImportInvites, ImportKind, ImportListItem, ImportProblem,
+  ImportAdmin, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
   ImportSheet, ImportStatus, KeptRecord, NameOrder, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
 import type { SchoolYear } from '@/services/types/schoolYear'
@@ -346,12 +346,6 @@ export const rowCounts = (sheets: readonly Pick<ImportSheet, 'kind' | 'rowCount'
 export const listCounts = ({ status, summary }: Pick<ImportListItem, 'status' | 'summary'>): ImportCounts | null =>
   (status === 'applied' || status === 'undone' ? summary?.created : summary?.rows) ?? null
 
-export const fillLine = (n: number): string => `${kindCount('students', n)} ${n === 1 ? 'gets' : 'get'} missing details filled in`
-/** The student's name, and how the file writes it when that is another way. */
-export const fillName = ({ name, rowName }: Pick<ImportFill, 'name' | 'rowName'>): string =>
-  (rowName ? `${name}, written “${rowName}” in your list` : name)
-export const filledLine = (n: number): string => `${kindCount('students', n)} who ${n === 1 ? 'was' : 'were'} already here had missing details filled in`
-
 // ── Files ──────────────────────────────────────────────────────────────────
 
 export const MAX_IMPORT_FILES = 6
@@ -426,6 +420,7 @@ export const PROBLEM_CODES = [
   'BAD_EMAIL',
   'EMAIL_OTHER_SCHOOL',
   'EMAIL_NOT_ALLOWED',
+  'EMAIL_HELD_BY_OTHER',
   'BAD_PHONE',
   'BAD_DATE',
   'GENDER_NOT_READ',
@@ -440,6 +435,8 @@ export const PROBLEM_CODES = [
   'POSSIBLE_DUPLICATE',
   'OEN_OF_ANOTHER',
   'OEN_SHARED',
+  'OEN_UNUSUAL',
+  'ALREADY_HERE_UNSURE',
   'NO_MAPPING_FOR_REQUIRED',
   'NO_ACTIVE_TERM',
 ] as const
@@ -451,7 +448,12 @@ export const BLOCKING_CODES: readonly ProblemCode[] = ['NO_MAPPING_FOR_REQUIRED'
 /** The server's sentence, after what it is about unless it says so itself. */
 const about = (value: string, message: string): string => (value && !message.includes(value) ? `${value}: ${message}` : message)
 
-/** `field` is the field's name mid-sentence, `value` what is in the cell, in quotes, `message` the server's words; any can be ''. */
+/**
+ * `field` is the field's name mid-sentence, `value` what is in the cell, in quotes,
+ * `message` the server's words; any can be ''. A code that uses `message` has
+ * several reasons and only the server knows which: ours is for an answer
+ * without one, and true of them all.
+ */
 const SENTENCES: Record<ProblemCode, (field: string, value: string, message: string) => string> = {
   MISSING_NAME: () => 'There is no name in this row.',
   MISSING_GRADE: () => 'There is no grade in this row.',
@@ -461,11 +463,11 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   BAD_EMAIL: (f, v) => (v ? `${v}${f && f !== 'email' ? ` (${f})` : ''} isn't a whole email address.` : `The ${f || 'email'} isn't a whole email address.`),
   EMAIL_OTHER_SCHOOL: (_f, v) => `${v ? `${v} belongs` : 'This email belongs'} to another school.`,
   EMAIL_NOT_ALLOWED: (_f, v) => `${v || 'This email'} can't be used for a staff account.`,
+  EMAIL_HELD_BY_OTHER: (_f, v, m) => about(v, m || 'This email is on someone else. Everyone needs their own email.'),
   BAD_PHONE: (f, v) => (v ? `${v}${f && ` (${f})`} isn't a phone number.` : `The ${f || 'phone number'} isn't a phone number.`),
   BAD_DATE: (f, v) => (v ? `We couldn't read ${v} as a date.` : `We couldn't read the ${f || 'date'}.`),
   GENDER_NOT_READ: (_f, v) => (v ? `We couldn't read ${v} as a gender.` : "We couldn't read the gender."),
-  // Several reasons, the student form's own.
-  STUDENT_EMAIL_NOT_ALLOWED: (_f, v, m) => `${v && `${v}: `}${m || "This address can't be used for the student."}`,
+  STUDENT_EMAIL_NOT_ALLOWED: (_f, v, m) => about(v, m || "This address can't be used for the student."),
   ALREADY_AS_OTHER_ROLE: (_f, v) => `${v && `${v}: `}This person already has an account here as a parent or under another role.`,
   ROLE_NOT_READ: (_f, v) => `We couldn't tell if ${v || 'this person'} is a teacher or an administrator.`,
   MISSING_SUBJECT: () => 'There is no subject in this row.',
@@ -473,9 +475,10 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   TEACHER_NOT_FOUND: (_f, v) => `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
   HOMEROOM_NOT_FOUND: (_f, v) => `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
   DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This row is in your file more than once. It comes in once.`,
-  // The reason varies, and only the server knows it. Ours is for an answer without one, and true of them all.
   POSSIBLE_DUPLICATE: (_f, v, m) => about(v, m || 'This may be a student you already have. The row comes in as a new student.'),
   OEN_OF_ANOTHER: (_f, v, m) => about(v, m || 'This OEN is on another student. Check both.'),
+  OEN_UNUSUAL: (_f, v) => about(v, "This doesn't look like an OEN. It was kept as written."),
+  ALREADY_HERE_UNSURE: (_f, v) => about(v, 'A student with a similar name is already here, so this row was not brought in. If this is a different child, add them by hand.'),
   OEN_SHARED: (_f, v, m) => about(v, m || 'More than one student has this OEN. Check them all.'),
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
   NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings.",
@@ -491,16 +494,19 @@ export function problemText({ code, field, value, message }: ImportProblem, kind
 
 const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
 
-/** These are about who a student is. The row counts as it is, and no value is left blank. */
-const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED'] satisfies ProblemCode[]
+/** These are about who a student is. The row comes in, and its sentence says what became of the value. */
+const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL'] satisfies ProblemCode[]
+/** Not brought in, but counted as already here and not as left out. */
+const isUnsure = ({ code }: ImportProblem): boolean => code === 'ALREADY_HERE_UNSURE'
 const isWhoIsWho = ({ code }: ImportProblem): boolean => WHO_IS_WHO.includes(code)
 
-/** What stops everything, the rows left out, the students to make sure of, and the rows that come in without the value that is wrong. */
+/** What stops everything, the rows left out, the ones that may be a student who is here, the students to make sure of, and the rows that come in without the value that is wrong. */
 export function splitProblems(problems: readonly ImportProblem[]) {
   const rows = problems.filter((p) => !isBlocking(p))
   return {
     blocking: problems.filter(isBlocking),
-    leftOut: rows.filter((p) => !p.rowComesIn),
+    leftOut: rows.filter((p) => !p.rowComesIn && !isUnsure(p)),
+    unsure: rows.filter(isUnsure),
     whoIsWho: rows.filter((p) => p.rowComesIn && isWhoIsWho(p)),
     withoutValue: rows.filter((p) => p.rowComesIn && !isWhoIsWho(p)),
   }
@@ -535,7 +541,7 @@ const GO_BACK: Record<string, string> = {
 const NOT_HERE_YET: readonly string[] = ['TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND']
 const IN_THE_FILE: readonly string[] = [
   'MISSING_NAME', 'MISSING_GRADE', 'MISSING_EMAIL', 'MISSING_SUBJECT', 'MISSING_TEACHER',
-  'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED', 'STUDENT_EMAIL_NOT_ALLOWED',
+  'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED', 'EMAIL_HELD_BY_OTHER', 'STUDENT_EMAIL_NOT_ALLOWED',
 ] satisfies ProblemCode[]
 /** The codes that a column sent to the wrong field gives, row after row. */
 const WRONG_COLUMN: readonly string[] = ['BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'GRADE_NOT_READ', 'GENDER_NOT_READ', 'ROLE_NOT_READ']
@@ -575,13 +581,14 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
 }
 
 /** Why the lists can't come in, or null when they can. A row with a problem is left out; it doesn't hold up the others. */
-export function importBlocker(check: ImportCheck, fillBlanks: boolean, sheets: readonly ImportSheet[]): string | null {
+export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]): string | null {
   const blocking = check.problems.find(isBlocking)
   if (blocking) return problemText(blocking, sheets.find((s) => s.sheetId === blocking.sheetId)?.kind ?? 'unknown')
   const total = (what: 'create' | 'already' | 'problems') => IMPORT_KINDS.reduce((n, k) => n + check.counts[k][what], 0)
-  if (!total('create') && !(fillBlanks && check.fillsTotal)) {
-    if (total('already')) return 'Everyone and everything in these lists is already here.'
-    return total('problems') ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
+  if (!total('create')) {
+    const [here, out] = [total('already'), total('problems')]
+    if (!here) return out ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
+    return out || check.problems.some(isUnsure) ? 'Nothing new can come in yet. Look at the rows listed below.' : 'Everyone and everything in these lists is already here.'
   }
   return check.ready ? null : 'Something in these lists still needs fixing.'
 }
@@ -596,7 +603,6 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
     number(`${kindLabel(kind)} already here`, was.already, now.already)
     number(`${kindLabel(kind)} left out`, was.problems, now.problems)
   }
-  number('Students with missing details to fill in', before.fillsTotal, after.fillsTotal)
   const others = (these: ImportAdmin[], those: ImportAdmin[]) => these.filter((a) => !those.some((b) => b.email === a.email)).map((a) => a.name)
   const [added, dropped] = [others(after.admins, before.admins), others(before.admins, after.admins)]
   if (added.length) changes.push(`Now an administrator: ${andList(added)}`)

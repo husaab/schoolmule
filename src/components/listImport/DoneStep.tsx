@@ -6,10 +6,9 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-import { canUndo, failureText, filledLine, importTime, invitesLine, invitingLine, listCounts, splitProblems, summaryLine, unlistedRows } from '@/lib/listImport'
+import { canUndo, failureText, importTime, invitesLine, invitingLine, listCounts, splitProblems, summaryLine, unlistedRows } from '@/lib/listImport'
 import { getBatch, sendBatchInvites } from '@/services/listImportService'
 import type { ImportBatch, UndoneResult } from '@/services/types/listImport'
-import FillsList from './FillsList'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 import UndoneNote from './UndoneNote'
@@ -36,8 +35,8 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
   const created = listCounts(batch)
   const made = summaryLine(created)
   const toInvite = batch.invitesPending ?? 0
-  const { leftOut, filled = 0, fills = [], fillsTotal = filled } = batch.summary ?? {}
-  const leftOutRows = splitProblems(leftOut?.problems ?? []).leftOut
+  const { leftOut } = batch.summary ?? {}
+  const { leftOut: leftOutRows, unsure } = splitProblems(leftOut?.problems ?? [])
 
   const invite = async () => {
     setSending(true)
@@ -63,10 +62,9 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
         <StepTitle take={justNow}>{made || !created ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
       </div>
       <p className="mt-2 text-[15px] text-slate-700">
-        {made ? `We added ${made}.` : created && !leftOut?.rows && 'Everyone in your lists was already here.'}
+        {made ? `We added ${made}.` : created && !leftOut?.rows && !unsure.length && 'Everyone in your lists was already here.'}
         {Boolean(leftOut?.rows) && ` ${leftOut?.rows.toLocaleString('en-CA')} ${leftOut?.rows === 1 ? 'row was' : 'rows were'} left out.`}
       </p>
-      {filled > 0 && <div className="mt-2"><FillsList line={filledLine(filled)} fills={fills} total={fillsTotal} /></div>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-slate-600">See them in</span>
         {SEE_THEM.map(({ href, label }) => <Link key={href} href={href} className={headerButton}>{label}</Link>)}
@@ -94,6 +92,12 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
       {leftOut?.problems && leftOut.rows > 0 && (
         <ProblemList title="Left out" problems={leftOutRows} unlisted={unlistedRows(leftOut.rows, leftOutRows)} sheets={batch.sheets}>
           <p>To add these, bring the file in again and put right what is listed here, or add them by hand. Whoever is already here isn’t added twice.</p>
+        </ProblemList>
+      )}
+
+      {unsure.length > 0 && (
+        <ProblemList title="Already here, but we weren’t sure" problems={unsure} sheets={batch.sheets}>
+          <p>These rows didn’t come in. If one of them is a different child, add them by hand in Students.</p>
         </ProblemList>
       )}
 

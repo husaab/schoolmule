@@ -20,7 +20,7 @@ export default function UndoneNote({ undone, nothing = false }: Props) {
   const left = kept.length - SHOWN
   const said = nothing
     ? `Nothing could be taken back.${kept.length ? ' Everything this import added has been used or changed since, so it all stays.' : ''} You can press Undo again later.`
-    : `${summaryLine(removed) ? `Taken out: ${summaryLine(removed)}.` : 'The details it filled in were cleared again.'}${undone.kept && !kept.length ? ' Nothing it added is left.' : ''}`
+    : `Taken out: ${summaryLine(removed) ?? 'nothing'}.${undone.kept && !kept.length ? ' Nothing it added is left.' : ''}`
   return (
     <div role="status" className="max-w-3xl">
       <p className="text-[15px] text-slate-900">{said}</p>

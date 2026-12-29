@@ -148,12 +148,12 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     }
   }
 
-  const apply = async (fillBlanks: boolean) => {
+  const apply = async () => {
     if (!check) return
     setBusy('apply')
     setError(null)
     try {
-      const { counts, invitesPending, fills, fillsTotal } = await applyBatch(batchId, { checkToken: check.checkToken, fillBlanks })
+      const { counts, invitesPending } = await applyBatch(batchId, check.checkToken)
       const created = { students: counts.students.created, staff: counts.staff.created, classes: counts.classes.created }
       setMoved(true)
       // As GET answers it from now on.
@@ -162,7 +162,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
         status: 'applied',
         appliedAt: new Date().toISOString(),
         invitesPending,
-        summary: { ...b.summary, created, filled: counts.students.filled, fills, fillsTotal, leftOut: { rows: leftOutCount(check), problems: check.problems } },
+        summary: { ...b.summary, created, leftOut: { rows: leftOutCount(check), problems: check.problems } },
       }))
     } catch (err) {
       if (isApiError(err) && (err.code === 'CHECK_AGAIN' || err.code === 'NOT_READY')) setOutdated(true)
@@ -268,7 +268,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
             error={error}
             onBack={backToFound}
             onCheck={() => void runCheck()}
-            onApply={(fillBlanks) => void apply(fillBlanks)}
+            onApply={() => void apply()}
           />
         ) : (
           <FoundStep sheets={batch.sheets} edits={edits} movedHere={moved} checking={busy === 'check'} error={error} onCheck={() => void runCheck()} />

@@ -220,7 +220,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
             )}
             {kind !== 'skip' && nameOrder && (
               <label className="flex items-center gap-1.5">
-                <span aria-hidden="true">·</span> Names are written
+                <span aria-hidden="true">·</span> Names without a comma are written
                 <select value={nameOrder} disabled={locked} onChange={(e) => change({ nameOrder: e.target.value as NameOrder })} className={smallSelect}>
                   <option value="first_last">First Last</option>
                   <option value="last_first">Last First</option>

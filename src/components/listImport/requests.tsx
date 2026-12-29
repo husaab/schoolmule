@@ -38,7 +38,6 @@ export function undoRequest(item: ImportListItem, onDone: (outcome: UndoOutcome)
     consequences: {
       title: 'What happens',
       items: [
-        'Blanks it filled in on students who were already here are blank again',
         'Anything someone has changed or added to since is kept, and we show you what',
         'You can bring the same files in again afterwards',
       ],

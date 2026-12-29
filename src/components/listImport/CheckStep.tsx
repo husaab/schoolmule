@@ -1,16 +1,15 @@
 'use client'
 
 // Step 2, Check: what would come in, who would open the whole school, what is
-// here already, the rows that are left out, and the ones that come in without a
-// value. The lists come in only as they were checked: once something changed,
+// here already (nothing about it changes), the rows that are left out, and the
+// ones that come in without a value. The lists come in only as they were checked: once something changed,
 // at the school or in the lists, they are checked again, in one press.
 
-import { useState } from 'react'
+import Link from 'next/link'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { IMPORT_KINDS, PROBLEMS_LISTED, fillLine, importBlocker, kindLabel, leftOutCount, problemAdvice, splitProblems, unlistedRows } from '@/lib/listImport'
+import { IMPORT_KINDS, PROBLEMS_LISTED, importBlocker, kindLabel, leftOutCount, problemAdvice, splitProblems, unlistedRows } from '@/lib/listImport'
 import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
-import FillsList from './FillsList'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 
@@ -29,16 +28,14 @@ interface Props {
   error: string | null
   onBack: () => void
   onCheck: () => void
-  onApply: (fillBlanks: boolean) => void
+  onApply: () => void
 }
 
 export default function CheckStep({ sheets, check, changes, outdated, busy, error, onBack, onCheck, onApply }: Props) {
-  const [fillBlanks, setFillBlanks] = useState(false)
-  const { counts, problems, admins, fills, fillsTotal, enrolSummary } = check
-  const fill = fillBlanks && fillsTotal > 0
+  const { counts, problems, admins, enrolSummary } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
-  const blocker = outdated ? null : importBlocker(check, fill, sheets)
-  const { blocking, leftOut, whoIsWho, withoutValue } = splitProblems(problems)
+  const blocker = outdated ? null : importBlocker(check, sheets)
+  const { blocking, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(problems)
   const unlisted = unlistedRows(leftOutCount(check), leftOut)
 
   const wayBack = (
@@ -86,7 +83,7 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         </tbody>
       </table>
       <div className="mt-2 max-w-[68ch] space-y-1 text-sm text-slate-600">
-        <p>Anyone or anything already here is left as it is.</p>
+        <p>Students who are already here are left as they are.</p>
         {enrolSummary && <p>{enrolSummary}</p>}
       </div>
 
@@ -102,25 +99,6 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         </section>
       )}
 
-      {fillsTotal > 0 && (
-        <div className="mt-5 max-w-2xl">
-          <label className="flex cursor-pointer items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={fillBlanks}
-              disabled={busy !== null}
-              onChange={(e) => setFillBlanks(e.target.checked)}
-              className="h-5 w-5 shrink-0 cursor-pointer accent-accent"
-            />
-            <span>
-              <span className="block font-medium text-slate-900">Fill in blanks on students who are already here</span>
-              <span className="block text-slate-600">Adds what is missing, like a birthday or a parent’s phone. Never changes what is there.</span>
-            </span>
-          </label>
-          <div className="ml-8 mt-1.5"><FillsList line={fillLine(fillsTotal)} fills={fills} total={fillsTotal} /></div>
-        </div>
-      )}
-
       {outdated && (
         <p role="alert" className="mt-6 flex max-w-2xl gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -133,7 +111,7 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         {outdated ? (
           <button type="button" disabled={busy !== null} onClick={onCheck} className={headerPrimary}>{busy === 'check' ? 'Checking…' : 'Check again'}</button>
         ) : (
-          <button type="button" disabled={busy !== null || blocker !== null} onClick={() => onApply(fill)} aria-describedby={blocker ? 'import-blocker' : undefined} className={headerPrimary}>
+          <button type="button" disabled={busy !== null || blocker !== null} onClick={onApply} aria-describedby={blocker ? 'import-blocker' : undefined} className={headerPrimary}>
             {busy === 'apply' ? 'Bringing them in…' : 'Bring them in'}
           </button>
         )}
@@ -152,6 +130,14 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         <ProblemList title="Left out" problems={leftOut} unlisted={unlisted} sheets={sheets}>
           <p>These rows don’t come in. The rest still do.</p>
           {advice(leftOut)}
+        </ProblemList>
+      )}
+      {unsure.length > 0 && (
+        <ProblemList title="Already here, but we weren’t sure" problems={unsure} sheets={sheets}>
+          <p>
+            These rows count as already here, so they don’t come in. If one of them is a different child, add them by hand in{' '}
+            <Link href="/students" className="font-medium text-accent hover:text-accent-strong">Students</Link>.
+          </p>
         </ProblemList>
       )}
       {whoIsWho.length > 0 && (

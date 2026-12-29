@@ -47,7 +47,7 @@ export interface ImportSheet {
   skippedAbove?: number
   columns: ImportColumn[]
   valueMaps: ValueMaps
-  /** Null unless one column of a student or staff list holds whole names. */
+  /** For the names without a comma; one with a comma says it itself. Null unless one column of a student or staff list holds whole names. */
   nameOrder?: NameOrder | null
   /** The first rows, as they are in the file, a cell for each column. */
   sampleRows: (string | null)[][]
@@ -63,23 +63,8 @@ export interface ImportSummary {
   rows?: ImportCounts
   /** Records it made, once it has come in. */
   created?: ImportCounts
-  /** Students who were already here and had blanks filled in, and the first 200 of them. */
-  filled?: number
-  fills?: ImportFill[]
-  fillsTotal?: number
   /** Rows that didn't come in, and the check's problems. The problems go after 30 days, and aren't in the list of imports. */
   leftOut?: { rows: number; problems?: ImportProblem[] }
-}
-
-/** What the lists fill in on a student who is already here. */
-export interface ImportFill {
-  sheetId: string
-  row: number
-  /** As it is at the school. */
-  name: string
-  /** As the file writes it, when that is different in any way. */
-  rowName?: string
-  fields: string[]
 }
 
 /** Someone whose new account can open the whole school. */
@@ -126,7 +111,7 @@ export interface SheetPatch {
 export interface CheckCounts {
   /** Rows that become a new record. */
   create: number
-  /** Rows for someone or something the school already has. */
+  /** Rows for someone or something the school already has, the ones we weren't sure of included. Nothing about them changes. */
   already: number
   /** Rows left out. A row that comes in without a value isn't one. */
   problems: number
@@ -152,9 +137,6 @@ export interface ImportCheck {
   problems: ImportProblem[]
   ready: boolean
   admins: ImportAdmin[]
-  /** The first 200. */
-  fills: ImportFill[]
-  fillsTotal: number
   /** "New students join 4 classes each in Term 2." Null when nobody is new. */
   enrolSummary: string | null
   /** Stands for everything this check said. Bringing the lists in needs it, and it stops working when any of that changes. */
@@ -162,11 +144,8 @@ export interface ImportCheck {
 }
 
 export interface ImportApplied {
-  counts: { students: { created: number; filled: number }; staff: { created: number }; classes: { created: number } }
+  counts: Record<ImportKind, { created: number }>
   invitesPending: number
-  /** What was filled in; none unless it was asked for. */
-  fills: ImportFill[]
-  fillsTotal: number
 }
 
 export interface ImportInvites {

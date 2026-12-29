@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
   FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, dropFailure, failureText,
-  fieldGroups, fieldLabel, fillLine, fillName, filledLine, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText,
+  fieldGroups, fieldLabel, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText,
   readings, rowCounts, sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, unlistedRows, valueChoices, withPatch, yearNote,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
@@ -244,18 +244,6 @@ describe('the summary line', () => {
     expect(listCounts({ status: 'failed', summary: { rows } })).toEqual(rows)
     expect(listCounts({ status: 'draft', summary: null })).toBeNull()
   })
-
-  it('says how a name is written in the file when that is another way', () => {
-    expect(fillName({ name: 'Test Amina' })).toBe('Test Amina')
-    expect(fillName({ name: 'Amina Test', rowName: 'Test, Amina' })).toBe('Amina Test, written “Test, Amina” in your list')
-  })
-
-  it('says how many get missing details, before and after', () => {
-    expect(fillLine(12)).toBe('12 students get missing details filled in')
-    expect(fillLine(1)).toBe('1 student gets missing details filled in')
-    expect(filledLine(12)).toBe('12 students who were already here had missing details filled in')
-    expect(filledLine(1)).toBe('1 student who was already here had missing details filled in')
-  })
 })
 
 describe('files, before they are sent', () => {
@@ -309,7 +297,8 @@ describe('problems', () => {
     expect(PROBLEM_CODES).toEqual(expect.arrayContaining([
       'MISSING_NAME', 'MISSING_GRADE', 'GRADE_OUTSIDE_RANGE', 'BAD_EMAIL', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
       'DUPLICATE_IN_FILE', 'TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND', 'MISSING_SUBJECT', 'NO_MAPPING_FOR_REQUIRED',
-      'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
+      'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
+      'ALREADY_HERE_UNSURE', 'EMAIL_HELD_BY_OTHER',
     ]))
   })
 
@@ -340,6 +329,14 @@ describe('problems', () => {
     expect(says('POSSIBLE_DUPLICATE', 'Test Amina', named)).toBe(named)
   })
 
+  it('gives the server’s reason for an email two people have, and names the student we weren’t sure of', () => {
+    const twice = 'This email is on someone else in your lists. Everyone needs their own email.'
+    expect(problemText(problem('EMAIL_HELD_BY_OTHER', { value: 'a@example.test', message: twice }), 'staff')).toBe(`“a@example.test”: ${twice}`)
+    expect(problemText(problem('ALREADY_HERE_UNSURE', { value: 'Test Amina' }), 'students'))
+      .toBe('“Test Amina”: A student with a similar name is already here, so this row was not brought in. If this is a different child, add them by hand.')
+    expect(problemText(problem('OEN_UNUSUAL', { value: '1234' }), 'students')).toBe("“1234”: This doesn't look like an OEN. It was kept as written.")
+  })
+
   it('names the column a sheet has none for', () => {
     expect(problemText(problem('NO_MAPPING_FOR_REQUIRED', { row: null, field: 'oen' }), 'students')).toBe('No column is chosen for the OEN.')
     expect(problemText(problem('NO_MAPPING_FOR_REQUIRED', { row: null, field: 'grade' }), 'students')).toBe('No column is chosen for the grade.')
@@ -355,11 +352,13 @@ describe('problems', () => {
       problem('MISSING_NAME'), problem('BAD_PHONE', { rowComesIn: true }), problem('NO_MAPPING_FOR_REQUIRED', { row: null }),
       problem('HOMEROOM_NOT_FOUND', { rowComesIn: true }), problem('GRADE_NOT_READ'),
       // Nothing is left blank on these: they are about who the student is.
-      problem('POSSIBLE_DUPLICATE', { rowComesIn: true }), problem('OEN_OF_ANOTHER', { rowComesIn: true }), problem('OEN_SHARED', { rowComesIn: true }),
+      problem('POSSIBLE_DUPLICATE', { rowComesIn: true }), problem('OEN_OF_ANOTHER', { rowComesIn: true }), problem('OEN_SHARED', { rowComesIn: true }), problem('OEN_UNUSUAL', { rowComesIn: true }),
+      // Not brought in, and counted as already here, so not among the rows left out.
+      problem('ALREADY_HERE_UNSURE'),
     ]
-    const { blocking, leftOut, whoIsWho, withoutValue } = splitProblems(all)
-    expect([blocking, leftOut, whoIsWho, withoutValue].map((list) => list.map((p) => p.code))).toEqual([
-      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
+    const { blocking, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(all)
+    expect([blocking, leftOut, unsure, whoIsWho, withoutValue].map((list) => list.map((p) => p.code))).toEqual([
+      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['ALREADY_HERE_UNSURE'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
     ])
   })
 
@@ -409,6 +408,7 @@ describe('what to do about a problem', () => {
 
   it('what is wrong in the file is said to be', () => {
     expect(advice([at('MISSING_NAME', 2), at('BAD_EMAIL', 3, { field: 'email' })])).toEqual([{ text: FILE, goBack: false }])
+    expect(advice([at('EMAIL_HELD_BY_OTHER', 2)])).toEqual([{ text: FILE, goBack: false }])
   })
 
   it('a teacher who isn’t here yet can be brought in or added', () => {
@@ -445,31 +445,35 @@ describe('whether the lists can come in', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck['counts']> = {}, rest: Partial<ImportCheck> = {}): ImportCheck => ({
     counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, classes: none, ...over }, problems: [], ready: true,
-    admins: [], fills: [], fillsTotal: 0, enrolSummary: null, checkToken: 't1', ...rest,
+    admins: [], enrolSummary: null, checkToken: 't1', ...rest,
   })
   const blocking: ImportProblem = { sheetId: 's1', row: null, field: 'grade', code: 'NO_MAPPING_FOR_REQUIRED', message: '', rowComesIn: false }
 
   it('yes with something to make, even when some rows have a problem', () => {
-    expect(importBlocker(check(), false, [sheet()])).toBeNull()
-    expect(importBlocker(check({ students: { create: 1, already: 3, problems: 9 } }), false, [sheet()])).toBeNull()
+    expect(importBlocker(check(), [sheet()])).toBeNull()
+    expect(importBlocker(check({ students: { create: 1, already: 3, problems: 9 } }), [sheet()])).toBeNull()
   })
 
   it('not while a whole sheet is missing something', () => {
-    expect(importBlocker(check({}, { ready: false, problems: [blocking] }), false, [sheet()])).toBe('No column is chosen for the grade.')
-    expect(importBlocker(check({}, { ready: false }), false, [sheet()])).toBe('Something in these lists still needs fixing.')
+    expect(importBlocker(check({}, { ready: false, problems: [blocking] }), [sheet()])).toBe('No column is chosen for the grade.')
+    expect(importBlocker(check({}, { ready: false }), [sheet()])).toBe('Something in these lists still needs fixing.')
     // What blocks is said even when the server calls it ready.
-    expect(importBlocker(check({}, { problems: [blocking] }), false, [sheet()])).toBe('No column is chosen for the grade.')
+    expect(importBlocker(check({}, { problems: [blocking] }), [sheet()])).toBe('No column is chosen for the grade.')
   })
 
-  it('not with nothing new in it, unless blanks can be filled in', () => {
-    const allHere = check({ students: { create: 0, already: 10, problems: 0 } }, { fillsTotal: 4 })
-    expect(importBlocker(allHere, false, [sheet()])).toBe('Everyone and everything in these lists is already here.')
-    expect(importBlocker(allHere, true, [sheet()])).toBeNull()
-    // Nobody has a blank the lists can fill.
-    expect(importBlocker({ ...allHere, fillsTotal: 0 }, true, [sheet()])).toBe('Everyone and everything in these lists is already here.')
-    expect(importBlocker(check({ students: none, staff: { create: 0, already: 4, problems: 0 } }), true, [sheet()])).toBe('Everyone and everything in these lists is already here.')
-    expect(importBlocker(check({ students: { create: 0, already: 0, problems: 4 } }), false, [sheet()])).toBe('None of these rows can come in yet. Look under Left out for what to do.')
-    expect(importBlocker(check({ students: none }), false, [sheet()])).toBe('There are no rows to bring in.')
+  it('not with nothing new in it', () => {
+    const says = (counts: Partial<ImportCheck['counts']>, problems: ImportProblem[] = []) => importBlocker(check(counts, { problems }), [sheet()])
+    expect(says({ students: { create: 0, already: 10, problems: 0 } })).toBe('Everyone and everything in these lists is already here.')
+    expect(says({ students: none, staff: { create: 0, already: 4, problems: 0 } })).toBe('Everyone and everything in these lists is already here.')
+    expect(says({ students: { create: 0, already: 0, problems: 4 } })).toBe('None of these rows can come in yet. Look under Left out for what to do.')
+    expect(says({ students: none })).toBe('There are no rows to bring in.')
+  })
+
+  it('and never calls everyone here when some rows are left out or in doubt', () => {
+    const mixed = 'Nothing new can come in yet. Look at the rows listed below.'
+    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 2 } }), [sheet()])).toBe(mixed)
+    const unsure: ImportProblem = { sheetId: 's1', row: 4, field: 'name', code: 'ALREADY_HERE_UNSURE', message: '', rowComesIn: false }
+    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, { problems: [unsure] }), [sheet()])).toBe(mixed)
   })
 })
 
@@ -564,13 +568,13 @@ describe('what changed since the last check', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck> = {}): ImportCheck => ({
     counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, classes: none }, problems: [], ready: true,
-    admins: [], fills: [], fillsTotal: 2, enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
+    admins: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
   })
   const admin = (name: string) => ({ sheetId: 's2', row: 2, name, email: `${name}@example.test` })
 
   it('is said number by number', () => {
-    expect(checkChanges(check(), check({ counts: { students: { create: 12, already: 5, problems: 1 }, staff: none, classes: none }, fillsTotal: 4 }))).toEqual([
-      'New students: 12, was 14', 'Students already here: 5, was 3', 'Students with missing details to fill in: 4, was 2',
+    expect(checkChanges(check(), check({ counts: { students: { create: 12, already: 5, problems: 1 }, staff: none, classes: none } }))).toEqual([
+      'New students: 12, was 14', 'Students already here: 5, was 3',
     ])
   })
 
