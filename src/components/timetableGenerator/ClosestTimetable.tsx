@@ -60,10 +60,12 @@ export default function ClosestTimetable({ closest, setup, copy, defaultOpen = f
       <div id={regionId} hidden={!open}>
         {open && (
           <div className="flex flex-col gap-3.5 rounded-2xl border border-line bg-white p-4 sm:p-[18px]">
-            <ViewSwitch view={view} copy={copy} onChange={(next) => {
-              setView(next)
-              setPick(null)
-            }} />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ViewSwitch view={view} copy={copy} onChange={(next) => {
+                setView(next)
+                setPick(null)
+              }} />
+            </div>
             <PickChips choices={choices} value={current?.id ?? null} label={RESULT.pick(by)} onChange={setPick} />
             {model && current ? (
               <div className="flex flex-col gap-2">
