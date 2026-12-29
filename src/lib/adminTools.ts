@@ -11,7 +11,7 @@
 // Pure and icon-free (icons are keys each platform resolves, the same
 // pictures as the sidebar's), so the app copies this file unchanged.
 
-import { ADMIN_PANEL_GROUPS } from '@/lib/adminPanelNav'
+import { ADMIN_PANEL_GROUPS, type PanelFeatures } from '@/lib/adminPanelNav'
 import { canOpenPath, type AccessUser } from '@/lib/permissions'
 
 export const ADMIN_TOOL_ICONS = [
@@ -37,6 +37,7 @@ export const ADMIN_TOOL_ICONS = [
   'trophy',
   'tag',
   'qr',
+  'import',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -58,6 +59,8 @@ export type AdminTool = {
   /** Other words people search with: older names, synonyms. */
   keywords: readonly string[]
   icon: AdminToolIcon
+  /** Listed only where the server has this on. */
+  feature?: keyof PanelFeatures
 }
 
 export type AdminToolGroup = {
@@ -115,6 +118,11 @@ const META: Record<string, ToolMeta> = {
     description: 'School years, terms and their dates.',
     keywords: ['terms', 'school year', 'academic year', 'new year', 'rollover', 'next term', 'term 2', 'logo'],
     icon: 'cog',
+  },
+  '/admin-panel/import': {
+    description: 'Add students, staff and classes from your own spreadsheets, and undo an import.',
+    keywords: ['import', 'upload', 'spreadsheet', 'excel', 'csv', 'student list', 'class list', 'files'],
+    icon: 'import',
   },
   '/admin-panel/school-calendar': {
     description: 'Holidays, PA days and school events.',
@@ -189,6 +197,7 @@ const navGroups: AdminToolGroup[] = ADMIN_PANEL_GROUPS.map((group) => {
       href: item.href,
       label: item.label,
       group: key,
+      feature: item.feature,
       ...(META[item.href] ?? { description: '', keywords: [], icon: 'cog' }),
     })),
   }
@@ -260,8 +269,8 @@ export const toolsMissingMeta = (): string[] =>
   ADMIN_PANEL_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter((href) => !META[href])
 
 /** The groups and tools this user can open, with empty groups dropped. */
-export const adminToolsFor = (user: AccessUser | null | undefined): AdminToolGroup[] =>
-  ADMIN_TOOL_GROUPS.map((g) => ({ ...g, tools: g.tools.filter((t) => canOpenPath(t.href, user)) })).filter(
+export const adminToolsFor = (user: AccessUser | null | undefined, features: PanelFeatures = {}): AdminToolGroup[] =>
+  ADMIN_TOOL_GROUPS.map((g) => ({ ...g, tools: g.tools.filter((t) => (!t.feature || features[t.feature]) && canOpenPath(t.href, user)) })).filter(
     (g) => g.tools.length > 0,
   )
 

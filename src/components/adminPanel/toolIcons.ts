@@ -4,6 +4,7 @@
 
 import type React from 'react'
 import {
+  ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
@@ -53,6 +54,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   contacts: IdentificationIcon,
   bell: BellAlertIcon,
   qr: QrCodeIcon,
+  import: ArrowUpTrayIcon,
 }
 
 /** The small square behind a tool's icon. */

@@ -47,7 +47,14 @@ describe('the admin tool registry', () => {
 
 describe('adminToolsFor', () => {
   it('gives a full admin every tool', () => {
-    expect(adminToolsFor(fullAdmin).flatMap((g) => g.tools)).toHaveLength(allTools.length)
+    expect(adminToolsFor(fullAdmin, { listImport: true }).flatMap((g) => g.tools)).toHaveLength(allTools.length)
+  })
+
+  it('leaves out a tool the server has off, or hasn’t said is on', () => {
+    const hrefs = (features?: { listImport?: boolean }) => adminToolsFor(fullAdmin, features).flatMap((g) => g.tools.map((t) => t.href))
+    expect(hrefs({ listImport: true })).toContain('/admin-panel/import')
+    expect(hrefs({ listImport: false })).not.toContain('/admin-panel/import')
+    expect(hrefs()).toHaveLength(allTools.length - 1)
   })
 
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {
@@ -88,7 +95,7 @@ describe('adminToolsFor', () => {
 })
 
 describe('searchTools', () => {
-  const groups = adminToolsFor(fullAdmin)
+  const groups = adminToolsFor(fullAdmin, { listImport: true })
   const found = (query: string) => searchTools(groups, query).map((t) => t.label)
 
   it('matches nothing for an empty search', () => {
@@ -109,6 +116,8 @@ describe('searchTools', () => {
     expect(found('ptm')).toEqual(['Parent–Teacher Meetings'])
     expect(found('holidays')).toEqual(['School Calendar'])
     expect(found('poster')).toEqual(['Sign-up page'])
+    expect(found('spreadsheet')).toEqual(['Bring in your lists'])
+    expect(found('upload students')).toEqual(['Bring in your lists'])
     expect(found('qr code')).toEqual(['Sign-up page'])
   })
 

@@ -51,6 +51,7 @@ import { ViewSwitchRow } from '@/components/navbar/ViewSwitcher'
 import AccountMenu from './AccountMenu'
 import SchoolMenu from './SchoolMenu'
 import { NavItem, NavRule, NavSection, SubNavGroup, SubNavItem } from './rows'
+import { useListImportOn } from '@/hooks/useListImportOn'
 import { useParentClassesSeen } from '@/lib/parentClassesSeen'
 import { GET_STARTED_PATH, roleHome } from '@/lib/authRouting'
 import { accessInfo, canOpenPath } from '@/lib/permissions'
@@ -143,7 +144,8 @@ const Sidebar = () => {
   const canStudentViews = allowed('/student-views');
   const canReportCards = allowed('/report-cards');
   const hasToolsBlock = canGeneralAttendance || canClassAttendance || canReports || canStudentViews || canReportCards;
-  const adminPanel = adminPanelNavFor(user);
+  const listImport = useListImportOn();
+  const adminPanel = adminPanelNavFor(user, { listImport });
   const showAdminPanel = adminPanel.show;
   // Parent–teacher meetings: Meetings (parents), My Meetings (teachers) and
   // the office's Meetings (Setup and the Meetings tab) appear only while there is

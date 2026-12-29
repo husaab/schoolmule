@@ -8,6 +8,7 @@
 
 import type React from 'react'
 import {
+  ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
@@ -30,6 +31,9 @@ import {
 } from '@heroicons/react/24/outline'
 import { canOpenPath, type AccessUser } from '@/lib/permissions'
 
+/** Tools the server can have switched off. Not known yet counts as off. */
+export type PanelFeatures = { listImport?: boolean }
+
 export type PanelLink = {
   href: string
   label: string
@@ -37,6 +41,8 @@ export type PanelLink = {
   exact?: boolean
   /** Open to all staff: listed in the dropdown when it exists, never the reason it exists. */
   everyone?: boolean
+  /** Listed only where the server has this on. */
+  feature?: keyof PanelFeatures
 }
 
 export type PanelGroup = { label: string; items: PanelLink[] }
@@ -61,6 +67,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
     label: 'School setup',
     items: [
       { href: '/admin-panel/school-settings', label: 'School Settings', icon: CogIcon },
+      { href: '/admin-panel/import', label: 'Bring in your lists', icon: ArrowUpTrayIcon, feature: 'listImport' },
       { href: '/admin-panel/school-calendar', label: 'School Calendar', icon: CalendarDaysIcon },
       { href: '/admin-panel/attendance-reasons', label: 'Attendance Reasons', icon: TagIcon },
       { href: '/admin-panel/bells', label: 'School Bells', icon: BellAlertIcon },
@@ -89,8 +96,9 @@ export type AdminPanelNav = {
   groups: PanelGroup[]
 }
 
-export const adminPanelNavFor = (user: AccessUser | null | undefined): AdminPanelNav => {
-  const groups = ADMIN_PANEL_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => canOpenPath(i.href, user)) })).filter(
+export const adminPanelNavFor = (user: AccessUser | null | undefined, features: PanelFeatures = {}): AdminPanelNav => {
+  const on = (i: PanelLink) => !i.feature || Boolean(features[i.feature])
+  const groups = ADMIN_PANEL_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => on(i) && canOpenPath(i.href, user)) })).filter(
     (g) => g.items.length > 0,
   )
   return {

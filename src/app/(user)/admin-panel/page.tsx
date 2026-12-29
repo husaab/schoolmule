@@ -21,6 +21,7 @@ import ToolSearch from '@/components/adminPanel/ToolSearch'
 import { useAccess } from '@/hooks/useAccess'
 import { useAdminOverview } from '@/hooks/useAdminOverview'
 import { useAdminPins } from '@/hooks/useAdminPins'
+import { useListImportOn } from '@/hooks/useListImportOn'
 import { SHOP_TOOL_HREF, adminToolsFor, groupOf, searchTools, type AdminTool } from '@/lib/adminTools'
 import { attentionCountFor, attentionItems, attentionState, overviewHealth, plural, toolStatus, type AttentionItem } from '@/lib/adminOverview'
 import { pinnedTools } from '@/lib/adminPins'
@@ -40,7 +41,8 @@ const AdminPanelPage = () => {
   const { canOpen } = useAccess()
   const notify = useNotificationStore((s) => s.showNotification)
 
-  const groups = useMemo(() => adminToolsFor(user), [user])
+  const listImport = useListImportOn()
+  const groups = useMemo(() => adminToolsFor(user, { listImport }), [user, listImport])
   const overview = useAdminOverview()
   // While another school year loads, keep the last year's answer on screen.
   const data = overview.data ?? overview.previous

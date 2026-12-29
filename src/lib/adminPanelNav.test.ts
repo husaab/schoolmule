@@ -34,6 +34,16 @@ describe('adminPanelNavFor', () => {
     ])
   })
 
+  it('has Bring in your lists only for a full admin, and only where the server has it on', () => {
+    const setup = (user: AccessUser, on?: boolean) =>
+      adminPanelNavFor(user, on === undefined ? undefined : { listImport: on }).groups.find((g) => g.label === 'School setup')?.items.map((i) => i.label) ?? []
+    expect(setup(fullAdmin, true)).toContain('Bring in your lists')
+    expect(setup(fullAdmin, false)).not.toContain('Bring in your lists')
+    // Not known yet: it isn't offered.
+    expect(setup(fullAdmin)).not.toContain('Bring in your lists')
+    expect(setup(officeStaffTestUser, true)).not.toContain('Bring in your lists')
+  })
+
   it('the sign-up page is for whoever manages users', () => {
     expect(labels(restricted(['users']))[0]).toEqual(['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations']])
     expect(labels(restricted(['school_setup'])).flat(2)).not.toContain('Sign-up page')

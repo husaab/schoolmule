@@ -260,6 +260,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/roles', rule: FULL_ADMIN },
   { path: '/admin-panel/patch-notes', rule: FULL_ADMIN },
   { path: '/admin-panel/muley', rule: FULL_ADMIN },
+  { path: '/admin-panel/import', rule: FULL_ADMIN },
 
   // School-wide areas
   { path: '/staff-attendance', rule: NEEDS('staff_attendance') },

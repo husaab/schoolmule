@@ -300,6 +300,15 @@ describe('canOpenPath', () => {
     }
   })
 
+  it('bringing in lists is for full admins, the one import and all of them', () => {
+    for (const p of ['/admin-panel/import', '/admin-panel/import/b1']) {
+      expect(canOpenPath(p, fullAdmin), p).toBe(true)
+      expect(canOpenPath(p, restrictedAdmin([...PERMISSIONS])), p).toBe(false)
+      expect(canOpenPath(p, builtInTeacher), p).toBe(false)
+      expect(matchRoute(p)?.path, p).toBe('/admin-panel/import')
+    }
+  })
+
   it('any admin-panel key opens the overview', () => {
     for (const key of ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all'] as Permission[]) {
       expect(canOpenPath('/admin-panel', restrictedAdmin([key])), key).toBe(true)
@@ -343,7 +352,7 @@ describe('Office Staff test user (spec section 7)', () => {
     // The old bookmark redirects to /school-schedule.
     '/admin-panel/school-schedule',
   ]
-  const DOESNT_GET = ['/classes', '/gradebook', '/analytics', '/finance', '/admin-panel/patch-notes', '/admin-panel/roles', '/admin-panel/muley', '/get-started']
+  const DOESNT_GET = ['/classes', '/gradebook', '/analytics', '/finance', '/admin-panel/patch-notes', '/admin-panel/roles', '/admin-panel/muley', '/admin-panel/import', '/get-started']
   // Decided by authRouting, not by her role (sign-in, onboarding, other portals, Observe).
   const PORTALS = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-token', '/school-approval', '/student-invite', '/email-login', '/start', '/parent', '/student', '/observe']
   const under = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(`${x}/`))
