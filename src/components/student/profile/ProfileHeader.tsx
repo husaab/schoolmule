@@ -3,10 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AcademicCapIcon, ArchiveBoxIcon, BuildingLibraryIcon, ChatBubbleLeftRightIcon, PencilIcon, UserIcon } from '@heroicons/react/24/outline'
 import MenuButton, { type MenuItem } from '@/components/shared/MenuButton'
-import { getGradeDisplayName, getSchoolName } from '@/lib/schoolUtils'
+import { getGradeDisplayName, getSchoolName, userSchoolName } from '@/lib/schoolUtils'
 import { PROFILE_TABS, formatStamp, type ProfileTab } from '@/lib/studentProfile'
 import Avatar from '@/components/avatar/Avatar'
 import { studentAvatar } from '@/lib/studentAvatar'
+import { useUserStore } from '@/store/useUserStore'
 import { clean } from './contact'
 import type { StudentProfileStudent } from '@/services/types/studentProfile'
 
@@ -28,6 +29,9 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
   const archived = Boolean(student.isArchived)
   const gradeLabel = student.grade ? getGradeDisplayName(student.grade) : 'No grade'
   const avatar = studentAvatar(student)
+  const user = useUserStore((s) => s.user)
+  // The viewer's own school goes by its name; the code alone can't spell a new school's.
+  const schoolName = student.school === user.school ? userSchoolName(user) : getSchoolName(student.school)
 
   // The identity block scrolls away with the content. Once it has, a slim bar
   // with the student's name takes its place, pinned above the tab bar. The
@@ -90,7 +94,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({ student, tabs = PROFILE_T
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <BuildingLibraryIcon className="h-4 w-4 text-slate-400" />
-                {getSchoolName(student.school)}
+                {schoolName}
               </span>
             </p>
           </div>
