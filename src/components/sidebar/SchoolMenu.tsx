@@ -30,14 +30,14 @@ export default function SchoolMenu() {
 
   const face = (
     <>
-      <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={64} />
+      <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={52} className="ring-0!" />
       <span className="min-w-0 flex-1 text-left">
-        <span className="line-clamp-2 text-[15px] font-medium leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
+        <span className="line-clamp-2 text-[15px] font-semibold leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
         {under && <span className={`mt-0.5 block truncate text-[13px] leading-4 ${past || !selected ? 'text-amber-700' : 'text-slate-500'}`}>{under}</span>}
       </span>
     </>
   )
-  const box = 'flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent'
+  const box = 'side-card flex w-full min-w-0 items-center gap-3 p-2.5 pr-3 transition-colors hover:bg-cyan-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent'
 
   return (
     <div className="min-w-0 flex-1">
@@ -49,7 +49,7 @@ export default function SchoolMenu() {
           side="below"
           width={280}
           trigger={(props) => (
-            <button {...props} className={`${box} w-full cursor-pointer`}>
+            <button {...props} className={`${box} cursor-pointer`}>
               {face}
               <ChevronDownIcon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
             </button>

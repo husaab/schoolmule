@@ -12,7 +12,7 @@ import HelpMenu from '@/components/tours/HelpMenu'
 export default function StudentTopBar({ title, actions }: { title?: ReactNode; actions?: ReactNode }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 bg-white px-4 md:h-16 md:px-8">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 page-band px-4 md:h-16 md:px-8">
       <h1 className="min-w-0 truncate font-display text-xl font-semibold text-slate-900 md:text-2xl">{title}</h1>
       <div className="flex shrink-0 items-center gap-4">
         {actions}

@@ -21,7 +21,7 @@ const NavBar: FC = () => {
   const past = usePastYear();
 
   return (
-    <nav aria-label="Top" className="fixed inset-x-0 top-0 z-[55] flex h-14 items-center gap-1 border-b border-line bg-white px-1.5 lg:hidden print:hidden">
+    <nav aria-label="Top" className="fixed inset-x-0 top-0 z-[55] flex h-14 items-center gap-1 phone-bar px-1.5 lg:hidden print:hidden">
       <button
         type="button"
         onClick={toggleSidebar}

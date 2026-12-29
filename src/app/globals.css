@@ -105,13 +105,13 @@
    ========================================================================== */
 
 @theme {
-  --color-accent: #0e7490;
+  --color-accent: #0b7f98;
   --color-accent-strong: #0b5f77;
-  --color-accent-soft: #e0f1f5;
+  --color-accent-soft: #d8f1f4;
   --color-on-accent: #ffffff;
   --color-side: #f2f5f6;
-  --color-fill: #edf1f3;
-  --color-line: #e1e7ea;
+  --color-fill: #e4f3f5;
+  --color-line: #d9e7ea;
   --color-deep: #0a3542;
 }
 
@@ -187,6 +187,45 @@
   --radius-2xl: 0.75rem;
   --radius-3xl: 1.25rem;
 }
+
+/* ==========================================================================
+   One colour for each part of the app (components/shell/areas): --tone is the
+   icon's ground, --tone-tint a pale fill, --tone-ink text on that fill.
+   ========================================================================== */
+:root,
+[data-tone='teal'] { --tone-hi: #14a698; --tone: #0c8478; --tone-tint: #dcf4f0; --tone-ink: #0a645b; }
+[data-tone='blue'] { --tone-hi: #4585fb; --tone: #2259dc; --tone-tint: #e3ecfe; --tone-ink: #1d4bc0; }
+[data-tone='orange'] { --tone-hi: #ef6c1c; --tone: #c64a05; --tone-tint: #feeadb; --tone-ink: #a33d05; }
+[data-tone='pink'] { --tone-hi: #ea4f97; --tone: #c92677; --tone-tint: #fde4f0; --tone-ink: #a61b5f; }
+[data-tone='sky'] { --tone-hi: #1b9fe0; --tone: #0a76b5; --tone-tint: #dcf0fc; --tone-ink: #07609a; }
+[data-tone='indigo'] { --tone-hi: #6d72f3; --tone: #4a42d6; --tone-tint: #e8e8fe; --tone-ink: #3f37c0; }
+[data-tone='green'] { --tone-hi: #27a862; --tone: #138342; --tone-tint: #dcf5e6; --tone-ink: #0f6838; }
+[data-tone='amber'] { --tone-hi: #dd8c0a; --tone: #a56002; --tone-tint: #fdf0d0; --tone-ink: #874d02; }
+[data-tone='navy'] { --tone-hi: #2f6a8a; --tone: #0b3b52; --tone-tint: #e0ebf1; --tone-ink: #0b3b52; }
+[data-tone='slate'] { --tone-hi: #71838e; --tone: #4f606b; --tone-tint: #e9eef0; --tone-ink: #33444d; }
+
+/* A page's title row carries its part's colour (PageTone puts it on the page). */
+.page-band { background: var(--tone-tint); --color-fill: #fff; --color-slate-500: #4b5c66; }
+
+/* The phone's bar is one field of colour with the title under it. */
+.phone-bar { background: var(--tone-tint); --color-fill: #fff; }
+
+.area-tile { background: linear-gradient(160deg, var(--tone-hi), var(--tone)); }
+
+/* The sidebar: white, with its colour in the icons and in the band at the top.
+   The school's card rests half over the band's lower edge (--card-rest below it). */
+.side {
+  --side-text: #33444d; --side-strong: #12212a; --side-muted: #586973; --side-line: #dbe8eb;
+  --side-hover: #eef7f8; --side-ring: #0e7490; --side-badge: #0e7490; --side-badge-text: #fff;
+  background: #fff;
+}
+.side .side-row-on { background: var(--tone-tint, #dcf4f0); color: var(--tone-ink, #0a645b); }
+.side-head { --card-rest: 36px; position: relative; isolation: isolate; display: grid; gap: 12px; padding: 12px 12px 8px; }
+.side-head::before {
+  content: ''; position: absolute; z-index: -1; inset: 0 0 calc(var(--card-rest) + 8px);
+  background: linear-gradient(100deg, #cdeef9 0%, #d3f4ee 55%, #d2f7e0 100%);
+}
+.side-card { border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgb(11 59 82 / 0.07), 0 6px 16px -6px rgb(11 59 82 / 0.22); }
 
 /* Base Styles */
 body {

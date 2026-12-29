@@ -236,7 +236,7 @@ const StudentsContent = () => {
                     ) : (
                         <table className="w-full table-fixed text-left text-sm">
                             <thead>
-                                <tr className={`border-b border-slate-300 text-xs text-slate-600 ${ticking ? '' : 'max-md:hidden'}`}>
+                                <tr className={`border-b-2 border-(--tone) text-xs text-(--tone-ink) ${ticking ? '' : 'max-md:hidden'}`}>
                                     {ticking && (
                                         <th scope="col" className="w-10 p-0">
                                             <label className="flex h-10 cursor-pointer items-center pl-1">

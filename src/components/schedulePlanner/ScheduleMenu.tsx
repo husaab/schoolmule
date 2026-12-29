@@ -24,7 +24,7 @@ import { SCHOOL_SCHEDULE_PATH, closureOn, isoDayOf, sessionsOn } from './mySched
 import { useMinuteOfDay } from './useMinuteOfDay'
 import SchoolNowList from './SchoolNowList'
 import SidebarPopover from '@/components/sidebar/SidebarPopover'
-import { rowClass, rowIconClass } from '@/components/sidebar/rows'
+import { rowClass, RowIconTile } from '@/components/sidebar/rows'
 
 const ScheduleMenu: React.FC = () => {
   const user = useUserStore((s) => s.user)
@@ -62,9 +62,9 @@ const ScheduleMenu: React.FC = () => {
       width={360}
       trigger={(props) => (
         <button {...props} className={rowClass()}>
-          <CalendarDaysIcon className={rowIconClass()} aria-hidden="true" />
+          <RowIconTile path="/my-schedule" icon={CalendarDaysIcon} />
           <span className="min-w-0 flex-1 truncate">Today’s schedule</span>
-          {live && <span className="h-2 w-2 shrink-0 rounded-full bg-accent"><span className="sr-only">Classes today</span></span>}
+          {live && <span className="h-2 w-2 shrink-0 rounded-full bg-(--side-badge)"><span className="sr-only">Classes today</span></span>}
         </button>
       )}
     >

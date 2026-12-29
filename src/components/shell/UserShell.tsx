@@ -2,6 +2,7 @@
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import AuthGuard from '@/components/AuthGuard';
+import { PageTone } from '@/components/shell/areas';
 import Notification from '@/components/shared/notification';
 import ImpersonationBar from '@/components/impersonation/ImpersonationBar';
 import { Analytics } from "@vercel/analytics/next"
@@ -27,6 +28,7 @@ export default function UserShell({
     // data-app: the app's own colours and corners (globals.css).
     <div data-app="">
       <Notification />
+      <PageTone />
       <Analytics />
       <ClientErrorReporter />
       <AuthGuard>

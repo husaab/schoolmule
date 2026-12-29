@@ -10,6 +10,7 @@ import StatTile, { toneForRate } from '@/components/ui/StatTile'
 import type { DashboardSummaryData } from '@/services/types/dashboard'
 import type { OverviewData } from '@/services/types/analytics'
 import type { HookState } from '@/components/analytics/useAnalyticsData'
+import { areaOf } from '@/components/shell/areas'
 import { analyticsHref, attendanceHref } from './dashboardPaths'
 
 interface HeadlineTilesProps {
@@ -57,10 +58,11 @@ const HeadlineTiles: React.FC<HeadlineTilesProps> = ({
 
   return (
     <div className={`grid grid-cols-2 gap-3 mb-6 ${hasAnalytics ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-      <StatTile label="Students" value={summary.totalStudents || 0} href={links.students ? '/students' : undefined} />
-      <StatTile label="Classes" value={summary.totalClasses || 0} href={links.classes ? '/classes' : undefined} />
+      <StatTile label="Students" area={areaOf('/students')} value={summary.totalStudents || 0} href={links.students ? '/students' : undefined} />
+      <StatTile label="Classes" area={areaOf('/classes')} value={summary.totalClasses || 0} href={links.classes ? '/classes' : undefined} />
       <StatTile
         label="Here today"
+        area={areaOf('/attendance')}
         value={rate(summary.todaysAttendance)}
         tone={rateTone(summary.todaysAttendance)}
         href={links.attendance ? attendanceHref(today) : undefined}
@@ -69,6 +71,7 @@ const HeadlineTiles: React.FC<HeadlineTilesProps> = ({
       {hasAnalytics && (
         <StatTile
           label="Average grade"
+          area={areaOf('/analytics')}
           value={score(avgShown)}
           href={analyticsHref({ termId })}
           loading={pending || overview.loading}

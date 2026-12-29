@@ -11,6 +11,7 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { AreaTile, type Area } from '@/components/shell/areas'
 
 export type StatTone = 'neutral' | 'good' | 'warn' | 'bad' | 'muted'
 
@@ -35,6 +36,8 @@ interface StatTileProps {
   delta?: StatDelta | null
   /** One quiet line of context under the label. */
   sub?: string
+  /** The part of the app the number is about: its icon and colour. */
+  area?: Area | null
   /** Shows a placeholder where the value goes while it is still loading. */
   loading?: boolean
 }
@@ -74,6 +77,7 @@ const StatTile: React.FC<StatTileProps> = ({
   delta,
   sub,
   loading = false,
+  area,
 }) => {
   const toneClass = TONES[tone]
 
@@ -88,10 +92,12 @@ const StatTile: React.FC<StatTileProps> = ({
 
   const body = (
     <div
-      className={`h-full rounded-2xl border border-line bg-white transition-colors ${dense ? 'px-3.5 py-2.5' : 'px-4 py-3.5'} ${
-        href ? 'group-hover:border-slate-300 group-hover:bg-side' : ''
+      data-tone={area?.tone}
+      className={`h-full rounded-2xl transition-colors ${area ? 'relative bg-(--tone-tint)' : 'border border-line bg-white'} ${dense ? 'px-3.5 py-2.5' : 'px-4 py-3.5'} ${
+        href ? (area ? 'group-hover:brightness-[0.97]' : 'group-hover:border-slate-300 group-hover:bg-side') : ''
       }`}
     >
+      {area && <AreaTile area={area} size={36} className="absolute right-3.5 top-3.5" />}
       {loading ? (
         <span
           className={`block rounded-lg bg-slate-100 animate-pulse ${dense ? 'h-7 w-12' : 'h-8 w-20'}`}
@@ -100,7 +106,7 @@ const StatTile: React.FC<StatTileProps> = ({
       ) : (
         <p className={`tabular-nums font-semibold ${dense ? 'text-xl' : 'text-2xl'} ${toneClass}`}>{value}</p>
       )}
-      <p className="text-xs text-slate-500 mt-0.5">{label}</p>
+      <p className={`text-slate-600 mt-0.5 ${area ? 'text-sm font-medium' : 'text-xs'}`}>{label}</p>
       {delta && (
         <p className="mt-1.5 text-xs tabular-nums">
           <span

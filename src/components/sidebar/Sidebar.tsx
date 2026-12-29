@@ -42,12 +42,12 @@ import { HANDOUT_PATH } from '@/lib/shopOrders'
 import { currentOfficeEvents, officeMeetingsHref, useMeetingsStore, upcomingMeetingCount } from '@/store/useMeetingsStore'
 import { inboxBadgeCount, inboxBadgeLabel } from '@/components/messaging/formatters'
 import { getNewSubmissionCount } from '@/services/registrationService'
-import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
 import ChildSwitcher from '@/components/parent/ChildSwitcher'
 import ScheduleMenu from '@/components/schedulePlanner/ScheduleMenu'
 import HelpMenu from '@/components/tours/HelpMenu'
 import { ViewSwitchRow } from '@/components/navbar/ViewSwitcher'
 import AccountMenu from './AccountMenu'
+import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
 import SchoolMenu from './SchoolMenu'
 import { NavItem, NavRule, NavSection, SubNavGroup, SubNavItem } from './rows'
 import { useParentClassesSeen } from '@/lib/parentClassesSeen'
@@ -276,20 +276,21 @@ const Sidebar = () => {
     <aside
       id="mobile-sidebar"
       className={`
-        fixed inset-y-0 left-0 z-[56] flex w-[min(19rem,86vw)] flex-col border-r border-line bg-side
+        fixed inset-y-0 left-0 z-[56] flex w-[min(19rem,86vw)] flex-col border-r border-line side
         transition-[translate,visibility] duration-300 ease-out lg:w-sidebar print:hidden
         ${sidebarOpen ? 'translate-x-0' : 'max-lg:invisible -translate-x-full'}
         lg:translate-x-0
       `}
     >
-      {/* The school, the year and the view */}
-      <div className="flex items-start gap-1 px-3 pb-1 pt-3">
+      {/* SchoolMule, then the school, the year and the view on a card that rests over the band's edge. */}
+      <div className="side-head">
+        <SchoolMuleHome href={roleHome(user.role)} onClick={closeSidebar} />
         <SchoolMenu />
         <button
           type="button"
           onClick={closeSidebar}
           aria-label="Close menu"
-          className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 lg:hidden"
+          className="absolute right-2 top-2 grid h-11 w-11 cursor-pointer place-items-center rounded-lg text-slate-600 transition-colors hover:bg-white/60 lg:hidden"
         >
           <XMarkIcon className="h-5 w-5" />
         </button>
@@ -325,6 +326,7 @@ const Sidebar = () => {
             {(canGeneralAttendance || canClassAttendance) && (
               <NavSection
                 label="Attendance"
+                path="/attendance"
                 icon={ClipboardDocumentCheckIcon}
                 isOpen={attendanceOpen}
                 onToggle={() => setAttendanceOpen(!attendanceOpen)}
@@ -363,6 +365,7 @@ const Sidebar = () => {
             {canForms && (
               <NavSection
                 label="Forms"
+                path="/admin-panel/forms"
                 icon={ClipboardDocumentListIcon}
                 isOpen={registrationOpen}
                 onToggle={() => setRegistrationOpen(!registrationOpen)}
@@ -376,6 +379,7 @@ const Sidebar = () => {
             {canShop && (
               <NavSection
                 label="Shop"
+                path="/admin-panel/shop"
                 icon={ShoppingBagIcon}
                 isOpen={shopOpen}
                 onToggle={() => setShopOpen(!shopOpen)}
@@ -394,6 +398,7 @@ const Sidebar = () => {
             {handOutOnly && (
               <NavSection
                 label="Shop"
+                path="/admin-panel/shop"
                 icon={ShoppingBagIcon}
                 isOpen={shopOpen}
                 onToggle={() => setShopOpen(!shopOpen)}
@@ -408,6 +413,7 @@ const Sidebar = () => {
             {canFinance && (
               <NavSection
                 label="Finance"
+                path="/finance"
                 icon={BanknotesIcon}
                 isOpen={financeOpen}
                 onToggle={() => setFinanceOpen(!financeOpen)}
@@ -421,6 +427,7 @@ const Sidebar = () => {
             {showAdminPanel && (
               <NavSection
                 label="Admin Panel"
+                path="/admin-panel"
                 icon={ShieldCheckIcon}
                 isOpen={adminPanelOpen}
                 onToggle={() => setAdminPanelOpen(!adminPanelOpen)}
@@ -450,8 +457,7 @@ const Sidebar = () => {
       </nav>
 
       {/* SchoolMule, then the person: settings, the SchoolMule website and signing out. For staff who are also parents, the switch sits above it. */}
-      <div className="space-y-2 border-t border-line px-3 py-(--nav-gap)">
-        <SchoolMuleHome href={roleHome(user.role)} onClick={closeSidebar} />
+      <div className="space-y-2 border-t border-(--side-line) px-3 py-(--nav-gap)">
         <ViewSwitchRow />
         <AccountMenu />
       </div>

@@ -1,7 +1,6 @@
 // src/components/studentPortal/StudentSidebar.tsx
-// The student portal's desktop sidebar (md and up): the school, main nav, the
-// "My classes" list, then SchoolMule's logo and the student's card with a Sign
-// out menu. Below md the shell shows StudentBottomNav instead.
+// The student portal's desktop sidebar (md and up): SchoolMule and the school, main
+// nav, the "My classes" list, then the student's card with a Sign out menu. Below md the shell shows StudentBottomNav instead.
 'use client'
 
 import { navTourTarget } from '@/components/tours/navTargets'
@@ -22,7 +21,8 @@ import { userSchoolName } from '@/lib/schoolUtils'
 import { gradeLabel } from '@/lib/studentAccounts'
 import BackLink from '@/components/shared/BackLink'
 import { STUDENT_NAV, isStudentNavActive } from './studentNav'
-import { studentTone } from './studentTone'
+import { RowIconTile } from '@/components/sidebar/rows'
+import { areaOf } from '@/components/shell/areas'
 import { useStudentBadges, useStudentClassLinks } from './useStudentBadges'
 import { useStudentMe } from './useStudentMe'
 
@@ -33,11 +33,12 @@ export default function StudentSidebar() {
   const user = useUserStore((s) => s.user)
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line bg-side md:flex">
-      <div className="shrink-0 px-3 pb-1 pt-3">
-        <Link href="/student" className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
-          <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={64} />
-          <span className="line-clamp-2 min-w-0 flex-1 text-[15px] font-medium leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line side md:flex">
+      <div className="side-head">
+        <SchoolMuleHome href="/student" />
+        <Link href="/student" className="side-card flex items-center gap-3 p-2.5 transition-colors hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
+          <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={52} className="ring-0!" />
+          <span className="line-clamp-2 min-w-0 flex-1 text-[15px] font-semibold leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
         </Link>
       </div>
 
@@ -46,18 +47,18 @@ export default function StudentSidebar() {
           {STUDENT_NAV.map((item) => {
             const active = isStudentNavActive(item.href, pathname)
             const count = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0
-            const Icon = item.icon
             return (
               <BackLink
                 key={item.href}
                 to={item.href}
                 data-tour={navTourTarget(item.href)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-10 items-center gap-3 rounded-lg border px-3 text-[15px] transition-colors ${
-                  active ? `${studentTone.navActive} font-medium` : 'border-transparent text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                data-tone={areaOf(item.href)?.tone}
+                className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors ${
+                  active ? 'side-row-on font-medium' : 'text-(--side-text) hover:bg-(--side-hover) hover:text-(--side-strong)'
                 }`}
               >
-                <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-indigo-600' : 'text-slate-500'}`} aria-hidden="true" />
+                <RowIconTile path={item.href} icon={item.icon} />
                 <span className="flex-1">{item.label}</span>
                 {count > 0 && (
                   <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white">
@@ -80,7 +81,7 @@ export default function StudentSidebar() {
                 href={c.href}
                 aria-current={pathname === c.href ? 'page' : undefined}
                 className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors ${
-                  pathname === c.href ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-200/70'
+                  pathname === c.href ? 'bg-indigo-50 text-indigo-700' : 'text-(--side-text) hover:bg-(--side-hover)'
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- static class icon */}
@@ -93,7 +94,6 @@ export default function StudentSidebar() {
       </div>
 
       <div className="shrink-0 space-y-2 border-t border-line px-3 py-(--nav-gap)">
-        <SchoolMuleHome href="/student" />
         <StudentUserCard />
       </div>
     </aside>
@@ -180,7 +180,7 @@ function StudentUserCard() {
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-label="Account menu"
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-(--side-hover) hover:text-slate-900"
         >
           <EllipsisVerticalIcon className="h-5 w-5" />
         </button>

@@ -19,6 +19,9 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { RowsSkeleton } from './DashboardSkeletons'
 import { gradebookHref } from './dashboardPaths'
 
+/** Each kind of work its own colour, so the list reads at a glance. */
+const TONE = { review: 'blue', score: 'orange', publish: 'green', missing: 'pink' } as const
+
 interface NeedsYouProps {
   classesHealth: HookState<ClassesHealthData>
   /** The term is still being worked out. */
@@ -64,7 +67,7 @@ export default function NeedsYou({ classesHealth, pending, className }: NeedsYou
           {rows.map((row) => (
             <li key={row.key}>
               <Link href={row.to.itemId ? classItemHref(row.to.classId, row.to.itemId) : gradebookHref(row.to.classId)} className={sectionRow}>
-                <span className="w-10 shrink-0 font-display text-lg font-semibold tabular-nums text-slate-900">{row.count}</span>
+                <span data-tone={TONE[row.key]} className="grid h-10 min-w-12 shrink-0 place-items-center rounded-xl bg-(--tone-tint) px-2 font-display text-lg font-semibold tabular-nums text-(--tone-ink)">{row.count}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-slate-900">{row.label}</span>
                   <span className="block truncate text-xs text-slate-500">{row.detail}</span>

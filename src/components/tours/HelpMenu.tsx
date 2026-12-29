@@ -15,7 +15,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { tourTone } from './tourTone'
 import { useTourCtx } from './useTourCtx'
 import SidebarPopover from '@/components/sidebar/SidebarPopover'
-import { rowClass, rowIconClass } from '@/components/sidebar/rows'
+import { rowClass, RowIconTile } from '@/components/sidebar/rows'
 
 const statusLabel = (m: MenuEntry) =>
   m.status === 'done' ? 'Done' : m.status === 'in_progress' ? `Step ${m.stepIndex + 1} of ${m.stepCount}` : 'New'
@@ -56,9 +56,9 @@ export default function HelpMenu({ supportLinks = true, variant = 'icon' }: Help
         width={340}
         trigger={(props) => (
           <button {...props} data-tour="help.tours" className={rowClass()}>
-            <QuestionMarkCircleIcon className={rowIconClass()} aria-hidden="true" />
+            <RowIconTile path="/help" icon={QuestionMarkCircleIcon} />
             <span className="min-w-0 flex-1 truncate">Help and contact</span>
-            {waiting && <span className={`h-2 w-2 shrink-0 rounded-full ${tone.dot}`}><span className="sr-only">New tour</span></span>}
+            {waiting && <span className={`h-2 w-2 shrink-0 rounded-full bg-(--side-badge)`}><span className="sr-only">New tour</span></span>}
           </button>
         )}
       >

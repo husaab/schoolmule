@@ -7,7 +7,8 @@
 import React from 'react'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import type { PublishedSession } from '@/services/types/schedulePlanner'
-import { colorForLabel, formatMin } from './timeUtils'
+import { defaultIdentity } from '@/lib/classIdentity'
+import { formatMin } from './timeUtils'
 import { periodsAround } from './myScheduleUtils'
 
 interface SchoolNowListProps {
@@ -26,11 +27,8 @@ const SessionRow: React.FC<{ s: PublishedSession; time: string; compact: boolean
   compact,
 }) => (
   <li className={`flex items-center gap-3 rounded-xl ${compact ? 'px-2 py-1.5' : 'px-3 py-2'} hover:bg-slate-50`}>
-    <span
-      className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-900/20"
-      style={{ background: colorForLabel(s.courseName) }}
-      aria-hidden
-    />
+    {/* eslint-disable-next-line @next/next/no-img-element -- static class icon */}
+    <img src={defaultIdentity(s.courseName, s.classGroupName).iconUrl} alt="" className={`shrink-0 rounded-lg ${compact ? 'h-7 w-7' : 'h-8 w-8'}`} />
     <div className="min-w-0 flex-1">
       <p className="text-sm font-medium text-slate-900 truncate">{s.teacherName}</p>
       <p className="text-xs font-medium text-slate-700 truncate">

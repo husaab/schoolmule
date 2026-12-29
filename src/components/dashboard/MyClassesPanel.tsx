@@ -16,6 +16,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import TermComparisonChart from '@/components/analytics/charts/TermComparisonChart'
 import type { HookState } from '@/components/analytics/useAnalyticsData'
 import type { ClassesHealthData, OverviewData, SnapshotData } from '@/services/types/analytics'
+import { defaultIdentity } from '@/lib/classIdentity'
 import { shortGrade } from '@/lib/gradeChips'
 import { computeAtRiskScore, coverageTitle } from '@/lib/analyticsUtils'
 import { ChartSkeleton, RowsSkeleton } from './DashboardSkeletons'
@@ -175,7 +176,9 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
               {classes.map((c) => (
                 <tr key={c.classId} className="border-t border-slate-100 hover:bg-cyan-50/30 transition-colors">
                   <td className="py-2.5 px-1">
-                    <Link href={gradebookHref(c.classId)} className="text-sm font-medium text-slate-800 hover:text-cyan-700">
+                    <Link href={gradebookHref(c.classId)} className="flex items-center gap-2.5 text-sm font-medium text-slate-800 hover:text-cyan-700">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- static class icon */}
+                      <img src={defaultIdentity(c.subject, c.grade).iconUrl} alt="" className="h-7 w-7 shrink-0 rounded-lg" />
                       {shortGrade(c.grade)} {c.subject}
                     </Link>
                   </td>
