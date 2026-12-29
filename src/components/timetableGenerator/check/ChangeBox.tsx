@@ -1,0 +1,87 @@
+'use client'
+// "Change anything": a change in plain words. The reply's patch is applied, the cards it touched light
+// up for a moment, a line says what changed, and Undo puts the setup back as it was before.
+
+import { useId, useState } from 'react'
+import { Check } from 'lucide-react'
+import { cardsTouched, type CardId } from '@/lib/timetable/edits'
+import type { TimetableSetup } from '@/lib/timetable/types'
+import { textareaClass } from '@/components/shared/modalKit'
+import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
+import { CHANGE, ERRORS } from '../copy'
+import type { GeneratorService } from '../service'
+
+export default function ChangeBox({ service, onChanged }: { service: GeneratorService; onChanged: (cards: CardId[]) => void }) {
+  const id = useId()
+  const setup = useTimetableGeneratorStore((s) => s.setup)
+  const applyPatch = useTimetableGeneratorStore((s) => s.applyPatch)
+  const undo = useTimetableGeneratorStore((s) => s.undo)
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [last, setLast] = useState<{ summary: string; after: TimetableSetup | null; undone: boolean } | null>(null)
+
+  const canUndo = !!last && !last.undone && last.after === setup
+
+  const send = async () => {
+    const instruction = draft.trim()
+    if (!instruction || !setup) return setMessage(CHANGE.empty)
+    setBusy(true)
+    setMessage(null)
+    const out = await service.revise(setup, instruction)
+    setBusy(false)
+    if (!out.ok) return setMessage(out.message)
+    if (!applyPatch(out.value.patch)) return setMessage(useTimetableGeneratorStore.getState().error ?? ERRORS.generic)
+    setLast({ summary: out.value.summary, after: useTimetableGeneratorStore.getState().setup, undone: false })
+    setDraft('')
+    onChanged(cardsTouched(out.value.patch))
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5">
+      <label htmlFor={id} className="font-display text-lg font-semibold text-slate-900">{CHANGE.label}</label>
+      <p className="text-sm leading-normal text-slate-600">{CHANGE.hint}</p>
+      <textarea
+        id={id}
+        rows={3}
+        value={draft}
+        placeholder={CHANGE.placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void send()
+        }}
+        className={`${textareaClass} text-[15px] leading-normal`}
+      />
+      <button
+        type="button"
+        onClick={() => void send()}
+        disabled={busy}
+        className="inline-flex min-h-11 cursor-pointer items-center self-start rounded-[10px] border border-accent bg-white px-4.5 text-[15px] font-medium text-accent transition-colors hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-wait disabled:opacity-60"
+      >
+        {busy ? CHANGE.working : CHANGE.submit}
+      </button>
+      <div aria-live="polite" className="flex flex-col gap-2">
+        {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
+        {last && !last.undone && (
+          <div className="flex gap-2.5 rounded-[10px] bg-cyan-50 px-3 py-2.5 text-sm leading-snug text-cyan-800">
+            <Check className="mt-px size-[18px] flex-none" strokeWidth={2} aria-hidden />
+            <span className="flex-auto">{last.summary}</span>
+            {canUndo && (
+              <button
+                type="button"
+                onClick={() => {
+                  undo()
+                  setLast({ ...last, undone: true })
+                }}
+                className="flex-none cursor-pointer font-medium text-accent underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {CHANGE.undo}
+              </button>
+            )}
+          </div>
+        )}
+        {last?.undone && <p className="text-sm text-slate-600">{CHANGE.undone}</p>}
+      </div>
+    </section>
+  )
+}

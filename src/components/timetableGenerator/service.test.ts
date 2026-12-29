@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/services/apiClient'
+import { ERRORS } from './copy'
+
+const tt = vi.hoisted(() => ({
+  read: vi.fn(), revise: vi.fn(), check: vi.fn(), appRead: vi.fn(), appRevise: vi.fn(),
+}))
+vi.mock('@/services/timetableService', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/services/timetableService')>()
+  return { ...real, ...tt }
+})
+
+import { errorMessage, serviceFor, toOutcome } from './service'
+import { mapleSetup } from '@/test/timetableFixtures'
+
+beforeEach(() => {
+  for (const fn of Object.values(tt)) fn.mockReset()
+})
+
+describe('toOutcome', () => {
+  it('passes a result through', async () => {
+    expect(await toOutcome(async () => ({ summary: 'ok' }))).toEqual({ ok: true, value: { summary: 'ok' } })
+  })
+
+  it("unwraps the planner's { status, data } envelope", async () => {
+    expect(await toOutcome(async () => ({ status: 'success', data: { summary: 'ok' } }))).toEqual({ ok: true, value: { summary: 'ok' } })
+  })
+
+  it('turns a rate limit into its message, never a throw', async () => {
+    expect(await toOutcome(async () => ({ rateLimited: true, message: 'Try again in 10 minutes.' })))
+      .toEqual({ ok: false, rateLimited: true, message: 'Try again in 10 minutes.' })
+  })
+
+  it('turns an ended session into its message', async () => {
+    expect(await toOutcome(async () => ({ workspaceExpired: true, message: 'Sign in again.' }))).toEqual({ ok: false, message: 'Sign in again.' })
+  })
+
+  it("shows the server's plain refusal, and hides server faults and network errors", async () => {
+    const tooLong = new ApiError('Paste up to 8,000 characters', { status: 413 })
+    expect(await toOutcome(async () => { throw tooLong })).toEqual({ ok: false, message: 'Paste up to 8,000 characters' })
+    const crash = new ApiError('Internal Server Error', { status: 500 })
+    expect(await toOutcome(async () => { throw crash })).toEqual({ ok: false, message: ERRORS.generic })
+    expect(await toOutcome(async () => { throw new TypeError('Failed to fetch') })).toEqual({ ok: false, message: ERRORS.generic })
+  })
+
+  it('writes a message for anything', () => {
+    expect(errorMessage(new ApiError('Up to 3 files', { status: 400 }))).toBe('Up to 3 files')
+    expect(errorMessage(new ApiError('', { status: 400 }))).toBe(ERRORS.generic)
+    expect(errorMessage('nope')).toBe(ERRORS.generic)
+  })
+})
+
+describe('serviceFor', () => {
+  it('uses the public calls on the free page', async () => {
+    tt.read.mockResolvedValue({ summary: 'public' })
+    tt.check.mockResolvedValue({ fits: true, items: [] })
+    const svc = serviceFor('public')
+    expect(await svc.read({ text: 'x', template: 'school' })).toEqual({ ok: true, value: { summary: 'public' } })
+    expect(tt.read).toHaveBeenCalledWith({ text: 'x', template: 'school' })
+    expect(tt.appRead).not.toHaveBeenCalled()
+    expect(svc.check).toBeDefined()
+    expect(await svc.check!(mapleSetup())).toEqual({ ok: true, value: { fits: true, items: [] } })
+  })
+
+  it('uses the in-app twins inside SchoolMule, which have no quick check', async () => {
+    tt.appRevise.mockResolvedValue({ setup: mapleSetup(), patch: [], summary: 'app' })
+    const svc = serviceFor('app')
+    const out = await svc.revise(mapleSetup(), 'Make Math 3 a week')
+    expect(out).toMatchObject({ ok: true, value: { summary: 'app' } })
+    expect(tt.appRevise).toHaveBeenCalledWith(mapleSetup(), 'Make Math 3 a week')
+    expect(tt.revise).not.toHaveBeenCalled()
+    expect(svc.check).toBeUndefined()
+  })
+})

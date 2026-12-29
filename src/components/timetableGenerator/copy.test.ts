@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest'
+import * as copy from './copy'
+import { PRIVACY_LINE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf } from './copy'
+
+// Every string in copy.ts, including what its little functions return.
+const SAMPLE_ARGS: unknown[][] = [[], [0], [1], [2], [3, 'Sample'], ['Sample'], ['Sample', 2], [2, 'Sample', 'Others']]
+
+function strings(value: unknown, path: string, out: { path: string; text: string }[], seen = new Set<unknown>()) {
+  if (typeof value === 'string') {
+    out.push({ path, text: value })
+  } else if (typeof value === 'function') {
+    for (const args of SAMPLE_ARGS) {
+      let result: unknown
+      try {
+        result = (value as (...a: unknown[]) => unknown)(...args)
+      } catch {
+        continue
+      }
+      strings(result, `${path}(${args.join(', ')})`, out, seen)
+    }
+  } else if (value && typeof value === 'object' && !seen.has(value)) {
+    seen.add(value)
+    for (const [key, v] of Object.entries(value)) strings(v, `${path}.${key}`, out, seen)
+  }
+  return out
+}
+
+describe('copy', () => {
+  const all = strings(copy, 'copy', [])
+
+  it('has a lot of words to check', () => {
+    expect(all.length).toBeGreaterThan(150)
+  })
+
+  it('has no em dashes, and no double hyphens standing in for one', () => {
+    const bad = all.filter((s) => /\u2014|\s--\s/.test(s.text))
+    expect(bad).toEqual([])
+  })
+
+  it('has no labels in capitals', () => {
+    const shouting = all.filter((s) => /\b[A-Z]{4,}\b/.test(s.text) && !/\b(PDF|JPEG|HEIC)\b/.test(s.text))
+    expect(shouting).toEqual([])
+  })
+})
+
+describe('TEMPLATE_COPY', () => {
+  it('has the four templates, school first', () => {
+    expect(TEMPLATE_ORDER).toEqual(['school', 'camp', 'event', 'league'])
+    expect(Object.keys(TEMPLATE_COPY).sort()).toEqual(['camp', 'event', 'league', 'school'])
+  })
+
+  it('names each one as the picker shows it', () => {
+    expect(TEMPLATE_ORDER.map((t) => TEMPLATE_COPY[t].title)).toEqual([
+      'School timetable', 'Camp or program', 'Event or conference', 'League or tournament',
+    ])
+  })
+
+  it("uses each template's own words (spec 6b)", () => {
+    const labels = (t: keyof typeof TEMPLATE_COPY) => Object.values(TEMPLATE_COPY[t].labels)
+    expect(labels('school')).toEqual(['Classes', 'Teachers', 'Subjects', 'Rooms', 'Days'])
+    expect(labels('camp')).toEqual(['Groups', 'Leaders', 'Activities', 'Places', 'Days'])
+    expect(labels('event')).toEqual(['Tracks', 'Speakers', 'Sessions', 'Rooms', 'Days'])
+    expect(labels('league')).toEqual(['Teams', 'Officials', 'Games', 'Fields', 'Dates'])
+  })
+
+  it('gives every template labels, singular words and at least one example', () => {
+    for (const t of TEMPLATE_ORDER) {
+      const c = TEMPLATE_COPY[t]
+      expect(c.id).toBe(t)
+      for (const key of ['groups', 'people', 'activities', 'places', 'days'] as const) {
+        expect(c.labels[key].trim()).not.toBe('')
+        expect(c.one[key].trim()).not.toBe('')
+      }
+      expect(c.noun.trim()).not.toBe('')
+      expect(c.examples.length).toBeGreaterThanOrEqual(1)
+      for (const ex of c.examples) {
+        expect(ex.label.trim()).not.toBe('')
+        expect(ex.text.length).toBeGreaterThan(150)
+        expect(ex.text.length).toBeLessThanOrEqual(8000)
+      }
+    }
+  })
+
+  it("offers the mockup's three school examples", () => {
+    expect(TEMPLATE_COPY.school.examples.map((e) => e.label)).toEqual([
+      'Small K–8 school', 'Montessori, mixed ages', 'Part-time teachers, shared rooms',
+    ])
+  })
+
+  it('starts a blank form with sensible days', () => {
+    expect(TEMPLATE_COPY.school.defaults.days.map((d) => d.iso)).toEqual([1, 2, 3, 4, 5])
+    expect(TEMPLATE_COPY.school.defaults.days.map((d) => d.label)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
+    for (const t of TEMPLATE_ORDER) {
+      const d = TEMPLATE_COPY[t].defaults
+      expect(d.days.length).toBeGreaterThan(0)
+      expect(d.days.length).toBeLessThanOrEqual(7)
+      expect(d.endMin).toBeGreaterThan(d.startMin)
+      expect(d.minutes).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('fixed wording', () => {
+  it('keeps the privacy line exactly as approved', () => {
+    expect(PRIVACY_LINE).toBe("Your words and files are only used to build your timetable. Files are deleted once they're read.")
+    expect(PRIVACY_LINE).not.toMatch(/train/i)
+  })
+
+  it('counts in plain words', () => {
+    expect(countOf(1, 'class', 'classes')).toBe('1 class')
+    expect(countOf(10, 'class', 'classes')).toBe('10 classes')
+    expect(countOf(0, 'rule', 'rules')).toBe('0 rules')
+  })
+
+  it('says what a build uses', () => {
+    expect(buildNote('public', 3)).toBe("Uses 1 of your 3 free timetables. If nothing fits, it doesn't count. Unanswered questions use my suggestion.")
+    expect(buildNote('public', undefined)).toBe(buildNote('public', 3))
+    expect(buildNote('public', 2)).toBe("Uses 1 of the 2 free timetables you have left. If nothing fits, it doesn't count. Unanswered questions use my suggestion.")
+    expect(buildNote('public', 1)).toBe("Uses your last free timetable. If nothing fits, it doesn't count. Unanswered questions use my suggestion.")
+    expect(buildNote('app', 3)).toBe('Unanswered questions use my suggestion.')
+  })
+})
