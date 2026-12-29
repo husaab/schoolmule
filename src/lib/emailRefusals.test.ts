@@ -6,10 +6,13 @@ import { emailRefusalText } from './emailRefusals'
 const refused = (code: string | null, message = 'server words') => new ApiError(message, { status: 400, code })
 
 describe('emailRefusalText', () => {
-  it('says what stopped it', () => {
-    expect(emailRefusalText(refused('EMAILS_FULL'), 'x')).toBe("Your school has reached today's email limit. Try again tomorrow.")
-    expect(emailRefusalText(refused('TOO_MANY_RECIPIENTS'), 'x')).toBe('Send to at most 10 addresses at a time.')
-    expect(emailRefusalText(refused('BAD_INPUT', 'Enter one email address in each box.'), 'x')).toBe('Enter one email address in each box.')
+  it.each([
+    ['EMAILS_FULL', "Your school has reached today's email limit. Try again tomorrow."],
+    ['TOO_MANY_RECIPIENTS', 'Send to at most 12 addresses at a time.'],
+    ['BAD_INPUT', 'Enter one email address in each box.'],
+  ])('%s: the server says what stopped it, limits included', (code, said) => {
+    expect(emailRefusalText(refused(code, said), 'x')).toBe(said)
+    expect(emailRefusalText(refused(code, ''), 'Failed to send')).toBe('Failed to send')
   })
 
   it('leaves everything else to the dialog', () => {

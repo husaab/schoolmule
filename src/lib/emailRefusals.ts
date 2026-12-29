@@ -6,13 +6,9 @@
 
 import { isApiError } from '@/services/apiClient'
 
-const REFUSALS: Record<string, string> = {
-  EMAILS_FULL: "Your school has reached today's email limit. Try again tomorrow.",
-  TOO_MANY_RECIPIENTS: 'Send to at most 10 addresses at a time.',
-}
+/** Refusals whose own words say what to do. The limits are the server's, so the numbers are too. */
+const SAID_WELL = ['EMAILS_FULL', 'TOO_MANY_RECIPIENTS', 'BAD_INPUT']
 
-/** The sentence for a refused email, else `fallback`. BAD_INPUT has several reasons, so the server's words say which. */
-export function emailRefusalText(err: unknown, fallback: string): string {
-  if (!isApiError(err) || !err.code) return fallback
-  return REFUSALS[err.code] ?? (err.code === 'BAD_INPUT' ? err.message : fallback)
-}
+/** The server's sentence for a refused email, else `fallback`. */
+export const emailRefusalText = (err: unknown, fallback: string): string =>
+  (isApiError(err) && err.code && SAID_WELL.includes(err.code) && err.message) || fallback
