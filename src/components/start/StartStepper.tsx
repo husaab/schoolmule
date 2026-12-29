@@ -4,10 +4,10 @@ import type { StartStep } from '@/lib/schoolStart'
 
 const STEPS = ['Your account', 'Your school', 'Your lists']
 // The code belongs to the account. The lists come inside the app, on Get started.
-const AT: Record<StartStep, number> = { account: 0, code: 0, school: 1 }
+const AT: Record<StartStep | 'lists', number> = { account: 0, code: 0, school: 1, lists: 2 }
 
-/** Where someone is on /start. On a phone only the current step spells out its name. */
-export default function StartStepper({ step }: { step: StartStep }) {
+/** Where someone is on the way to their school. On a phone only the current step spells out its name. */
+export default function StartStepper({ step }: { step: StartStep | 'lists' }) {
   const at = AT[step]
   return (
     <ol className="flex items-center gap-2.5" aria-label="Steps">

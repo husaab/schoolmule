@@ -8,6 +8,7 @@ import { FC } from 'react';
 import { Bars3Icon } from '@heroicons/react/24/outline';
 import { useSidebarStore } from '@/store/useSidebarStore';
 import { useUserStore } from '@/store/useUserStore';
+import { trialLineFor } from '@/lib/schoolSetup';
 import { userSchoolName } from '@/lib/schoolUtils';
 import SchoolLogo from '@/components/branding/SchoolLogo';
 import InboxBell from '@/components/messaging/InboxBell';
@@ -19,6 +20,7 @@ const NavBar: FC = () => {
   const toggleSidebar = useSidebarStore((s) => s.toggleSidebar);
   const user = useUserStore((state) => state.user);
   const past = usePastYear();
+  const trial = trialLineFor(user, new Date());
 
   return (
     <nav aria-label="Top" className="fixed inset-x-0 top-0 z-[55] flex h-14 items-center gap-1 border-b border-line bg-white px-1.5 lg:hidden print:hidden">
@@ -33,7 +35,11 @@ const NavBar: FC = () => {
       <SchoolLogo schoolCode={user?.school ?? null} logoUrl={user?.schoolLogoUrl} name={user?.schoolName} size={40} mark />
       <div className="ml-1.5 min-w-0 flex-1">
         <p className="truncate text-sm font-medium leading-5 text-slate-900">{(user && userSchoolName(user)) || 'SchoolMule'}</p>
-        {past && <p className="truncate text-xs leading-4 text-amber-700">{past.label}{past.note && `, ${past.note}`}</p>}
+        {past ? (
+          <p className="truncate text-xs leading-4 text-amber-700">{past.label}{past.note && `, ${past.note}`}</p>
+        ) : trial && (
+          <p className="truncate text-xs leading-4 text-slate-500">{trial}</p>
+        )}
       </div>
       <HelpMenu />
       <InboxBell />

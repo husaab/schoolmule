@@ -48,7 +48,7 @@ export function setupRows({ steps }: Pick<SchoolSetup, 'steps'>): SetupRow[] {
       href: '/admin-panel/users',
     },
     { id: 'share', label: 'Share your sign-up page', detail: 'A link, QR code and poster for families', done: steps.shared },
-    { id: 'logo', label: 'Add your logo', detail: 'For emails, report cards and your sign-up page', done: steps.logo },
+    { id: 'logo', label: 'Add your logo', detail: 'For your sign-up page, emails and report cards', done: steps.logo },
   ]
   if (steps.password) return rows
   return [{ id: 'password', label: 'Choose a password', detail: 'So you can sign in with your email next time', done: false }, ...rows]

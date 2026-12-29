@@ -17,11 +17,15 @@ import { PlusIcon, PencilIcon, TrashIcon, BuildingOfficeIcon } from '@heroicons/
 import TermAddModal from '@/components/terms/add/termAddModal'
 import TermEditModal from '@/components/terms/edit/termEditModal'
 import TermDeleteModal from '@/components/terms/delete/termDeleteModal'
+import SchoolLogoForm from '@/components/branding/SchoolLogoForm'
+import ChecklistAgain from '@/components/getStarted/ChecklistAgain'
 import SchoolYearsSection from '@/components/school-years/SchoolYearsSection'
 import ClassroomSettingsCard from '@/components/studentAccounts/ClassroomSettingsCard'
 import StudentCustomFieldsCard from '@/components/settings/StudentCustomFieldsCard'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import { useAccess } from '@/hooks/useAccess'
 import { preparableTermIds } from '@/lib/nextTerm'
+import { GET_STARTED_PATH } from '@/lib/schoolSetup'
 import { torontoDateKey } from '@/lib/studentAccounts'
 
 const SchoolSettingsPage = () => {
@@ -30,6 +34,7 @@ const SchoolSettingsPage = () => {
   const hasHydrated = useUserStore((state) => state.hasHydrated)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const showNotification = useNotificationStore((state) => state.showNotification)
+  const { canOpen } = useAccess()
 
   const [terms, setTerms] = useState<TermPayload[]>([])
   const [schoolData, setSchoolData] = useState<SchoolPayload | null>(null)
@@ -510,6 +515,16 @@ const SchoolSettingsPage = () => {
             </div>
           </div>
 
+          {/* The logo in the menu, on the sign-up page and in emails */}
+          <div className="bg-white border border-gray-200 rounded-lg shadow-sm mb-6">
+            <div className="px-6 py-4 border-b border-gray-200">
+              <h2 className="text-xl font-semibold">School logo</h2>
+            </div>
+            <div className="p-6">
+              <SchoolLogoForm hint="Shown in the menu, on your sign-up page and in emails. It also goes on report cards unless you set a different one in School Assets." />
+            </div>
+          </div>
+
           {/* Classroom & parent emails: the same settings as Student accounts → Classroom settings */}
           <ClassroomSettingsCard />
 
@@ -616,6 +631,7 @@ const SchoolSettingsPage = () => {
             </div>
           </div>
 
+          {canOpen(GET_STARTED_PATH) && <ChecklistAgain />}
         </div>
       </main>
 

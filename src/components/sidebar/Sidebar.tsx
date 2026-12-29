@@ -26,7 +26,8 @@ import {
   InboxIcon,
   BanknotesIcon,
   ShoppingBagIcon,
-  PhotoIcon
+  PhotoIcon,
+  RocketLaunchIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
@@ -54,6 +55,7 @@ import { useParentClassesSeen } from '@/lib/parentClassesSeen'
 import { roleHome } from '@/lib/authRouting'
 import { accessInfo, canOpenPath } from '@/lib/permissions'
 import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
+import { GET_STARTED_PATH, getStartedShows } from '@/lib/schoolSetup'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
 import { PARENT_SHOP_PATH, shopEntryShows } from '@/lib/parentShop'
 import { PARENT_PHOTOS_PATH, parentAlbumsOwner, useParentAlbumsStore } from '@/store/useParentAlbumsStore'
@@ -77,6 +79,9 @@ const teacherLinks: NavLink[] = [
   { href: '/media-library', label: 'Media Library', icon: PhotoIcon },
   { href: '/analytics', label: 'Analytics', icon: PresentationChartLineIcon },
 ];
+
+// First of all for a new school's full admins, until they hide the checklist.
+const getStartedLink: NavLink = { href: GET_STARTED_PATH, label: 'Get started', icon: RocketLaunchIcon };
 
 const parentLinks: NavLink[] = [
   { href: '/parent/dashboard', label: 'Overview', icon: HomeIcon },
@@ -171,9 +176,12 @@ const Sidebar = () => {
   const parentMain: NavLink[] = meetingParentEvents.length
     ? [familyLinks[0], { href: '/parent/meetings', label: 'Meetings', icon: ClockIcon }, ...familyLinks.slice(1)]
     : familyLinks;
-  const staffMain: NavLink[] = meetingLinks.length
-    ? [...teacherLinks.slice(0, 4), ...meetingLinks, ...teacherLinks.slice(4)]
-    : teacherLinks;
+  const staffMain: NavLink[] = [
+    ...(getStartedShows(user) ? [getStartedLink] : []),
+    ...teacherLinks.slice(0, 4),
+    ...meetingLinks,
+    ...teacherLinks.slice(4),
+  ];
   // The Media Library's entry: the server's answer for this very account.
   const canMedia = isStaff && allowed('/media-library');
   const mediaOn = useMediaLibraryStore((s) => s.owner === mediaOwner(user) && s.status !== null);
