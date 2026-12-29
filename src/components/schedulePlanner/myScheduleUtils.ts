@@ -7,8 +7,8 @@ import type {
   PublishedSession,
   ScheduleClosure,
 } from '@/services/types/schedulePlanner'
-import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
-import { uniqueLessons } from '@/lib/combinedLessons'
+import { breaksForColumn } from '@/lib/scheduleBreaks'
+import { lessonClassIds, lessonClasses, lessonClassesText, uniqueLessons } from '@/lib/combinedLessons'
 import type { GridFixedBlock, GridSession } from './WeeklyGrid'
 
 /** The whole-school timetable page, open to every staff member. */
@@ -106,29 +106,44 @@ export const weekDaysFor = (data: MySchedule): number[] => {
   return configured.length > 0 ? configured : teachingDays(data.sessions)
 }
 
+/** The classes a lesson is for, as the teacher's own views write them: "Grade 1 and Grade 2". */
+export const sessionClassLine = (s: PublishedSession): string => lessonClassesText(s)
+
 export const toGridSession = (s: PublishedSession): GridSession => ({
   id: s.sessionId,
   day: s.dayOfWeek,
   startMin: s.startMin,
   endMin: s.endMin,
   title: s.courseName,
-  subtitle: s.classGroupName,
+  subtitle: sessionClassLine(s),
   roomName: s.roomName,
 })
 
 /**
- * Breaks to draw on a teacher's grid: each day, the whole school's and those
- * of the classes they teach that day. Same-time breaks become one strip; one
- * that only some of those classes take is a faint strip, since the teacher
- * may be teaching another class through it (lib/scheduleBreaks.ts).
+ * One day's breaks for a teacher: the whole school's and those of every class
+ * of the lessons they teach that day, so a combined lesson counts the breaks
+ * of all its classes. Same-time breaks become one strip; one that only some of
+ * those classes take is a faint strip, since the teacher may be teaching
+ * another class through it (lib/scheduleBreaks.ts).
  */
+export const breaksForDay = (blocks: FixedBlock[], day: number, sessionsThatDay: PublishedSession[]) => {
+  const names = new Map<string, string>()
+  for (const s of sessionsThatDay) {
+    const ids = lessonClassIds(s)
+    const labels = lessonClasses(s)
+    ids.forEach((id, i) => {
+      if (!names.has(id)) names.set(id, (ids.length === labels.length ? labels[i] : undefined) ?? s.classGroupName)
+    })
+  }
+  const groupIds = [...new Set(sessionsThatDay.flatMap(lessonClassIds))]
+  return breaksForColumn(blocks, day, groupIds, (id) => names.get(id))
+}
+
+/** Breaks to draw on a teacher's week grid, each day by `breaksForDay`. */
 export const toGridFixedBlocks = (blocks: FixedBlock[], sessions: PublishedSession[]): GridFixedBlock[] => {
-  const names = new Map(sessions.map((s) => [s.classGroupId, s.classGroupName]))
   const days = [...new Set(blocks.map((b) => b.dayOfWeek))]
   return days.flatMap((day) =>
-    breaksForColumn(blocks, day, groupIdsOf(sessions.filter((s) => s.dayOfWeek === day)), (id) => names.get(id)).map(
-      (b) => ({ ...b, day })
-    )
+    breaksForDay(blocks, day, sessions.filter((s) => s.dayOfWeek === day)).map((b) => ({ ...b, day }))
   )
 }
 

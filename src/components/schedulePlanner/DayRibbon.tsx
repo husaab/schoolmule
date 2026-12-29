@@ -20,8 +20,7 @@ import Card from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import ClosedNotice from '@/components/shell/ClosedNotice'
 import { colorForLabel, formatMin } from './timeUtils'
-import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
-import { closureLine, closureOn, isoDayOf, nextSchoolDay, sessionsOn } from './myScheduleUtils'
+import { breaksForDay, closureLine, closureOn, isoDayOf, nextSchoolDay, sessionClassLine, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 
 /** `quietWhenClosed`: the school's day, below, already says so (an admin who also teaches). */
@@ -46,10 +45,7 @@ const DayRibbon: React.FC<{ quietWhenClosed?: boolean }> = ({ quietWhenClosed = 
   // ones always); same-time breaks become one, so labels never stack.
   const blocks = useMemo(() => {
     if (!data) return []
-    const names = new Map(data.sessions.map((s) => [s.classGroupId, s.classGroupName]))
-    return breaksForColumn(data.fixedBlocks, todayIso, groupIdsOf(sessionsOn(data.sessions, todayIso)), (id) =>
-      names.get(id)
-    )
+    return breaksForDay(data.fixedBlocks, todayIso, sessionsOn(data.sessions, todayIso))
   }, [data, todayIso])
 
   // The ribbon spans the school's open hours when they're configured, so an
@@ -190,10 +186,10 @@ const DayRibbon: React.FC<{ quietWhenClosed?: boolean }> = ({ quietWhenClosed = 
                     background: colorForLabel(s.courseName),
                     animationDelay: `${i * 40}ms`,
                   }}
-                  title={`${s.courseName} · ${s.classGroupName} · ${formatMin(s.startMin)}–${formatMin(s.endMin)}`}
+                  title={`${s.courseName} · ${sessionClassLine(s)} · ${formatMin(s.startMin)}–${formatMin(s.endMin)}`}
                 >
                   <p className="text-[11px] font-semibold text-slate-800 truncate">{s.courseName}</p>
-                  <p className="text-[10px] text-slate-600 truncate">{s.classGroupName}</p>
+                  <p className="text-[10px] text-slate-600 truncate">{sessionClassLine(s)}</p>
                   <p className="tabular-nums text-[10px] text-slate-500 truncate">
                     {formatMin(s.startMin)}
                   </p>
@@ -217,7 +213,7 @@ const DayRibbon: React.FC<{ quietWhenClosed?: boolean }> = ({ quietWhenClosed = 
               <>
                 <span className="text-slate-500">Now</span>
                 <span className="font-medium text-slate-900">{current.courseName}</span>
-                <span className="text-slate-500">· {current.classGroupName}</span>
+                <span className="text-slate-500">· {sessionClassLine(current)}</span>
                 <span className="tabular-nums text-slate-500">
                   · until {formatMin(current.endMin)}
                 </span>
@@ -232,7 +228,7 @@ const DayRibbon: React.FC<{ quietWhenClosed?: boolean }> = ({ quietWhenClosed = 
               <>
                 <span className="text-slate-500">Up next</span>
                 <span className="font-medium text-slate-900">{next.courseName}</span>
-                <span className="text-slate-500">· {next.classGroupName}</span>
+                <span className="text-slate-500">· {sessionClassLine(next)}</span>
                 <span className="tabular-nums text-slate-500">
                   · {formatMin(next.startMin)}
                 </span>

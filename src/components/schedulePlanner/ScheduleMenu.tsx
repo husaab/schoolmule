@@ -20,7 +20,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 import { can, isTeachingStaff } from '@/lib/permissions'
 import { dayLabel, formatMin } from './timeUtils'
-import { SCHOOL_SCHEDULE_PATH, closureOn, isoDayOf, sessionsOn } from './myScheduleUtils'
+import { SCHOOL_SCHEDULE_PATH, closureOn, isoDayOf, sessionClassLine, sessionsOn } from './myScheduleUtils'
 import { useMinuteOfDay } from './useMinuteOfDay'
 import SchoolNowList from './SchoolNowList'
 import SidebarPopover from '@/components/sidebar/SidebarPopover'
@@ -106,7 +106,7 @@ const ScheduleMenu: React.FC = () => {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-800 truncate">{s.courseName}</p>
                     <p className="text-xs text-slate-500 truncate">
-                      {s.classGroupName}
+                      {sessionClassLine(s)}
                       {s.roomName ? ` · ${s.roomName}` : ''}
                     </p>
                   </div>

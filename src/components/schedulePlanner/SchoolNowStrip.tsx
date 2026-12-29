@@ -48,7 +48,7 @@ const SchoolNowStrip: React.FC<SchoolNowStripProps> = ({ sessions, nowMin }) => 
             <>Classes are done for today: {taught} period{taught === 1 ? '' : 's'} taught.</>
           ) : notStarted ? (
             <>
-              First bell at <span className="font-medium text-slate-900">{formatMin(next[0].startMin)}</span> —{' '}
+              First bell at <span className="font-medium text-slate-900">{formatMin(next[0].startMin)}</span>:{' '}
               {next.length} period{next.length === 1 ? '' : 's'} start then.
             </>
           ) : (
