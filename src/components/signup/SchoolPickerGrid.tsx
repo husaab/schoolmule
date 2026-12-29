@@ -23,8 +23,8 @@ const gridClass = 'grid grid-cols-2 sm:grid-cols-3 gap-4'
 
 /**
  * Responsive grid of selectable schools, always capped with a "Start it here"
- * tile. When a search yields nothing, shows an empty state but still offers
- * the way to start a school. A search that failed says so, and never "no match".
+ * tile. When a search yields nothing, families are told to ask their school,
+ * and whoever runs it still gets the way to start one. A search that failed says so, and never "no match".
  */
 const SchoolPickerGrid: FC<SchoolPickerGridProps> = ({ schools, hasQuery, searching, failed, onRetry, onSelect }) => {
   if (hasQuery && schools.length === 0 && !failed) {
@@ -35,9 +35,10 @@ const SchoolPickerGrid: FC<SchoolPickerGridProps> = ({ schools, hasQuery, search
           <MagnifyingGlassIcon className="w-6 h-6 text-slate-400" />
         </div>
         <p className="text-slate-700 font-medium">No schools match your search</p>
-        <p className="text-slate-500 text-sm mt-1 mb-5">
-          Check the spelling, or start your school below.
+        <p className="mx-auto mt-1 max-w-sm text-balance text-sm text-slate-600">
+          Check the spelling, or ask your school for its sign-up link.
         </p>
+        <p className="mb-4 mt-6 text-xs text-slate-500">Do you run the school? You can start it on SchoolMule.</p>
         <div className="max-w-[200px] mx-auto">
           <RequestSchoolCard />
         </div>

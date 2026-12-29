@@ -1,7 +1,7 @@
 const STEPS = [
   { title: 'Create your account', text: 'Google or your work email. One minute.' },
   { title: 'Name your school', text: 'You get your own sign-up page straight away.' },
-  { title: 'Add your students and staff', text: 'Add them now, or bring in your lists later.' },
+  { title: 'Add your students and staff', text: 'Add them now or later.' },
 ]
 
 /** What happens after "Start your school", under the homepage hero. */

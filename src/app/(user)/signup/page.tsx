@@ -52,13 +52,14 @@ const SignupDirectoryPage: FC = () => {
               I’m starting a school
               <ArrowRightIcon className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             </span>
-            <span className="text-balance text-sm text-slate-600">Principal or office staff. Free for 30 days</span>
+            <span className="text-sm text-slate-600">Principal or office staff</span>
+            <span className="text-sm text-slate-600">Free for 30 days</span>
           </Link>
         </div>
 
         <div>
           <label htmlFor="school-search" className="mb-4 block text-sm font-semibold text-slate-700">Find your school</label>
-          <div className="relative mb-4">
+          <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
               <MagnifyingGlassIcon className="w-5 h-5 text-slate-400" aria-hidden="true" />
             </div>
@@ -70,9 +71,11 @@ const SignupDirectoryPage: FC = () => {
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search schools..."
+              aria-describedby="school-search-hint"
               className="w-full pl-12 pr-4 py-3 text-slate-800 bg-white border-2 border-slate-200 rounded-xl focus:border-cyan-500 focus:ring-0 focus:outline-none transition-colors placeholder:text-slate-400"
             />
           </div>
+          <p id="school-search-hint" className="mb-4 mt-2 text-sm text-slate-600">Not every school is listed. Type its name to find it.</p>
 
           <SchoolPickerGrid
             schools={schools}

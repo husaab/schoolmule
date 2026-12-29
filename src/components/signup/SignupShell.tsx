@@ -136,7 +136,7 @@ const NoSchool: FC<{ title: string; text: string; children: ReactNode }> = ({ ti
   </div>
 )
 
-const noSchoolButton = 'inline-block py-2.5 px-6 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-all'
+const noSchoolButton = 'inline-block py-2.5 px-6 bg-accent text-on-accent font-semibold rounded-xl hover:bg-accent-strong transition-all'
 
 /** The "we couldn't find that school" state, shared by every slug page. */
 export const UnknownSchool: FC = () => (
