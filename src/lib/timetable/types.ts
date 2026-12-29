@@ -77,7 +77,14 @@ export interface QuickCheck {
 
 export interface ReadResult {
   setup: TimetableSetup
-  questions: { id: string; text: string; options: { label: string; patch: SetupPatch }[] }[]
+  questions: {
+    id: string
+    text: string
+    options: { label: string; patch: SetupPatch }[]
+    /** What the question is about: that rule shows an "Answer" chip, these lessons a dashed outline. */
+    ruleId?: string
+    activityIds?: string[]
+  }[]
   assumptions: { ruleId?: string; text: string }[]
   unhandled: { quote: string; reason: string }[]
   quickCheck: QuickCheck

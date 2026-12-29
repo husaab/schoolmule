@@ -11,16 +11,28 @@ export type RuleSource = SetupRule['source']
 
 export const RULE_KINDS: RuleKind[] = ['window', 'availability', 'spread', 'consecutive', 'load', 'same_time', 'order', 'avoid_after']
 
-/** The target lists the editor offers for each kind (shared context: rule params, by kind). */
+const LESSON_TARGETS: TargetKey[] = ['activityIds', 'groupIds', 'peopleIds', 'placeIds']
+const ALL_TARGETS: TargetKey[] = LESSON_TARGETS
+
+/** The target lists the editor offers for each kind (shared context: rule params, by kind). A lesson
+ * rule can be narrowed to some people or places too: the solver takes those as teacherIds and roomIds. */
 export const RULE_TARGETS: Record<RuleKind, TargetKey[]> = {
-  window: ['activityIds', 'groupIds'],
+  window: LESSON_TARGETS,
   availability: ['peopleIds', 'groupIds', 'placeIds'],
-  spread: ['activityIds', 'groupIds'],
+  spread: LESSON_TARGETS,
   consecutive: ['peopleIds', 'groupIds', 'placeIds'],
   load: ['peopleIds', 'groupIds'],
-  same_time: ['activityIds'],
-  order: ['activityIds'],
-  avoid_after: ['activityIds', 'groupIds'],
+  same_time: LESSON_TARGETS,
+  order: LESSON_TARGETS,
+  avoid_after: LESSON_TARGETS,
+}
+
+/** The target lists the editor shows for a rule: its kind's, then any other list the rule already has,
+ * so nothing a rule is narrowed to is ever hidden or dropped. */
+export function ruleTargetKeys(rule: SetupRule): TargetKey[] {
+  const keys = [...RULE_TARGETS[rule.kind]]
+  for (const key of ALL_TARGETS) if (!keys.includes(key) && rule.target[key]?.length) keys.push(key)
+  return keys
 }
 
 /** Kinds whose rule is about lessons; the others are about people, groups or places. */
@@ -51,11 +63,21 @@ function subject(rule: SetupRule, setup: TimetableSetup): string {
   const t = rule.target
   const lessons = namesOf(t.activityIds, setup.activities)
   const groups = namesOf(t.groupIds, setup.groups)
+  const people = namesOf(t.peopleIds, setup.people)
+  const places = namesOf(t.placeIds, setup.places)
+  if (ABOUT_LESSONS.has(rule.kind) && (people.length || places.length)) {
+    // "PE for Grade 4 with Other Teacher in Gym", "Lessons in Gym"
+    let text = lessons.length ? listText(lessons) : 'Lessons'
+    if (groups.length) text += ` for ${listText(groups)}`
+    if (people.length) text += ` with ${listText(people)}`
+    if (places.length) text += ` in ${listText(places)}`
+    return text
+  }
   const parts: string[] = []
   if (lessons.length) parts.push(groups.length ? `${listText(lessons)} for ${listText(groups)}` : listText(lessons))
-  parts.push(...namesOf(t.peopleIds, setup.people))
+  parts.push(...people)
   if (!lessons.length) parts.push(...groups)
-  parts.push(...namesOf(t.placeIds, setup.places))
+  parts.push(...places)
   if (parts.length) return listText(parts)
   return ABOUT_LESSONS.has(rule.kind) ? 'Every lesson' : 'Everyone'
 }
@@ -190,11 +212,23 @@ export function newRule(kind: RuleKind, setup: TimetableSetup, id: string): Setu
   return { id, kind, strength: 'must', target: {}, params: defaultParams(kind, setup), source: { quote: '' }, text: '' }
 }
 
-/** The editor switched kind: keep the rule, its strength and source, and only targets the new kind takes. */
-export function withKind(rule: SetupRule, kind: RuleKind, setup: TimetableSetup): SetupRule {
+/** Every target list that names something, copied. Empty lists go: they would mean "everyone" anyway. */
+function keptTargets(rule: SetupRule): SetupRule['target'] {
   const target: SetupRule['target'] = {}
-  for (const key of RULE_TARGETS[kind]) if (rule.target[key]?.length) target[key] = [...(rule.target[key] ?? [])]
-  return { ...rule, kind, target, params: defaultParams(kind, setup), text: '' }
+  for (const key of ALL_TARGETS) if (rule.target[key]?.length) target[key] = [...(rule.target[key] ?? [])]
+  return target
+}
+
+/** The editor switched kind: keep the rule, its strength, source and every target (the editor shows them all). */
+export function withKind(rule: SetupRule, kind: RuleKind, setup: TimetableSetup): SetupRule {
+  return { ...rule, kind, target: keptTargets(rule), params: defaultParams(kind, setup), text: '' }
+}
+
+/** A rule as the editor saves it: no target it had is dropped, a spares limit stays Must, and the card's
+ * sentence is written from the setup's names. */
+export function finishRule(rule: SetupRule, setup: TimetableSetup): SetupRule {
+  const out: SetupRule = { ...rule, target: keptTargets(rule), strength: isAlwaysKept(rule) ? 'must' : rule.strength }
+  return { ...out, text: ruleSentence(out, setup) }
 }
 
 export type RuleProblem = 'needsActivity' | 'needsBefore' | 'needsBreak' | 'needsWindow' | 'badWindow' | 'needsLimit' | 'badNumber'

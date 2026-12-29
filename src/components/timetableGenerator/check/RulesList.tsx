@@ -3,7 +3,7 @@
 // where it came from, and edit and remove. "Add a rule" opens the rule editor.
 
 import { useState } from 'react'
-import { Lock, Pencil, X } from 'lucide-react'
+import { HelpCircle, Lock, Pencil, X } from 'lucide-react'
 import { removeRule, slugId, takenIds, upsert } from '@/lib/timetable/edits'
 import { isAlwaysKept, isAssumed, newRule, ruleCardText, sourceLine, toggleStrength } from '@/lib/timetable/rules'
 import type { SetupRule, TimetableSetup } from '@/lib/timetable/types'
@@ -16,6 +16,10 @@ interface CardProps {
   copy: TemplateCopy
   highlighted: boolean
   commit: (next: TimetableSetup) => boolean
+  /** Rules an open question is about, with that question's id: their chip says "Answer". */
+  asks?: Map<string, string>
+  /** "Answer" was pressed: take the person to that question. */
+  onAsk?: (questionId: string) => void
 }
 
 const CHIP = 'flex w-[92px] flex-none items-center justify-center gap-1 rounded-lg border-[1.5px] min-h-9 text-[13px] font-medium'
@@ -25,7 +29,20 @@ function chipClass(rule: SetupRule) {
   return rule.strength === 'must' ? `${CHIP} border-accent bg-accent text-on-accent` : `${CHIP} border-accent bg-white text-accent`
 }
 
-function StrengthChip({ rule, onToggle }: { rule: SetupRule; onToggle: () => void }) {
+function StrengthChip({ rule, onToggle, onAsk }: { rule: SetupRule; onToggle: () => void; onAsk?: () => void }) {
+  if (onAsk) {
+    return (
+      <button
+        type="button"
+        onClick={onAsk}
+        aria-label={RULES.askAria}
+        className={`${CHIP} cursor-pointer border-amber-400 bg-amber-50 text-amber-900 transition-colors hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2`}
+      >
+        <HelpCircle className="size-3.5" aria-hidden />
+        {RULES.ask}
+      </button>
+    )
+  }
   if (isAlwaysKept(rule)) {
     return (
       <span className={`${CHIP} border-accent bg-accent text-on-accent`} title={RULES.alwaysAria} aria-label={RULES.alwaysAria}>
@@ -47,7 +64,7 @@ function StrengthChip({ rule, onToggle }: { rule: SetupRule; onToggle: () => voi
   )
 }
 
-export default function RulesList({ setup, copy, highlighted, commit }: CardProps) {
+export default function RulesList({ setup, copy, highlighted, commit, asks, onAsk }: CardProps) {
   const [editing, setEditing] = useState<SetupRule | null>(null)
   const [isNew, setIsNew] = useState(false)
   const undoNote = useUndoNote()
@@ -71,6 +88,9 @@ export default function RulesList({ setup, copy, highlighted, commit }: CardProp
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px] bg-accent" />{RULES.legendMust}</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px] border-[1.5px] border-accent" />{RULES.legendPrefer}</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px] border-[1.5px] border-dashed border-slate-500" />{RULES.legendAssumed}</span>
+        {!!asks?.size && (
+          <span className="flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px] border-[1.5px] border-amber-400 bg-amber-50" />{RULES.legendAsk}</span>
+        )}
       </div>
 
       {setup.rules.length === 0 && !editing && <p className="text-sm text-slate-500">{RULES.none}</p>}
@@ -81,7 +101,11 @@ export default function RulesList({ setup, copy, highlighted, commit }: CardProp
             <li key={rule.id} className="border-t border-slate-100 py-3">{editor}</li>
           ) : (
             <li key={rule.id} className="flex items-start gap-3.5 border-t border-slate-100 py-3">
-              <StrengthChip rule={rule} onToggle={() => commit(upsert(setup, 'rules', toggleStrength(rule)))} />
+              <StrengthChip
+                rule={rule}
+                onToggle={() => commit(upsert(setup, 'rules', toggleStrength(rule)))}
+                onAsk={asks?.has(rule.id) && onAsk ? () => onAsk(asks.get(rule.id)!) : undefined}
+              />
               <div className="flex min-w-0 flex-auto flex-col gap-0.5">
                 <span className="text-[15px] font-medium leading-snug text-slate-900">{ruleCardText(rule, setup)}</span>
                 <span className="text-[13px] leading-snug text-slate-500">{sourceLine(rule.source)}</span>

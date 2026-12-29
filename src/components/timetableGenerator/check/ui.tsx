@@ -134,7 +134,7 @@ export function TimeField({ label, value, onChange }: { label: string; value: nu
       <input
         id={id}
         type="time"
-        step={300}
+        step={60}
         className={FIELD}
         value={toTimeValue(value)}
         onChange={(e) => {
@@ -232,6 +232,8 @@ export function EditorShell({ children, onSave, onCancel, saveLabel = CHECK.save
 }) {
   return (
     <form
+      // Our own checks run on Save; the browser's would refuse a read time like 10:12 or a blank number.
+      noValidate
       className="flex flex-col gap-4 rounded-xl border border-line bg-slate-50/60 p-4"
       onSubmit={(e) => {
         e.preventDefault()
@@ -336,6 +338,7 @@ export function NameChip({ name, onRename, onDelete }: { name: string; onRename:
 export function InlineName({ value, onChange, onSave, onCancel }: { value: string; onChange: (v: string) => void; onSave: () => void; onCancel: () => void }) {
   return (
     <form
+      noValidate
       className="inline-flex items-center gap-1.5"
       onSubmit={(e) => {
         e.preventDefault()

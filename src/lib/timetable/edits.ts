@@ -224,7 +224,30 @@ export const applyWeekEdit = (setup: TimetableSetup, days: SetupDay[], defaultMi
   defaultMinutes,
 })
 
-export type WeekProblem = 'noDays' | 'tooManyDays' | 'noLabel' | 'badRange' | 'badBreak' | 'sameDay'
+export type WeekProblem = 'noDays' | 'tooManyDays' | 'noLabel' | 'badRange' | 'badBreak' | 'sameDay' | 'sameName'
+
+const nameKey = (label: string) => label.trim().toLowerCase()
+
+/** The day "Add a day" makes: the first day number (1 to 7) no day has, and a name no day has. A school
+ * gets that weekday; the others get the first free "Day n" from n = days + 1. Null once all 7 are in use. */
+export function nextDay(
+  days: SetupDay[],
+  template: TimetableSetup['template'],
+  dayName: (n: number) => string,
+  weekdayName: (iso: number) => string,
+): { iso: number; label: string } | null {
+  const usedIso = new Set(days.map((d) => d.iso))
+  const iso = [1, 2, 3, 4, 5, 6, 7].find((n) => !usedIso.has(n))
+  if (iso === undefined) return null
+  if (template === 'school') return { iso, label: weekdayName(iso) }
+  const usedNames = new Set(days.map((d) => nameKey(d.label)))
+  // Only so many names are taken, so one of the next (taken + 1) numbers is free.
+  for (let n = days.length + 1; n <= days.length + 1 + usedNames.size; n += 1) {
+    const label = dayName(n)
+    if (!usedNames.has(nameKey(label))) return { iso, label }
+  }
+  return null
+}
 
 /** What would make the edited week unusable, or null. */
 export function weekProblem(days: SetupDay[], template: TimetableSetup['template']): WeekProblem | null {
@@ -238,6 +261,8 @@ export function weekProblem(days: SetupDay[], template: TimetableSetup['template
       if (!(b.endMin > b.startMin)) return 'badBreak'
     }
   }
-  if (template === 'school' && new Set(days.map((d) => d.iso)).size !== days.length) return 'sameDay'
+  // The solver keys days by number, so two days can never share one, whatever the template.
+  if (new Set(days.map((d) => d.iso)).size !== days.length) return 'sameDay'
+  if (new Set(days.map((d) => nameKey(d.label))).size !== days.length) return 'sameName'
   return null
 }

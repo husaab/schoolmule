@@ -17,6 +17,8 @@ interface CardProps {
   copy: TemplateCopy
   highlighted: boolean
   commit: (next: TimetableSetup) => boolean
+  /** Lessons an open question is about: their cells get a dashed outline until it is answered. */
+  suggested?: Set<string>
 }
 
 /** What the editor below the table is showing. */
@@ -25,7 +27,7 @@ type Editing =
   | { kind: 'pick'; activityIds: string[] }
   | null
 
-export default function LessonsTable({ setup, copy, highlighted, commit }: CardProps) {
+export default function LessonsTable({ setup, copy, highlighted, commit, suggested }: CardProps) {
   const [editing, setEditing] = useState<Editing>(null)
   const undoNote = useUndoNote()
   const grid = lessonsGrid(setup)
@@ -76,13 +78,17 @@ export default function LessonsTable({ setup, copy, highlighted, commit }: CardP
                   {grid.columns.map((name) => {
                     const cell = row.cells.get(name)
                     const tags = [cell?.together && LESSONS.together, cell?.split && LESSONS.split].filter(Boolean)
+                    const waiting = !!cell && cell.activityIds.some((id) => suggested?.has(id))
+                    const label = cell ? LESSONS.cellLabel(name, row.group.name) : LESSONS.addCell(name, row.group.name)
                     return (
                       <td key={name} className="border-b border-line p-0.5">
                         <button
                           type="button"
                           onClick={() => openCell(row.group.id, name, cell?.activityIds ?? [])}
-                          aria-label={cell ? LESSONS.cellLabel(name, row.group.name) : LESSONS.addCell(name, row.group.name)}
-                          className={`w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-left hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${cell ? 'text-slate-900' : 'text-slate-400'}`}
+                          aria-label={waiting ? LESSONS.suggestedCell(label) : label}
+                          className={`w-full cursor-pointer rounded-lg border-[1.5px] px-2.5 py-1 text-left hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                            waiting ? 'border-dashed border-slate-500' : 'border-transparent'
+                          } ${cell ? 'text-slate-900' : 'text-slate-400'}`}
                         >
                           {cell ? [cell.count, ...tags].join(', ') : LESSONS.emptyCell}
                         </button>
@@ -97,6 +103,12 @@ export default function LessonsTable({ setup, copy, highlighted, commit }: CardP
         </div>
       ) : (
         !setup.pairings && <p className="text-sm text-slate-500">{LESSONS.empty(lesson.many)}</p>
+      )}
+      {grid.rows.some((row) => [...row.cells.values()].some((c) => c.activityIds.some((id) => suggested?.has(id)))) && (
+        <p className="-mt-1 flex items-center gap-2 text-[13px] text-slate-600">
+          <span aria-hidden className="size-3 rounded-[3px] border-[1.5px] border-dashed border-slate-500" />
+          {LESSONS.suggested}
+        </p>
       )}
 
       {setup.pairings && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  RULE_KINDS, RULE_TARGETS, isAlwaysKept, isAssumed, newRule, ruleCardText, ruleProblem, ruleSentence,
-  sourceLine, toggleStrength, withKind,
+  RULE_KINDS, RULE_TARGETS, finishRule, isAlwaysKept, isAssumed, newRule, ruleCardText, ruleProblem, ruleSentence,
+  ruleTargetKeys, sourceLine, toggleStrength, withKind,
 } from './rules'
 import type { SetupRule, TimetableSetup } from './types'
 import { mapleSetup } from '@/test/timetableFixtures'
@@ -25,6 +25,15 @@ const setup = (): TimetableSetup => {
 }
 
 describe('ruleSentence', () => {
+  it('names the people and places a lesson rule is narrowed to', () => {
+    const s = setup()
+    const morning = { mode: 'only', windows: [{ startMin: 510, endMin: 685 }] }
+    expect(ruleSentence(rule({ target: { activityIds: ['pe'], groupIds: ['g4'], peopleIds: ['t2'], placeIds: ['gym'] }, params: morning }), s))
+      .toBe('PE for Grade 4 with Other Teacher in Gym: only from 8:30 to 11:25')
+    expect(ruleSentence(rule({ kind: 'avoid_after', target: { placeIds: ['gym'] }, params: { breakId: 'lunch' } }), s))
+      .toBe('Lessons in Gym: not right after Lunch')
+  })
+
   it('says when lessons can happen', () => {
     const s = setup()
     expect(ruleSentence(rule({ target: { activityIds: ['math'] }, params: { mode: 'only', windows: [{ startMin: 510, endMin: 685 }] } }), s))
@@ -155,7 +164,10 @@ describe('the rule editor helpers', () => {
   it('lists all 8 kinds, each with the targets it can take', () => {
     expect(RULE_KINDS).toEqual(['window', 'availability', 'spread', 'consecutive', 'load', 'same_time', 'order', 'avoid_after'])
     expect(RULE_TARGETS.load).toEqual(['peopleIds', 'groupIds'])
-    expect(RULE_TARGETS.same_time).toEqual(['activityIds'])
+    // Lesson rules can be narrowed by people and places too (the solver's teacherIds and roomIds).
+    for (const kind of ['window', 'spread', 'avoid_after', 'same_time', 'order'] as const) {
+      expect(RULE_TARGETS[kind]).toEqual(['activityIds', 'groupIds', 'peopleIds', 'placeIds'])
+    }
     for (const kind of RULE_KINDS) expect(RULE_TARGETS[kind].length).toBeGreaterThan(0)
   })
 
@@ -185,11 +197,31 @@ describe('the rule editor helpers', () => {
     }
   })
 
-  it('changing the kind keeps only targets the new kind takes', () => {
+  it('changing the kind keeps every target, and the editor shows each one', () => {
     const s = setup()
     const r = rule({ kind: 'window', strength: 'prefer', target: { activityIds: ['math'], groupIds: ['g4'] }, source: { quote: 'q' } })
     const out = withKind(r, 'load', s)
-    expect(out).toMatchObject({ id: 'r1', kind: 'load', strength: 'prefer', target: { groupIds: ['g4'] }, source: { quote: 'q' } })
+    expect(out).toMatchObject({ id: 'r1', kind: 'load', strength: 'prefer', target: { activityIds: ['math'], groupIds: ['g4'] }, source: { quote: 'q' } })
     expect(out.params).toEqual(newRule('load', s, 'r1').params)
+    expect(ruleTargetKeys(out)).toEqual(['peopleIds', 'groupIds', 'activityIds'])
+    expect(ruleTargetKeys(rule({ kind: 'load', target: { placeIds: [] } }))).toEqual(['peopleIds', 'groupIds'])
+  })
+
+  it('saving an edited rule never widens it', () => {
+    const s = setup()
+    const read = rule({
+      kind: 'window', target: { peopleIds: ['t1'] },
+      params: { mode: 'only', windows: [{ startMin: 510, endMin: 685 }] }, source: { quote: 'Test Teacher only teaches mornings' },
+    })
+    const edited = finishRule({ ...read, params: { mode: 'only', windows: [{ startMin: 510, endMin: 600 }] } }, s)
+    expect(edited.target).toEqual({ peopleIds: ['t1'] })
+    expect(edited.text).toBe('Lessons with Test Teacher: only from 8:30 to 10:00')
+    const odd = finishRule(rule({ kind: 'load', target: { activityIds: ['math'], peopleIds: [] }, params: { maxPerDay: 2 } }), s)
+    expect(odd.target).toEqual({ activityIds: ['math'] })
+  })
+
+  it('saving a spares limit keeps it Must', () => {
+    const s = setup()
+    expect(finishRule(rule({ kind: 'load', strength: 'prefer', target: { peopleIds: ['t1'] }, params: { maxSparesPerDay: 1 } }), s).strength).toBe('must')
   })
 })

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import HeaderBack from '@/components/shell/HeaderBack'
 import { patchFrom, type CardId } from '@/lib/timetable/edits'
-import { unansweredQuestionIds } from '@/lib/timetable/questions'
+import { defaultAnswerIds, questionMarks } from '@/lib/timetable/questions'
 import type { QuickCheck, TimetableSetup } from '@/lib/timetable/types'
 import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import { setupCounts, trackTimetable } from './analytics'
@@ -17,7 +17,7 @@ import ChangeBox from './check/ChangeBox'
 import LessonsTable from './check/LessonsTable'
 import NotesPanel from './check/NotesPanel'
 import PeopleCard from './check/PeopleCard'
-import QuestionsPanel from './check/QuestionsPanel'
+import QuestionsPanel, { goToQuestion } from './check/QuestionsPanel'
 import QuickCheckPanel from './check/QuickCheckPanel'
 import RulesList from './check/RulesList'
 import WeekCard from './check/WeekCard'
@@ -89,6 +89,8 @@ export default function CheckStep({ onBuild, onBack, mode, service, templateCopy
 
   const [building, setBuilding] = useState(false)
   const [buildError, setBuildError] = useState<string | null>(null)
+  // A second click before the first build starts must not spend another free timetable.
+  const buildingRef = useRef(false)
 
   if (!setup) {
     return (
@@ -110,24 +112,29 @@ export default function CheckStep({ onBuild, onBack, mode, service, templateCopy
   const checkNote = checkMessage ?? (fresh ? null : svc.check ? QUICK.checking : QUICK.stale)
 
   const build = async () => {
+    if (buildingRef.current) return
     setBuildError(null)
     if (!setup.activities.length && !setup.pairings) return setBuildError(CHECK.needsLessons(copy.lesson.one))
-    const open = unansweredQuestionIds(readResult, answers)
-    for (const id of open) {
-      if (!answer(id, 0)) return setBuildError(useTimetableGeneratorStore.getState().error ?? ERRORS.generic)
-    }
-    const latest = useTimetableGeneratorStore.getState().setup ?? setup
-    trackTimetable('tt_build', latest.template, { ...setupCounts(latest), defaulted: open.length })
+    buildingRef.current = true
     setBuilding(true)
+    // Unanswered questions take my suggestion. One that no longer fits the setup is skipped: a default
+    // never stops the build.
+    let defaulted = 0
+    for (const id of defaultAnswerIds(readResult, answers, setup)) if (answer(id, 0)) defaulted += 1
+    const latest = useTimetableGeneratorStore.getState().setup ?? setup
+    trackTimetable('tt_build', latest.template, { ...setupCounts(latest), defaulted })
     try {
       await onBuild()
     } catch {
       // The page shows its own build errors; a throw that gets this far still says something.
       setBuildError(ERRORS.generic)
     } finally {
+      buildingRef.current = false
       setBuilding(false)
     }
   }
+
+  const marks = questionMarks(readResult, answers, setup)
 
   const lit = (card: CardId) => flash.includes(card)
 
@@ -148,8 +155,8 @@ export default function CheckStep({ onBuild, onBack, mode, service, templateCopy
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
           <WeekCard setup={setup} copy={copy} highlighted={lit('week')} commit={commit} />
           <PeopleCard setup={setup} copy={copy} highlighted={lit('people')} commit={commit} />
-          <LessonsTable setup={setup} copy={copy} highlighted={lit('lessons')} commit={commit} />
-          <RulesList setup={setup} copy={copy} highlighted={lit('rules')} commit={commit} />
+          <LessonsTable setup={setup} copy={copy} highlighted={lit('lessons')} commit={commit} suggested={marks.activityIds} />
+          <RulesList setup={setup} copy={copy} highlighted={lit('rules')} commit={commit} asks={marks.rules} onAsk={goToQuestion} />
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">

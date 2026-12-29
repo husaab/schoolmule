@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import {
-  RULE_KINDS, RULE_TARGETS, isAlwaysKept, ruleProblem, ruleSentence, withKind,
+  RULE_KINDS, finishRule, isAlwaysKept, ruleProblem, ruleTargetKeys, withKind,
   type RuleKind, type RuleWindow, type TargetKey,
 } from '@/lib/timetable/rules'
 import { timeSpan } from '@/lib/timetable/time'
@@ -38,14 +38,6 @@ function lessonPicker(setup: TimetableSetup, selected: string[]) {
 
 const toggleId = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
-/** Drops empty target lists, sets Must when it must be, and writes the card's sentence. */
-function finished(rule: SetupRule, setup: TimetableSetup): SetupRule {
-  const target: SetupRule['target'] = {}
-  for (const key of RULE_TARGETS[rule.kind]) if (rule.target[key]?.length) target[key] = rule.target[key]
-  const out: SetupRule = { ...rule, target, strength: isAlwaysKept(rule) ? 'must' : rule.strength }
-  return { ...out, text: ruleSentence(out, setup) }
-}
-
 export default function RuleEditor({
   setup, copy, rule, onSave, onCancel,
 }: {
@@ -69,10 +61,13 @@ export default function RuleEditor({
   const numText = (key: string) => (typeof p[key] === 'number' ? String(p[key]) : '')
   const setTarget = (key: TargetKey, ids: string[]) => setDraft({ ...draft, target: { ...draft.target, [key]: ids } })
 
+  // Every list the rule had when the editor opened stays on screen, even once emptied here.
+  const targetKeys = [...new Set([...ruleTargetKeys(draft), ...ruleTargetKeys({ ...rule, kind: draft.kind })])]
+
   const save = () => {
     const problem = ruleProblem(draft, setup)
     if (problem) return setError(RULES.problems[problem])
-    onSave(finished(draft, setup))
+    onSave(finishRule(draft, setup))
   }
 
   const windows = (Array.isArray(p.windows) ? p.windows : []) as RuleWindow[]
@@ -107,7 +102,7 @@ export default function RuleEditor({
       </div>
       {locked && <p className={`${HINT} -mt-2`}>{RULES.alwaysKeptHint}</p>}
 
-      {RULE_TARGETS[draft.kind].map((key) => {
+      {targetKeys.map((key) => {
         const selected = draft.target[key] ?? []
         const label = draft.kind === 'order' && key === 'activityIds' ? RULES.orderSecond : targetLabel(key, copy.labels)
         if (key === 'activityIds') {

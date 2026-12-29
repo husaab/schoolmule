@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyWeekEdit, cardsTouched, patchFrom, removeActivity, removeBreak, removeDay, removeGroup, removePerson,
-  removePlace, removeRule, slugId, takenIds, upsert, weekProblem,
+  nextDay, removePlace, removeRule, slugId, takenIds, upsert, weekProblem,
 } from './edits'
 import { applyPatch } from './patch'
 import type { SetupRule, TimetableSetup } from './types'
@@ -182,5 +182,45 @@ describe('editing the week', () => {
     const eight = Array.from({ length: 8 }, (_, i) => ({ ...s.days[0], id: `d${i}`, label: `Day ${i + 1}`, iso: i + 1 }))
     expect(weekProblem(eight, 'event')).toBe('tooManyDays')
     expect(weekProblem(s.days, 'school')).toBeNull()
+  })
+
+  it('keeps day numbers and names unique in every template', () => {
+    const s = mapleSetup()
+    const day = (id: string, label: string, iso: number) => ({ ...s.days[0], id, label, iso })
+    expect(weekProblem([day('d1', 'Day 1', 2), day('d2', 'Day 2', 2)], 'event')).toBe('sameDay')
+    expect(weekProblem([day('d1', 'Day 1', 1), day('d2', 'day 1 ', 2)], 'camp')).toBe('sameName')
+    expect(weekProblem([day('d1', 'Day 1', 1), day('d2', 'Day 2', 2)], 'event')).toBeNull()
+  })
+})
+
+describe('nextDay', () => {
+  const s = mapleSetup()
+  const day = (label: string, iso: number) => ({ ...s.days[0], id: label, label, iso })
+  const dayN = (n: number) => `Day ${n}`
+  const weekday = (iso: number) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][iso - 1]
+
+  it('gives a free day number and a name nobody has, after Day 1 was removed', () => {
+    expect(nextDay([day('Day 2', 2)], 'event', dayN, weekday)).toEqual({ iso: 1, label: 'Day 3' })
+    expect(nextDay([day('Day 1', 1), day('Day 2', 2)], 'event', dayN, weekday)).toEqual({ iso: 3, label: 'Day 3' })
+    expect(nextDay([day('Saturday', 6), day('Sunday', 7)], 'league', dayN, weekday)).toEqual({ iso: 1, label: 'Day 3' })
+  })
+
+  it('takes the next weekday for a school', () => {
+    expect(nextDay([day('Monday', 1), day('Wednesday', 3)], 'school', dayN, weekday)).toEqual({ iso: 2, label: 'Tuesday' })
+  })
+
+  it('stops at seven days', () => {
+    const week = [1, 2, 3, 4, 5, 6, 7].map((n) => day(`Day ${n}`, n))
+    expect(nextDay(week, 'camp', dayN, weekday)).toBeNull()
+  })
+
+  it('every day it adds passes the week check', () => {
+    let days = [day('Day 2', 2)]
+    for (let i = 0; i < 6; i += 1) {
+      const next = nextDay(days, 'event', dayN, weekday)
+      expect(next).not.toBeNull()
+      days = [...days, day(next!.label, next!.iso)]
+      expect(weekProblem(days, 'event')).toBeNull()
+    }
   })
 })

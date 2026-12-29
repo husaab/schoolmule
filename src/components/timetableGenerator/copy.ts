@@ -265,6 +265,7 @@ export const WEEK = {
     badRange: "Each day's hours need an end after the start.",
     badBreak: 'Each break needs an end after the start.',
     sameDay: 'Each weekday can only be in the week once.',
+    sameName: 'Two days have the same name. Give each day its own.',
   } satisfies Record<WeekProblem, string>,
 }
 
@@ -286,6 +287,8 @@ export const PEOPLE = {
 export const LESSONS = {
   total: 'Total',
   emptyCell: '–',
+  suggested: 'Dashed: my suggestion, waiting on a question.',
+  suggestedCell: (label: string) => `${label}, my suggestion, waiting on a question`,
   together: 'together',
   split: 'split',
   empty: (lessonMany: string) => `No ${lessonMany} yet. Add one here, or type it in the Change anything box.`,
@@ -315,9 +318,12 @@ export const RULES = {
   legendMust: 'Must: never broken',
   legendPrefer: 'Prefer: kept when possible',
   legendAssumed: 'Assumed: not in your text',
+  legendAsk: 'Answer: a question is waiting on it',
   must: 'Must',
   prefer: 'Prefer',
   alwaysKept: 'Always kept',
+  ask: 'Answer',
+  askAria: 'A question is waiting on this rule. Go to the question',
   chipAria: (label: string) => `${label}: click to switch between Must and Prefer`,
   alwaysAria: "Always kept: a spares limit can't be switched to Prefer",
   edit: 'Edit this rule',
@@ -386,8 +392,10 @@ export const targetLabel = (key: TargetKey, labels: TemplateWords) =>
   ({ activityIds: labels.activities, peopleIds: labels.people, groupIds: labels.groups, placeIds: labels.places })[key]
 
 export const QUESTIONS = {
-  title: (left: number) => (left === 0 ? 'All questions answered' : `${countOf(left, 'question', 'questions')} before I build`),
+  title: (left: number, retired = 0) =>
+    left > 0 ? `${countOf(left, 'question', 'questions')} before I build` : retired > 0 ? 'No questions left' : 'All questions answered',
   locked: 'To change this answer now, edit the cards.',
+  retired: 'This question no longer matches your setup.',
 }
 
 export const QUICK = {
@@ -404,6 +412,8 @@ export const CHANGE = {
   submit: 'Update',
   working: 'Updating',
   undo: 'Undo',
+  moved: 'Your setup changed while I was working. Send it again?',
+  sendAgain: 'Send again',
   undone: 'Undone. The cards are back to how they were.',
   empty: 'Type a change first.',
 }

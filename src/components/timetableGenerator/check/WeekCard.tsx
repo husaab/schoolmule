@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { dayRibbon } from '@/lib/timetable/ribbon'
 import { breakChips, dayGroups, dayMinutes, weekLessonCount } from '@/lib/timetable/checkView'
-import { applyWeekEdit, slugId, takenIds, weekProblem } from '@/lib/timetable/edits'
+import { applyWeekEdit, nextDay, slugId, takenIds, weekProblem } from '@/lib/timetable/edits'
 import { parseWhole } from '@/lib/timetable/text'
 import type { SetupDay, TimetableSetup } from '@/lib/timetable/types'
 import { WEEK, WEEKDAY_NAMES, type TemplateCopy } from '../copy'
@@ -106,10 +106,9 @@ function WeekEditor({ setup, copy, onDone, commit }: { setup: TimetableSetup; co
 
   const addDay = () => {
     const last = days[days.length - 1]
-    const usedIso = new Set(days.map((d) => d.iso))
-    const iso = school ? [1, 2, 3, 4, 5, 6, 7].find((n) => !usedIso.has(n)) : days.length + 1
-    if (iso === undefined) return
-    const label = school ? WEEKDAY_NAMES[iso - 1] : WEEK.newDay(days.length + 1)
+    const next = nextDay(days, setup.template, WEEK.newDay, (iso) => WEEKDAY_NAMES[iso - 1])
+    if (!next) return
+    const { iso, label } = next
     const fresh: SetupDay = last
       ? { ...cloneDays([last])[0], id: slugId(label, taken(), 'day'), label, iso }
       : { id: slugId(label, taken(), 'day'), label, iso, ranges: [{ startMin: copy.defaults.startMin, endMin: copy.defaults.endMin }], breaks: [] }
