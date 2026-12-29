@@ -1,0 +1,225 @@
+// Free timetable generator: public calls (workspace token) and the in-app twins (school login).
+
+import apiClient, { ApiError } from './apiClient'
+import apiUpload from './apiUpload'
+import type {
+  QuickCheck, ReadResult, SetupPatch, TimetableSession, TimetableSetup, TimetableViewKind,
+} from '@/lib/timetable/types'
+
+const PUBLIC = '/timetable'
+const APP = '/schedule-planner'
+const TOKEN_KEY = 'sm.timetable.token'
+
+// ─── Token and errors ─────────────────────────────────────────────────────
+
+/** The workspace token. Without a window (server rendering) there is none. */
+export const getToken = (): string | null => {
+  if (typeof window === 'undefined') return null
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+const setToken = (token: string | null) => {
+  if (typeof window === 'undefined') return
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Storage can be blocked; the person just signs in again next visit.
+  }
+}
+
+export const clearToken = () => setToken(null)
+
+export interface RateLimited {
+  rateLimited: true
+  message: string
+}
+
+export const isRateLimited = (v: unknown): v is RateLimited =>
+  typeof v === 'object' && v !== null && (v as RateLimited).rateLimited === true
+
+/** A 429 becomes `{ rateLimited, message }`; every other error is still thrown. */
+async function guard<T>(run: () => Promise<T>): Promise<T | RateLimited> {
+  try {
+    return await run()
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 429) return { rateLimited: true, message: err.message }
+    throw err
+  }
+}
+
+const auth = (): HeadersInit => {
+  const token = getToken()
+  return token ? { 'X-Workspace-Token': token } : {}
+}
+
+const get = <T>(path: string) => apiClient<T>(path, { headers: auth() })
+const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
+  apiClient<T>(path, { method, body, headers: auth() })
+
+// ─── Types ────────────────────────────────────────────────────────────────
+
+export type Template = TimetableSetup['template']
+
+export interface ReadInput {
+  text?: string
+  template: Template
+  setup?: TimetableSetup
+  files?: Blob[]
+}
+
+export interface Workspace {
+  id?: string
+  setup?: TimetableSetup | null
+  runsUsed?: number
+  runsLeft?: number
+  [key: string]: unknown
+}
+
+export interface VerifyInput {
+  email: string
+  code: string
+  schoolName: string
+  personName: string
+  role: string
+  marketingConsent: boolean
+  template: Template
+  setup?: TimetableSetup
+}
+
+export interface Fix {
+  id: string
+  title: string
+  detail: string
+  patch: SetupPatch
+}
+
+export interface RunOption {
+  index: number
+  scheduleId: string
+  title: string
+  meta?: unknown
+  sessions: TimetableSession[]
+  metrics?: unknown
+}
+
+export type BuildResult =
+  | { ok: true; run: { id: string; options: RunOption[] }; runsLeft: number }
+  | { ok: false; reason: 'infeasible'; explanation: { causes: { text: string; numbers?: unknown }[]; fixes: Fix[] }; runsLeft: number }
+  | { ok: false; reason: 'busy' | 'timeout' | 'limit'; message: string; runsLeft: number }
+
+export interface BuildInput {
+  pins?: unknown[]
+  baseScheduleId?: string
+  instruction?: string
+}
+
+export interface SwapCheck {
+  tone: 'ok' | 'warn' | 'error'
+  message: string
+  sessions?: TimetableSession[]
+}
+
+export interface ExportOptions {
+  format: 'pdf' | 'xlsx'
+  view: Exclude<TimetableViewKind, 'day'>
+  /** A share link's token: its exports need no workspace token. */
+  shareToken?: string
+}
+
+// ─── Public: read, revise, check ──────────────────────────────────────────
+
+const readForm = ({ text, template, setup, files }: ReadInput): FormData => {
+  const form = new FormData()
+  form.append('text', text ?? '')
+  form.append('template', template)
+  if (setup) form.append('setup', JSON.stringify(setup))
+  for (const file of files ?? []) form.append('files', file)
+  return form
+}
+
+export const read = (input: ReadInput) => guard(() => apiUpload<ReadResult>(`${PUBLIC}/read`, readForm(input)))
+export const revise = (setup: TimetableSetup, instruction: string) =>
+  guard(() => send<{ setup: TimetableSetup; patch: SetupPatch; summary: string }>('POST', `${PUBLIC}/revise`, { setup, instruction }))
+export const check = (setup: TimetableSetup) => guard(() => send<QuickCheck>('POST', `${PUBLIC}/check`, { setup }))
+export const templates = () => guard(() => get<unknown>(`${PUBLIC}/templates`))
+
+// ─── Public: sign-in and workspace ────────────────────────────────────────
+
+export const requestCode = (email: string) => guard(() => send<{ sent: boolean }>('POST', `${PUBLIC}/auth/request-code`, { email }))
+
+export const verify = (input: VerifyInput) =>
+  guard(async () => {
+    const out = await send<{ token: string; workspace: Workspace }>('POST', `${PUBLIC}/auth/verify`, input)
+    setToken(out.token)
+    return out
+  })
+
+export const getWorkspace = () => guard(() => get<{ workspace: Workspace } | Workspace>(`${PUBLIC}/workspace`))
+export const saveSetup = (setup: TimetableSetup) => guard(() => send<unknown>('PUT', `${PUBLIC}/workspace/setup`, { setup }))
+export const moveRequest = () => guard(() => send<unknown>('POST', `${PUBLIC}/workspace/move-request`))
+export const wantMore = () => guard(() => send<unknown>('POST', `${PUBLIC}/workspace/want-more`))
+
+export const deleteWorkspace = () =>
+  guard(async () => {
+    const out = await send<unknown>('DELETE', `${PUBLIC}/workspace`)
+    clearToken()
+    return out
+  })
+
+// ─── Public: build, swaps, saved timetables ───────────────────────────────
+
+export const build = (input: BuildInput = {}) => guard(() => send<BuildResult>('POST', `${PUBLIC}/workspace/build`, input))
+
+export const checkSwap = (input: { runId: string; optionIndex: number; sessions: TimetableSession[]; a: string; b: string }) =>
+  guard(() => send<SwapCheck>('POST', `${PUBLIC}/workspace/check-swap`, input))
+
+export const listSchedules = () => guard(() => get<unknown[]>(`${PUBLIC}/workspace/schedules`))
+export const getSchedule = (id: string) => guard(() => get<unknown>(`${PUBLIC}/workspace/schedules/${encodeURIComponent(id)}`))
+export const saveSchedule = (id: string, sessions: TimetableSession[]) =>
+  guard(() => send<unknown>('PUT', `${PUBLIC}/workspace/schedules/${encodeURIComponent(id)}`, { sessions }))
+
+// ─── Public: export and share ─────────────────────────────────────────────
+
+export const share = (scheduleId: string) =>
+  guard(() => send<{ url: string }>('POST', `${PUBLIC}/workspace/schedules/${encodeURIComponent(scheduleId)}/share`))
+
+export const getShared = (token: string) => guard(() => get<unknown>(`${PUBLIC}/share/${encodeURIComponent(token)}`))
+
+/**
+ * Where a file comes from. A share link's export works as a plain link; a
+ * workspace export needs the X-Workspace-Token header, so fetch it with `exportBlob`.
+ */
+export const exportUrl = (scheduleId: string, { format, view, shareToken }: ExportOptions): string => {
+  const qs = new URLSearchParams({ format, view }).toString()
+  const path = shareToken
+    ? `${PUBLIC}/share/${encodeURIComponent(shareToken)}/export`
+    : `${PUBLIC}/workspace/schedules/${encodeURIComponent(scheduleId)}/export`
+  return `${process.env.NEXT_PUBLIC_BASE_URL}${path}?${qs}`
+}
+
+/** Downloads a workspace export with the token header. A 429 gives `{ rateLimited, message }`. */
+export const exportBlob = async (scheduleId: string, options: ExportOptions): Promise<Blob | RateLimited> => {
+  const res = await fetch(exportUrl(scheduleId, options), { headers: options.shareToken ? {} : auth() })
+  if (res.status === 429) {
+    const body = await res.json().catch(() => ({}))
+    return { rateLimited: true, message: body.message || 'Too many tries. Wait a minute.' }
+  }
+  if (!res.ok) throw new ApiError('Could not make the file. Try again.', { status: res.status })
+  return res.blob()
+}
+
+// ─── In-app twins (school login, no workspace token) ──────────────────────
+
+export const appRead = (input: ReadInput) => apiUpload<ReadResult>(`${APP}/read`, readForm(input))
+export const appRevise = (setup: TimetableSetup, instruction: string) =>
+  apiClient<{ setup: TimetableSetup; patch: SetupPatch; summary: string }>(`${APP}/revise`, { method: 'POST', body: { setup, instruction } })
+export const appSetup = () => apiClient<{ setup: TimetableSetup } | TimetableSetup>(`${APP}/setup`)
+export const applySetup = (setup: TimetableSetup) =>
+  apiClient<{ created: number; updated: number; removed: number }>(`${APP}/apply-setup`, { method: 'POST', body: { setup } })
+export const appCheckSwap = (input: { sessions: TimetableSession[]; a: string; b: string }) =>
+  apiClient<SwapCheck>(`${APP}/check-swap`, { method: 'POST', body: input })
