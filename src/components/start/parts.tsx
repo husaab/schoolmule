@@ -63,8 +63,8 @@ export function failureOf(err: unknown): Failure {
   return { code: err.code, text: startErrorText(err.code, said) }
 }
 
-// The words in a sentence that lead somewhere.
-const WAYS_ON: Record<string, { words: string; href: string }> = {
+// The words in a refusal's sentence (lib/schoolStart) that lead somewhere.
+export const WAYS_ON: Record<string, { words: string; href: string }> = {
   ACCOUNT_EXISTS: { words: 'Sign in instead', href: '/login' },
   SIGNUPS_FULL: { words: 'book a demo', href: '/demo' },
 }

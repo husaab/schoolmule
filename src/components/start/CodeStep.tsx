@@ -22,17 +22,29 @@ interface Props {
   onRefused: (err: unknown) => boolean
 }
 
-/** Whole seconds left until `at`, ticking; 0 once it has passed. */
-function useSecondsUntil(at: number | null): number {
+/**
+ * "send a new code", once another may be sent. Give it `resendAt` as its key:
+ * the clock stops when a wait is over, so each new wait starts a fresh one.
+ */
+function SendAgain({ resendAt, sending, disabled, onSend }: { resendAt: number | null; sending: boolean; disabled: boolean; onSend: () => void }) {
   const [now, setNow] = useState(() => Date.now())
-  const left = at === null ? 0 : Math.max(0, Math.ceil((at - now) / 1000))
-  const waiting = left > 0
+  const wait = resendAt === null ? 0 : Math.max(0, Math.ceil((resendAt - now) / 1000))
+  const waiting = wait > 0
   useEffect(() => {
     if (!waiting) return
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [waiting])
-  return left
+
+  if (waiting) return <>send a new code in {wait} {wait === 1 ? 'second' : 'seconds'}.</>
+  return (
+    <>
+      <button type="button" onClick={onSend} disabled={disabled} className={`${linkClass} cursor-pointer disabled:opacity-60`}>
+        {sending ? 'sending a new code…' : 'send a new code'}
+      </button>
+      .
+    </>
+  )
 }
 
 /** Step 1b: type the code from the email. */
@@ -43,7 +55,6 @@ export default function CodeStep({ fullName, email, signupId, resendAt, onCodeSe
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [resent, setResent] = useState(false)
-  const wait = useSecondsUntil(resendAt)
 
   const startAgain = () => {
     setBoxes(emptyCode())
@@ -118,16 +129,7 @@ export default function CodeStep({ fullName, email, signupId, resendAt, onCodeSe
       <p className="text-sm text-slate-600">
         <span role="status">{resent ? 'We sent a new code. ' : ''}</span>
         Nothing yet? Check your junk folder, or{' '}
-        {wait > 0 ? (
-          <>send a new code in {wait} {wait === 1 ? 'second' : 'seconds'}.</>
-        ) : (
-          <>
-            <button type="button" onClick={() => void sendAgain()} disabled={busy !== null} className={`${linkClass} cursor-pointer disabled:opacity-60`}>
-              {busy === 'sending' ? 'sending a new code…' : 'send a new code'}
-            </button>
-            .
-          </>
-        )}
+        <SendAgain key={resendAt} resendAt={resendAt} sending={busy === 'sending'} disabled={busy !== null} onSend={() => void sendAgain()} />
       </p>
     </form>
   )

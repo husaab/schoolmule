@@ -15,6 +15,7 @@ import {
   type SchoolDraft, type StartProgress,
 } from '@/lib/schoolStart'
 import { isApiError } from '@/services/apiClient'
+import { getToken } from '@/services/authService'
 import { createSchool, getSignupStatus, uploadNewSchoolLogo } from '@/services/schoolSignupService'
 import { startSession } from '@/services/sessionSync'
 import type { CodeSent, SignupProof } from '@/services/types/schoolSignup'
@@ -29,15 +30,32 @@ import StartStepper from './StartStepper'
 
 /** How long the page waits to hear whether sign-up is open before showing the form anyway: the server refuses if it isn't. */
 const STATUS_WAIT_MS = 3000
+/** How long it waits to hear who a stored sign-in belongs to: past it, the server can't be reached and the form is the best there is. */
+const SESSION_WAIT_MS = 8000
 /** How long a logo may keep a founder out of their new school. */
 const LOGO_WAIT_MS = 20_000
 
-/** The logo's address once saved, or null when it wasn't (or took too long). */
-const saveLogo = (file: File, token: string): Promise<string | null> =>
-  Promise.race([
-    uploadNewSchoolLogo(file, token).then((saved) => saved.logoUrl, () => null),
+/** Saves the logo and shows it in the menu. False when it wasn't saved, or took too long. */
+async function saveLogo(file: File): Promise<boolean> {
+  const logoUrl = await Promise.race([
+    uploadNewSchoolLogo(file).then((saved) => saved.logoUrl, () => null),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), LOGO_WAIT_MS)),
   ])
+  if (!logoUrl) return false
+  const { user, setUser } = useUserStore.getState()
+  if (user.id) setUser({ ...user, schoolLogoUrl: logoUrl })
+  return true
+}
+
+/** True once `ms` have gone by. */
+function useElapsed(ms: number): boolean {
+  const [elapsed, setElapsed] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setElapsed(true), ms)
+    return () => clearTimeout(timer)
+  }, [ms])
+  return elapsed
+}
 
 function useSignupsOpen() {
   // Null until the server has said.
@@ -66,6 +84,9 @@ export default function StartFlow() {
   // From the press of "Create my school" until the page is left: the session
   // that starts on the way is the founder's own, not "already signed in".
   const [creating, setCreating] = useState(false)
+  // Signed in, but AuthGuard is still asking the server who that is.
+  const askedLongEnough = useElapsed(SESSION_WAIT_MS)
+  const checkingSession = !user.id && !creating && !askedLongEnough && Boolean(getToken())
 
   useEffect(() => { saveProgress(progress) }, [progress])
 
@@ -111,14 +132,14 @@ export default function StartFlow() {
       setCreating(false)
       throw err
     }
-    // The school exists from here on: a logo that won't save is only a note.
-    const schoolLogoUrl = logo ? await saveLogo(logo, session.token) : null
-    if (logo && !schoolLogoUrl) {
-      showNotification("Your school is ready, but its logo didn't save. You can add it again from Get started.", 'info', 8000)
-    }
-    startSession(schoolLogoUrl ? { ...session, schoolLogoUrl } : session)
+    // The school exists: sign its founder in before anything else can go wrong.
+    startSession(session)
     clearProgress()
     trackEvent('start_school_created')
+    // A logo that won't save is only a note.
+    if (logo && !(await saveLogo(logo))) {
+      showNotification("Your school is ready, but its logo didn't save. You can add it again from Get started.", 'info', 8000)
+    }
     router.replace('/get-started')
   }
 
@@ -143,7 +164,7 @@ export default function StartFlow() {
     <SignupFrame variant="start" signInLine={false}>
       <div className="space-y-6">
         <StartStepper step={step} />
-        {open === null ? (
+        {open === null || checkingSession ? (
           <p role="status" className="min-h-96 text-sm text-slate-500">Loading…</p>
         ) : step === 'school' && ticket ? (
           <SchoolStep
