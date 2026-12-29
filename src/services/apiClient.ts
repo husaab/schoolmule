@@ -69,11 +69,13 @@ interface ApiClientOptions<T = unknown> {
   headers?: HeadersInit;
   /** Let the request outlive the page (a save sent from pagehide). */
   keepalive?: boolean;
+  /** Statuses that are an answer here, not something gone wrong (a feature that is off): thrown, never reported. */
+  expected?: readonly number[];
 }
 
 async function apiClient<T, B = unknown>(
     endpoint: string,
-        { method = 'GET', body, headers = {}, keepalive }: ApiClientOptions<B> = {}
+        { method = 'GET', body, headers = {}, keepalive, expected = [] }: ApiClientOptions<B> = {}
 ): Promise<T> {
     const token = getToken();
 
@@ -133,7 +135,7 @@ async function apiClient<T, B = unknown>(
         }
 
         // Session failures are expected flow, not errors worth a report.
-        if (response.status !== 401 && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && typeof window !== 'undefined') {
+        if (response.status !== 401 && !expected.includes(response.status) && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && typeof window !== 'undefined') {
             const { reportClientEvent } = await import('./clientErrors');
             reportClientEvent({
                 kind: 'api_failure',
