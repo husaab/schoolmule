@@ -18,7 +18,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { createStripeOnboardingLink, disconnectPayments, getPaymentsConnection, syncPaymentsAccount } from '@/services/paymentsService'
 import type { PaymentsConnection } from '@/services/types/payments'
-import { connectionState, returnMessage } from '@/lib/paymentsConnection'
+import { connectionState, isByRequest, returnMessage } from '@/lib/paymentsConnection'
 import StripeConnectionCard from '@/components/payments/StripeConnectionCard'
 import PaymentsCostCard from '@/components/payments/PaymentsCostCard'
 import PaymentsLedger from '@/components/payments/PaymentsLedger'
@@ -49,6 +49,7 @@ function PaymentsContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
+  const [byRequest, setByRequest] = useState(false)
   const [checking, setChecking] = useState(false)
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
 
@@ -71,7 +72,8 @@ function PaymentsContent() {
       const res = await createStripeOnboardingLink()
       window.location.href = res.data.url
     } catch (err) {
-      showNotification(errorMessage(err, 'Could not open Stripe'), 'error')
+      if (isByRequest(err)) setByRequest(true)
+      else showNotification(errorMessage(err, 'Could not open Stripe'), 'error')
       setConnecting(false)
     }
   }, [showNotification])
@@ -166,6 +168,7 @@ function PaymentsContent() {
       <StripeConnectionCard
         connection={connection}
         connecting={connecting}
+        byRequest={byRequest}
         checking={checking}
         onConnect={openStripe}
         onCheck={() => checkAgain(false)}
