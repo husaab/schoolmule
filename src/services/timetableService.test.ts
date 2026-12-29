@@ -144,9 +144,19 @@ describe('timetableService', () => {
     expect(handleUnauthorized).not.toHaveBeenCalled()
   })
 
-  it('a refused code with no workspace token is a normal error, not an expiry', async () => {
+  it('a refused code is a normal error, with or without a stale workspace token', async () => {
     reply(401, { message: 'That code is wrong.' })
     await expect(service.requestCode('a@example.test')).rejects.toMatchObject({ status: 401 })
+
+    memory.set('sm.timetable.token', 'stale')
+    reply(401, { message: 'That code is wrong.' })
+    await expect(
+      service.verify({
+        email: 'a@example.test', code: '000000', schoolName: 'Maple Grove Academy', personName: 'Test Teacher',
+        role: 'teacher', marketingConsent: false, template: 'school',
+      }),
+    ).rejects.toMatchObject({ status: 401, message: 'That code is wrong.' })
+    expect(memory.get('sm.timetable.token')).toBe('stale')
     expect(handleUnauthorized).not.toHaveBeenCalled()
   })
 

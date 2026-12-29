@@ -58,4 +58,22 @@ describe('useTimetableGeneratorStore', () => {
     expect(store().view).toBe('teacher')
     expect(store().pick).toBe('t1')
   })
+
+  it('leaves everything as it was when an answer\'s patch does not fit', () => {
+    const result = readResult()
+    result.questions[0].options[0].patch = [{ op: 'replace', path: '/nope/missing', value: 1 }]
+    store().loadReadResult(result)
+    expect(store().answer('q1', 0)).toBe(false)
+    expect(store().answers).toEqual({})
+    expect(store().setup).toEqual(mapleSetup())
+    expect(store().undoStack).toHaveLength(0)
+    expect(store().error).toMatch(/doesn't fit/)
+  })
+
+  it('does not push an undo step for a swap with an unknown key', () => {
+    store().loadSessions(mapleSessions())
+    store().swap('math:0', 'nope:9')
+    expect(store().undoStack).toHaveLength(0)
+    expect(store().sessions).toEqual(mapleSessions())
+  })
 })

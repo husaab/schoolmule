@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import { applyPatch as applySetupPatch } from '@/lib/timetable/patch'
-import { swapSessions } from '@/lib/timetable/sessions'
+import { PatchError, applyPatch as applySetupPatch } from '@/lib/timetable/patch'
+import { sessionKey, swapSessions } from '@/lib/timetable/sessions'
 import type {
   ReadResult, SetupPatch, TimetableSession, TimetableSetup, TimetableViewKind,
 } from '@/lib/timetable/types'
@@ -32,13 +32,16 @@ interface TimetableGeneratorState {
   pick: string | null
   sessions: TimetableSession[]
   undoStack: Snapshot[]
+  /** Set when a patch from the server could not be applied; the setup is left as it was. */
+  error: string | null
 
   setMode: (mode: 'public' | 'app') => void
   setSetup: (setup: TimetableSetup | null) => void
   loadReadResult: (result: ReadResult) => void
-  /** Records the choice and applies that option's patch to the setup. */
-  answer: (questionId: string, optionIndex: number) => void
-  applyPatch: (patch: SetupPatch) => void
+  /** Applies that option's patch, then records the choice. False when it could not be applied. */
+  answer: (questionId: string, optionIndex: number) => boolean
+  /** False (with `error` set, state unchanged) when the patch does not fit the setup. */
+  applyPatch: (patch: SetupPatch) => boolean
   addRun: (run: TimetableRun) => void
   selectOption: (index: number) => void
   loadSessions: (sessions: TimetableSession[]) => void
@@ -59,6 +62,7 @@ const initialState = {
   pick: null as string | null,
   sessions: [] as TimetableSession[],
   undoStack: [] as Snapshot[],
+  error: null as string | null,
 }
 
 const pushed = (stack: Snapshot[], snap: Snapshot) => [...stack, snap].slice(-UNDO_LIMIT)
@@ -74,16 +78,24 @@ export const useTimetableGeneratorStore = create<TimetableGeneratorState>((set, 
   answer: (questionId, optionIndex) => {
     const { readResult } = get()
     const option = readResult?.questions.find((q) => q.id === questionId)?.options[optionIndex]
-    if (!option) return
+    if (!option) return false
+    if (!get().applyPatch(option.patch)) return false
     set((s) => ({ answers: { ...s.answers, [questionId]: optionIndex } }))
-    get().applyPatch(option.patch)
+    return true
   },
 
   applyPatch: (patch) => {
     const { setup, sessions, undoStack } = get()
-    if (!setup) return
-    const next = applySetupPatch(setup, patch)
-    set({ setup: next, undoStack: pushed(undoStack, { sessions, setup }) })
+    if (!setup) return false
+    try {
+      const next = applySetupPatch(setup, patch)
+      set({ setup: next, error: null, undoStack: pushed(undoStack, { sessions, setup }) })
+      return true
+    } catch (err) {
+      if (!(err instanceof PatchError)) throw err
+      set({ error: "That change doesn't fit your setup. Try again, or edit it by hand." })
+      return false
+    }
   },
 
   addRun: (run) => {
@@ -101,6 +113,8 @@ export const useTimetableGeneratorStore = create<TimetableGeneratorState>((set, 
 
   swap: (aKey, bKey) => {
     const { sessions, setup, undoStack } = get()
+    const keys = new Set(sessions.map(sessionKey))
+    if (aKey === bKey || !keys.has(aKey) || !keys.has(bKey)) return
     set({ sessions: swapSessions(sessions, aKey, bKey), undoStack: pushed(undoStack, { sessions, setup }) })
   },
 
@@ -113,5 +127,5 @@ export const useTimetableGeneratorStore = create<TimetableGeneratorState>((set, 
 
   setView: (view, pick = null) => set({ view, pick }),
 
-  reset: () => set({ ...initialState, answers: {}, runs: [], undoStack: [], sessions: [] }),
+  reset: () => set({ ...initialState, answers: {}, runs: [], undoStack: [], sessions: [], error: null }),
 }))

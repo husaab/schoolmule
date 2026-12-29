@@ -93,7 +93,7 @@ async function publicFetch<T>(
       err = { message: res.statusText || `Request failed (${res.status})` }
     }
     const message = err.message || 'Something went wrong'
-    if (res.status === 401 && sentToken) {
+    if (res.status === 401 && sentToken && path.startsWith(`${PUBLIC}/workspace`)) {
       clearToken()
       return { workspaceExpired: true, message }
     }
