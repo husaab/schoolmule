@@ -89,6 +89,11 @@ export const STUDENT_INVITE_PATH = '/student-invite'
 // The bell screen on the tablet or computer by a school's speakers. It has its
 // own pairing code and no session, so whoever is signed in there stays so.
 export const BELL_SCREEN_PATH = '/bell'
+// Starting a school: open signed out and from any session. Nobody is signed in
+// until the school exists, and the page then moves on by itself, so a session
+// that begins here must not be sent anywhere. Someone already signed in is
+// told so on the page.
+export const START_SCHOOL_PATH = '/start'
 
 // Known top-level app route segments (to distinguish from public form slugs).
 // Every folder under src/app/(user) must be listed, or its two-segment pages
@@ -102,7 +107,7 @@ const KNOWN_APP_ROUTES = [
   'staff-attendance', 'my-attendance', 'my-schedule', 'my-meetings', 'school-schedule', 'whats-new', 'parent',
   'finance', 'messages', 'observe', 'student-views', 'analytics',
   'student', 'qr', 'student-invite', 'email-login', 'bell', 'media-library',
-  'forbidden', 'api', '_next',
+  'start', 'get-started', 'forbidden', 'api', '_next',
 ]
 
 const segmentsOf = (path: string) => path.split('/').filter(Boolean)
@@ -161,7 +166,8 @@ export const homeFor = (user: RouteUser): string => onboardingStep(user) ?? role
 export const resolveRedirect = (path: string, state: RouteState): string | null => {
   if (!state.hasToken) {
     return AUTH_ENTRY_PATHS.includes(path) || path === '/verify-email-token' || path === QR_SIGN_IN_PATH ||
-      path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH || isOpenPath(path)
+      path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH ||
+      path === START_SCHOOL_PATH || isOpenPath(path)
       ? null
       : '/'
   }
@@ -169,8 +175,8 @@ export const resolveRedirect = (path: string, state: RouteState): string | null 
   // Token but no user yet: AuthGuard is validating the session. Stay put.
   if (!state.user.id) return null
   // Whoever is signed in, the invite page stays (it asks before signing them
-  // out), and so does the email sign-in page (it forwards on its own).
-  if (path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH) return null
+  // out), and so do the email sign-in page and /start (they move on by themselves).
+  if (path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH || path === START_SCHOOL_PATH) return null
 
   const { user } = state
   const step = onboardingStep(user)

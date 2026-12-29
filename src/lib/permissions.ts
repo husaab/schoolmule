@@ -216,6 +216,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // Sign-in, onboarding and the other portals: authRouting's own rules
   { path: '/login', rule: PORTAL },
   { path: '/signup', rule: PORTAL },
+  { path: '/start', rule: PORTAL },
   { path: '/forgot-password', rule: PORTAL },
   { path: '/reset-password', rule: PORTAL },
   { path: '/verify-email', rule: PORTAL },
@@ -227,6 +228,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/parent', rule: PORTAL },
   { path: '/student', rule: PORTAL },
   { path: '/observe', rule: PORTAL },
+
+  // Setting up a new school
+  { path: '/get-started', rule: FULL_ADMIN },
 
   // Admin Panel
   { path: '/admin-panel', exact: true, rule: NEEDS(...ADMIN_PANEL_KEYS) },

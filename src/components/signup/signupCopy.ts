@@ -1,10 +1,10 @@
 import type { SignupRole } from '@/services/types/adminApproval'
 
-// Words for each signup page. The chooser, the two role pages and the
-// student request page share one layout (SignupShell); only the copy changes,
-// so it lives here in one place.
+// Words for each signup page. The directory, the chooser, the role pages, the
+// student request page and /start share one layout (SignupFrame); only the copy
+// changes, so it lives here in one place.
 
-export type SignupVariant = 'directory' | 'chooser' | 'parent' | 'teacher' | 'student'
+export type SignupVariant = 'directory' | 'start' | 'chooser' | 'parent' | 'teacher' | 'student'
 
 export interface SignupCopy {
   /** Small uppercase label above the school name (pages that show a school). */
@@ -18,14 +18,25 @@ export interface SignupCopy {
 
 export const SIGNUP_COPY: Record<SignupVariant, SignupCopy> = {
   directory: {
-    heading: 'Find',
-    accent: 'your school',
-    blurb: 'Pick your school to create a parent or staff account, or to ask for a student account. Every account is approved by the school.',
+    heading: 'Join your school,',
+    accent: 'or start one',
+    blurb: 'Families and staff join the school they belong to. Principals and office staff can start a new school in a few minutes.',
     benefits: [
-      'Parents follow their children\u2019s progress',
+      'Parents follow their children’s progress',
       'Teachers manage classes, grades and attendance',
-      'Report cards and progress reports in one place',
-      'Your school admin approves every account',
+      'Students see their classes, work and grades',
+      'New schools start free for 30 days',
+    ],
+  },
+  start: {
+    heading: 'Start your school',
+    accent: 'in a few minutes',
+    blurb: 'Create your school yourself and try everything free for 30 days. No card, no call needed.',
+    benefits: [
+      'Free for 30 days, no card',
+      'Add your students and staff when you’re ready',
+      'Your own sign-up page for families and staff',
+      'Book a call with the founder any time',
     ],
   },
   chooser: {

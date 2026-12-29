@@ -1,0 +1,134 @@
+'use client'
+
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { trackEvent } from '@/components/marketing/film/filmEvents'
+import { CODE_LENGTH, emptyCode } from '@/lib/schoolStart'
+import { requestCode, verifyCode } from '@/services/schoolSignupService'
+import type { CodeSent, SignupProof } from '@/services/types/schoolSignup'
+import CodeInput from './CodeInput'
+import { type Failure, FailureNote, failureOf, linkClass, StepHeading, SubmitButton } from './parts'
+
+interface Props {
+  fullName: string
+  email: string
+  signupId: string
+  /** When another code may be sent (ms). */
+  resendAt: number | null
+  onCodeSent: (sent: CodeSent) => void
+  onProven: (proof: SignupProof) => void
+  onDifferentEmail: () => void
+  /** True when the flow has dealt with a refusal itself. */
+  onRefused: (err: unknown) => boolean
+}
+
+/** Whole seconds left until `at`, ticking; 0 once it has passed. */
+function useSecondsUntil(at: number | null): number {
+  const [now, setNow] = useState(() => Date.now())
+  const left = at === null ? 0 : Math.max(0, Math.ceil((at - now) / 1000))
+  const waiting = left > 0
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [waiting])
+  return left
+}
+
+/** Step 1b: type the code from the email. */
+export default function CodeStep({ fullName, email, signupId, resendAt, onCodeSent, onProven, onDifferentEmail, onRefused }: Props) {
+  const [boxes, setBoxes] = useState(emptyCode)
+  // A fresh set of boxes, back in the first one, after a wrong or a new code.
+  const [round, setRound] = useState(0)
+  const [busy, setBusy] = useState<'checking' | 'sending' | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [resent, setResent] = useState(false)
+  const wait = useSecondsUntil(resendAt)
+
+  const startAgain = () => {
+    setBoxes(emptyCode())
+    setRound((n) => n + 1)
+  }
+
+  const check = async (e: FormEvent) => {
+    e.preventDefault()
+    setResent(false)
+    const code = boxes.join('')
+    if (code.length < CODE_LENGTH) return setFailure({ code: null, text: 'Type all 6 digits of the code.' })
+    setFailure(null)
+    setBusy('checking')
+    try {
+      onProven(await verifyCode({ signupId, code }))
+    } catch (err) {
+      if (onRefused(err)) return
+      const next = failureOf(err)
+      setFailure(next)
+      if (next.code === 'CODE_WRONG' || next.code === 'CODE_EXPIRED') startAgain()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const sendAgain = async () => {
+    setFailure(null)
+    setResent(false)
+    setBusy('sending')
+    try {
+      const sent = await requestCode({ fullName, email, website: '' })
+      trackEvent('start_code_sent')
+      onCodeSent(sent)
+      setResent(true)
+      startAgain()
+    } catch (err) {
+      if (!onRefused(err)) setFailure(failureOf(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <form onSubmit={check} noValidate className="space-y-6">
+      <button
+        type="button"
+        onClick={onDifferentEmail}
+        className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-700"
+      >
+        <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
+        Use a different email
+      </button>
+
+      <StepHeading title="Check your email">
+        <span id="code-sent">
+          We sent a 6-digit code to <strong className="break-words font-semibold text-slate-900">{email}</strong>. It works for 10 minutes.
+        </span>
+      </StepHeading>
+
+      <CodeInput
+        key={round}
+        boxes={boxes}
+        onChange={setBoxes}
+        disabled={busy !== null}
+        invalid={failure?.code === 'CODE_WRONG'}
+        describedBy="code-sent"
+      />
+
+      <FailureNote failure={failure} />
+      <SubmitButton busy={busy === 'checking'} busyLabel="Checking…" disabled={busy !== null}>Continue</SubmitButton>
+
+      <p className="text-sm text-slate-600">
+        <span role="status">{resent ? 'We sent a new code. ' : ''}</span>
+        Nothing yet? Check your junk folder, or{' '}
+        {wait > 0 ? (
+          <>send a new code in {wait} {wait === 1 ? 'second' : 'seconds'}.</>
+        ) : (
+          <>
+            <button type="button" onClick={() => void sendAgain()} disabled={busy !== null} className={`${linkClass} cursor-pointer disabled:opacity-60`}>
+              {busy === 'sending' ? 'sending a new code…' : 'send a new code'}
+            </button>
+            .
+          </>
+        )}
+      </p>
+    </form>
+  )
+}

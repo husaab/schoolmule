@@ -13,6 +13,7 @@ import {
   type RouteUser,
 } from './authRouting'
 import { PERMISSIONS, can, isTeachingStaff } from './permissions'
+import { isWebsiteSection } from './publicRoutes'
 import { appRoutes, guardedRoutes } from '@/test/routeDiscovery'
 
 // Every page in the app, discovered from the filesystem so a route added
@@ -24,7 +25,7 @@ const GUARDED_ROUTES = guardedRoutes()
 // Guarded pages a signed-out visitor may still open.
 // /qr is the QR sign-in card's link: it must open signed out (and from any session).
 const isSignedOutPage = (p: string) =>
-  ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email-token', '/qr', '/student-invite', '/email-login'].includes(p) ||
+  ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email-token', '/qr', '/student-invite', '/email-login', '/start'].includes(p) ||
   p.startsWith('/signup/')
 
 // Follows redirects until the user settles; throws on a loop.
@@ -122,13 +123,14 @@ describe('guarded pages stay protected', () => {
         r !== '/qr' &&
         r !== '/student-invite' &&
         r !== '/email-login' &&
+        r !== '/start' &&
         !['/parent', '/settings', '/support', '/contact-us'].some((pre) => r === pre || r.startsWith(`${pre}/`)) &&
         resolveRedirect(r, { hasToken: true, user: p }) === null,
     )
     expect(leaks).toEqual([])
   })
 
-  it('a student is kept out of every guarded page except the student portal, /qr and /student-invite', () => {
+  it('a student is kept out of every guarded page except the student portal, /qr, /student-invite and /start', () => {
     const s = { id: 's1', role: 'STUDENT', isVerifiedEmail: true, isVerifiedSchool: true }
     const leaks = GUARDED_ROUTES.filter(
       (r) =>
@@ -136,6 +138,7 @@ describe('guarded pages stay protected', () => {
         r !== '/qr' &&
         r !== '/student-invite' &&
         r !== '/email-login' &&
+        r !== '/start' &&
         !(r === '/student' || r.startsWith('/student/')) &&
         resolveRedirect(r, { hasToken: true, user: s }) === null,
     )
@@ -277,6 +280,8 @@ const PAGE_REDIRECTS: { from: string; to: string; signedIn: boolean; roles: (str
   // A QR card sign-in lands the student in the portal; a refused card offers /login.
   { from: '/qr', to: '/student', signedIn: true, roles: ['STUDENT'] },
   { from: '/qr', to: '/login', signedIn: false, roles: [null] },
+  // A new school's founder goes from the last step to Get started.
+  { from: '/start', to: '/get-started', signedIn: true, roles: ['ADMIN'] },
 ]
 
 describe('page-level redirects', () => {
@@ -657,5 +662,41 @@ describe('the bell screen', () => {
   })
   it('is not a school’s form', () => {
     expect(isPublicFormPath('/bell/setup')).toBe(false)
+  })
+})
+
+describe('starting a school', () => {
+  const signedOutState: RouteState = { hasToken: false, user: anonymous }
+  const visitor = (over: Partial<RouteUser>): RouteUser => ({ id: 'u1', role: 'TEACHER', isVerifiedEmail: true, isVerifiedSchool: true, ...over })
+  const founder: RouteUser = { id: 'f1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isPlatformOwner: false, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null, teachesClasses: false }
+
+  it('/start opens signed out and from any session, half-finished ones too (the page says who is signed in)', () => {
+    expect(resolveRedirect('/start', signedOutState)).toBeNull()
+    for (const role of ROLES) {
+      expect(resolveRedirect('/start', signedInState(visitor({ role }))), String(role)).toBeNull()
+      expect(resolveRedirect('/start', signedInState(visitor({ role, isVerifiedEmail: false, isVerifiedSchool: false }))), String(role)).toBeNull()
+    }
+  })
+
+  it('the session that starts on /start stays there until the page moves on, and Get started keeps the founder', () => {
+    expect(resolveRedirect('/start', signedInState(founder))).toBeNull()
+    expect(resolveRedirect('/get-started', signedInState(founder))).toBeNull()
+  })
+
+  it('/get-started is for full admins', () => {
+    expect(resolveRedirect('/get-started', signedOutState)).toBe('/')
+    expect(resolveRedirect('/get-started', signedInState(visitor({ role: 'TEACHER' })))).toBe('/dashboard')
+    expect(resolveRedirect('/get-started', signedInState(visitor({ role: 'PARENT' })))).toBe('/parent/dashboard')
+    expect(resolveRedirect('/get-started', signedInState(visitor({ role: 'STUDENT' })))).toBe('/student')
+    const restricted = visitor({ role: 'ADMIN', isFullAdmin: false, permissions: [...PERMISSIONS], accessRole: { id: 'r', name: 'Everything' } })
+    expect(resolveRedirect('/get-started', signedInState(restricted))).toBe('/dashboard')
+  })
+
+  it('neither word is a school’s address', () => {
+    for (const word of ['start', 'get-started']) {
+      expect(isPublicFormPath(`/${word}/anything`), word).toBe(false)
+      expect(isPublicShopPath(`/${word}/shop`), word).toBe(false)
+      expect(isWebsiteSection(word), word).toBe(true)
+    }
   })
 })

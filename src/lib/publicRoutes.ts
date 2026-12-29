@@ -1,8 +1,8 @@
-// The website's own sections are never a school. The public routes under
-// src/app/(public)/[schoolSlug] match any first segment, so /for/anything or
-// /about/shop would render a school's page with a 200; they answer a real
-// 404 instead. Lowercased in case.
+// The website's own sections, /start and /get-started are never a school. The
+// public routes under src/app/(public)/[schoolSlug] match any first segment, so
+// /for/anything or /about/shop would render a school's page with a 200; they
+// answer a real 404 instead. Lowercased in case.
 
-const WEBSITE_SECTIONS = new Set(['for', 'about', 'product', 'demo', 'contact', 'privacy', 'terms', 'delete-account', 'bell'])
+const WEBSITE_SECTIONS = new Set(['for', 'about', 'product', 'demo', 'contact', 'privacy', 'terms', 'delete-account', 'bell', 'start', 'get-started'])
 
 export const isWebsiteSection = (segment: string): boolean => WEBSITE_SECTIONS.has(segment.toLowerCase())
