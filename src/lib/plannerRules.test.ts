@@ -80,6 +80,12 @@ describe('plannerNamesSetup', () => {
     c.classGroups[1].courses!.push({ ...c.classGroups[0].courses![1] })
     expect(plannerNamesSetup(c).activities.filter((a) => a.id === 'c-pe')).toHaveLength(1)
   })
+
+  it('leaves out a deleted class group that a combined course still names', () => {
+    const c = config()
+    c.classGroups[0].courses![1].classGroupIds = ['g4', 'g5', 'g-deleted']
+    expect(plannerNamesSetup(c).activities[1].groupIds).toEqual(['g4', 'g5'])
+  })
 })
 
 describe('planner rules as setup rules', () => {

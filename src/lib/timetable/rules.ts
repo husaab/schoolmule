@@ -136,7 +136,7 @@ function predicate(rule: SetupRule, setup: TimetableSetup): string {
       if (perDay !== undefined) parts.push(`at most ${perDay} a day`)
       if (perWeek !== undefined) parts.push(`at most ${perWeek} a week`)
       if (days !== undefined) parts.push(`on at most ${plural(days, 'day', 'days')} a week`)
-      if (spares !== undefined) parts.push(`at most ${plural(spares, 'spare', 'spares')} a day`)
+      if (spares !== undefined) parts.push(spares === 0 ? 'no spares in the day' : `at most ${plural(spares, 'spare', 'spares')} a day`)
       return parts.length ? parts.join(', ') : 'a limit still to set'
     }
     case 'same_time':
@@ -237,8 +237,10 @@ export type RuleProblem =
 const badCount = (v: unknown, min: number, max = Infinity) =>
   v !== undefined && !(Number.isInteger(v) && (v as number) >= min && (v as number) <= max)
 
-/** The load limits. Each is 1 or more, as the scheduler takes them (a 0 is refused there). */
-const LOAD_LIMITS: [string, number][] = [['maxPerDay', Infinity], ['maxPerWeek', Infinity], ['maxDaysPerWeek', 7], ['maxSparesPerDay', Infinity]]
+/** The load limits, as the scheduler takes them: [key, least, most]. 0 spares a day means no gaps. */
+const LOAD_LIMITS: [string, number, number][] = [
+  ['maxPerDay', 1, Infinity], ['maxPerWeek', 1, Infinity], ['maxDaysPerWeek', 1, 7], ['maxSparesPerDay', 0, Infinity],
+]
 
 /** What stops a rule from being saved, or null. */
 export function ruleProblem(rule: SetupRule, setup: TimetableSetup): RuleProblem | null {
@@ -262,7 +264,7 @@ export function ruleProblem(rule: SetupRule, setup: TimetableSetup): RuleProblem
       return badCount(p.breakMinutes, 1) ? 'badGap' : null
     case 'load': {
       if (LOAD_LIMITS.every(([k]) => p[k] === undefined)) return 'needsLimit'
-      return LOAD_LIMITS.some(([k, max]) => badCount(p[k], 1, max)) ? 'badLimit' : null
+      return LOAD_LIMITS.some(([k, min, max]) => badCount(p[k], min, max)) ? 'badLimit' : null
     }
     case 'same_time':
       return known(rule.target.activityIds).length ? null : 'needsActivity'

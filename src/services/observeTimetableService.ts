@@ -30,11 +30,17 @@ export async function listTimetableWorkspaces(): Promise<TimetableLead[]> {
   return rows.filter((r): r is Record<string, unknown> => !!r && typeof r === 'object').map(pick)
 }
 
+/** `ok: false` on a 200 means nothing was imported; `message` then says why, in the backend's words. */
 export async function importTimetableWorkspace(id: string, input: TimetableImportInput): Promise<TimetableImportResult> {
-  const body = unwrap<Partial<TimetableImportResult>>(
-    await apiClient<unknown>(`${base}/${encodeURIComponent(id)}/import`, { method: 'POST', body: input }),
-  )
-  return { ok: body?.ok !== false, scheduleIds: Array.isArray(body?.scheduleIds) ? body.scheduleIds : [] }
+  const raw = await apiClient<unknown>(`${base}/${encodeURIComponent(id)}/import`, { method: 'POST', body: input })
+  const body = unwrap<Partial<TimetableImportResult>>(raw)
+  const ok = body?.ok !== false
+  const said = [body?.message, (raw as { message?: unknown } | null)?.message].find((m): m is string => typeof m === 'string' && m.trim() !== '')
+  return {
+    ok,
+    scheduleIds: Array.isArray(body?.scheduleIds) ? body.scheduleIds : [],
+    ...(!ok && said ? { message: said.trim() } : {}),
+  }
 }
 
 /** A school's years, for the import form's year picker. */

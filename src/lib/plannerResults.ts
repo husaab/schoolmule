@@ -3,10 +3,11 @@
 // page. Pure: the app copies this file.
 
 import type { CandidatePreferences, ScheduleCandidate, ScheduleSession } from '@/services/types/schedulePlanner'
-import type { FlowOption } from './timetable/flow'
+import { isSetup, type FlowOption } from './timetable/flow'
+import { PatchError, applyPatch, rebasePatch } from './timetable/patch'
 import { preferencesOf } from './timetable/result'
 import { plural } from './timetable/text'
-import type { TimetableSession, TimetableSetup } from './timetable/types'
+import type { SetupDay, SetupPatch, TimetableSession, TimetableSetup } from './timetable/types'
 
 /** "Option 2 of 3: Fewest gaps"; without a count "Option 2: Fewest gaps"; "Option 2" when it has no title. */
 export function optionHeading(index: number, title?: string | null, total?: number): string {
@@ -53,8 +54,40 @@ export function candidatesFromOptions(options: FlowOption[], openedIndex: number
   })
 }
 
-/** The planner already has something in it (so the describe page starts on Check, and asks before replacing). */
-export function setupHasData(setup: TimetableSetup | null | undefined): boolean {
+const hoursOf = (days: SetupDay[]) =>
+  JSON.stringify(
+    days
+      .filter((d) => d.ranges.length > 0)
+      .map((d) => [d.iso ?? d.id, d.ranges.map((r) => [r.startMin, r.endMin])])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  )
+
+/**
+ * The planner already has something in it, so the describe page starts on Check and asks before
+ * replacing. Anything in a list counts, and so do any break and any school hours that differ from a
+ * blank planner's: no hours at all, or `blank` (what GET /setup answers for an empty planner).
+ */
+export function setupHasData(setup: TimetableSetup | null | undefined, blank?: TimetableSetup | null): boolean {
   if (!setup) return false
-  return [setup.groups, setup.people, setup.places, setup.activities, setup.rules].some((list) => Array.isArray(list) && list.length > 0)
+  if ([setup.groups, setup.people, setup.places, setup.activities, setup.rules].some((list) => Array.isArray(list) && list.length > 0)) return true
+  const days = Array.isArray(setup.days) ? setup.days : []
+  if (days.some((d) => Array.isArray(d.breaks) && d.breaks.length > 0)) return true
+  const hours = hoursOf(days)
+  return hours !== hoursOf([]) && (!blank || hours !== hoursOf(blank.days))
+}
+
+/**
+ * "Use this fix" on the schedule page: the planner's setup with the fix in it, or null when it no
+ * longer fits. The fix was worked out against `base` (the setup the explanation was about); it is
+ * moved onto `current` (GET /setup now) first. An older backend sends no base: then it is applied to
+ * `current` as it is.
+ */
+export function planFix(patch: SetupPatch, base: unknown, current: TimetableSetup): TimetableSetup | null {
+  try {
+    const moved = isSetup(base) ? rebasePatch(patch, base, current) : patch
+    return moved ? applyPatch(current, moved) : null
+  } catch (err) {
+    if (err instanceof PatchError) return null
+    throw err
+  }
 }

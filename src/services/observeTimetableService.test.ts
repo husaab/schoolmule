@@ -63,6 +63,15 @@ describe('observeTimetableService', () => {
     expect(out).toEqual({ ok: true, scheduleIds: ['s1', 's2', 's3'] })
   })
 
+  it("keeps the backend's words when a 200 says the import didn't happen", async () => {
+    reply(200, { ok: false, message: 'This workspace has nothing to import yet.' })
+    const out = await service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' })
+    expect(out).toEqual({ ok: false, scheduleIds: [], message: 'This workspace has nothing to import yet.' })
+    reply(200, { status: 'success', data: { ok: false }, message: 'Not this time.' })
+    expect(await service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' }))
+      .toEqual({ ok: false, scheduleIds: [], message: 'Not this time.' })
+  })
+
   it("throws the backend's words when an import is refused", async () => {
     reply(409, { ok: false, message: 'That school already has a planner for this year.' })
     await expect(service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' }))

@@ -205,6 +205,14 @@ describe('generateSchedules', () => {
     if (!out.ok) expect(out.failure?.phase).toBe('search')
   })
 
+  it('keeps the setup the explanation was worked out against, so a fix can be moved onto today\'s', async () => {
+    const base = { version: 1, template: 'school', defaultMinutes: 40, days: [], groups: [], people: [{ id: 't1', name: 'Test Teacher' }], places: [], activities: [], rules: [] }
+    const explanation = { causes: [], fixes: [], base }
+    reply(422, { status: 'failed', message: 'No valid schedule exists', data: { phase: 'search', diagnostics: [], partial: null, explanation } })
+    const out = await service.generateSchedules({})
+    expect(!out.ok && out.explanation?.base).toEqual(base)
+  })
+
   it('keeps the diagnostics of an older infeasible answer', async () => {
     reply(422, { status: 'failed', message: 'Teacher overbooked', data: { phase: 'preSolve', diagnostics: [{ code: 'TEACHER_OVERBOOKED', message: 'Teacher overbooked' }], partial: null } })
     const out = await service.generateSchedules({})

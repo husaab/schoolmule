@@ -76,3 +76,82 @@ export function applyPatch(setup: TimetableSetup, patch: SetupPatch): TimetableS
   }
   return doc as unknown as TimetableSetup
 }
+
+const INDEX = /^(0|[1-9]\d*)$/
+const escape = (s: string) => s.replace(/~/g, '~0').replace(/\//g, '~1')
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key)
+
+/** Where `item` (from the base's array) sits in the current array: by its id, else by its value. */
+function find(item: unknown, list: unknown[]): number {
+  if (isObject(item) && typeof item.id === 'string') return list.findIndex((x) => isObject(x) && x.id === item.id)
+  const json = JSON.stringify(item)
+  return list.findIndex((x) => JSON.stringify(x) === json)
+}
+
+/**
+ * Moves a patch worked out against `base` onto `current`, which may have changed since (by hand, or by
+ * other answers). Each array index is swapped for where the same item (same id, else same value) is in
+ * `current`; an index at the end of the base's array stays at the end; "-" stays; object keys pass
+ * through. Steps are lined up one after another: each is applied to both documents before the next.
+ * Returns null when something the patch points at is no longer there. Never mutates its inputs; throws
+ * PatchError on a malformed or forbidden path, as applyPatch does. The backend's
+ * services/timetable/patch.js has the same function and the same test vectors: keep the two in step.
+ */
+export function rebasePatch(patch: SetupPatch, base: TimetableSetup, current: TimetableSetup): SetupPatch | null {
+  const steps = patch.map((op) => ({ op, keys: parse(op.path) }))
+  let b = base
+  let c = current
+  const out: SetupPatch = []
+  for (const { op, keys } of steps) {
+    if (keys.length === 0) throw new PatchError('Cannot change the whole setup')
+    let bAt: unknown = b
+    let cAt: unknown = c
+    const rewritten: string[] = []
+    for (let n = 0; n < keys.length; n += 1) {
+      const key = keys[n]
+      const last = n === keys.length - 1
+      if (Array.isArray(bAt)) {
+        if (!Array.isArray(cAt)) return null
+        if (key === '-') {
+          rewritten.push(key)
+          bAt = undefined
+          cAt = undefined
+          continue
+        }
+        if (!INDEX.test(key)) return null
+        const i = Number(key)
+        if (i === bAt.length) {
+          // An add at the end of the base's list goes at the end of the current one.
+          rewritten.push(String(cAt.length))
+          bAt = undefined
+          cAt = undefined
+          continue
+        }
+        if (i > bAt.length) return null
+        const j = find(bAt[i], cAt)
+        if (j < 0) return null
+        rewritten.push(String(j))
+        bAt = bAt[i]
+        cAt = cAt[j]
+      } else if (isObject(bAt) || isObject(cAt)) {
+        if (!isObject(cAt) || (!hasOwn(cAt, key) && !(last && op.op === 'add'))) return null
+        rewritten.push(key)
+        bAt = isObject(bAt) ? bAt[key] : undefined
+        cAt = cAt[key]
+      } else {
+        return null
+      }
+    }
+    const moved = { ...op, path: `/${rewritten.map(escape).join('/')}` }
+    try {
+      b = applyPatch(b, [op])
+      c = applyPatch(c, [moved])
+    } catch (err) {
+      if (err instanceof PatchError) return null
+      throw err
+    }
+    out.push(moved)
+  }
+  return out
+}

@@ -80,6 +80,11 @@ export default function ImportWorkspaceModal({ lead, onClose, onImported }: Prop
     setError(null)
     try {
       const out = await importTimetableWorkspace(lead.id, { school, schoolYearId: yearId })
+      if (!out.ok) {
+        // Nothing was imported: say why and stay on the confirm step.
+        setError(out.message || "The import didn't go through. Try again.")
+        return
+      }
       setMade(out.scheduleIds.length)
       setStep('done')
       onImported()

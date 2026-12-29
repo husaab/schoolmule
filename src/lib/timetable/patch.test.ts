@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { PatchError, applyPatch } from './patch'
+import { PatchError, applyPatch, rebasePatch } from './patch'
+import type { SetupPatch, TimetableSetup } from './types'
 import { mapleSetup } from '@/test/timetableFixtures'
 
 describe('applyPatch', () => {
@@ -85,5 +86,66 @@ describe('applyPatch', () => {
     // A name that only contains the word is fine.
     const out = applyPatch(mapleSetup(), [{ op: 'add', path: '/people/0/role', value: 'constructor teacher' }])
     expect(out.people[0].role).toBe('constructor teacher')
+  })
+})
+
+// A patch worked out against one setup, moved onto the setup as it is now. These vectors are shared
+// with the backend's services/timetable/patch.js: both must pass them.
+describe('rebasePatch', () => {
+  const A = { id: 'a', name: 'A' }
+  const B = { id: 'b', name: 'B' }
+  const C = { id: 'c', name: 'C' }
+  const X = { id: 'x', name: 'X' }
+  const doc = (people: unknown[], more: Record<string, unknown> = {}) => ({ ...mapleSetup(), people, ...more }) as unknown as TimetableSetup
+  const path = (p: SetupPatch | null) => p?.map((op) => `${op.op} ${op.path}`)
+
+  it('1: follows an item that moved up when one before it was removed by hand', () => {
+    const out = rebasePatch([{ op: 'replace', path: '/people/2/name', value: 'Cee' }], doc([A, B, C]), doc([B, C]))
+    expect(path(out)).toEqual(['replace /people/1/name'])
+    expect(out?.[0].value).toBe('Cee')
+  })
+
+  it('2: an add at the end stays at the end', () => {
+    expect(path(rebasePatch([{ op: 'add', path: '/people/2', value: C }], doc([A, B]), doc([A, B, X])))).toEqual(['add /people/3'])
+  })
+
+  it('3: gives up when the item is gone', () => {
+    expect(rebasePatch([{ op: 'remove', path: '/people/0' }], doc([A, B]), doc([B]))).toBeNull()
+  })
+
+  it('4: lines up each step with the ones before it', () => {
+    const patch: SetupPatch = [{ op: 'remove', path: '/people/0' }, { op: 'replace', path: '/people/0/name', value: 'Bee' }]
+    expect(path(rebasePatch(patch, doc([A, B]), doc([X, A, B])))).toEqual(['remove /people/1', 'replace /people/1/name'])
+  })
+
+  it('5: finds an item without an id by its value', () => {
+    expect(path(rebasePatch([{ op: 'remove', path: '/x/0' }], doc([], { x: ['a', 'b'] }), doc([], { x: ['b', 'a'] })))).toEqual(['remove /x/1'])
+  })
+
+  it('6: a prototype path still throws PatchError through applyPatch', () => {
+    expect(() => applyPatch(mapleSetup(), [{ op: 'add', path: '/__proto__/polluted', value: 1 }])).toThrow(PatchError)
+    expect(() => rebasePatch([{ op: 'add', path: '/__proto__/polluted', value: 1 }], mapleSetup(), mapleSetup())).toThrow(PatchError)
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
+  it('keeps "-", passes object keys through, and lets an add create a key', () => {
+    expect(path(rebasePatch([{ op: 'add', path: '/people/-', value: C }], doc([A]), doc([B, A])))).toEqual(['add /people/-'])
+    expect(path(rebasePatch([{ op: 'add', path: '/people/0/role', value: 'Head' }], doc([A, B]), doc([B, A])))).toEqual(['add /people/1/role'])
+    expect(rebasePatch([{ op: 'replace', path: '/people/0/role', value: 'Head' }], doc([A]), doc([A]))).toBeNull()
+    expect(rebasePatch([{ op: 'replace', path: '/nope/missing', value: 1 }], mapleSetup(), mapleSetup())).toBeNull()
+  })
+
+  it('gives up on an index past the end, and never changes what it was given', () => {
+    const base = doc([A, B])
+    const current = doc([B, A])
+    const before = JSON.stringify([base, current])
+    expect(rebasePatch([{ op: 'replace', path: '/people/5/name', value: 'Z' }], base, current)).toBeNull()
+    rebasePatch([{ op: 'remove', path: '/people/0' }], base, current)
+    expect(JSON.stringify([base, current])).toBe(before)
+  })
+
+  it('is the same patch when nothing moved', () => {
+    const patch: SetupPatch = [{ op: 'replace', path: '/activities/1/perWeek', value: 3 }, { op: 'remove', path: '/days/0/breaks/0' }]
+    expect(rebasePatch(patch, mapleSetup(), mapleSetup())).toEqual(patch)
   })
 })

@@ -1,65 +1,29 @@
 // The read's questions. Unanswered ones take their first option when the person builds. Pure: the app copies this file.
 //
 // A question's patches were written against the setup the read returned, and they point at things by
-// position ("/activities/3/perWeek"). Hand edits can move what sits at a position, so before an answer is
-// applied each position must still hold the same thing it held then. A question whose patches no longer
-// fit is retired: it is not asked, not defaulted, and marks nothing.
+// position ("/activities/3/perWeek"). Hand edits and other answers move things about, so before an answer
+// is applied its patch is moved onto the setup on screen (rebasePatch: each position follows the same
+// item, by id or by value). Answers therefore apply in any order. A question whose patch can't be moved,
+// because what it points at is gone, is retired: it is not asked, not defaulted, and marks nothing.
 
-import { PatchError, applyPatch } from './patch'
+import { PatchError, applyPatch, rebasePatch } from './patch'
 import type { ReadResult, SetupPatch, TimetableSetup } from './types'
 
 type Question = ReadResult['questions'][number]
 
-const segments = (path: string): string[] =>
-  path === '' ? [] : path.slice(1).split('/').map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'))
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-
-/** The same thing: the same id when it has one, else the same value. */
-function same(then: unknown, now: unknown): boolean {
-  if (isObject(then) && typeof then.id === 'string') return isObject(now) && now.id === then.id
-  return JSON.stringify(then) === JSON.stringify(now)
-}
-
-/** Every position along `path` holds in `now` what it held in `then`. */
-function pathHolds(path: string, then: unknown, now: unknown): boolean {
-  let a = then
-  let b = now
-  for (const seg of segments(path)) {
-    if (Array.isArray(a)) {
-      if (seg === '-') return true
-      const i = Number(seg)
-      if (!Number.isInteger(i) || i < 0 || i >= a.length) return true // past the end: applying decides
-      if (!Array.isArray(b) || !same(a[i], b[i])) return false
-      a = a[i]
-      b = b[i]
-    } else if (isObject(a)) {
-      a = a[seg]
-      b = isObject(b) ? b[seg] : undefined
-      if (a === undefined) return true
-    } else {
-      return true
-    }
-  }
-  return true
-}
-
-/** Whether a patch written for `readSetup` still points at the same things in `setup`, step by step
- * (each step is checked after the ones before it), and applies. */
-export function patchStillFits(patch: SetupPatch, readSetup: TimetableSetup, setup: TimetableSetup): boolean {
-  let then = readSetup
-  let now = setup
+/** A patch written for `readSetup`, moved onto `setup`; null when it no longer fits there. */
+export function rebasedAnswer(patch: SetupPatch, readSetup: TimetableSetup, setup: TimetableSetup): SetupPatch | null {
   try {
-    for (const op of patch) {
-      if (!pathHolds(op.path, then, now)) return false
-      then = applyPatch(then, [op])
-      now = applyPatch(now, [op])
-    }
+    return rebasePatch(patch, readSetup, setup)
   } catch (err) {
-    if (err instanceof PatchError) return false
+    if (err instanceof PatchError) return null
     throw err
   }
-  return true
+}
+
+/** Whether a patch written for `readSetup` can still be applied to `setup`, once moved onto it. */
+export function patchStillFits(patch: SetupPatch, readSetup: TimetableSetup, setup: TimetableSetup): boolean {
+  return rebasedAnswer(patch, readSetup, setup) !== null
 }
 
 const fits = (q: Question, readSetup: TimetableSetup, setup: TimetableSetup) =>
@@ -85,26 +49,31 @@ export function openQuestionIds(readResult: ReadResult | null, answers: Record<s
   return unanswered(readResult, answers).filter((q) => fits(q, readResult.setup, setup)).map((q) => q.id)
 }
 
-/** The questions that take their first option on build, in order. Each is checked against the setup the
- * ones before it leave, and one that no longer fits is skipped, never blocking the build. */
-export function defaultAnswerIds(readResult: ReadResult | null, answers: Record<string, number>, setup: TimetableSetup): string[] {
-  if (!readResult) return []
-  const out: string[] = []
+/** Each question that takes its first option on build, in order, with its patch moved onto the setup
+ * the ones before it leave. One that no longer fits is skipped, never blocking the build. */
+function defaults(readResult: ReadResult, answers: Record<string, number>, setup: TimetableSetup): { id: string; patch: SetupPatch }[] {
+  const out: { id: string; patch: SetupPatch }[] = []
   let now = setup
   for (const q of unanswered(readResult, answers)) {
-    const patch = q.options[0].patch
-    if (!patchStillFits(patch, readResult.setup, now)) continue
+    const patch = rebasedAnswer(q.options[0].patch, readResult.setup, now)
+    if (!patch) continue
     now = applyPatch(now, patch)
-    out.push(q.id)
+    out.push({ id: q.id, patch })
   }
   return out
 }
 
+/** The questions that take their first option on build, in order. */
+export function defaultAnswerIds(readResult: ReadResult | null, answers: Record<string, number>, setup: TimetableSetup): string[] {
+  return readResult ? defaults(readResult, answers, setup).map((d) => d.id) : []
+}
+
 /** The patches that answer every open question with its first option ("my suggestion"). With `setup`,
- * only those that still fit it, as defaultAnswerIds picks them. */
+ * only those that still fit it, each moved onto the setup the ones before it leave. */
 export function applyDefaultAnswers(readResult: ReadResult | null, answers: Record<string, number>, setup?: TimetableSetup): SetupPatch[] {
-  const ids = setup ? defaultAnswerIds(readResult, answers, setup) : unansweredQuestionIds(readResult, answers)
-  return ids.map((id) => readResult!.questions.find((q) => q.id === id)!.options[0].patch)
+  if (!readResult) return []
+  if (setup) return defaults(readResult, answers, setup).map((d) => d.patch)
+  return unanswered(readResult, answers).map((q) => q.options[0].patch)
 }
 
 /** What the open questions are about: each rule's question (the rule shows "Answer"), and the lessons

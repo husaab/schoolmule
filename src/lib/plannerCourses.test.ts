@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alsoFor, courseGroupIds, coursesFor, splitGroupMembers, splitGroupName, splitGroupNames, splitGroupProblem,
+  alsoFor, courseGroupIds, coursesFor, sharesLessons, splitGroupMembers, splitGroupName, splitGroupNames, splitGroupProblem,
 } from './plannerCourses'
 import type { ClassGroup, CourseRequirement } from '@/services/types/schedulePlanner'
 
@@ -40,6 +40,21 @@ describe('combined courses', () => {
     const g8 = coursesFor('g8', groups())
     expect(g8.map((r) => [r.course.courseId, r.ownerId])).toEqual([['choir', 'g8'], ['gym78', 'g7']])
     expect(coursesFor('g7', groups()).map((r) => r.course.courseId)).toEqual(['band', 'gym78'])
+  })
+})
+
+describe('a class group that was deleted', () => {
+  it('drops from "Also for" the groups that no longer exist', () => {
+    const gone = course({ classGroupIds: ['g7', 'g8', 'g-deleted'] })
+    expect(alsoFor(gone, groups())).toEqual(['g8'])
+    // Without the list of groups, every id stays.
+    expect(alsoFor(gone)).toEqual(['g8', 'g-deleted'])
+  })
+
+  it('knows when a group owns a lesson other classes share', () => {
+    expect(sharesLessons('g7', groups())).toBe(true)
+    expect(sharesLessons('g8', groups())).toBe(false)
+    expect(sharesLessons('g9', groups())).toBe(false)
   })
 })
 

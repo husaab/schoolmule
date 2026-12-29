@@ -16,10 +16,12 @@ import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import GeneratorFlow from '@/components/timetableGenerator/GeneratorFlow'
 import { errorMessage, serviceFor, type GeneratorService } from '@/components/timetableGenerator/service'
+import { TEMPLATE_COPY } from '@/components/timetableGenerator/copy'
 import { plannerFlowService, setupFrom } from '@/components/schedulePlanner/plannerFlowService'
 import DescribeResultActions from '@/components/schedulePlanner/DescribeResultActions'
 import { can } from '@/lib/permissions'
 import { candidatesFromOptions, setupHasData } from '@/lib/plannerResults'
+import { blankSetup } from '@/lib/timetable/blank'
 import type { FlowOption } from '@/lib/timetable/flow'
 import type { TimetableSession } from '@/lib/timetable/types'
 import { getPlannerConfig } from '@/services/schedulePlannerService'
@@ -80,7 +82,8 @@ export default function DescribeSchoolPage() {
       .then((raw) => {
         if (!live) return
         const setup = setupFrom(raw)
-        hadData.current = setupHasData(setup)
+        // An empty planner's GET /setup may answer the school template's blank week: that isn't data.
+        hadData.current = setupHasData(setup, blankSetup('school', TEMPLATE_COPY.school.defaults))
         if (setup && hadData.current) useTimetableGeneratorStore.getState().setSetup(setup)
         setLoaded({ key: loadKey, start: setup && hadData.current ? 'check' : 'describe' })
       })

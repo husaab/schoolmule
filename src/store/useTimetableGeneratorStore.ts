@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { PatchError, applyPatch as applySetupPatch } from '@/lib/timetable/patch'
+import { rebasedAnswer } from '@/lib/timetable/questions'
 import { sessionKey, swapSessions } from '@/lib/timetable/sessions'
 import type {
   ReadResult, SetupPatch, TimetableSession, TimetableSetup, TimetableViewKind,
@@ -17,6 +18,8 @@ interface Snapshot {
 }
 
 const UNDO_LIMIT = 50
+
+const NO_FIT = "That change doesn't fit your setup. Try again, or edit it by hand."
 
 interface TimetableGeneratorState {
   /** 'public' is the free page; 'app' is inside the Schedule Planner. */
@@ -76,10 +79,16 @@ export const useTimetableGeneratorStore = create<TimetableGeneratorState>((set, 
   loadReadResult: (result) => set({ readResult: result, setup: result.setup, answers: {}, undoStack: [] }),
 
   answer: (questionId, optionIndex) => {
-    const { readResult } = get()
+    const { readResult, setup } = get()
     const option = readResult?.questions.find((q) => q.id === questionId)?.options[optionIndex]
-    if (!option) return false
-    if (!get().applyPatch(option.patch)) return false
+    if (!readResult || !option || !setup) return false
+    // Written against the read's setup: moved onto the setup on screen, so answers apply in any order.
+    const patch = rebasedAnswer(option.patch, readResult.setup, setup)
+    if (!patch) {
+      set({ error: NO_FIT })
+      return false
+    }
+    if (!get().applyPatch(patch)) return false
     set((s) => ({ answers: { ...s.answers, [questionId]: optionIndex } }))
     return true
   },
@@ -93,7 +102,7 @@ export const useTimetableGeneratorStore = create<TimetableGeneratorState>((set, 
       return true
     } catch (err) {
       if (!(err instanceof PatchError)) throw err
-      set({ error: "That change doesn't fit your setup. Try again, or edit it by hand." })
+      set({ error: NO_FIT })
       return false
     }
   },

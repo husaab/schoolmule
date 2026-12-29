@@ -233,6 +233,12 @@ export interface GenerateExplanation {
     numbers?: { needed: number; available: number; neededLabel?: string; availableLabel?: string };
   }[];
   fixes: { id: string; title: string; detail: string; patch: PlannerSetupPatch }[];
+  /**
+   * The setup document the explanation was worked out against. A fix's patch points into it by
+   * position, so it is moved onto the planner's setup as it is now (rebasePatch) before it is applied.
+   * Missing from an older backend.
+   */
+  base?: unknown;
 }
 
 export interface GenerateFailureData {

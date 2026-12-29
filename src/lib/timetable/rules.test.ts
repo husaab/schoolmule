@@ -81,6 +81,8 @@ describe('ruleSentence', () => {
       .toBe('Test Teacher: at most 1 spare a day')
     expect(ruleSentence(rule({ kind: 'load', target: { peopleIds: ['t1'] }, params: { maxSparesPerDay: 2 } }), s))
       .toBe('Test Teacher: at most 2 spares a day')
+    expect(ruleSentence(rule({ kind: 'load', target: { peopleIds: ['t1'] }, params: { maxSparesPerDay: 0 } }), s))
+      .toBe('Test Teacher: no spares in the day')
     expect(ruleSentence(rule({ kind: 'load', target: { groupIds: ['g4'] }, params: { maxPerDay: 1 } }), s))
       .toBe('Grade 4: at most 1 a day')
   })
@@ -208,10 +210,15 @@ describe('the rule editor helpers', () => {
     expect(ruleProblem(rule({ kind: 'consecutive', params: { maxInRow: 3 } }), s)).toBeNull()
   })
 
-  it('needs every load count to be at least 1, and days a week at most 7', () => {
+  it('needs every load count to be at least 1 (spares 0 or more), and days a week at most 7', () => {
     const s = setup()
     const load = (params: Record<string, unknown>) => rule({ kind: 'load', target: { peopleIds: ['t1'] }, params })
-    for (const key of ['maxPerDay', 'maxPerWeek', 'maxDaysPerWeek', 'maxSparesPerDay']) {
+    // 0 spares a day means no gaps in the day: the scheduler takes it.
+    expect(ruleProblem(load({ maxSparesPerDay: 0 }), s)).toBeNull()
+    expect(ruleProblem(load({ maxSparesPerDay: -1 }), s)).toBe('badLimit')
+    expect(ruleProblem(load({ maxSparesPerDay: 1.5 }), s)).toBe('badLimit')
+    expect(ruleProblem(load({ maxPerWeek: 20, maxSparesPerDay: 0 }), s)).toBeNull()
+    for (const key of ['maxPerDay', 'maxPerWeek', 'maxDaysPerWeek']) {
       expect(ruleProblem(load({ [key]: 0 }), s)).toBe('badLimit')
       expect(ruleProblem(load({ [key]: 1.5 }), s)).toBe('badLimit')
       expect(ruleProblem(load({ [key]: 1 }), s)).toBeNull()

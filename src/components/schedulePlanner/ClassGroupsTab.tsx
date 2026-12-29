@@ -28,6 +28,7 @@ import type {
 import {
   alsoFor,
   coursesFor,
+  sharesLessons,
   splitGroupMembers,
   splitGroupName,
   splitGroupNames,
@@ -136,7 +137,11 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
   }
 
   const handleDeleteGroup = async (group: ClassGroup) => {
-    if (!confirm(`Delete ${group.name} and all its course requirements?`)) return
+    // Its own courses go with it, so a lesson it shares with other classes leaves them too.
+    const shared = sharesLessons(group.classGroupId, classGroups)
+      ? ' Lessons it shares with other classes are removed from them too.'
+      : ''
+    if (!confirm(`Delete ${group.name} and all its course requirements?${shared}`)) return
     try {
       await deleteClassGroup(group.classGroupId)
       showNotification('Class group deleted', 'success')
@@ -164,7 +169,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
       assignedTeacherId: course.assignedTeacherId || teachers[0]?.plannerTeacherId || '',
       candidateTeacherIds: course.candidateTeacherIds || [],
       requiredRoomId: course.requiredRoomId || '',
-      alsoFor: alsoFor(course),
+      alsoFor: alsoFor(course, classGroups),
       splitChoice: split,
       newSplitName: '',
     })
@@ -232,7 +237,10 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
       candidateTeacherIds: courseForm.teacherMode === 'pool' ? courseForm.candidateTeacherIds : [],
       requiredRoomId: courseForm.requiredRoomId || null,
       maxRepeatDays,
-      classGroupIds: [courseTarget.groupId, ...courseForm.alsoFor.filter((id) => id !== courseTarget.groupId)],
+      classGroupIds: [
+        courseTarget.groupId,
+        ...courseForm.alsoFor.filter((id) => id !== courseTarget.groupId && classGroups.some((g) => g.classGroupId === id)),
+      ],
       parallelGroup,
     }
     setSaving(true)
@@ -254,7 +262,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
   }
 
   const handleDeleteCourse = async (course: CourseRequirement) => {
-    const shared = alsoFor(course)
+    const shared = alsoFor(course, classGroups)
     const also = shared.length ? ` It is also for ${shared.map(groupLabel).join(', ')}.` : ''
     if (!confirm(`Delete ${course.name}?${also}`)) return
     try {
@@ -615,9 +623,9 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                           <span className="font-medium">{course.name}</span>
                           {ownerId !== group.classGroupId ? (
                             <span className="block text-xs text-gray-500">With {groupLabel(ownerId)}</span>
-                          ) : alsoFor(course).length > 0 ? (
+                          ) : alsoFor(course, classGroups).length > 0 ? (
                             <span className="block text-xs text-gray-500">
-                              Also for {alsoFor(course).map(groupLabel).join(', ')}
+                              Also for {alsoFor(course, classGroups).map(groupLabel).join(', ')}
                             </span>
                           ) : null}
                           {course.parallelGroup && (

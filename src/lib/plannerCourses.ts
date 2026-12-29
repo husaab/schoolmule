@@ -12,8 +12,16 @@ export function courseGroupIds(course: GroupsOf): string[] {
   return [...new Set([course.classGroupId, ...(course.classGroupIds ?? [])])]
 }
 
-/** The other class groups a combined course is also for. */
-export const alsoFor = (course: GroupsOf): string[] => courseGroupIds(course).slice(1)
+/** The other class groups a combined course is also for; with `classGroups`, only those that still exist
+ * (a deleted group can leave its id behind on another group's course). */
+export function alsoFor(course: GroupsOf, classGroups?: ClassGroup[]): string[] {
+  const others = courseGroupIds(course).slice(1)
+  return classGroups ? others.filter((id) => classGroups.some((g) => g.classGroupId === id)) : others
+}
+
+/** The group owns a lesson that other classes share (deleting it takes the lesson from them too). */
+export const sharesLessons = (groupId: string, classGroups: ClassGroup[]): boolean =>
+  (classGroups.find((g) => g.classGroupId === groupId)?.courses ?? []).some((c) => alsoFor(c, classGroups).length > 0)
 
 /** Every course once, in the planner's group order. */
 function allCourses(classGroups: ClassGroup[]): CourseRequirement[] {

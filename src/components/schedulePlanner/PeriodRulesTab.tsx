@@ -222,7 +222,7 @@ const PeriodRulesTab: React.FC<PeriodRulesTabProps> = ({ periodRules, teachers, 
           )}
         </div>
         {editingRuleId && (
-          <p className="text-xs text-cyan-700 mt-2">Editing an existing rule — save or cancel.</p>
+          <p className="text-xs text-cyan-700 mt-2">Editing a rule. Save or cancel.</p>
         )}
       </div>
 

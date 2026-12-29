@@ -219,7 +219,7 @@ export default function RuleEditor({
           <NumberField label={RULES.loadMaxPerWeek} value={numText('maxPerWeek')} onChange={(v) => setNum('maxPerWeek', v)} min={1} />
           <NumberField label={RULES.loadMaxDays} value={numText('maxDaysPerWeek')} onChange={(v) => setNum('maxDaysPerWeek', v)} min={1} />
           {withSpares && (
-            <NumberField label={RULES.loadSpares} value={numText('maxSparesPerDay')} onChange={(v) => setNum('maxSparesPerDay', v)} hint={RULES.sparesHint} min={1} />
+            <NumberField label={RULES.loadSpares} value={numText('maxSparesPerDay')} onChange={(v) => setNum('maxSparesPerDay', v)} hint={RULES.sparesHint} min={0} />
           )}
         </div>
       )}

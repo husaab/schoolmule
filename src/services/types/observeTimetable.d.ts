@@ -29,6 +29,8 @@ export interface TimetableImportResult {
   ok: boolean
   /** The draft schedules made in the school's planner. */
   scheduleIds: string[]
+  /** Why nothing was imported, when `ok` is false. */
+  message?: string
 }
 
 /** One of a school's years, for the import form. */

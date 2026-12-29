@@ -32,8 +32,7 @@ import GenerateFailurePanel, { type GenerateFailure } from '@/components/schedul
 import { setupFrom } from '@/components/schedulePlanner/plannerFlowService'
 import { usePlannerSwap } from '@/components/schedulePlanner/usePlannerSwap'
 import { errorMessage } from '@/components/timetableGenerator/service'
-import { missedLines, optionHeading, preferencesLine } from '@/lib/plannerResults'
-import { PatchError, applyPatch } from '@/lib/timetable/patch'
+import { missedLines, optionHeading, planFix, preferencesLine } from '@/lib/plannerResults'
 import { toneStyle } from '@/lib/timetable/swapUi'
 import PrintMenu from '@/components/schedulePlanner/PrintMenu'
 import SessionEditorModal, {
@@ -98,6 +97,8 @@ const ScheduleWorkspacePage = () => {
   const [failure, setFailure] = useState<GenerateFailure | null>(null)
   const [busyFix, setBusyFix] = useState<string | null>(null)
   const [fixError, setFixError] = useState<string | null>(null)
+  // The failure whose fix was saved: its fixes are about a setup that is gone, so none applies again.
+  const [fixUsedFor, setFixUsedFor] = useState<GenerateFailure | null>(null)
   const [scheduleName, setScheduleName] = useState('')
   const [currentScheduleId, setCurrentScheduleId] = useState<string | null>(isNew ? null : scheduleId)
   const [scheduleStatus, setScheduleStatus] = useState<'draft' | 'published' | null>(null)
@@ -418,29 +419,28 @@ const ScheduleWorkspacePage = () => {
     }
   }
 
-  // "Use this fix": the fix is a change to the planner's setup, so it is applied to the setup as it
-  // is now (GET /setup), saved (POST /apply-setup), and then the timetable is generated again.
+  // "Use this fix": the fix is a change to the setup the explanation was worked out against
+  // (explanation.base). It is moved onto the planner's setup as it is now (GET /setup), saved
+  // (POST /apply-setup), and then the timetable is generated again. Once saved, that failure's fixes
+  // can't be used again: a second press would apply the same change twice.
   const handleUseFix = async (fix: GenerateExplanation['fixes'][number]) => {
-    if (busyFix || generating) return
+    const explained = failure
+    if (!explained || busyFix || generating || fixUsedFor === explained) return
     setBusyFix(fix.id)
     setFixError(null)
     try {
       const current = setupFrom(await appSetup())
       if (!current) throw new Error('no setup')
-      let next
-      try {
-        next = applyPatch(current, fix.patch)
-      } catch (err) {
-        if (err instanceof PatchError) {
-          setFixError('This fix no longer fits your setup. Change the details by hand, then generate again.')
-          return
-        }
-        throw err
+      const next = planFix(fix.patch, explained.explanation?.base, current)
+      if (!next) {
+        setFixError('This fix no longer fits your planner. Generate again to get new fixes.')
+        return
       }
       await applySetup(next)
+      setFixUsedFor(explained)
+      showNotification(`Used the fix: ${fix.title}`, 'success')
       const configRes = await getPlannerConfig()
       if (configRes.status === 'success') setConfig(configRes.data)
-      showNotification(`Used the fix: ${fix.title}`, 'success')
       await handleGenerate()
     } catch (err) {
       setFixError(errorMessage(err))
@@ -740,6 +740,7 @@ const ScheduleWorkspacePage = () => {
                   busy={generating || !!busyFix}
                   busyFix={busyFix}
                   fixError={fixError}
+                  used={fixUsedFor === failure}
                 />
               )}
 

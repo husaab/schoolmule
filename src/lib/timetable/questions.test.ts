@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyDefaultAnswers, defaultAnswerIds, openQuestionIds, patchStillFits, questionMarks, retiredQuestionIds, unansweredQuestionIds,
+  applyDefaultAnswers, defaultAnswerIds, openQuestionIds, patchStillFits, questionMarks, rebasedAnswer, retiredQuestionIds,
+  unansweredQuestionIds,
 } from './questions'
 import { applyPatch } from './patch'
 import type { ReadResult, SetupRule, TimetableSetup } from './types'
@@ -96,12 +97,20 @@ describe('patchStillFits', () => {
     expect(patchStillFits(patch, read(), grown)).toBe(true)
   })
 
-  it('no longer fits when an index now names something else', () => {
+  it('follows the item it was about when an index now names something else', () => {
     const patch = pointed().questions[1].options[0].patch
     const mathGone = { ...read(), activities: read().activities.filter((a) => a.id !== 'math') }
-    expect(patchStillFits(patch, read(), mathGone)).toBe(false)
+    expect(patchStillFits(patch, read(), mathGone)).toBe(true)
+    expect(rebasedAnswer(patch, read(), mathGone)).toEqual([{ op: 'replace', path: '/activities/0/perWeek', value: 2 }])
     const swapped = { ...read(), rules: [read().rules[1], read().rules[0]] }
-    expect(patchStillFits(pointed().questions[0].options[0].patch, read(), swapped)).toBe(false)
+    expect(rebasedAnswer(pointed().questions[0].options[0].patch, read(), swapped)?.[0].path).toBe('/rules/0/strength')
+  })
+
+  it('no longer fits once the item it was about is gone', () => {
+    const peGone = { ...read(), activities: read().activities.filter((a) => a.id !== 'pe') }
+    expect(patchStillFits(pointed().questions[1].options[0].patch, read(), peGone)).toBe(false)
+    const r2Gone = { ...read(), rules: [read().rules[0]] }
+    expect(patchStillFits(pointed().questions[0].options[0].patch, read(), r2Gone)).toBe(false)
   })
 
   it('compares items without an id by their value', () => {
@@ -118,8 +127,9 @@ describe('patchStillFits', () => {
     ]
     expect(patchStillFits(patch, read(), read())).toBe(true)
     const oneRule = { ...read(), rules: [read().rules[0]] }
-    expect(patchStillFits(patch, read(), oneRule)).toBe(false)
-    expect(patchStillFits([{ op: 'add', path: '/rules/-', value: rule('r4') }], read(), oneRule)).toBe(true)
+    // The new rule lands second here, and the step after it follows it there.
+    expect(rebasedAnswer(patch, read(), oneRule)?.map((op) => op.path)).toEqual(['/rules/-', '/rules/1/strength'])
+    expect(patchStillFits([{ op: 'replace', path: '/rules/1/strength', value: 'prefer' }], read(), oneRule)).toBe(false)
   })
 
   it('does not fit a patch that cannot apply', () => {
@@ -130,19 +140,26 @@ describe('patchStillFits', () => {
 describe('retired and open questions', () => {
   it('retires an unanswered question whose patch no longer fits, and keeps the rest open', () => {
     const rr = pointed()
-    const rulesSwapped = { ...rr.setup, rules: [rr.setup.rules[1], rr.setup.rules[0]] }
-    expect(retiredQuestionIds(rr, {}, rulesSwapped)).toEqual(['strict'])
-    expect(openQuestionIds(rr, {}, rulesSwapped)).toEqual(['pe-count'])
+    const r2Gone = { ...rr.setup, rules: [rr.setup.rules[0]] }
+    expect(retiredQuestionIds(rr, {}, r2Gone)).toEqual(['strict'])
+    expect(openQuestionIds(rr, {}, r2Gone)).toEqual(['pe-count'])
     expect(openQuestionIds(rr, {}, rr.setup)).toEqual(['strict', 'pe-count'])
-    expect(retiredQuestionIds(rr, { strict: 0 }, rulesSwapped)).toEqual([])
+    expect(retiredQuestionIds(rr, { strict: 0 }, r2Gone)).toEqual([])
+    // Only moved: still open.
+    const rulesSwapped = { ...rr.setup, rules: [rr.setup.rules[1], rr.setup.rules[0]] }
+    expect(retiredQuestionIds(rr, {}, rulesSwapped)).toEqual([])
     expect(openQuestionIds(null, {}, rr.setup)).toEqual([])
   })
 
   it('defaults only the questions that still fit, checking each after the ones before', () => {
     const rr = pointed()
+    const peGone = { ...rr.setup, activities: rr.setup.activities.filter((a) => a.id !== 'pe') }
+    expect(defaultAnswerIds(rr, {}, peGone)).toEqual(['strict'])
+    expect(applyDefaultAnswers(rr, {}, peGone)).toEqual([rr.questions[0].options[0].patch])
+    // Math gone moves PE up: its answer follows it.
     const mathGone = { ...rr.setup, activities: rr.setup.activities.filter((a) => a.id !== 'math') }
-    expect(defaultAnswerIds(rr, {}, mathGone)).toEqual(['strict'])
-    expect(applyDefaultAnswers(rr, {}, mathGone)).toEqual([rr.questions[0].options[0].patch])
+    expect(defaultAnswerIds(rr, {}, mathGone)).toEqual(['strict', 'pe-count'])
+    expect(applyDefaultAnswers(rr, {}, mathGone)[1]).toEqual([{ op: 'replace', path: '/activities/0/perWeek', value: 2 }])
     expect(defaultAnswerIds(rr, {}, rr.setup)).toEqual(['strict', 'pe-count'])
     expect(defaultAnswerIds(rr, { strict: 1 }, rr.setup)).toEqual(['pe-count'])
   })
@@ -156,6 +173,8 @@ describe('retired and open questions', () => {
     expect(answered.rules.size).toBe(0)
     expect(answered.activityIds.size).toBe(0)
     const rulesSwapped = { ...rr.setup, rules: [rr.setup.rules[1], rr.setup.rules[0]] }
-    expect(questionMarks(rr, {}, rulesSwapped).rules.size).toBe(0)
+    expect([...questionMarks(rr, {}, rulesSwapped).rules]).toEqual([['r2', 'strict']])
+    const r2Gone = { ...rr.setup, rules: [rr.setup.rules[0]] }
+    expect(questionMarks(rr, {}, r2Gone).rules.size).toBe(0)
   })
 })

@@ -22,6 +22,7 @@ const WORDS = {
   useFix: 'Use this fix',
   usingFix: 'Trying this fix',
   fixNote: 'A fix changes your planner\'s setup, then generates again. Published timetables aren\'t changed.',
+  used: 'A fix was saved to your planner. Generate again to get new fixes.',
   reasons: 'What stops it:',
   tryAgain: 'Try again',
 }
@@ -33,9 +34,11 @@ interface Props {
   busy: boolean
   busyFix: string | null
   fixError: string | null
+  /** A fix from this answer was saved: none of its fixes can be used again. */
+  used?: boolean
 }
 
-const GenerateFailurePanel: React.FC<Props> = ({ failure, onTryAgain, onUseFix, busy, busyFix, fixError }) => {
+const GenerateFailurePanel: React.FC<Props> = ({ failure, onTryAgain, onUseFix, busy, busyFix, fixError, used = false }) => {
   const explanation = failure.explanation
   if (failure.kind === 'infeasible' && explanation) {
     return (
@@ -82,7 +85,7 @@ const GenerateFailurePanel: React.FC<Props> = ({ failure, onTryAgain, onUseFix, 
                 </div>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || used}
                   onClick={() => onUseFix(f)}
                   className="rounded-lg bg-accent px-4 py-1.5 text-sm font-medium text-white transition hover:bg-accent-strong disabled:opacity-50 cursor-pointer"
                 >
@@ -91,8 +94,11 @@ const GenerateFailurePanel: React.FC<Props> = ({ failure, onTryAgain, onUseFix, 
               </li>
             ))}
           </ul>
-          <div aria-live="polite">{fixError && <p role="alert" className="text-sm text-rose-700">{fixError}</p>}</div>
-          {explanation.fixes.length > 0 && <p className="text-xs text-slate-500">{WORDS.fixNote}</p>}
+          <div aria-live="polite">
+            {fixError && <p role="alert" className="text-sm text-rose-700">{fixError}</p>}
+            {used && !fixError && <p className="text-sm text-slate-700">{WORDS.used}</p>}
+          </div>
+          {explanation.fixes.length > 0 && !used && <p className="text-xs text-slate-500">{WORDS.fixNote}</p>}
         </section>
       </div>
     )

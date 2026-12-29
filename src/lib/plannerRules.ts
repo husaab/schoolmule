@@ -68,7 +68,7 @@ export function plannerNamesSetup(config: PlannerConfig): TimetableSetup {
     activities: coursesOf(config.classGroups).map((c) => ({
       id: c.courseId,
       name: c.name,
-      groupIds: courseGroupIds(c),
+      groupIds: courseGroupIds(c).filter((id) => config.classGroups.some((g) => g.classGroupId === id)),
       peopleIds: c.assignedTeacherId ? [c.assignedTeacherId] : [...(c.candidateTeacherIds ?? [])],
       ...(c.requiredRoomId ? { placeId: c.requiredRoomId } : {}),
       perWeek: c.sessionsPerWeek,
