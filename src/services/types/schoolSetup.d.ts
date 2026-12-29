@@ -31,7 +31,7 @@ export interface SchoolSetup {
   /** False once hidden, and for a school that has no checklist. */
   open: boolean
   features: {
-    /** The server can read lists dropped on Get started. */
+    /** The server can read lists dropped here (lib/listImport). */
     listImport: boolean
   }
 }
