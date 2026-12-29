@@ -16,6 +16,18 @@ export interface ObserveSchool {
   pendingAdmins: number
   activeYear: string | null
   createdAt: string
+  /** Made here, or by its own founder on /start. */
+  origin: 'founder' | 'self_serve'
+  status: 'active' | 'suspended'
+  suspendedAt: string | null
+  /** The owner's note. */
+  suspendedReason: string | null
+  /** Null for a school without a trial. */
+  trialEndsAt: string | null
+  sizeBand: import('./schoolSignup').SizeBand | null
+  gradesOffered: string[] | null
+  /** Who made it on /start. */
+  founderEmail: string | null
   canDelete: boolean
   /** Why it can't be deleted ("It has 12 accounts."), or null. */
   deleteBlockedReason: string | null
@@ -68,4 +80,26 @@ export interface SchoolLogoResult {
   emailLogoUrl: string | null
   /** The upload also became the report-card logo (the school had none). */
   reportCardLogo: boolean
+}
+
+/** How far someone got on /start. */
+export type SchoolSignupState = 'code_sent' | 'has_account' | 'proven' | 'created'
+
+export interface SchoolSignupCounts {
+  started: number
+  proven: number
+  created: number
+}
+
+/** GET /observe/schools/signups: the latest 30, newest first. */
+export interface SchoolSignups {
+  counts: { last7Days: SchoolSignupCounts }
+  recent: {
+    email: string
+    fullName: string
+    method: 'code' | 'google'
+    state: SchoolSignupState
+    schoolCode: string | null
+    createdAt: string
+  }[]
 }

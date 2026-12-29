@@ -1,11 +1,12 @@
 // services/observeSchoolsService.ts
 // Observe → Schools (platform owner only): create a school, place it on the
-// public /signup directory, upload its logo and invite its administrators.
+// public /signup directory, upload its logo, invite its administrators,
+// suspend or resume it, and see who has been starting schools on /start.
 
 import apiClient from './apiClient'
 import { apiUpload } from './apiUpload'
 import type {
-  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult, SchoolMediaLibrary,
+  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult, SchoolMediaLibrary, SchoolSignups,
 } from './types/observeSchools'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -28,6 +29,15 @@ export const setSchoolMediaLibrary = async (code: string, patch: { enabled?: boo
 
 export const deleteSchool = async (code: string) =>
   (await apiClient<Envelope<{ code: string }>>(at(code), { method: 'DELETE' })).data
+
+/** Stops the whole school until it is resumed. On a suspended school it changes the reason. */
+export const suspendSchool = async (code: string, reason: string) =>
+  (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/suspend`, { method: 'POST', body: { reason } })).data
+
+export const resumeSchool = async (code: string) =>
+  (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/resume`, { method: 'POST' })).data
+
+export const listSchoolSignups = async () => (await apiClient<Envelope<SchoolSignups>>(`${base}/signups`)).data
 
 export const uploadSchoolLogo = async (code: string, file: Blob, fileName = 'logo.png') => {
   const form = new FormData()

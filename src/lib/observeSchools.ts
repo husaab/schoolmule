@@ -3,7 +3,7 @@
 // mirrors the backend's services/schools/schoolCode.js: the preview under the
 // name field must match the code the server makes.
 
-import type { AdminInviteInput } from '@/services/types/observeSchools'
+import type { AdminInviteInput, ObserveSchool, SchoolSignupCounts, SchoolSignupState } from '@/services/types/observeSchools'
 
 export const SCHOOL_NAME_MIN = 2
 export const SCHOOL_NAME_MAX = 120
@@ -67,3 +67,21 @@ export function adminSummary(active: number, pending: number): string {
   if (!active && !pending) return 'No administrator yet'
   return [active ? `${active} joined` : null, pending ? `${pending} invited` : null].filter(Boolean).join(' · ')
 }
+
+/** What unticking "Show on the signup page" does to this kind of school. */
+export const hiddenSchoolNote = (origin: ObserveSchool['origin']): string =>
+  origin === 'self_serve'
+    ? 'Hidden, this school can still be reached by its own link and by search.'
+    : "A hidden school can't be signed up for; its administrators still invite people."
+
+const SIGNUP_STATES: Record<SchoolSignupState, string> = {
+  code_sent: 'Code sent',
+  has_account: 'Already had an account',
+  proven: 'Email proven',
+  created: 'School created',
+}
+export const signupStateLabel = (state: SchoolSignupState): string => SIGNUP_STATES[state]
+
+/** "Last 7 days: 12 started, 8 proved their email, 1 made a school". */
+export const signupCountsLine = ({ started, proven, created }: SchoolSignupCounts): string =>
+  started ? `Last 7 days: ${started} started, ${proven} proved their email, ${created} made a school` : 'Last 7 days: nobody'

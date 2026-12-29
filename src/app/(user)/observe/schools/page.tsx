@@ -2,24 +2,30 @@
 // Observe → Schools: every school on SchoolMule. Create one (name, logo,
 // administrators to invite), place it on the public /signup directory and
 // reorder it there, edit its name and logo, invite or withdraw its
-// administrators, and delete an empty one. Owner only (the API checks).
+// administrators, suspend or resume it, and delete an empty one. Below them,
+// who has been starting schools on /start. Owner only (the API checks).
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
-  ArrowDownIcon, ArrowTopRightOnSquareIcon, ArrowUpIcon, PencilSquareIcon, PlusIcon, TrashIcon, UserPlusIcon,
+  ArrowDownIcon, ArrowTopRightOnSquareIcon, ArrowUpIcon, PauseCircleIcon, PencilSquareIcon, PlayCircleIcon, PlusIcon, TrashIcon, UserPlusIcon,
 } from '@heroicons/react/24/outline'
 import Panel from '@/components/observe/Panel'
 import StateBlock from '@/components/observe/StateBlock'
-import { SchoolPill } from '@/components/observe/pills'
+import { SchoolPill, SelfServePill, SuspendedPill } from '@/components/observe/pills'
+import { fmtDateTime } from '@/components/observe/format'
 import SchoolLogo from '@/components/branding/SchoolLogo'
 import SchoolFormModal from '@/components/observe/schools/SchoolFormModal'
 import SchoolAdminsModal from '@/components/observe/schools/SchoolAdminsModal'
 import SchoolMediaModal from '@/components/observe/schools/SchoolMediaModal'
+import SchoolSignupsPanel from '@/components/observe/schools/SchoolSignupsPanel'
+import SchoolStatusModal from '@/components/observe/schools/SchoolStatusModal'
 import { formatSize } from '@/lib/media/library'
 import DeleteSchoolModal from '@/components/observe/schools/DeleteSchoolModal'
 import { adminSummary } from '@/lib/observeSchools'
+import { trialLabel } from '@/lib/schoolSetup'
+import { SIZE_BANDS } from '@/lib/schoolStart'
 import { getSchoolSlug } from '@/lib/schoolUtils'
 import { listSchools, moveSchool } from '@/services/observeSchoolsService'
 import type { ObserveSchool } from '@/services/types/observeSchools'
@@ -36,6 +42,7 @@ export default function ObserveSchoolsPage() {
   const [form, setForm] = useState<{ open: boolean; school: ObserveSchool | null }>({ open: false, school: null })
   const [adminsFor, setAdminsFor] = useState<ObserveSchool | null>(null)
   const [mediaFor, setMediaFor] = useState<ObserveSchool | null>(null)
+  const [statusFor, setStatusFor] = useState<ObserveSchool | null>(null)
   const [deleting, setDeleting] = useState<ObserveSchool | null>(null)
 
   const load = useCallback(async () => {
@@ -77,8 +84,19 @@ export default function ObserveSchoolsPage() {
             <div className="truncate font-medium text-slate-100">{school.name}</div>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <SchoolPill school={school.code} />
+              {school.origin === 'self_serve' && <SelfServePill />}
+              {school.status === 'suspended' && <SuspendedPill />}
               {school.activeYear && <span>{school.activeYear}</span>}
             </div>
+            {(school.founderEmail || school.trialEndsAt) && (
+              <div className="mt-1 text-xs text-slate-400">
+                {[school.founderEmail, SIZE_BANDS.find((b) => b.value === school.sizeBand)?.label.concat(' students')].filter(Boolean).join(' · ')}
+                {school.trialEndsAt && <span className="block" title={fmtDateTime(school.trialEndsAt)}>{trialLabel(school.trialEndsAt, new Date())}</span>}
+              </div>
+            )}
+            {school.status === 'suspended' && school.suspendedReason && (
+              <div className="mt-1 max-w-xs text-xs text-rose-300">{school.suspendedReason}</div>
+            )}
           </div>
         </div>
       </td>
@@ -130,6 +148,15 @@ export default function ObserveSchoolsPage() {
           <button type="button" className={iconButton} aria-label={`Edit ${school.name}`} title="Edit" onClick={() => setForm({ open: true, school })}>
             <PencilSquareIcon className="h-4 w-4" />
           </button>
+          <button
+            type="button"
+            className={iconButton}
+            aria-label={`${school.status === 'suspended' ? 'Resume' : 'Suspend'} ${school.name}`}
+            title={school.status === 'suspended' ? 'Resume' : 'Suspend'}
+            onClick={() => setStatusFor(school)}
+          >
+            {school.status === 'suspended' ? <PlayCircleIcon className="h-4 w-4" /> : <PauseCircleIcon className="h-4 w-4" />}
+          </button>
           <button type="button" className={iconButton} aria-label={`Delete ${school.name}`} title={school.canDelete ? 'Delete' : school.deleteBlockedReason ?? 'Delete'} onClick={() => setDeleting(school)}>
             <TrashIcon className="h-4 w-4" />
           </button>
@@ -177,10 +204,12 @@ export default function ObserveSchoolsPage() {
       </Panel>
 
       {hidden.length > 0 && (
-        <Panel title="Not on the signup page" subtitle="Test schools and schools you've hidden. No one can sign up for them from the signup page; their administrators still invite people." padded={false}>
+        <Panel title="Not on the signup page" subtitle="Test schools, schools you've hidden and new self-serve schools. A self-serve school can still be reached by its own link and by search; the others only by invitation." padded={false}>
           {table(hidden)}
         </Panel>
       )}
+
+      <SchoolSignupsPanel />
 
       <p className="px-1 text-xs text-slate-500">
         A new school starts with this school year and two terms (Sep 2 to Jan 31, Feb 1 to Jun 30); its administrators can change them in School Settings.
@@ -195,6 +224,7 @@ export default function ObserveSchoolsPage() {
       />
       <SchoolAdminsModal school={adminsFor} onClose={() => setAdminsFor(null)} onChanged={() => void load()} />
       <SchoolMediaModal school={mediaFor} onClose={() => setMediaFor(null)} onChanged={() => void load()} />
+      <SchoolStatusModal school={statusFor} onClose={() => setStatusFor(null)} onChanged={() => void load()} />
       <DeleteSchoolModal school={deleting} onClose={() => setDeleting(null)} onDeleted={() => void load()} />
     </div>
   )
