@@ -2,7 +2,6 @@
 
 // Step 1, What we found: a card for each sheet, corrected in place.
 
-import SaveStatusPill from '@/components/classroom/SaveStatusPill'
 import { headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
 import { checkBlocker, sheetTitle } from '@/lib/listImport'
 import type { ImportSheet } from '@/services/types/listImport'
@@ -13,25 +12,20 @@ import type { SheetEdits } from './useSheetEdits'
 interface Props {
   sheets: ImportSheet[]
   edits: SheetEdits
-  /** Something was changed on this visit, so say whether it is saved. */
-  touched: boolean
   movedHere: boolean
   checking: boolean
   error: string | null
   onCheck: () => void
 }
 
-export default function FoundStep({ sheets, edits, touched, movedHere, checking, error, onCheck }: Props) {
+export default function FoundStep({ sheets, edits, movedHere, checking, error, onCheck }: Props) {
   const nothing = sheets.length > 0 && sheets.every((s) => s.kind === 'unknown')
   const settling = sheets.some((s) => edits.startingOver(s.sheetId))
   const blocker = settling ? 'One moment.' : checkBlocker(sheets)
 
   return (
     <>
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4">
-        <StepTitle take={movedHere}>What we found</StepTitle>
-        {touched && <SaveStatusPill status={edits.status} onRetry={() => void edits.retry()} />}
-      </div>
+      <StepTitle take={movedHere}>What we found</StepTitle>
       <p className={`${PAGE_LEAD} mt-1`}>
         {nothing
           ? 'We couldn’t tell what is in these files. Choose what each sheet holds and where its columns go. Lists with headings like Name, Grade and Email are the easiest for us to read.'

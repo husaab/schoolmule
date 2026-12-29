@@ -6,15 +6,19 @@
 import { useId, useState } from 'react'
 import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Segmented from '@/components/shared/Segmented'
-import { selectClass } from '@/components/shared/modalKit'
 import {
-  DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, fieldGroups, fieldLabel, FIELDS, lookTwice, mappingOf, readings,
-  sampleOf, sheetSays, unsureColumns, valueChoices, withReading, type Reading,
+  DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, fieldGroups, fieldLabel, FIELDS, lookTwice, readings,
+  sampleOf, sendTo, sheetSays, unsureColumns, valueChoices, type Reading,
 } from '@/lib/listImport'
 import type { ImportColumn, ImportKind, ImportSheet, SheetPatch } from '@/services/types/listImport'
 
-const select = `${selectClass} py-2`
-const unsure = 'border-amber-400 bg-amber-50'
+const select =
+  'cursor-pointer rounded-lg border py-2 pl-3 pr-8 text-sm transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
+const LOOK = {
+  plain: 'border-slate-200 bg-white text-slate-900 hover:border-slate-300',
+  left: 'border-slate-200 bg-white text-slate-500 hover:border-slate-300',
+  unsure: 'border-amber-400 bg-amber-50 text-slate-900',
+}
 const headCell = 'px-4 py-2 text-left text-xs font-medium text-slate-500'
 
 const rowsLabel = (n: number) => `${n.toLocaleString('en-CA')} ${n === 1 ? 'row' : 'rows'}`
@@ -33,7 +37,7 @@ function GoesTo({ kind, column, disabled, onChange }: { kind: ImportKind; column
         value={column.mappedTo ?? ''}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value || null)}
-        className={`${select} ${doubtful ? unsure : column.mappedTo === null ? 'text-slate-500' : ''}`}
+        className={`${select} w-full ${doubtful ? LOOK.unsure : column.mappedTo === null ? LOOK.left : LOOK.plain}`}
       >
         <option value="">{DONT_BRING_IN}</option>
         {options}
@@ -44,28 +48,32 @@ function GoesTo({ kind, column, disabled, onChange }: { kind: ImportKind; column
   )
 }
 
-function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind: ImportKind; disabled: boolean; onChange: (patch: SheetPatch) => void }) {
+function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind: ImportKind; disabled: boolean; onChange: (column: ImportColumn, field: string | null) => void }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[34rem] table-fixed text-sm">
+    <div>
+      <table className="w-full table-fixed text-sm">
         <thead className="border-b border-line">
           <tr>
-            <th scope="col" className={`w-[34%] ${headCell}`}>Column in your file</th>
-            <th scope="col" className={`w-[30%] ${headCell}`}>What’s in it</th>
+            <th scope="col" className={`w-[45%] sm:w-[34%] ${headCell}`}>Column in your file</th>
+            <th scope="col" className={`w-[30%] max-sm:hidden ${headCell}`}>What’s in it</th>
             <th scope="col" className={headCell}>Goes to</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {sheet.columns.map((column) => (
             <tr key={column.index}>
-              <th scope="row" className="break-words px-4 py-2.5 text-left font-medium text-slate-900">{columnName(column)}</th>
-              <td className="px-4 py-2.5 text-slate-600">{columnNote(column)}</td>
+              <th scope="row" className="break-words px-4 py-2.5 text-left font-medium text-slate-900">
+                {columnName(column)}
+                {/* A phone has no room for its own column. */}
+                <span className="block font-normal text-slate-600 sm:hidden">{columnNote(column)}</span>
+              </th>
+              <td className="px-4 py-2.5 text-slate-600 max-sm:hidden">{columnNote(column)}</td>
               <td className="px-4 py-2">
                 <GoesTo
                   kind={kind}
                   column={column}
                   disabled={disabled}
-                  onChange={(field) => onChange({ mapping: { ...mappingOf(sheet.columns), [column.index]: field } })}
+                  onChange={(field) => onChange(column, field)}
                 />
               </td>
             </tr>
@@ -79,7 +87,7 @@ function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind
 const READING_TITLES: Record<Reading['field'], string> = { grade: 'How we read the grades', gender: 'How we read the genders', role: 'How we read the roles' }
 const FEW = 12
 
-function Values({ sheet, reading: { field, values }, onChange }: { sheet: ImportSheet; reading: Reading; onChange: (patch: SheetPatch) => void }) {
+function Values({ reading: { field, values }, onChange }: { reading: Reading; onChange: (patch: SheetPatch) => void }) {
   const [all, setAll] = useState(false)
   const id = useId()
   const { none, options } = valueChoices(field)
@@ -87,15 +95,15 @@ function Values({ sheet, reading: { field, values }, onChange }: { sheet: Import
   return (
     <section aria-labelledby={id} className="border-t border-line px-4 py-4">
       <h4 id={id} className="text-sm font-semibold text-slate-900">{READING_TITLES[field]}</h4>
-      <ul className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+      <ul className="mt-2 grid gap-x-10 gap-y-2 md:grid-cols-2">
         {shown.map(({ from, to }) => (
           <li key={from}>
             <label className="flex items-center gap-2 text-sm text-slate-600">
               <span className="min-w-0 flex-1 break-words">We read <span className="font-medium text-slate-900">“{from}”</span> as</span>
               <select
                 value={to ?? ''}
-                onChange={(e) => onChange({ valueMaps: withReading(sheet.valueMaps, field, from, e.target.value || null) })}
-                className={`${select} w-44 shrink-0 ${to === null && field !== 'gender' ? unsure : ''}`}
+                onChange={(e) => onChange({ valueMaps: { [field]: { [from]: e.target.value || null } } })}
+                className={`${select} w-48 shrink-0 ${to === null && field !== 'gender' ? LOOK.unsure : LOOK.plain}`}
               >
                 <option value="">{none}</option>
                 {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -167,6 +175,20 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
   const says = startingOver ? null : sheetSays(sheet)
   const doubts = startingOver ? 0 : unsureColumns(sheet)
   const { headerRow } = sheet
+  // "Grade now comes from …", until the next change.
+  const [moved, setMoved] = useState<string | null>(null)
+
+  const change = (patch: SheetPatch) => {
+    setMoved(null)
+    onChange(patch)
+  }
+  const send = (column: ImportColumn, field: string | null) => {
+    const { mapping, letGo } = sendTo(sheet.columns, column.index, field)
+    change({ mapping })
+    if (letGo && field && kind !== 'unknown' && kind !== 'skip') {
+      setMoved(`${fieldLabel(kind, field)} now comes from “${columnName(column)}”, so “${columnName(letGo)}” isn’t brought in.`)
+    }
+  }
 
   return (
     <section aria-labelledby={id} className="overflow-hidden rounded-2xl border border-line">
@@ -181,7 +203,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
                 <select
                   value={headerRow}
                   disabled={startingOver}
-                  onChange={(e) => onChange({ headerRow: Number(e.target.value) })}
+                  onChange={(e) => change({ headerRow: Number(e.target.value) })}
                   className="cursor-pointer rounded-md border-0 bg-fill py-1 pl-2 pr-7 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {HEADING_ROWS.map((n) => <option key={n} value={n}>{n ? `in row ${n}` : 'not in the file'}</option>)}
@@ -192,7 +214,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
           </div>
         </div>
         <div className="max-w-full overflow-x-auto p-0.5">
-          <Segmented label={`What ${title} holds`} options={KIND_CHOICES} value={kind} onChange={(next) => { if (next !== kind) onChange({ kind: next }) }} />
+          <Segmented label={`What ${title} holds`} options={KIND_CHOICES} value={kind} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
         </div>
       </div>
 
@@ -202,6 +224,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
           {says ?? (doubts === 1 ? 'One column is worth a look before you go on.' : `${doubts} columns are worth a look before you go on.`)}
         </p>
       )}
+      {moved && <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{moved}</p>}
       {startingOver && (
         <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-600">
           {failed ? 'That change didn’t save, so the columns are as they were. Press Retry above.' : 'Working out the columns again…'}
@@ -214,10 +237,10 @@ export default function SheetCard({ sheet, title, startingOver, failed, onChange
         <>
           {kind !== 'unknown' && sheet.columns.length > 0 && (
             <div className="border-t border-line pb-1">
-              <Columns sheet={sheet} kind={kind} disabled={startingOver} onChange={onChange} />
+              <Columns sheet={sheet} kind={kind} disabled={startingOver} onChange={send} />
             </div>
           )}
-          {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} sheet={sheet} reading={reading} onChange={onChange} />)}
+          {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} reading={reading} onChange={change} />)}
           <FirstRows key={kind === 'unknown' ? 'open' : 'closed'} sheet={sheet} startOpen={kind === 'unknown'} />
         </>
       )}

@@ -116,7 +116,7 @@ export default function ListDropZone() {
               {state.at === 'failed' && <button type="button" onClick={() => void read(state.files)} className={headerPrimary}>Try again</button>}
               {state.at === 'refused' && state.files.length > 0 && (
                 <button type="button" onClick={() => void read(state.files)} className={headerPrimary}>
-                  {state.files.length === 1 ? 'Go on with the other file' : `Go on with the other ${state.files.length} files`}
+                  {state.files.length === 1 ? 'Continue with the other file' : `Continue with the other ${state.files.length} files`}
                 </button>
               )}
               {state.at === 'waiting' ? choose('Choose files', headerPrimary) : choose('Choose other files', headerButton)}

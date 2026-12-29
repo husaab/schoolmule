@@ -6,7 +6,7 @@
 import apiClient, { isApiError } from './apiClient'
 import { apiUpload } from './apiUpload'
 import type {
-  ImportApplied, ImportBatch, ImportCheck, ImportInvites, ImportList, ImportSheet, ImportUndone, SheetPatch,
+  ImportApplied, ImportBatch, ImportCheck, ImportInvites, ImportList, ImportUndone, SheetPatch,
 } from './types/listImport'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -33,9 +33,9 @@ export async function createBatch(files: File[]): Promise<ImportBatch> {
 
 export const getBatch = async (batchId: string): Promise<ImportBatch> => (await apiClient<Envelope<ImportBatch>>(one(batchId))).data
 
-/** Answers the sheet as it is now: another kind brings its own columns, and a grade column the values in it. */
-export const updateSheet = async (batchId: string, sheetId: string, patch: SheetPatch, options: { keepalive?: boolean } = {}): Promise<ImportSheet> =>
-  (await apiClient<Envelope<ImportSheet>>(`${one(batchId)}/sheets/${encodeURIComponent(sheetId)}`, { method: 'PATCH', body: patch, ...options })).data
+/** Answers the import as it is now: another kind brings its own columns, and a grade column the values in it. */
+export const updateSheet = async (batchId: string, sheetId: string, patch: SheetPatch, options: { keepalive?: boolean } = {}): Promise<ImportBatch> =>
+  (await apiClient<Envelope<ImportBatch>>(`${one(batchId)}/sheets/${encodeURIComponent(sheetId)}`, { method: 'PATCH', body: patch, ...options })).data
 
 /** What would come in. Changes nothing. */
 export const checkBatch = (batchId: string) => post<ImportCheck>(`${one(batchId)}/check`)

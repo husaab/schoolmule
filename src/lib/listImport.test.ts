@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
-  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, appliedSummary, canUndo, checkBlocker, checkFiles, columnName, columnNote, draftSummary, failureText,
-  doubledFields, fieldGroups, fieldLabel, filledLine, importBlocker, importState, invitesLine, keptReason, lookTwice, mergePatches,
-  problemText, problemsLeft, readings, sampleOf, sheetSays, sheetTitle, startsOver, stillNeeded, summaryLine, takeSheet, unsureColumns, valueChoices, withPatch,
+  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, canUndo, checkBlocker, checkFiles, columnName, columnNote, failureText,
+  fieldGroups, fieldLabel, filledLine, importBlocker, importState, invitesLine, keptReason, listCounts, lookTwice, mergePatches,
+  problemText, problemsLeft, readings, rowCounts, sampleOf, sendTo, sheetSays, sheetTitle, startsOver, stillNeeded, summaryLine, unsureColumns, valueChoices, withPatch,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
 
@@ -74,13 +74,6 @@ describe('what a sheet still needs', () => {
     expect(stillNeeded('classes', [column(0, 'subject')])).toEqual(['the grade', 'the teacher'])
   })
 
-  it('finds a field two columns go to', () => {
-    expect(doubledFields('students', [column(0, 'name'), column(1, 'grade'), column(2, 'grade'), column(3, null), column(4, null)])).toEqual(['Grade'])
-    expect(doubledFields('students', [column(0, 'name'), column(1, null)])).toEqual([])
-    // "Address", "City" and "Postal code" are put together.
-    expect(doubledFields('students', [column(0, 'address'), column(1, 'address'), column(2, 'medicalNotes'), column(3, 'medicalNotes')])).toEqual([])
-  })
-
   it('says it in one line on the sheet', () => {
     expect(sheetSays(sheet())).toBeNull()
     expect(sheetSays(sheet({ kind: 'skip', columns: [] }))).toBeNull()
@@ -88,7 +81,6 @@ describe('what a sheet still needs', () => {
     expect(sheetSays(sheet({ columns: [] }))).toBe("Still needed: a column for the student's name and one for the grade.")
     expect(sheetSays(staff({ columns: [column(0, 'fullName')] }))).toBe('Still needed: a column for the email.')
     expect(sheetSays(sheet({ kind: 'classes', columns: [] }))).toBe('Still needed: a column for the subject, one for the grade and one for the teacher.')
-    expect(sheetSays(sheet({ columns: [column(0, 'name'), column(1, 'grade'), column(2, 'grade')] }))).toBe('Two columns go to Grade. Keep one of them.')
   })
 })
 
@@ -185,12 +177,21 @@ describe('how grades, genders and roles were read', () => {
 })
 
 describe('changing a sheet', () => {
-  it('a column goes somewhere else, and is no longer in doubt', () => {
+  it('a field comes from one column: the one that had it lets go', () => {
+    const columns = [column(0, 'name'), column(1, 'grade'), column(2, null)]
+    expect(sendTo(columns, 2, 'grade')).toEqual({ mapping: { 1: null, 2: 'grade' }, letGo: columns[1] })
+    expect(sendTo(columns, 2, 'gender')).toEqual({ mapping: { 2: 'gender' }, letGo: null })
+    expect(sendTo(columns, 1, null)).toEqual({ mapping: { 1: null }, letGo: null })
+    // "Address", "City" and "Postal code" are put together.
+    expect(sendTo([column(0, 'address'), column(1, null)], 1, 'address')).toEqual({ mapping: { 1: 'address' }, letGo: null })
+  })
+
+  it('a column goes somewhere else, and is no longer in doubt; the others stay as they are', () => {
     const before = sheet({ columns: [column(0, 'name', { confidence: 0.4 }), column(1, null)] })
-    const after = withPatch(before, { mapping: { 0: 'name', 1: 'grade' } })
+    const after = withPatch(before, { mapping: { 1: 'grade' } })
     expect(after.columns.map((c) => c.mappedTo)).toEqual(['name', 'grade'])
     expect(after.columns.map((c) => c.confidence)).toEqual([0.4, 1])
-    expect(withPatch(before, { mapping: { 0: null, 1: null } }).columns[0]).toMatchObject({ mappedTo: null, confidence: null })
+    expect(withPatch(before, { mapping: { 0: null } }).columns[0]).toMatchObject({ mappedTo: null, confidence: null })
   })
 
   it('another kind keeps the columns that still fit it and lets go of the rest', () => {
@@ -203,12 +204,13 @@ describe('changing a sheet', () => {
 
   it('a value is read another way', () => {
     const before = sheet({ valueMaps: { grade: { 'Year 5': null }, gender: { F: 'female' } } })
-    expect(withPatch(before, { valueMaps: { grade: { 'Year 5': '5' }, gender: { F: 'female' } } }).valueMaps).toEqual({ grade: { 'Year 5': '5' }, gender: { F: 'female' } })
+    expect(withPatch(before, { valueMaps: { grade: { 'Year 5': '5' } } }).valueMaps).toEqual({ grade: { 'Year 5': '5' }, gender: { F: 'female' } })
   })
 
   it('changes waiting to be saved are put together, sheet by sheet', () => {
-    expect(mergePatches({ a: { mapping: { 0: 'name' } } }, { a: { mapping: { 0: null } }, b: { kind: 'skip' } })).toEqual({ a: { mapping: { 0: null } }, b: { kind: 'skip' } })
-    expect(mergePatches({ a: { mapping: { 0: 'name' } } }, { a: { valueMaps: { gender: {} } } })).toEqual({ a: { mapping: { 0: 'name' }, valueMaps: { gender: {} } } })
+    expect(mergePatches({ a: { mapping: { 0: 'name', 1: 'grade' } } }, { a: { mapping: { 0: null } }, b: { kind: 'skip' } })).toEqual({ a: { mapping: { 0: null, 1: 'grade' } }, b: { kind: 'skip' } })
+    expect(mergePatches({ a: { valueMaps: { grade: { K: 'SK' } } } }, { a: { valueMaps: { grade: { 'Gr. 4': '4' }, gender: { F: 'female' } } } }))
+      .toEqual({ a: { valueMaps: { grade: { K: 'SK', 'Gr. 4': '4' }, gender: { F: 'female' } } } })
     // The old kind's columns mean nothing to the new one.
     expect(mergePatches({ a: { mapping: { 0: 'motherEmail' } } }, { a: { kind: 'staff' } })).toEqual({ a: { kind: 'staff' } })
     expect(mergePatches({ a: { kind: 'staff' } }, { a: { mapping: { 0: 'email' } } })).toEqual({ a: { kind: 'staff', mapping: { 0: 'email' } } })
@@ -218,14 +220,6 @@ describe('changing a sheet', () => {
     expect(startsOver({ headerRow: 0 })).toBe(true)
     expect(startsOver({ mapping: {} })).toBe(false)
     expect(startsOver(undefined)).toBe(false)
-  })
-
-  it('the server’s answer brings back values to read, without doubting what the admin just chose', () => {
-    const mine = sheet({ columns: [column(0, 'name', { confidence: 1 }), column(1, 'grade', { confidence: 1 })] })
-    const theirs = sheet({ columns: [column(0, 'name', { confidence: 0.3 }), column(1, 'gender', { confidence: 0.3 })], valueMaps: { grade: { 4: '4' } } })
-    const next = takeSheet(mine, theirs)
-    expect(next.valueMaps).toEqual({ grade: { 4: '4' } })
-    expect(next.columns.map((c) => c.confidence)).toEqual([1, 0.3])
   })
 })
 
@@ -240,11 +234,18 @@ describe('the summary line', () => {
   })
 
   it('adds up the rows of a draft’s sheets, without the ones left out', () => {
-    expect(draftSummary([sheet(), sheet({ rowCount: 8 }), staff(), staff({ kind: 'skip' }), staff({ kind: 'unknown' })])).toEqual({ students: 150, staff: 9, classes: 0 })
+    expect(rowCounts([sheet(), sheet({ rowCount: 8 }), staff(), staff({ kind: 'skip' }), staff({ kind: 'unknown' })])).toEqual({ students: 150, staff: 9, classes: 0 })
   })
 
-  it('counts what was made', () => {
-    expect(appliedSummary({ students: { created: 140, filled: 2 }, staff: { created: 9 }, classes: { created: 31 } })).toEqual({ students: 140, staff: 9, classes: 31 })
+  it('counts the rows of a draft and what an import made, and never one for the other', () => {
+    const rows = { students: 142, staff: 9, classes: 0 }
+    const created = { students: 140, staff: 9, classes: 0 }
+    expect(listCounts({ status: 'draft', summary: { files: ['a.csv'], rows } })).toEqual(rows)
+    expect(listCounts({ status: 'applied', summary: { files: ['a.csv'], rows, created } })).toEqual(created)
+    expect(listCounts({ status: 'undone', summary: { rows, created } })).toEqual(created)
+    expect(listCounts({ status: 'applied', summary: { rows } })).toBeNull()
+    expect(listCounts({ status: 'failed', summary: { rows } })).toEqual(rows)
+    expect(listCounts({ status: 'draft', summary: null })).toBeNull()
   })
 
   it('says whose blanks were filled in', () => {
@@ -389,9 +390,9 @@ describe('imports so far', () => {
   })
 
   it('says why undo kept something', () => {
-    expect(keptReason('HAS_MARKS')).toBe('has marks')
+    expect(keptReason('HAS_MARKS')).toBe('Has marks')
     expect(keptReason('Has a message thread')).toBe('Has a message thread')
-    expect(keptReason('SOMETHING_NEW')).toBe('changed since')
-    expect(keptReason('')).toBe('changed since')
+    expect(keptReason('SOMETHING_NEW')).toBe('Changed since')
+    expect(keptReason('')).toBe('Changed since')
   })
 })

@@ -8,11 +8,19 @@
 import { useRef, type Dispatch, type SetStateAction } from 'react'
 import { useDebouncedSave } from '@/hooks/useDebouncedSave'
 import { PartialDebouncedSaveError } from '@/lib/debouncedSaver'
-import { failureText, mergePatches, startsOver, takeSheet, withPatch, type SheetPatches } from '@/lib/listImport'
-import { updateSheet } from '@/services/listImportService'
+import { failureText, mergePatches, startsOver, withPatch, type SheetPatches } from '@/lib/listImport'
+import { isApiError } from '@/services/apiClient'
+import { getBatch, updateSheet } from '@/services/listImportService'
 import type { ImportBatch, ImportSheet, SheetPatch } from '@/services/types/listImport'
+import { useNotificationStore } from '@/store/useNotificationStore'
+
+const NOT_SAVED = "Your change didn't save."
+
+/** The server won't have this change, however often it is sent. */
+const isRefusal = (err: unknown): boolean => isApiError(err) && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
 
 export function useSheetEdits(batchId: string, setBatch: Dispatch<SetStateAction<ImportBatch | null>>) {
+  const notify = useNotificationStore((s) => s.showNotification)
   // How often each sheet was changed: an answer to an older change must not undo a newer one.
   const changes = useRef<Record<string, number>>({})
 
@@ -27,11 +35,19 @@ export function useSheetEdits(batchId: string, setBatch: Dispatch<SetStateAction
       for (const [sheetId, patch] of Object.entries(patches)) {
         const at = changes.current[sheetId]
         try {
-          const saved = await updateSheet(batchId, sheetId, patch, { keepalive })
-          if (changes.current[sheetId] === at) setSheet(sheetId, (mine) => takeSheet(mine, saved))
+          const { sheets } = await updateSheet(batchId, sheetId, patch, { keepalive })
+          const saved = sheets.find((s) => s.sheetId === sheetId)
+          if (saved && changes.current[sheetId] === at) setSheet(sheetId, () => saved)
         } catch (err) {
-          unsaved[sheetId] = patch
-          why = failureText(err, "Your change didn't save.")
+          // Refused: show the import as the server has it rather than a change it won't take.
+          const fresh = isRefusal(err) ? await getBatch(batchId).catch(() => null) : null
+          if (fresh) {
+            setBatch(fresh)
+            notify(failureText(err, NOT_SAVED), 'error')
+          } else {
+            unsaved[sheetId] = patch
+            why = failureText(err, NOT_SAVED)
+          }
         }
       }
       if (why) throw new PartialDebouncedSaveError(unsaved, why)

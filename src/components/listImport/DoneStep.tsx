@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-import { canUndo, failureText, importTime, invitesLine, summaryLine } from '@/lib/listImport'
+import { canUndo, failureText, importTime, invitesLine, listCounts, summaryLine } from '@/lib/listImport'
 import { sendBatchInvites } from '@/services/listImportService'
 import type { ImportBatch } from '@/services/types/listImport'
 import StepTitle from './StepTitle'
@@ -30,10 +30,11 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
   const [sending, setSending] = useState(false)
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null)
   const now = useMemo(() => new Date(), [])
-  const made = summaryLine(batch.summary)
+  const created = listCounts(batch)
+  const made = summaryLine(created)
   // Without a count from the server, the staff it made are the ones who may need one.
   const { invitesPending } = batch
-  const toInvite = invitesPending ?? batch.summary?.staff ?? 0
+  const toInvite = invitesPending ?? created?.staff ?? 0
 
   const invite = async () => {
     setSending(true)
@@ -53,10 +54,10 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
     <>
       <div className="flex items-center gap-2.5">
         <CheckCircleIcon className="h-7 w-7 shrink-0 text-emerald-700" aria-hidden="true" />
-        <StepTitle take={justNow}>{made ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
+        <StepTitle take={justNow}>{made || !created ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
       </div>
       <p className="mt-2 text-[15px] text-slate-700">
-        {made ? `We added ${made}.` : 'Everyone in your lists was already here.'}
+        {made ? `We added ${made}.` : created && 'Everyone in your lists was already here.'}
         {filled && ` ${filled}`}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -88,7 +89,7 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
         {canUndo(batch, now) ? (
           <>
             <p className="mt-1 text-sm text-slate-600">
-              {batch.appliedAt && `This came in ${importTime(batch.appliedAt)}. `}You can undo it for 30 days. Anything changed since is kept.
+              This came in{batch.appliedAt && ` ${importTime(batch.appliedAt)}`} and can be undone for 30 days. Anything changed since is kept.
             </p>
             <button type="button" onClick={onUndo} className={`${headerButton} mt-3`}>Undo this import</button>
           </>

@@ -2,7 +2,7 @@
 // ask the same thing (components/finance/ConfirmActionModal shows it).
 
 import type { ConfirmRequest } from '@/components/finance/ConfirmActionModal'
-import { failureText, importTime, summaryLine } from '@/lib/listImport'
+import { failureText, importTime, listCounts, summaryLine } from '@/lib/listImport'
 import { deleteBatch, undoBatch } from '@/services/listImportService'
 import type { ImportListItem, ImportUndone } from '@/services/types/listImport'
 
@@ -12,7 +12,7 @@ const orSay = (fallback: string) => (err: unknown): never => {
 }
 
 export function undoRequest(item: ImportListItem, onUndone: (undone: ImportUndone) => void): ConfirmRequest {
-  const made = summaryLine(item.summary)
+  const made = summaryLine(listCounts(item))
   return {
     title: 'Undo this import?',
     subtitle: item.appliedAt ? `Brought in ${importTime(item.appliedAt)}` : undefined,

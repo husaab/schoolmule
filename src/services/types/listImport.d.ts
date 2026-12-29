@@ -44,14 +44,19 @@ export interface ImportSheet {
   valueMaps: ValueMaps
   /** The first rows, as they are in the file, a cell for each column. */
   sampleRows: (string | null)[][]
-  /** The fields this kind takes. */
-  fields: string[]
+  /** The fields this kind takes. The page has its own list (lib/listImport), with the same keys. */
+  fields: { field: string; label: string; required: boolean }[]
 }
 
 export type ImportCounts = Record<ImportKind, number>
 
-/** Rows of each kind in a draft; records made once it is in. */
-export type ImportSummary = Partial<ImportCounts> & { files?: string[] }
+export interface ImportSummary {
+  files?: string[]
+  /** Rows of each kind in the sheets. */
+  rows?: ImportCounts
+  /** Records it made, once it has come in. */
+  created?: ImportCounts
+}
 
 export interface ImportListItem {
   batchId: string
@@ -72,7 +77,7 @@ export interface ImportList {
   batches: ImportListItem[]
 }
 
-/** What an admin changed on one sheet. `mapping` and `valueMaps` are always sent whole. */
+/** What an admin changed on one sheet, and only that: a column or a value left out stays as it is. */
 export interface SheetPatch {
   kind?: SheetKind
   /** Column index → field, or null for "Don't bring in". */

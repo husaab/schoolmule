@@ -10,7 +10,7 @@ import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
 import { isApiError } from '@/services/apiClient'
 import type {
   ImportApplied, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
-  ImportSheet, ImportStatus, ImportSummary, ReadField, SheetKind, SheetPatch, ValueMaps,
+  ImportSheet, ImportStatus, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
 
 export const IMPORT_PATH = '/admin-panel/import'
@@ -29,6 +29,8 @@ export const KIND_CHOICES: readonly { id: SheetKind; label: string }[] = [
   { id: 'classes', label: 'Classes' },
   { id: 'skip', label: 'Skip this sheet' },
 ]
+
+export const kindLabel = (kind: ImportKind): string => KIND_CHOICES.find((k) => k.id === kind)?.label ?? kind
 
 export interface ImportField {
   key: string
@@ -141,13 +143,6 @@ export function stillNeeded(kind: ImportKind, columns: readonly ImportColumn[]):
   return [...needed, ...REQUIRED[kind].filter((f) => !has(f)).map((f) => `the ${inSentence(fieldLabel(kind, f))}`)]
 }
 
-/** Several columns may go to these: "Address", "City" and "Postal code" are put together, in their order. */
-const JOINED = ['address', 'medicalNotes', 'emergencyContact']
-
-/** The names of fields that more than one column goes to, where only one can. */
-export const doubledFields = (kind: ImportKind, columns: readonly ImportColumn[]): string[] =>
-  FIELDS[kind].filter((f) => !JOINED.includes(f.key) && columns.filter((c) => c.mappedTo === f.key).length > 1).map((f) => f.label)
-
 const andList = (parts: readonly string[]): string =>
   parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 
@@ -156,9 +151,7 @@ export function sheetSays(sheet: ImportSheet): string | null {
   if (sheet.kind === 'skip') return null
   if (!isImportKind(sheet.kind)) return 'Choose what this sheet holds, or skip it.'
   const needed = stillNeeded(sheet.kind, sheet.columns)
-  if (needed.length) return `Still needed: ${andList(needed.map((n, i) => `${i ? 'one' : 'a column'} for ${n}`))}.`
-  const [doubled] = doubledFields(sheet.kind, sheet.columns)
-  return doubled ? `Two columns go to ${doubled}. Keep one of them.` : null
+  return needed.length ? `Still needed: ${andList(needed.map((n, i) => `${i ? 'one' : 'a column'} for ${n}`))}.` : null
 }
 
 /** Why the lists can't be checked yet, or null when they can. */
@@ -253,9 +246,21 @@ export const valueChoices = (field: ReadField) => VALUE_CHOICES[field]
 
 // ── Changing a sheet ───────────────────────────────────────────────────────
 
-/** Where every column goes, as it is sent. */
-export const mappingOf = (columns: readonly ImportColumn[]): Record<number, string | null> =>
-  Object.fromEntries(columns.map((c) => [c.index, c.mappedTo]))
+/** Several columns may go to these: "Address", "City" and "Postal code" are put together, in their order. */
+const JOINED = ['address', 'medicalNotes', 'emergencyContact']
+
+/** One column to a field. Another column that had it lets go of it. */
+export function sendTo(columns: readonly ImportColumn[], index: number, field: string | null): { mapping: Record<number, string | null>; letGo: ImportColumn | null } {
+  const letGo = field && !JOINED.includes(field) ? columns.find((c) => c.mappedTo === field && c.index !== index) ?? null : null
+  return { mapping: { ...(letGo && { [letGo.index]: null }), [index]: field }, letGo }
+}
+
+/** Value maps with some values read another way. */
+const withValues = (maps: ValueMaps, changes: ValueMaps): ValueMaps => {
+  const next = { ...maps }
+  for (const field of READ_FIELDS) if (changes[field]) next[field] = { ...maps[field], ...changes[field] }
+  return next
+}
 
 /** The sheet as the admin just changed it, before the server has answered. */
 export function withPatch(sheet: ImportSheet, patch: SheetPatch): ImportSheet {
@@ -273,22 +278,13 @@ export function withPatch(sheet: ImportSheet, patch: SheetPatch): ImportSheet {
   const { mapping } = patch
   if (mapping) {
     next.columns = next.columns.map((c) => {
-      const mappedTo = mapping[c.index] ?? null
-      return mappedTo === c.mappedTo ? c : { ...c, mappedTo, confidence: mappedTo ? 1 : null }
+      const mappedTo = mapping[c.index]
+      return mappedTo === undefined ? c : { ...c, mappedTo, confidence: mappedTo ? 1 : null }
     })
   }
-  if (patch.valueMaps) next.valueMaps = patch.valueMaps
+  if (patch.valueMaps) next.valueMaps = withValues(sheet.valueMaps, patch.valueMaps)
   return next
 }
-
-/** The sheet as the server has it now, without doubting again a column that is where it was. */
-export const takeSheet = (mine: ImportSheet, theirs: ImportSheet): ImportSheet => ({
-  ...theirs,
-  columns: theirs.columns.map((c) => {
-    const was = mine.columns.find((m) => m.index === c.index)
-    return was && was.mappedTo === c.mappedTo ? { ...c, confidence: was.confidence } : c
-  }),
-})
 
 /** Changes waiting to be saved, by sheet. */
 export type SheetPatches = Record<string, SheetPatch>
@@ -301,16 +297,18 @@ export function mergePatches(older: SheetPatches, newer: SheetPatches): SheetPat
   const merged = { ...older }
   for (const [sheetId, patch] of Object.entries(newer)) {
     const was = older[sheetId]
-    merged[sheetId] = { ...(was && startsOver(patch) ? { kind: was.kind, headerRow: was.headerRow } : was), ...patch }
+    if (was && startsOver(patch)) merged[sheetId] = { kind: was.kind, headerRow: was.headerRow, ...patch }
+    else {
+      merged[sheetId] = {
+        ...was,
+        ...patch,
+        ...(was?.mapping && { mapping: { ...was.mapping, ...patch.mapping } }),
+        ...(was?.valueMaps && { valueMaps: withValues(was.valueMaps, patch.valueMaps ?? {}) }),
+      }
+    }
   }
   return merged
 }
-
-/** One value read another way. */
-export const withReading = (maps: ValueMaps, field: ReadField, from: string, to: string | null): ValueMaps => ({
-  ...maps,
-  [field]: { ...maps[field], [from]: to },
-})
 
 // ── Counting ───────────────────────────────────────────────────────────────
 
@@ -323,19 +321,20 @@ const KIND_WORDS: Record<ImportKind, [one: string, many: string]> = {
 export const kindCount = (kind: ImportKind, n: number): string => count(n, ...KIND_WORDS[kind])
 
 /** "142 students, 9 staff, 31 classes", or null when there is nothing to count. */
-export function summaryLine(summary: ImportSummary | null | undefined): string | null {
-  const parts = IMPORT_KINDS.filter((k) => summary?.[k]).map((k) => kindCount(k, summary?.[k] ?? 0))
+export function summaryLine(counts: Partial<ImportCounts> | null | undefined): string | null {
+  const parts = IMPORT_KINDS.filter((k) => counts?.[k]).map((k) => kindCount(k, counts?.[k] ?? 0))
   return parts.length ? parts.join(', ') : null
 }
 
 /** Rows of each kind in the sheets that stay. */
-export const draftSummary = (sheets: readonly Pick<ImportSheet, 'kind' | 'rowCount'>[]): ImportCounts => {
+export const rowCounts = (sheets: readonly Pick<ImportSheet, 'kind' | 'rowCount'>[]): ImportCounts => {
   const rows = (kind: ImportKind) => sheets.filter((s) => s.kind === kind).reduce((n, s) => n + s.rowCount, 0)
   return { students: rows('students'), staff: rows('staff'), classes: rows('classes') }
 }
 
-export const appliedSummary = (counts: ImportApplied['counts']): ImportCounts =>
-  ({ students: counts.students.created, staff: counts.staff.created, classes: counts.classes.created })
+/** What an import in the list holds: its rows, or what it made once it came in. Null when the server hasn't said. */
+export const listCounts = ({ status, summary }: Pick<ImportListItem, 'status' | 'summary'>): ImportCounts | null =>
+  (status === 'applied' || status === 'undone' ? summary?.created : summary?.rows) ?? null
 
 export function filledLine(counts: ImportApplied['counts']): string | null {
   const n = counts.students.filled ?? 0
@@ -478,11 +477,11 @@ export function invitesLine({ sent, refused }: ImportInvites): string {
 
 // Why undo leaves something alone. The server may send one of these or its own words.
 const KEPT: Record<string, string> = {
-  HAS_MARKS: 'has marks',
-  HAS_ATTENDANCE: 'has attendance',
-  ENROLMENT_CHANGED: 'classes changed since',
-  HAS_SIGNED_IN: 'has signed in',
-  HAS_STUDENTS: 'has students',
-  CHANGED: 'changed since',
+  HAS_MARKS: 'Has marks',
+  HAS_ATTENDANCE: 'Has attendance',
+  ENROLMENT_CHANGED: 'Moved to other classes',
+  HAS_SIGNED_IN: 'Has signed in',
+  HAS_STUDENTS: 'Has students',
+  CHANGED: 'Changed since',
 }
 export const keptReason = (reason: string): string => KEPT[reason] ?? (!reason || /^[A-Z_]+$/.test(reason) ? KEPT.CHANGED : reason)

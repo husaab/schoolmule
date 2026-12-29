@@ -22,7 +22,7 @@ export default function UndoneNote({ undone }: { undone: ImportUndone }) {
             {kept.slice(0, SHOWN).map(({ entity, name, reason }, i) => (
               <li key={`${entity}-${name}-${i}`} className="flex flex-wrap gap-x-2 border-b border-line py-2 text-sm">
                 <span className="font-medium text-slate-900">{name}</span>
-                <span className="text-slate-600">{WHAT[entity] ?? 'Record'}, {keptReason(reason)}</span>
+                <span className="text-slate-600">{WHAT[entity] ?? 'Record'} · {keptReason(reason)}</span>
               </li>
             ))}
           </ul>
