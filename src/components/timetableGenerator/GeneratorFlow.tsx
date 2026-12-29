@@ -1,0 +1,465 @@
+'use client'
+// The whole generator, step by step: Describe, Check, Save (free page, first build only), the
+// timetable, Nothing fits and After 3. `mode="public"` is the free page: a workspace token, the
+// 3-free counter, "Your timetables" for returning visitors. `mode="app"` is inside SchoolMule: no
+// Save, no counter, no After 3, and the in-app calls (pass `flowService` to change how it builds).
+//
+// A build that is busy, times out or fails stays on the same screen with the backend's words and
+// Try again, and never counts. Nothing fits never counts either.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import HeaderBack from '@/components/shell/HeaderBack'
+import { patchFrom } from '@/lib/timetable/edits'
+import {
+  schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
+  type BuildOutcome, type Explanation, type Fix, type FlowRun, type SavedSchedule,
+} from '@/lib/timetable/flow'
+import { FREE_RUNS } from '@/lib/timetable/swapUi'
+import type { TimetableSetup } from '@/lib/timetable/types'
+import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
+import AfterFree from './AfterFree'
+import { trackTimetable } from './analytics'
+import CheckStep from './CheckStep'
+import { AFTER, BUILDING, ERRORS, HOME, NOTHING_FITS, RESULT, TEMPLATE_COPY, thingOf, type Template, type TemplateCopy } from './copy'
+import DescribeStep from './DescribeStep'
+import { BTN_LINK, BTN_SECONDARY } from './FlowBar'
+import { flowServiceFor, type BuildRequest, type FlowService } from './flowService'
+import NothingFits from './NothingFits'
+import ResultStep, { type ResultStepProps } from './ResultStep'
+import SaveStep from './SaveStep'
+import { serviceFor, type GeneratorService } from './service'
+import YourTimetables from './YourTimetables'
+import { BODY_FONT } from './check/ui'
+
+export type FlowScreen = 'home' | 'describe' | 'check' | 'save' | 'result' | 'nothingFits' | 'after'
+
+export interface GeneratorFlowProps {
+  mode: 'public' | 'app'
+  /** Read and Change anything (Describe, Check). Defaults to serviceFor(mode). */
+  service?: GeneratorService
+  /** Build, swaps, files and links (the steps after Check). Defaults to flowServiceFor(mode). */
+  flowService?: FlowService
+  templateCopy?: Record<Template, TemplateCopy>
+  initialTemplate?: Template
+  /** Inside SchoolMule: start on Check with the setup already in the store. */
+  initialStep?: 'describe' | 'check'
+  /** More buttons beside Print on the timetable (in the planner: keep an option as a draft). */
+  resultActions?: ResultStepProps['actions']
+  /** A build worked. */
+  onBuilt?: (run: FlowRun, setup: TimetableSetup) => void
+}
+
+interface Failure {
+  explanation?: Explanation
+  message: string
+  instruction?: string
+  /** The change was taken into the setup, so Undo my change can put it back. */
+  undoable: boolean
+}
+
+export default function GeneratorFlow({
+  mode, service, flowService, templateCopy = TEMPLATE_COPY, initialTemplate, initialStep = 'describe', resultActions, onBuilt,
+}: GeneratorFlowProps) {
+  const isPublic = mode === 'public'
+  const gen = useMemo(() => service ?? serviceFor(mode), [service, mode])
+  const svc = useMemo(() => flowService ?? flowServiceFor(mode), [flowService, mode])
+  const setup = useTimetableGeneratorStore((s) => s.setup)
+  const runCount = useTimetableGeneratorStore((s) => s.runs.length)
+  const setMode = useTimetableGeneratorStore((s) => s.setMode)
+
+  const [step, setStep] = useState<FlowScreen>(initialStep)
+  const stepRef = useRef<FlowScreen>(initialStep)
+  const [focusChange, setFocusChange] = useState(false)
+  const [returnTo, setReturnTo] = useState<FlowScreen>('check')
+
+  // The free workspace.
+  const [signedIn, setSignedIn] = useState(false)
+  const [runsLeft, setRunsLeft] = useState<number | undefined>(undefined)
+  const [schoolName, setSchoolName] = useState<string | undefined>(undefined)
+  const [savedSetup, setSavedSetup] = useState<TimetableSetup | null>(null)
+  const [schedules, setSchedules] = useState<SavedSchedule[] | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
+  const [homeError, setHomeError] = useState<string | null>(null)
+  const [flash, setFlash] = useState<string | null>(null)
+  const [saveNote, setSaveNote] = useState<string | null>(null)
+
+  // Builds.
+  const [building, setBuilding] = useState(false)
+  const buildingRef = useRef(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const lastRequest = useRef<BuildRequest>({})
+  const pendingRequest = useRef<BuildRequest | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [busyFix, setBusyFix] = useState<string | null>(null)
+  const [fixError, setFixError] = useState<string | null>(null)
+  const [builtIn, setBuiltIn] = useState<number | null>(null)
+  const [notice, setNotice] = useState<string | undefined>(undefined)
+  const [afterUsed, setAfterUsed] = useState(true)
+  const banner = useRef<HTMLDivElement>(null)
+
+  useEffect(() => setMode(mode), [mode, setMode])
+
+  const go = (next: FlowScreen) => {
+    stepRef.current = next
+    setStep(next)
+    setProblem(null)
+    if (next !== 'check') setFocusChange(false)
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 })
+  }
+
+  const loadHome = async () => {
+    go('home')
+    setSchedules(null)
+    setHomeError(null)
+    const out = await svc.schedules?.()
+    if (!out) return setSchedules([])
+    setSchedules(out.ok ? schedulesFrom(out.value) : [])
+    if (!out.ok) setHomeError(out.message)
+  }
+
+  // A returning visitor with a live workspace starts on "Your timetables". The page renders Describe
+  // first (so the server's HTML has it), then moves once the workspace answers.
+  useEffect(() => {
+    if (!isPublic || !svc.signedIn?.() || !svc.workspace) return
+    let live = true
+    void (async () => {
+      const out = await svc.workspace!()
+      if (!live || !out.ok) return
+      const info = workspaceInfo(out.value)
+      setSignedIn(true)
+      if (info?.runsLeft !== undefined) setRunsLeft(info.runsLeft)
+      if (info?.schoolName) setSchoolName(info.schoolName)
+      setSavedSetup(info?.setup ?? null)
+      const fresh = stepRef.current === 'describe' && !useTimetableGeneratorStore.getState().readResult
+      if (fresh) void loadHome()
+    })()
+    return () => {
+      live = false
+    }
+    // Once per visit: the workspace is read again only after a sign-in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPublic, svc])
+
+  useEffect(() => {
+    if (problem) banner.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [problem])
+
+  const template = setup?.template ?? initialTemplate ?? 'school'
+  const copy = templateCopy[template]
+  const thing = thingOf(template)
+
+  /** Takes a setup the backend changed into the store as one patch, so Undo can put it back. */
+  const adopt = (next: TimetableSetup): boolean => {
+    const st = useTimetableGeneratorStore.getState()
+    if (!st.setup) {
+      st.setSetup(next)
+      return false
+    }
+    const patch = patchFrom(st.setup, next)
+    return patch.length > 0 && st.applyPatch(patch)
+  }
+
+  const showLimit = () => {
+    setRunsLeft(0)
+    setAfterUsed(true)
+    trackTimetable('tt_limit_reached', template, { timetables: FREE_RUNS })
+    go('after')
+  }
+
+  const askToSave = (request: BuildRequest, note: string | null) => {
+    pendingRequest.current = request
+    setSaveNote(note)
+    setReturnTo(stepRef.current === 'save' ? 'check' : stepRef.current)
+    go('save')
+  }
+
+  const finish = (out: BuildOutcome, request: BuildRequest, started: number, changedHere: boolean) => {
+    if (out.runsLeft !== undefined) setRunsLeft(out.runsLeft)
+    const next = stepAfterBuild(out, mode)
+    if (out.ok) {
+      if (out.setup) adopt(out.setup)
+      const st = useTimetableGeneratorStore.getState()
+      st.addRun(out.run)
+      setBuiltIn((Date.now() - started) / 1000)
+      setNotice(request.fixTitle ? RESULT.fixed(request.fixTitle, isPublic) : undefined)
+      setFailure(null)
+      setSchedules(null)
+      trackTimetable('tt_build_ok', template, {
+        options: out.run.options.length,
+        pins: request.pins?.length ?? 0,
+        changed: request.instruction ? 1 : 0,
+        fixed: request.fixTitle ? 1 : 0,
+        ...(out.runsLeft !== undefined ? { runsLeft: out.runsLeft } : {}),
+      })
+      if (st.setup) onBuilt?.(out.run, st.setup)
+      return go('result')
+    }
+    if (next === 'save') {
+      setSignedIn(false)
+      return askToSave(request, out.message || BUILDING.expired)
+    }
+    if (next === 'after') return showLimit()
+    trackTimetable('tt_build_fail', template, {
+      [out.reason]: 1,
+      fixes: out.explanation?.fixes.length ?? 0,
+      ...(out.runsLeft !== undefined ? { runsLeft: out.runsLeft } : {}),
+    })
+    if (next === 'nothingFits') {
+      const taken = out.setup ? adopt(out.setup) : false
+      setFailure({ explanation: out.explanation, message: out.message, instruction: request.instruction, undoable: taken || changedHere })
+      return go('nothingFits')
+    }
+    // Busy, timeout or an error: say so where they are. After Save, that's back where they pressed build.
+    if (stepRef.current === 'save') go(returnTo)
+    setProblem(out.message)
+  }
+
+  const runBuild = async (request: BuildRequest = {}) => {
+    if (buildingRef.current) return
+    const current = useTimetableGeneratorStore.getState().setup
+    if (!current) return
+    setProblem(null)
+    setFixError(null)
+    if (isPublic && !svc.signedIn?.()) return askToSave(request, null)
+    if (isPublic && runsLeft === 0) return showLimit()
+    buildingRef.current = true
+    setBuilding(true)
+    lastRequest.current = request
+    let req = request
+    let changedHere = false
+    // Inside SchoolMule a change in words is worked out here, then built. (The free page's backend
+    // does both in one call.)
+    if (!isPublic && request.instruction) {
+      const rev = await gen.revise(current, request.instruction)
+      const st = useTimetableGeneratorStore.getState()
+      if (!rev.ok || !st.applyPatch(rev.value.patch)) {
+        buildingRef.current = false
+        setBuilding(false)
+        return setProblem(rev.ok ? (useTimetableGeneratorStore.getState().error ?? ERRORS.generic) : rev.message)
+      }
+      changedHere = true
+      req = { ...request, instruction: undefined }
+    }
+    lastRequest.current = req
+    const started = Date.now()
+    const out = await svc.build(useTimetableGeneratorStore.getState().setup ?? current, req)
+    buildingRef.current = false
+    setBuilding(false)
+    finish(out, request, started, changedHere)
+  }
+
+  const tryFix = async (fix: Fix) => {
+    setFixError(null)
+    if (!useTimetableGeneratorStore.getState().applyPatch(fix.patch)) return setFixError(NOTHING_FITS.fixFailed)
+    setBusyFix(fix.id)
+    await runBuild({ fixTitle: fix.title })
+    setBusyFix(null)
+  }
+
+  const undoChange = () => {
+    const st = useTimetableGeneratorStore.getState()
+    st.undo()
+    const back = useTimetableGeneratorStore.getState().setup
+    if (back && svc.saveSetup) void svc.saveSetup(back)
+    setFailure(null)
+    go(runCount > 0 ? 'result' : 'check')
+  }
+
+  const openSchedule = async (id: string) => {
+    if (!svc.schedule) return
+    setOpening(id)
+    setHomeError(null)
+    const out = await svc.schedule(id)
+    setOpening(null)
+    const saved = out.ok ? scheduleFrom(out.value) : null
+    const withSetup = saved?.setup ?? savedSetup
+    if (!saved || !withSetup) return setHomeError(out.ok ? HOME.failed : out.message)
+    const st = useTimetableGeneratorStore.getState()
+    st.reset()
+    st.setMode(mode)
+    st.setSetup(withSetup)
+    st.addRun({ id: saved.runId ?? '', options: [{ index: saved.optionIndex, scheduleId: saved.id, title: saved.title, sessions: saved.sessions }] })
+    st.selectOption(saved.optionIndex)
+    setBuiltIn(null)
+    setNotice(undefined)
+    go('result')
+  }
+
+  const startOver = (from: TimetableSetup | null) => {
+    const st = useTimetableGeneratorStore.getState()
+    st.reset()
+    st.setMode(mode)
+    setFailure(null)
+    setFlash(null)
+    if (from) {
+      st.setSetup(from)
+      return go('check')
+    }
+    go('describe')
+  }
+
+  const removeWorkspace = async () => {
+    if (!svc.removeWorkspace) return false
+    const out = await svc.removeWorkspace()
+    if (!out.ok) {
+      setHomeError(out.message)
+      return false
+    }
+    setSignedIn(false)
+    setRunsLeft(undefined)
+    setSchoolName(undefined)
+    setSavedSetup(null)
+    setSchedules(null)
+    startOver(null)
+    setFlash(HOME.deleted)
+    return true
+  }
+
+  const toHome = signedIn && isPublic ? (
+    <button type="button" onClick={() => void loadHome()} className={BTN_LINK}>{HOME.title}</button>
+  ) : null
+
+  const screen = () => {
+    switch (step) {
+      case 'home':
+        return (
+          <YourTimetables
+            schoolName={schoolName}
+            runsLeft={runsLeft}
+            schedules={schedules}
+            opening={opening}
+            error={homeError}
+            hasSetup={!!savedSetup}
+            onOpen={(id) => void openSchedule(id)}
+            onNew={() => startOver(null)}
+            onEditSetup={() => startOver(savedSetup)}
+            onDelete={removeWorkspace}
+          />
+        )
+      case 'describe':
+        return (
+          <div className="flex flex-col gap-4">
+            {toHome && <HeaderBack inBody onClick={() => void loadHome()}>{HOME.title}</HeaderBack>}
+            {flash && <p role="status" className="rounded-xl bg-cyan-50 px-4 py-3 text-[15px] text-cyan-800">{flash}</p>}
+            <DescribeStep mode={mode} service={gen} templateCopy={templateCopy} initialTemplate={initialTemplate} onRead={() => go('check')} />
+          </div>
+        )
+      case 'check':
+        return setup ? (
+          <CheckStep
+            mode={mode}
+            service={gen}
+            templateCopy={templateCopy}
+            runsLeft={isPublic && signedIn ? runsLeft : undefined}
+            focusChange={focusChange}
+            onBack={() => go('describe')}
+            onBuild={() => runBuild({})}
+          />
+        ) : null
+      case 'save':
+        return setup ? (
+          <SaveStep
+            setup={setup}
+            copy={copy}
+            building={building}
+            note={saveNote}
+            onBack={() => go(returnTo)}
+            onSaved={async (workspace) => {
+              const info = workspaceInfo(workspace)
+              setSignedIn(true)
+              setSaveNote(null)
+              if (info?.runsLeft !== undefined) setRunsLeft(info.runsLeft)
+              if (info?.schoolName) setSchoolName(info.schoolName)
+              const request = pendingRequest.current ?? {}
+              pendingRequest.current = null
+              await runBuild(request)
+            }}
+          />
+        ) : null
+      case 'result':
+        return (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 print:hidden">
+              <HeaderBack inBody onClick={() => go('check')}>{RESULT.back(copy.noun)}</HeaderBack>
+              {toHome}
+            </div>
+            <ResultStep
+              mode={mode}
+              service={svc}
+              copy={copy}
+              runsLeft={runsLeft}
+              schoolName={schoolName}
+              builtIn={builtIn}
+              notice={notice}
+              building={building}
+              onRebuild={runBuild}
+              onSeeIncluded={isPublic ? () => {
+                setAfterUsed(false)
+                go('after')
+              } : undefined}
+              actions={resultActions}
+            />
+          </div>
+        )
+      case 'nothingFits':
+        return setup ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <HeaderBack inBody onClick={() => go('check')}>{RESULT.back(copy.noun)}</HeaderBack>
+              {runCount > 0 && <button type="button" onClick={() => go('result')} className={BTN_LINK}>{AFTER.back(thing)}</button>}
+            </div>
+            <NothingFits
+              setup={setup}
+              mode={mode}
+              explanation={failure?.explanation}
+              message={failure?.message}
+              instruction={failure?.instruction}
+              runsLeft={runsLeft}
+              schoolName={schoolName}
+              busyFix={busyFix}
+              error={fixError}
+              onUseFix={(fix) => void tryFix(fix)}
+              onSayDifferently={() => {
+                go('check')
+                setFocusChange(true)
+              }}
+              onUndoChange={failure?.undoable ? undoChange : undefined}
+            />
+          </div>
+        ) : null
+      case 'after':
+        return setup || savedSetup ? (
+          <AfterFree
+            setup={(setup ?? savedSetup)!}
+            copy={copy}
+            service={svc}
+            used={afterUsed}
+            runsLeft={runsLeft}
+            schoolName={schoolName}
+            made={runsLeft !== undefined ? FREE_RUNS - runsLeft : runCount}
+            onOpenTimetables={() => void loadHome()}
+            onBack={runCount > 0 ? () => go('result') : undefined}
+          />
+        ) : null
+    }
+  }
+
+  return (
+    <div className={`${BODY_FONT} flex flex-col gap-4`}>
+      <div ref={banner} aria-live="polite" className="scroll-mt-28 print:hidden empty:hidden">
+        {building && step !== 'save' ? (
+          <p className="rounded-xl bg-cyan-50 px-4 py-3 text-[15px] text-cyan-800">{BUILDING.live(thing)}</p>
+        ) : problem ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-[15px] text-amber-900">
+              {problem}
+              {isPublic && ` ${BUILDING.notCounted}`}
+            </p>
+            <button type="button" onClick={() => void runBuild(lastRequest.current)} className={BTN_SECONDARY}>{BUILDING.tryAgain}</button>
+          </div>
+        ) : null}
+      </div>
+      {screen()}
+    </div>
+  )
+}

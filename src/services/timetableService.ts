@@ -153,8 +153,8 @@ export interface RunOption {
 
 export type BuildResult =
   | { ok: true; run: { id: string; options: RunOption[] }; runsLeft: number }
-  | { ok: false; reason: 'infeasible'; explanation: { causes: { text: string; numbers?: unknown }[]; fixes: Fix[] }; runsLeft: number }
-  | { ok: false; reason: 'busy' | 'timeout' | 'limit'; message: string; runsLeft: number }
+  | { ok: false; reason: 'infeasible'; explanation: { causes: { text: string; numbers?: unknown }[]; fixes: Fix[] }; message?: string; runsLeft: number }
+  | { ok: false; reason: 'busy' | 'timeout' | 'limit' | 'error'; message: string; runsLeft: number }
 
 export interface BuildInput {
   pins?: unknown[]

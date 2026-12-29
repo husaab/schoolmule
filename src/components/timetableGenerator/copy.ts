@@ -232,6 +232,7 @@ const freeRuns = (runsLeft: number | undefined) =>
 /** The line under "Make my timetable". */
 export function buildNote(mode: 'public' | 'app', runsLeft?: number): string {
   if (mode === 'app') return 'Unanswered questions use my suggestion.'
+  if (runsLeft === 0) return "You've used your 3 free timetables. Your timetables stay saved here for free."
   return `${freeRuns(runsLeft)} If nothing fits, it doesn't count. Unanswered questions use my suggestion.`
 }
 
@@ -422,4 +423,238 @@ export const NOTES = {
   assumed: 'I assumed',
   unhandled: "I couldn't use these yet",
   quote: (text: string) => `"${text}"`,
+}
+
+// ─── After Check: Save, the timetable, Nothing fits, After 3 ──────────────
+
+/** What one build makes: a school gets a timetable, everything else a schedule. */
+export const thingOf = (template: Template) => (template === 'school' ? 'timetable' : 'schedule')
+
+/** The owner sets the price; until then the mockup's placeholder shows. */
+export const PRICE_LABEL = '[PRICE]'
+
+/** Said when a build's reply carries no words of its own. */
+export const BUILD_MESSAGES = {
+  infeasible: 'Nothing fits yet.',
+  busy: 'The timetable builder is busy. Try again in a minute.',
+  timeout: 'That took too long. Try again in a minute.',
+  limit: "You've used your 3 free timetables.",
+  error: "That didn't work. Check your connection and try again.",
+}
+
+export const BUILDING = {
+  live: (thing: string) => `Making your ${thing}. This can take up to half a minute.`,
+  tryAgain: 'Try again',
+  notCounted: "This try didn't count.",
+  expired: 'Your session ended. Enter your email again to keep going.',
+}
+
+const numberWord = (n: number) => ['no', 'one', 'two', 'three'][n] ?? String(n)
+
+export const SAVE = {
+  back: (noun: string) => `Back to my ${noun}`,
+  title: (thing: string) => `Where should we save your ${thing}?`,
+  lead: "So you can come back to it, print it again and share it with your staff. We'll email you a code: no password to make.",
+  perks: [
+    { strong: '3 free timetables', rest: ', each with up to 3 options to pick from' },
+    { strong: '', rest: 'Tries where nothing fits are free. So are changes you make by hand.' },
+    { strong: '', rest: 'Print and download as often as you like, forever' },
+    { strong: '', rest: 'No card, no trial clock' },
+  ],
+  schoolName: 'School name',
+  orgName: 'Organization name',
+  yourName: 'Your name',
+  role: 'Your role',
+  schoolRoles: ['Principal', 'Vice-principal', 'Office', 'Teacher', 'Other'],
+  otherRoles: ['Organizer', 'Director', 'Coach', 'Volunteer', 'Other'],
+  email: 'Work email',
+  consent: 'Also send me timetable tips and SchoolMule news, now and then. I can unsubscribe any time.',
+  sendCode: 'Email me a code',
+  sending: 'Sending the code',
+  emailNote: 'We use your email to save your work and send your code. Tips only if you tick the box.',
+  checkTitle: 'Check your email',
+  sentTo: (email: string) => `We sent a 6-digit code to ${email}.`,
+  code: 'Code',
+  codeHint: 'It works for 10 minutes.',
+  build: (thing: string) => `Build my ${thing}`,
+  checkingCode: 'Checking the code',
+  resend: 'Send a new code',
+  resent: 'A new code is on its way.',
+  otherEmail: 'Use a different email',
+  missing: (label: string) => `Add your ${label.toLowerCase()}.`,
+  badEmail: "That email doesn't look right. Check it and try again.",
+  badCode: 'Type the 6 digits from the email.',
+  wrongCode: "That code didn't work. Check it, or send a new one.",
+}
+
+export const RESULT = {
+  title: (thing: string) => `Your ${thing} is ready`,
+  built: (seconds: number | null, options: number) => {
+    const time = seconds === null ? '' : seconds < 1 ? 'Built in under a second. ' : `Built in ${countOf(Math.round(seconds), 'second', 'seconds')}. `
+    const kept = options <= 1 ? 'Every must-rule is kept.' : options === 2 ? 'Every must-rule is kept in both options.' : `Every must-rule is kept in all ${numberWord(options)} options.`
+    return `${time}${kept}`
+  },
+  option: (n: number) => `Option ${n}`,
+  options: 'Options',
+  viewBy: 'View by',
+  pick: (word: string) => `Pick a ${word}`,
+  undo: 'Undo',
+  lock: 'Lock what I moved, redo the rest',
+  lockHint: 'Move a lesson first, then this keeps it where you put it.',
+  locking: 'Redoing the rest',
+  lockNote: 'Uses 1 free timetable, only if it works.',
+  print: 'Print',
+  noPlaces: (places: string, one: TemplateWords) =>
+    `You didn't mention any ${places.toLowerCase()}, so each ${one.groups} stays where it is. Need a ${one.places} rule? Type something like "Science happens in the lab" under Change something.`,
+  nobody: (word: string) => `No ${word.toLowerCase()} to show yet.`,
+  hint: 'Drag a lesson onto another to swap them, or click one and then the other.',
+  keys: 'With a keyboard, press Enter on one lesson and then on the other. Escape stops.',
+  line: (name: string, count: string) => `${name}: ${count}. Drag one onto another to swap them.`,
+  lineRead: (name: string, count: string) => `${name}: ${count}.`,
+  pickSecond: 'Now click the lesson to swap it with. Escape stops.',
+  checking: 'Checking the rules',
+  swapped: 'Swapped. Everything still fits.',
+  swapFailed: "Couldn't check that swap, so it was put back. Try again.",
+  stopped: 'Stopped. Nothing moved.',
+  undone: 'Undone.',
+  noSwap: 'This one is to look at, print and share. Build a new one to move lessons.',
+  saving: 'Saving your changes',
+  saved: 'Changes saved',
+  saveFailed: "Your last change isn't saved yet. Make another move or press Undo to try again.",
+  free: 'Free',
+  cell: (title: string, day: string, time: string, sub: string) => `${title}, ${day} ${time}${sub ? `, ${sub}` : ''}`,
+  picked: 'picked to swap',
+  promoTitle: "Every teacher's week on their phone",
+  promoText: 'On SchoolMule this timetable runs the day: teachers see their own week, and bells ring on time.',
+  promoLink: "See what's included",
+  fixed: (title: string, counted: boolean) => `Fixed: ${title}.${counted ? ' That used 1 free timetable.' : ''}`,
+  back: (noun: string) => `Back to my ${noun}`,
+  printTitle: (name: string, option: string) => `${name} · ${option}`,
+}
+
+export const RULES_CHECK = {
+  title: 'Rules check',
+  clash: (one: TemplateWords) => `No ${one.people}, ${one.groups} or ${one.places} is booked twice`,
+  must: 'Must',
+  kept: 'Prefer · kept',
+  missed: (n: number) => (n === 1 ? 'Prefer · missed once' : `Prefer · missed ${n} times`),
+  prefer: 'Prefer',
+  moves: 'Since your moves',
+  asBuilt: 'As built. Each move you make is checked on its own, above the grid.',
+}
+
+export const CHANGE_SOMETHING = {
+  label: 'Change something',
+  placeholder: 'For example: no gym on Fridays',
+  submit: 'Redo with this change',
+  working: 'Redoing it',
+  note: 'Uses 1 free timetable, only if it works.',
+  empty: 'Type a change first.',
+}
+
+export const EXPORT = {
+  button: 'Download Excel or PDF',
+  menu: 'Download',
+  pdf: (by: string) => `PDF, by ${by}`,
+  xlsx: (by: string) => `Excel, by ${by}`,
+  working: 'Making the file',
+  failed: "Couldn't make the file. Try again.",
+}
+
+export const SHARE = {
+  button: 'Share with staff',
+  working: 'Making a link',
+  copied: 'Link copied. Anyone with it can see this timetable, but not change it.',
+  copyThis: 'Copy this link to share it. Anyone with it can see this timetable, but not change it.',
+  copy: 'Copy link',
+  copiedShort: 'Copied',
+  link: 'Share link',
+  close: 'Close',
+}
+
+export const NOTHING_FITS = {
+  title: (thing: string) => `No ${thing} fits yet`,
+  titleChange: (thing: string) => `No ${thing} fits this change yet`,
+  yourChange: (text: string) => `Your change: "${text}"`,
+  free: "This try was free. It didn't count.",
+  causes: (n: number) => (n === 1 ? "Here's what doesn't fit" : `${countOf(n, 'thing', 'things')} don't fit`),
+  noCauses: "I couldn't pin it on one thing. Try a fix below, or say it differently.",
+  fixes: 'Ways to fix it',
+  useFix: 'Use this fix',
+  usingFix: 'Trying this fix',
+  fixNote: 'Each fix was checked before it was shown. Using one makes a new timetable, which counts as 1 of your free ones.',
+  noFixes: "I couldn't find a quick fix this time. Say it differently, or change the cards.",
+  differentTitle: 'Or say it differently',
+  differentText: 'Go back to the cards and type the change in your own words. Nothing is built until you say so.',
+  different: 'Say it differently',
+  undo: 'Undo my change',
+  fixFailed: "That fix doesn't fit your setup any more. Try another, or say it differently.",
+}
+
+export const AFTER = {
+  title: "You've made your 3 free timetables",
+  lead: 'Keep going on SchoolMule. Everything you set up comes with you, and the 3 timetables you made stay yours to print and download.',
+  browseTitle: 'Move your school to SchoolMule',
+  browseLead: 'Everything you set up here comes with you, and the timetables you make stay yours to print and download.',
+  carryTitle: 'Comes with you, nothing to retype',
+  carryWeek: 'Your week and its breaks',
+  carryPeople: (groups: string, people: string) => `${groups} and ${people}`,
+  carryRules: (n: number) => (n === 1 ? 'Your 1 rule' : `All ${n} of your rules`),
+  carryTimetables: (n: number) => `Your ${countOf(n, 'timetable', 'timetables')} and every option`,
+  addsTitle: 'And then the timetable runs your day',
+  adds: [
+    { title: 'Unlimited timetables', text: 'Change and rebuild as often as you need, all year' },
+    { title: "Every teacher's own week", text: 'On their phone, always the latest version' },
+    { title: 'Bells on time', text: 'Bells ring from the timetable, Fridays included' },
+    { title: 'The rest of the school', text: 'Attendance, report cards and parent messages' },
+  ],
+  planLabel: 'SchoolMule for your school',
+  perStudent: 'per student a month',
+  setup: "Free setup: we bring in your students, staff and last year's records.",
+  move: 'Move my school to SchoolMule',
+  moving: 'Sending',
+  moved: "Thanks. We'll email you soon to set up your school.",
+  call: 'Book a 20-minute call',
+  noCard: 'No card today.',
+  onlyTitle: 'Only needed the timetable?',
+  onlyText: "That's fine. Your timetables stay saved here for free.",
+  open: (thing: string) => `Open my ${thing}s`,
+  back: (thing: string) => `Back to my ${thing}`,
+  moreTitle: "You've made your 3 free schedules",
+  moreLead: "More schedules come with a paid plan that's on its way. Tell us you want them and we'll let you know first.",
+  keptTitle: 'Saved here for free',
+  keptSetup: 'Your setup, ready for the next one',
+  keptSchedules: (n: number) => `Your ${countOf(n, 'schedule', 'schedules')}, to print, download and share`,
+  more: 'Get more timetables',
+  moreDone: "Thanks. We'll email you as soon as you can make more.",
+  onlyTitleOther: 'Only needed this one?',
+  onlyTextOther: "That's fine. Your schedules stay saved here for free.",
+}
+
+export const HOME = {
+  title: 'Your timetables',
+  lead: (school?: string) => (school ? `Saved for ${school}. Open one to print, download or share it.` : 'Open one to print, download or share it.'),
+  loading: 'Loading your timetables',
+  none: 'No timetables here yet. Make your first one.',
+  open: 'Open',
+  opening: 'Opening',
+  made: (date: string) => `Made ${date}`,
+  newOne: 'Start a new one',
+  editSetup: 'Change my setup and build again',
+  delete: 'Delete my workspace',
+  deleteAsk: "Delete your setup and every timetable you made here? This can't be undone.",
+  deleteYes: 'Delete everything',
+  deleteNo: 'Keep it',
+  deleting: 'Deleting',
+  deleted: 'Your workspace is deleted. Nothing of it is kept.',
+  failed: "Couldn't open that. Check your connection and try again.",
+}
+
+export const SHARED = {
+  loading: 'Loading the timetable',
+  missingTitle: 'Timetable not found',
+  missing: 'This link is wrong, or the timetable was deleted.',
+  made: "Made with SchoolMule's free timetable generator",
+  makeYours: 'Make your own',
+  title: 'Timetable',
 }

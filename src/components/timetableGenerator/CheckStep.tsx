@@ -38,12 +38,14 @@ export interface CheckStepProps {
   templateCopy?: Record<Template, TemplateCopy>
   /** Free timetables left, for the line under the button. */
   runsLeft?: number
+  /** Open with the cursor in the Change anything box ("Say it differently" on Nothing fits). */
+  focusChange?: boolean
 }
 
 const FLASH_MS = 2400
 const CHECK_DELAY_MS = 800
 
-export default function CheckStep({ onBuild, onBack, mode, service, templateCopy = TEMPLATE_COPY, runsLeft }: CheckStepProps) {
+export default function CheckStep({ onBuild, onBack, mode, service, templateCopy = TEMPLATE_COPY, runsLeft, focusChange = false }: CheckStepProps) {
   const storeMode = useTimetableGeneratorStore((s) => s.mode)
   const setup = useTimetableGeneratorStore((s) => s.setup)
   const readResult = useTimetableGeneratorStore((s) => s.readResult)
@@ -163,7 +165,7 @@ export default function CheckStep({ onBuild, onBack, mode, service, templateCopy
           <QuestionsPanel />
           <NotesPanel readResult={readResult} setup={setup} />
           <QuickCheckPanel check={shownCheck} note={checkNote} />
-          <ChangeBox service={svc} onChanged={highlight} />
+          <ChangeBox service={svc} onChanged={highlight} autoFocus={focusChange} />
           <section className="flex flex-col gap-2.5">
             <button
               type="button"

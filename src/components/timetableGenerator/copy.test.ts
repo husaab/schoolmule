@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as copy from './copy'
-import { PRIVACY_LINE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf } from './copy'
+import { PRICE_LABEL, PRIVACY_LINE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf } from './copy'
 
 // Every string in copy.ts, including what its little functions return.
 const SAMPLE_ARGS: unknown[][] = [[], [0], [1], [2], [3, 'Sample'], ['Sample'], ['Sample', 2], [2, 'Sample', 'Others']]
@@ -38,7 +38,8 @@ describe('copy', () => {
   })
 
   it('has no labels in capitals', () => {
-    const shouting = all.filter((s) => /\b[A-Z]{4,}\b/.test(s.text) && !/\b(PDF|JPEG|HEIC)\b/.test(s.text))
+    // [PRICE] is the owner's placeholder until the price is set, not a label.
+    const shouting = all.filter((s) => /\b[A-Z]{4,}\b/.test(s.text.replace(PRICE_LABEL, '')) && !/\b(PDF|JPEG|HEIC)\b/.test(s.text))
     expect(shouting).toEqual([])
   })
 })
@@ -118,5 +119,13 @@ describe('fixed wording', () => {
     expect(buildNote('public', 2)).toBe("Uses 1 of the 2 free timetables you have left. If nothing fits, it doesn't count. Unanswered questions use my suggestion.")
     expect(buildNote('public', 1)).toBe("Uses your last free timetable. If nothing fits, it doesn't count. Unanswered questions use my suggestion.")
     expect(buildNote('app', 3)).toBe('Unanswered questions use my suggestion.')
+  })
+
+  it('says so when the free timetables are used up', () => {
+    expect(buildNote('public', 0)).toBe("You've used your 3 free timetables. Your timetables stay saved here for free.")
+  })
+
+  it('keeps the price a placeholder until the owner sets it', () => {
+    expect(PRICE_LABEL).toBe('[PRICE]')
   })
 })

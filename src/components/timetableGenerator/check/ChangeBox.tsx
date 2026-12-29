@@ -3,7 +3,7 @@
 // up for a moment, a line says what changed, and Undo puts the setup back as it was before. A reply is
 // only applied to the setup it was asked about: after an edit in the meantime it offers to send again.
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { cardsTouched, type CardId } from '@/lib/timetable/edits'
 import type { TimetableSetup } from '@/lib/timetable/types'
@@ -12,8 +12,21 @@ import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import { CHANGE, ERRORS } from '../copy'
 import type { GeneratorService } from '../service'
 
-export default function ChangeBox({ service, onChanged }: { service: GeneratorService; onChanged: (cards: CardId[]) => void }) {
+export default function ChangeBox({
+  service, onChanged, autoFocus = false,
+}: {
+  service: GeneratorService
+  onChanged: (cards: CardId[]) => void
+  /** Put the cursor here when it opens ("Say it differently" on Nothing fits). */
+  autoFocus?: boolean
+}) {
   const id = useId()
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (!autoFocus) return
+    box.current?.scrollIntoView({ block: 'center' })
+    box.current?.focus({ preventScroll: true })
+  }, [autoFocus])
   const setup = useTimetableGeneratorStore((s) => s.setup)
   const applyPatch = useTimetableGeneratorStore((s) => s.applyPatch)
   const undo = useTimetableGeneratorStore((s) => s.undo)
@@ -53,6 +66,7 @@ export default function ChangeBox({ service, onChanged }: { service: GeneratorSe
       <label htmlFor={id} className="font-display text-lg font-semibold text-slate-900">{CHANGE.label}</label>
       <p className="text-sm leading-normal text-slate-600">{CHANGE.hint}</p>
       <textarea
+        ref={box}
         id={id}
         rows={3}
         value={draft}
