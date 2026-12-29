@@ -4,7 +4,7 @@ import type { SignupRole } from '@/services/types/adminApproval'
 // student request page and /start share one layout (SignupFrame); only the copy
 // changes, so it lives here in one place.
 
-export type SignupVariant = 'directory' | 'start' | 'chooser' | 'parent' | 'teacher' | 'student'
+export type SignupVariant = 'directory' | 'start' | 'startNotice' | 'chooser' | 'parent' | 'teacher' | 'student'
 
 export interface SignupCopy {
   /** Small uppercase label above the school name (pages that show a school). */
@@ -31,12 +31,24 @@ export const SIGNUP_COPY: Record<SignupVariant, SignupCopy> = {
   start: {
     heading: 'Start your school',
     accent: 'in a few minutes',
-    blurb: 'Create your school yourself and try everything free for 30 days. No card, no call needed.',
+    blurb: 'Create your school yourself and try it free for 30 days. No card, no call needed.',
     benefits: [
       'Free for 30 days, no card',
       'Add your students and staff when you’re ready',
       'Your own sign-up page for families and staff',
       'Book a call with the founder any time',
+    ],
+  },
+  // /start when it can't be used: sign-up is closed, or they are signed in
+  // already. It promises nothing the notice beside it takes back.
+  startNotice: {
+    heading: 'Your whole school,',
+    accent: 'in one place',
+    blurb: 'Students, classes, attendance, grades, report cards and messages home, together.',
+    benefits: [
+      'Parents follow their children’s progress',
+      'Teachers manage classes, grades and attendance',
+      'Students see their classes, work and grades',
     ],
   },
   chooser: {

@@ -107,6 +107,8 @@ export interface StartProgress {
   /** Proof of the email, for the school step. Never put it in an address. */
   ticket: string | null
   school: SchoolDraft
+  /** A logo was picked. A refresh keeps this but can't keep the file. */
+  logoPicked: boolean
 }
 
 export const blankProgress = (): StartProgress => ({
@@ -117,6 +119,7 @@ export const blankProgress = (): StartProgress => ({
   resendAt: null,
   ticket: null,
   school: { name: '', linkName: null, grades: [...START_GRADES], sizeBand: null },
+  logoPicked: false,
 })
 
 export const codeSent = (p: StartProgress, sent: CodeSent, now: number): StartProgress =>
@@ -164,6 +167,7 @@ function readProgress(raw: string | null): StartProgress | null {
       grades: Array.isArray(grades) ? START_GRADES.filter((g) => grades.includes(g)) : [...START_GRADES],
       sizeBand: SIZE_BANDS.find((b) => b.value === saved.school?.sizeBand)?.value ?? null,
     },
+    logoPicked: saved.logoPicked === true,
   }
   const missing = (progress.step === 'code' && !progress.signupId) || (progress.step === 'school' && !progress.ticket)
   return missing ? backToAccount(progress) : progress
@@ -243,6 +247,7 @@ export function schoolProblems(draft: SchoolDraft, link: LinkNameStatus, agreed:
 // TOO_MANY, BAD_NAME and BAD_INPUT have several reasons: the server's own
 // words say which, so they are left out on purpose.
 const ERROR_TEXT: Record<string, string> = {
+  EMAIL_FAILED: "We couldn't send the email just now. Try again in a minute.",
   CODE_WRONG: "That code isn't right. Check the email and try again.",
   CODE_EXPIRED: 'That code no longer works. Send a new one.',
   GOOGLE_FAILED: "Google sign-in didn't work. Try again, or use your email.",
@@ -253,6 +258,9 @@ const ERROR_TEXT: Record<string, string> = {
   TICKET_EXPIRED: "It's been a while, so please confirm your email again. What you typed is still here.",
   LINK_TAKEN: LINK_NAME_REFUSED.taken,
 }
+
+/** Beside "What you typed is still here", and at the logo field: the file is the one thing a refresh loses. */
+export const LOGO_AGAIN = 'Pick your logo again.'
 
 /** The sentence for a refusal's code, else `fallback` (the server's words). */
 export const startErrorText = (code: string | null, fallback: string): string => (code && ERROR_TEXT[code]) || fallback

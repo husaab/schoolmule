@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import LogoPicker, { type LogoChoice } from '@/components/branding/LogoPicker'
 import { cleanSchoolName } from '@/lib/observeSchools'
 import {
-  defaultLinkName, linkNameError, linkNameStatus, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startSchoolYear,
+  defaultLinkName, linkNameError, linkNameStatus, LOGO_AGAIN, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startSchoolYear,
   type LinkNameAnswer, type SchoolDraft, type SchoolProblems,
 } from '@/lib/schoolStart'
 import { checkLinkName } from '@/services/schoolSignupService'
@@ -21,9 +21,13 @@ interface Props {
   ticket: string
   draft: SchoolDraft
   onChange: (patch: Partial<SchoolDraft>) => void
+  logo: LogoChoice
+  /** One was picked, and a refresh lost it. */
+  logoLost: boolean
+  onLogo: (choice: LogoChoice) => void
   creating: boolean
   /** Makes the school and leaves the page; throws when it is refused. */
-  onCreate: (school: NewSchool, logo: File | null) => Promise<void>
+  onCreate: (school: NewSchool) => Promise<void>
   onDifferentEmail: () => void
   /** True when the flow has dealt with a refusal itself. Keep it stable. */
   onRefused: (err: unknown) => boolean
@@ -75,8 +79,9 @@ const FIELDS: [keyof SchoolProblems, string][] = [
 ]
 
 /** Step 2: what the school is called and roughly what it looks like. */
-export default function SchoolStep({ email, ticket, draft, onChange: saveDraft, creating, onCreate, onDifferentEmail, onRefused }: Props) {
-  const [logo, setLogo] = useState<LogoChoice>({ kind: 'keep' })
+export default function SchoolStep({
+  email, ticket, draft, onChange: saveDraft, logo, logoLost, onLogo, creating, onCreate, onDifferentEmail, onRefused,
+}: Props) {
   const [agreed, setAgreed] = useState(false)
   const [tried, setTried] = useState(false)
   const [nameLeft, setNameLeft] = useState(false)
@@ -108,10 +113,7 @@ export default function SchoolStep({ email, ticket, draft, onChange: saveDraft, 
       return
     }
     try {
-      await onCreate(
-        { schoolName: cleanSchoolName(draft.name), linkName, grades: draft.grades, sizeBand: draft.sizeBand },
-        logo.kind === 'new' ? logo.file : null,
-      )
+      await onCreate({ schoolName: cleanSchoolName(draft.name), linkName, grades: draft.grades, sizeBand: draft.sizeBand })
     } catch (err) {
       if (onRefused(err)) return
       const next = failureOf(err)
@@ -198,9 +200,10 @@ export default function SchoolStep({ email, ticket, draft, onChange: saveDraft, 
             name={cleanSchoolName(draft.name)}
             currentUrl={null}
             choice={logo}
-            onChange={setLogo}
+            onChange={onLogo}
             hint="Shown on your sign-up page, emails and report cards."
           />
+          {logoLost && <p role="status" className="mt-2 text-sm font-medium text-amber-800">{LOGO_AGAIN}</p>}
         </div>
 
         <p className="text-sm text-slate-600">School year {year} · Built for Ontario schools, JK to Grade 8</p>

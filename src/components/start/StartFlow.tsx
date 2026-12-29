@@ -9,9 +9,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { trackEvent } from '@/components/marketing/film/filmEvents'
+import type { LogoChoice } from '@/components/branding/LogoPicker'
 import { SignupFrame } from '@/components/signup/SignupShell'
+import { GET_STARTED_PATH } from '@/lib/authRouting'
 import {
-  backToAccount, blankProgress, clearProgress, codeSent, emailProven, loadProgress, saveProgress, startErrorText,
+  backToAccount, blankProgress, clearProgress, codeSent, emailProven, loadProgress, LOGO_AGAIN, saveProgress, startErrorText,
   type SchoolDraft, type StartProgress,
 } from '@/lib/schoolStart'
 import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_SCHOOL_READY } from '@/lib/loginNotice'
@@ -83,14 +85,19 @@ export default function StartFlow() {
   const [progress, setProgress] = useState<StartProgress>(() => loadProgress() ?? blankProgress())
   const [returning, setReturning] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Kept here, not on the school step, so confirming the email again doesn't lose it. A refresh does.
+  const [logo, setLogo] = useState<LogoChoice>({ kind: 'keep' })
+  const logoLost = progress.logoPicked && logo.kind !== 'new'
   // From the press of "Create my school" until the page is left: the session
   // that starts on the way is the founder's own, not "already signed in".
   const [creating, setCreating] = useState(false)
+  // On the way to /login: the school is already there, so nothing here is worth keeping.
+  const [leaving, setLeaving] = useState(false)
   // Signed in, but AuthGuard is still asking the server who that is.
   const askedLongEnough = useElapsed(SESSION_WAIT_MS)
   const checkingSession = !user.id && !creating && !askedLongEnough && Boolean(getToken())
 
-  useEffect(() => { saveProgress(progress) }, [progress])
+  useEffect(() => { if (!leaving) saveProgress(progress) }, [progress, leaving])
 
   const toAccount = useCallback((why: string | null) => {
     setNotice(why)
@@ -109,8 +116,16 @@ export default function StartFlow() {
       toAccount(startErrorText(err.code, err.message))
       return true
     }
+    // Their school was made, but the answer that signs them in never got here. The welcome email has the way in.
+    if (err.code === 'SCHOOL_READY_SIGN_IN') {
+      setLeaving(true)
+      clearProgress()
+      trackEvent('start_school_created')
+      router.replace(`/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_SCHOOL_READY}`)
+      return true
+    }
     return false
-  }, [setOpen, toAccount])
+  }, [setOpen, toAccount, router])
 
   const onCodeSent = (sent: CodeSent) => {
     setNotice(null)
@@ -125,19 +140,17 @@ export default function StartFlow() {
 
   const changeSchool = (patch: Partial<SchoolDraft>) => setProgress((p) => ({ ...p, school: { ...p.school, ...patch } }))
 
-  const create = async (school: NewSchool, logo: File | null) => {
+  const pickLogo = (choice: LogoChoice) => {
+    setLogo(choice)
+    setProgress((p) => ({ ...p, logoPicked: choice.kind === 'new' }))
+  }
+
+  const create = async (school: NewSchool) => {
     setCreating(true)
     let session
     try {
       session = await createSchool({ ticket: progress.ticket ?? '', ...school, acceptTerms: true })
     } catch (err) {
-      // Made, but the server couldn't sign them in: the welcome email has the way in, and trying again would find the proof used.
-      if (isApiError(err) && err.code === 'SCHOOL_READY_SIGN_IN') {
-        clearProgress()
-        trackEvent('start_school_created')
-        router.replace(`/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_SCHOOL_READY}`)
-        return
-      }
       setCreating(false)
       throw err
     }
@@ -146,15 +159,15 @@ export default function StartFlow() {
     clearProgress()
     trackEvent('start_school_created')
     // A logo that won't save is only a note.
-    if (logo && !(await saveLogo(logo))) {
+    if (logo.kind === 'new' && !(await saveLogo(logo.file))) {
       showNotification("Your school is ready, but its logo didn't save. You can add it again from Get started.", 'info', 8000)
     }
-    router.replace('/get-started')
+    router.replace(GET_STARTED_PATH)
   }
 
   if (user.id && !creating) {
     return (
-      <SignupFrame variant="start" signInLine={false}>
+      <SignupFrame variant="startNotice" signInLine={false}>
         <SignedInNotice user={user} />
       </SignupFrame>
     )
@@ -162,7 +175,7 @@ export default function StartFlow() {
 
   if (open === false) {
     return (
-      <SignupFrame variant="start" signInLine={false}>
+      <SignupFrame variant="startNotice" signInLine={false}>
         <ClosedNotice />
       </SignupFrame>
     )
@@ -173,7 +186,7 @@ export default function StartFlow() {
     <SignupFrame variant="start" signInLine={false}>
       <div className="space-y-6">
         <StartStepper step={step} />
-        {open === null || checkingSession ? (
+        {open === null || checkingSession || leaving ? (
           <p role="status" className="min-h-96 text-sm text-slate-500">Loading…</p>
         ) : step === 'school' && ticket ? (
           <SchoolStep
@@ -181,6 +194,9 @@ export default function StartFlow() {
             ticket={ticket}
             draft={school}
             onChange={changeSchool}
+            logo={logo}
+            logoLost={logoLost}
+            onLogo={pickLogo}
             creating={creating}
             onCreate={create}
             onDifferentEmail={() => toAccount(null)}
@@ -203,7 +219,7 @@ export default function StartFlow() {
             email={email}
             onChange={(patch) => setProgress((p) => ({ ...p, ...patch }))}
             returning={returning}
-            notice={notice}
+            notice={notice && logoLost ? `${notice} ${LOGO_AGAIN}` : notice}
             onCodeSent={onCodeSent}
             onProven={onProven}
             onRefused={onRefused}

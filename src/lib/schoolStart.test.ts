@@ -149,6 +149,18 @@ describe('what a refresh brings back', () => {
     expect(sessionStorage.size()).toBe(0)
   })
 
+  it('remembers that a logo was picked, though not the logo', () => {
+    expect(blankProgress().logoPicked).toBe(false)
+    saveProgress({ ...progress, logoPicked: true })
+    expect(loadProgress()?.logoPicked).toBe(true)
+    // Kept through a proof that ran out, and off for anything older or odd.
+    expect(backToAccount({ ...progress, logoPicked: true }).logoPicked).toBe(true)
+    for (const logoPicked of [undefined, 'yes', 1]) {
+      sessionStorage.setItem('sm.schoolStart', JSON.stringify({ ...progress, logoPicked }))
+      expect(loadProgress()?.logoPicked, String(logoPicked)).toBe(false)
+    }
+  })
+
   it('is null with no window, and saving or clearing there does nothing', () => {
     vi.unstubAllGlobals()
     expect(typeof window).toBe('undefined')
@@ -247,6 +259,7 @@ describe('refusals', () => {
     expect(startErrorText('CODE_EXPIRED', fallback)).toBe('That code no longer works. Send a new one.')
     expect(startErrorText('ACCOUNT_EXISTS', fallback)).toBe('You already have a SchoolMule account. Sign in instead.')
     expect(startErrorText('SIGNUPS_FULL', fallback)).toBe("We've reached today's limit for new schools. Try again tomorrow, or book a demo.")
+    expect(startErrorText('EMAIL_FAILED', fallback)).toBe("We couldn't send the email just now. Try again in a minute.")
     for (const code of ['GOOGLE_FAILED', 'GOOGLE_UNVERIFIED', 'SIGNUPS_CLOSED', 'TICKET_EXPIRED', 'LINK_TAKEN']) {
       expect(startErrorText(code, fallback), code).not.toBe(fallback)
     }
@@ -264,7 +277,7 @@ describe('refusals', () => {
   })
 
   it('has no em dash in anything it says', () => {
-    const codes = ['CODE_WRONG', 'CODE_EXPIRED', 'GOOGLE_FAILED', 'GOOGLE_UNVERIFIED', 'ACCOUNT_EXISTS', 'SIGNUPS_CLOSED', 'SIGNUPS_FULL', 'TICKET_EXPIRED', 'LINK_TAKEN']
+    const codes = ['EMAIL_FAILED', 'CODE_WRONG', 'CODE_EXPIRED', 'GOOGLE_FAILED', 'GOOGLE_UNVERIFIED', 'ACCOUNT_EXISTS', 'SIGNUPS_CLOSED', 'SIGNUPS_FULL', 'TICKET_EXPIRED', 'LINK_TAKEN']
     for (const code of codes) expect(startErrorText(code, '')).not.toMatch(/—/)
   })
 })

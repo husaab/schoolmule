@@ -135,7 +135,7 @@ export default function AccountStep({ fullName, email, onChange, returning, noti
             className={fieldClass(Boolean(problems.email))}
           />
           <FieldError id="start-email-error">{problems.email}</FieldError>
-          <p id="start-email-hint" className="mt-2 text-sm text-slate-600">We’ll email you a 6-digit code. No password to make up.</p>
+          <p id="start-email-hint" className="mt-2 text-sm text-slate-600">We’ll email you a 6-digit code. No password needed yet.</p>
         </div>
 
         {/* Honeypot: hidden from people, bots fill it in. */}
