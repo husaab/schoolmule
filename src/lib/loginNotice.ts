@@ -7,6 +7,8 @@ export const LOGIN_NOTICE_APPROVED = 'approved'
 export const LOGIN_NOTICE_LINK_EXPIRED = 'link'
 // The school's account is paused (403 SCHOOL_SUSPENDED).
 export const LOGIN_NOTICE_SUSPENDED = 'suspended'
+// A founder's school was made but they couldn't be signed in (409 SCHOOL_READY_SIGN_IN from /start).
+export const LOGIN_NOTICE_SCHOOL_READY = 'school-ready'
 
 export interface LoginNotice {
   tone: 'good' | 'warning'
@@ -18,6 +20,7 @@ export interface LoginNotice {
 const NOTICES = new Map<string, LoginNotice>([
   [LOGIN_NOTICE_APPROVED, { tone: 'good', text: 'Your account has been approved. Please sign in again to continue.' }],
   [LOGIN_NOTICE_LINK_EXPIRED, { tone: 'good', text: 'That sign-in link has expired. Sign in to continue.' }],
+  [LOGIN_NOTICE_SCHOOL_READY, { tone: 'good', text: 'Your school is ready. Check your email to sign in.' }],
   [
     LOGIN_NOTICE_SUSPENDED,
     { tone: 'warning', text: "Your school's account is paused.", link: { href: '/contact', label: 'Contact SchoolMule to restore it' } },

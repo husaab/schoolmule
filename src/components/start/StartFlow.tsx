@@ -14,6 +14,7 @@ import {
   backToAccount, blankProgress, clearProgress, codeSent, emailProven, loadProgress, saveProgress, startErrorText,
   type SchoolDraft, type StartProgress,
 } from '@/lib/schoolStart'
+import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_SCHOOL_READY } from '@/lib/loginNotice'
 import { isApiError } from '@/services/apiClient'
 import { getToken } from '@/services/authService'
 import { uploadSchoolLogo } from '@/services/schoolSetupService'
@@ -130,6 +131,13 @@ export default function StartFlow() {
     try {
       session = await createSchool({ ticket: progress.ticket ?? '', ...school, acceptTerms: true })
     } catch (err) {
+      // Made, but the server couldn't sign them in: the welcome email has the way in, and trying again would find the proof used.
+      if (isApiError(err) && err.code === 'SCHOOL_READY_SIGN_IN') {
+        clearProgress()
+        trackEvent('start_school_created')
+        router.replace(`/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_SCHOOL_READY}`)
+        return
+      }
       setCreating(false)
       throw err
     }
