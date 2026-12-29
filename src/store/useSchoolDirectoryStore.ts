@@ -9,6 +9,8 @@
 // (`linked`) or by a search (`search`). The server answers those for listed
 // schools and schools made on /start only: one the owner has hidden stays
 // hidden. A question that got no answer is `failed`, never "there is none".
+// "There is none" is asked again each time a page opens with the link: the
+// school may have been made, or resumed, since.
 
 import { create } from 'zustand'
 import { findSignupSchoolBySlug, searchSignupSchools, SIGNUP_SCHOOLS, type SignupSchool } from '@/lib/schoolUtils'
@@ -30,7 +32,7 @@ interface SchoolDirectoryState {
   search: SchoolSearch | null
   /** Read the live list once; after a failed read (built-in list meanwhile), try again. */
   load: () => Promise<void>
-  /** Ask for one school by its link, once; after a failed read, try again. */
+  /** Ask for one school by its link, unless it was found or is being asked for already. */
   resolveLink: (slug: string) => Promise<void>
   /** Ask for schools by name. `cancel` drops the question: the person typed on, or left. */
   searchFor: (q: string, cancel?: AbortSignal) => Promise<void>
@@ -73,9 +75,9 @@ export const useSchoolDirectoryStore = create<SchoolDirectoryState>((set, get) =
   resolveLink: async (slug) => {
     const key = slug.toLowerCase()
     const known = get().linked.get(key)
-    if (!key || (known && known.status !== 'failed')) return
+    if (!key || known?.school || known?.status === 'loading' || known?.status === 'retrying') return
     const keep = (answer: LinkedSchool) => set((s) => ({ linked: new Map(s.linked).set(key, answer) }))
-    keep({ status: known ? 'retrying' : 'loading', school: null })
+    keep({ status: known?.status === 'failed' ? 'retrying' : 'loading', school: null })
     try {
       keep({ status: 'done', school: await withTimeout((signal) => findSchoolBySlug(key, signal)) })
     } catch {

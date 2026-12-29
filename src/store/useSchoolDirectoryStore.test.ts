@@ -92,14 +92,41 @@ describe('useSchoolDirectoryStore', () => {
       expect(findSchoolBySlug).not.toHaveBeenCalled()
     })
 
-    it('says there is no such school once the server has, and asks only once', async () => {
+    it('says there is no such school once the server has, asking once however many ask at the same time', async () => {
       fetchSignupDirectory.mockResolvedValue(live)
       findSchoolBySlug.mockResolvedValue(null)
       await store().load()
-      await store().resolveLink('nosuchschool')
-      await store().resolveLink('nosuchschool')
+      await Promise.all([store().resolveLink('nosuchschool'), store().resolveLink('NoSuchSchool')])
       expect(bySlug('nosuchschool')).toEqual({ school: null, pending: false, failed: false })
       expect(findSchoolBySlug).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks again when a page opens with a link that led nowhere: the school may have been made, or resumed, since', async () => {
+      fetchSignupDirectory.mockResolvedValue(live)
+      findSchoolBySlug.mockResolvedValueOnce(null).mockResolvedValueOnce(maple)
+      await store().load()
+      await store().resolveLink('maplegrove')
+      expect(bySlug('maplegrove')).toEqual({ school: null, pending: false, failed: false })
+
+      // Nothing is said meanwhile: neither "no such school" nor "couldn't check". Two at once still ask once.
+      const again = Promise.all([store().resolveLink('maplegrove'), store().resolveLink('maplegrove')])
+      expect(bySlug('maplegrove')).toEqual({ school: null, pending: true, failed: false })
+      await again
+      expect(bySlug('maplegrove')).toEqual({ school: maple, pending: false, failed: false })
+      expect(findSchoolBySlug).toHaveBeenCalledTimes(2)
+
+      // A school that was found is not asked for again.
+      await store().resolveLink('maplegrove')
+      expect(findSchoolBySlug).toHaveBeenCalledTimes(2)
+    })
+
+    it('a second look that gets no answer is not taken for "no such school"', async () => {
+      fetchSignupDirectory.mockResolvedValue(live)
+      findSchoolBySlug.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('down'))
+      await store().load()
+      await store().resolveLink('maplegrove')
+      await store().resolveLink('maplegrove')
+      expect(bySlug('maplegrove')).toEqual({ school: null, pending: false, failed: true })
     })
 
     it('gives up on a link that hangs, says it couldn’t check rather than "no such school", and asks again', async () => {

@@ -17,9 +17,9 @@ export function useSignupSchools(): { schools: SignupSchool[]; settled: boolean 
 /**
  * The school a /signup/<slug> link names. A school that isn't on the
  * directory (made on /start) is asked for by its link once the list has
- * settled, failed or not. `pending` until then: show nothing yet, rather than
- * "school not found". `failed` when the link couldn't be checked: say so, and
- * offer `retry`.
+ * settled, failed or not, and again each time a page opens with a link that led
+ * nowhere. `pending` until then: show nothing yet, rather than "school not
+ * found". `failed` when the link couldn't be checked: say so, and offer `retry`.
  */
 export function useSignupSchool(slug: string): { school: SignupSchool | null; pending: boolean; failed: boolean; retry: () => Promise<void> } {
   const { schools, settled } = useSignupSchools()
