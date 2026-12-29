@@ -1,7 +1,8 @@
 'use client'
 
 // Get started, the left column: bringing people in, as large actions that open
-// where they are. The one to do next is the filled one.
+// where they are. The one to do next is the filled one. Above them, where the
+// server can read lists, the place to drop them.
 
 import { useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { AcademicCapIcon, UserGroupIcon, UserPlusIcon } from '@heroicons/react/24/outline'
@@ -52,18 +53,26 @@ interface Props {
   setup: SchoolSetup
   /** Someone or something was added: count again. */
   onAdded: () => void
-  /** Where lists are dropped, once the server can read them. Nothing passes one yet. */
-  listImport?: ReactNode
+  /** Where lists are dropped, for a server that can read them. */
+  listImport: ReactNode
 }
 
 export default function NextSteps({ setup, onAdded, listImport }: Props) {
   const [open, setOpen] = useState<ActionId | null>(null)
   const close = () => setOpen(null)
-  const next = nextPeople(setup)
+  const lists = setup.features.listImport
+  // With the drop zone there, that is the one thing to do; adding by hand is the quiet way.
+  const next = lists ? null : nextPeople(setup)
+  const Title = lists ? 'h3' : 'h2'
 
   return (
     <section aria-label="Bring everyone in" className="min-w-0">
-      {setup.features.listImport && listImport}
+      {lists && (
+        <>
+          {listImport}
+          <h2 className="mb-2 mt-8 font-display text-lg font-semibold text-slate-900">Or add them by hand</h2>
+        </>
+      )}
       <ul className="border-t border-line">
         {actionsFor(setup).map(({ id, icon: Icon, title, text, button }) => (
           <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-5">
@@ -71,7 +80,7 @@ export default function NextSteps({ setup, onAdded, listImport }: Props) {
               <Icon className="h-6 w-6" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1 basis-56">
-              <h2 className="font-display text-lg font-semibold text-slate-900">{title}</h2>
+              <Title className="font-display text-lg font-semibold text-slate-900">{title}</Title>
               <p className="max-w-[52ch] text-pretty text-sm text-slate-600">{text}</p>
             </div>
             <button type="button" onClick={() => setOpen(id)} className={`${id === next ? headerPrimary : headerButton} max-sm:w-full`}>

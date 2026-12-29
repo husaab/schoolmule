@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ClipboardDocumentCheckIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import ListDropZone from '@/components/listImport/ListDropZone'
 import Spinner from '@/components/Spinner'
 import StartStepper from '@/components/start/StartStepper'
 import EmptyState from '@/components/ui/EmptyState'
@@ -128,11 +129,13 @@ export default function GetStarted() {
       <PageHeader title={readyTitle(setup.school.name || userSchoolName(user), user.fullName)} />
       <div className={`${PAGE_BODY} max-w-6xl`}>
         <p className={PAGE_LEAD}>
-          {complete ? 'Everything on the list is done, so you can hide this page now.' : 'Now add your students, classes and staff. Start small: you can add more, or change anything, whenever you like.'}
+          {complete ? 'Everything on the list is done, so you can hide this page now.'
+            : setup.features.listImport ? 'Now bring in your lists. Drop in what you already have and we’ll set up your students, staff and classes from it.'
+            : 'Now add your students, classes and staff. Start small: you can add more, or change anything, whenever you like.'}
         </p>
         {nextPeople(setup) && <div className="mb-6 max-w-md"><StartStepper step="lists" /></div>}
         <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]">
-          <NextSteps setup={setup} onAdded={() => void load()} />
+          <NextSteps setup={setup} onAdded={() => void load()} listImport={<ListDropZone />} />
           <SetupChecklist
             setup={setup}
             onStep={onStep}
