@@ -14,6 +14,9 @@ export type ReadField = 'grade' | 'gender' | 'role'
 /** Each value as it is in the file, and what it means. Null: we couldn't tell. */
 export type ValueMaps = Partial<Record<ReadField, Record<string, string | null>>>
 
+/** How the names in one column are written: "Amina Test" or "Test Amina". */
+export type NameOrder = 'first_last' | 'last_first'
+
 export interface ImportColumn {
   /** The column's place in the sheet, from 0. */
   index: number
@@ -40,8 +43,12 @@ export interface ImportSheet {
   rowCount: number
   /** The row the headings are in, from 1; 0 when the list has none. */
   headerRow?: number
+  /** Rows above the headings with something in them, which aren't read. */
+  skippedAbove?: number
   columns: ImportColumn[]
   valueMaps: ValueMaps
+  /** Null when no column holds whole names (today, on anything but a student list). */
+  nameOrder?: NameOrder | null
   /** The first rows, as they are in the file, a cell for each column. */
   sampleRows: (string | null)[][]
   /** The fields this kind takes. The page has its own list (lib/listImport), with the same keys. */
@@ -56,8 +63,29 @@ export interface ImportSummary {
   rows?: ImportCounts
   /** Records it made, once it has come in. */
   created?: ImportCounts
-  /** Rows that didn't come in with it. */
-  leftOut?: { count: number; problems: ImportProblem[] }
+  /** Students who were already here and had blanks filled in, and the first 200 of them. */
+  filled?: number
+  fills?: ImportFill[]
+  fillsTotal?: number
+  /** Rows that didn't come in, and the check's problems. The problems go after 30 days, and aren't in the list of imports. */
+  leftOut?: { rows: number; problems?: ImportProblem[] }
+}
+
+/** What the lists fill in on a student who is already here. */
+export interface ImportFill {
+  sheetId: string
+  row: number
+  /** As it is at the school. */
+  name: string
+  fields: string[]
+}
+
+/** Someone whose new account can open the whole school. */
+export interface ImportAdmin {
+  sheetId: string
+  row: number
+  name: string
+  email: string
 }
 
 export interface ImportListItem {
@@ -72,8 +100,10 @@ export interface ImportBatch extends ImportListItem {
   sheets: ImportSheet[]
   /** The year its lists go into. Absent from a server that doesn't say. */
   schoolYear?: { id: string; label: string }
-  /** Staff this batch made who have no invitation yet. Absent from a server that doesn't say. */
+  /** Staff this batch made who have no invitation yet. Absent on a draft. */
   invitesPending?: number
+  /** What the undo did, once it is undone. */
+  undone?: UndoneResult
 }
 
 export interface ImportList {
@@ -88,6 +118,7 @@ export interface SheetPatch {
   mapping?: Record<number, string | null>
   valueMaps?: ValueMaps
   headerRow?: number
+  nameOrder?: NameOrder
 }
 
 export interface CheckCounts {
@@ -118,17 +149,22 @@ export interface ImportCheck {
   /** The first 200. */
   problems: ImportProblem[]
   ready: boolean
-}
-
-export interface AppliedCounts {
-  created: number
-  /** People already at the school whose blanks were filled in. */
-  filled?: number
+  admins: ImportAdmin[]
+  /** The first 200. */
+  fills: ImportFill[]
+  fillsTotal: number
+  /** "New students join 4 classes each in Term 2." Null when nobody is new. */
+  enrolSummary: string | null
+  /** Stands for everything this check said. Bringing the lists in needs it, and it stops working when any of that changes. */
+  checkToken: string
 }
 
 export interface ImportApplied {
-  counts: Record<ImportKind, AppliedCounts>
+  counts: { students: { created: number; filled: number }; staff: { created: number }; classes: { created: number } }
   invitesPending: number
+  /** What was filled in; none unless it was asked for. */
+  fills: ImportFill[]
+  fillsTotal: number
 }
 
 export interface ImportInvites {
@@ -137,12 +173,18 @@ export interface ImportInvites {
 }
 
 export interface KeptRecord {
-  entity: string
+  entity: 'student' | 'user' | 'class'
   name: string
   reason: string
 }
 
-export interface ImportUndone {
-  removed: Partial<ImportCounts>
-  kept: KeptRecord[]
+export interface UndoneResult {
+  removed: ImportCounts
+  /** Absent once it is 30 days old. */
+  kept?: KeptRecord[]
+}
+
+/** "applied": nothing could be taken back, so the import stays and can be undone later. */
+export interface ImportUndone extends UndoneResult {
+  status: 'undone' | 'applied'
 }

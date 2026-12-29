@@ -40,9 +40,10 @@ export const updateSheet = async (batchId: string, sheetId: string, patch: Sheet
 /** What would come in. Changes nothing. */
 export const checkBatch = (batchId: string) => post<ImportCheck>(`${one(batchId)}/check`)
 
-export const applyBatch = (batchId: string, options: { fillBlanks: boolean }) => post<ImportApplied>(`${one(batchId)}/apply`, options)
+/** `checkToken` is the last check's. 409 CHECK_AGAIN when anything it said has changed. */
+export const applyBatch = (batchId: string, options: { checkToken: string; fillBlanks: boolean }) => post<ImportApplied>(`${one(batchId)}/apply`, options)
 
-/** Emails the staff this import made who have no invitation yet. */
+/** Emails the staff this import made who have no invitation yet. The server waits 0.6 s between two, so this can take a while. */
 export const sendBatchInvites = (batchId: string) => post<ImportInvites>(`${one(batchId)}/invites`)
 
 export const undoBatch = (batchId: string) => post<ImportUndone>(`${one(batchId)}/undo`)

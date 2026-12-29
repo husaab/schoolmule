@@ -8,7 +8,7 @@ import { useRef } from 'react'
 import { useDebouncedSave } from '@/hooks/useDebouncedSave'
 import { PartialDebouncedSaveError } from '@/lib/debouncedSaver'
 import { withPatch } from '@/lib/listImport'
-import { isStartingOver, mergePatches, saveSheets, startsOver, type SheetPatches } from '@/lib/listImportSaves'
+import { isStartingOver, mergePatches, saveSheets, startsOver, type Ended, type SheetPatches } from '@/lib/listImportSaves'
 import { getBatch, updateSheet } from '@/services/listImportService'
 import type { ImportBatch, ImportSheet, SheetPatch } from '@/services/types/listImport'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -16,11 +16,11 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 interface Page {
   batchId: string
   showBatch: (next: (batch: ImportBatch) => ImportBatch) => void
-  /** The import was removed: there is nothing left to save to. */
-  onGone: () => void
+  /** There is nothing left to save to. */
+  onEnded: (how: Ended) => void
 }
 
-export function useSheetEdits({ batchId, showBatch, onGone }: Page) {
+export function useSheetEdits({ batchId, showBatch, onEnded }: Page) {
   const notify = useNotificationStore((s) => s.showNotification)
   // How often each sheet was changed: an answer to an older change must not undo a newer one.
   const changes = useRef<Record<string, number>>({})
@@ -32,14 +32,14 @@ export function useSheetEdits({ batchId, showBatch, onGone }: Page) {
   const saver = useDebouncedSave<SheetPatches>({
     merge: mergePatches,
     save: async (patches, { keepalive }) => {
-      const { unsaved, why, refused, gone } = await saveSheets(patches, {
+      const { unsaved, why, refused, ended } = await saveSheets(patches, {
         updateSheet: (sheetId, patch) => updateSheet(batchId, sheetId, patch, { keepalive }),
         getBatch: () => getBatch(batchId),
         changesOf: (sheetId) => changes.current[sheetId] ?? 0,
         showSheet: (sheet) => showSheet(sheet.sheetId, () => sheet),
         showBatch: (batch) => showBatch(() => batch),
       })
-      if (gone) return onGone()
+      if (ended) return onEnded(ended)
       if (refused) {
         refusals.current += 1
         notify(refused, 'error')

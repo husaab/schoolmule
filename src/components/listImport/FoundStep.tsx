@@ -2,9 +2,8 @@
 
 // Step 1, What we found: a card for each sheet, corrected in place.
 
-import Link from 'next/link'
 import { headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { AI_PRIVACY_PATH, checkBlocker, sheetTitle } from '@/lib/listImport'
+import { checkBlocker, sheetTitle } from '@/lib/listImport'
 import type { ImportSheet } from '@/services/types/listImport'
 import SheetCard from './SheetCard'
 import StepTitle from './StepTitle'
@@ -57,11 +56,6 @@ export default function FoundStep({ sheets, edits, movedHere, checking, error, o
             </button>
             {blocker && <p id="check-blocker" className="min-w-0 text-sm text-slate-600">{blocker}</p>}
           </div>
-          {/* What it says is in the privacy policy too: change both together. */}
-          <p className="mt-8 max-w-[68ch] text-sm text-slate-500">
-            We use AI from OpenAI to read your lists and work out what each column is. The first rows of each list are sent to OpenAI for this.{' '}
-            <Link href={AI_PRIVACY_PATH} target="_blank" rel="noopener" className="rounded underline underline-offset-2 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">How we use AI</Link>
-          </p>
         </>
       )}
     </>

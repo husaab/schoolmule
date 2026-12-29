@@ -14,10 +14,11 @@ import Stepper from '@/components/shared/Stepper'
 import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import Spinner from '@/components/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
-import { IMPORT_PATH, failureText, filledLine, leftOutCount, rowCounts, splitProblems, summaryLine } from '@/lib/listImport'
-import { checkSaved, isGone, setupOf } from '@/lib/listImportSaves'
+import { IMPORT_PATH, checkChanges, failureText, leftOutCount, rowCounts, summaryLine } from '@/lib/listImport'
+import { checkSaved, endedBy, type Ended } from '@/lib/listImportSaves'
+import { isApiError } from '@/services/apiClient'
 import { applyBatch, checkBatch, getBatch } from '@/services/listImportService'
-import type { ImportBatch, ImportCheck, ImportSummary, ImportUndone } from '@/services/types/listImport'
+import type { ImportBatch, ImportCheck, UndoneResult } from '@/services/types/listImport'
 import CheckStep from './CheckStep'
 import DoneStep from './DoneStep'
 import FoundStep from './FoundStep'
@@ -53,30 +54,31 @@ function useBatch() {
 export default function ImportFlow({ batchId }: { batchId: string }) {
   const router = useRouter()
   const { batch, latest, showBatch, openBatch } = useBatch()
-  // 'removed': it was here, and someone threw it away meanwhile.
-  const [missing, setMissing] = useState<'gone' | 'failed' | 'removed' | null>(null)
-  // The answer, and what it is about (setupOf): it stands only while the sheets are still that.
-  const [checked, setChecked] = useState<{ check: ImportCheck; of: string } | null>(null)
+  // 'gone': it wasn't here when the page opened. Ended: it was, and there is nothing left to do with it.
+  const [missing, setMissing] = useState<'gone' | 'failed' | Ended | null>(null)
+  const [check, setCheck] = useState<ImportCheck | null>(null)
+  // The server won't bring the lists in on this check any more.
+  const [outdated, setOutdated] = useState(false)
+  const [changes, setChanges] = useState<string[] | null>(null)
   const [busy, setBusy] = useState<'check' | 'apply' | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Something was changed on this visit, so the title row says whether it is saved.
   const [touched, setTouched] = useState(false)
   // Moved between steps on this visit, so the new step's heading takes the keyboard.
   const [moved, setMoved] = useState(false)
-  const [filled, setFilled] = useState<string | null>(null)
-  const [undone, setUndone] = useState<ImportUndone | null>(null)
+  const [nothingUndone, setNothingUndone] = useState<UndoneResult | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
 
   const load = useCallback(() => getBatch(batchId).then(
     (found) => { openBatch(found); setMissing(null) },
-    (err) => setMissing(isGone(err) ? 'gone' : 'failed'),
+    (err) => setMissing(endedBy(err) ? 'gone' : 'failed'),
   ), [batchId, openBatch])
   useEffect(() => { void load() }, [load])
 
-  const saved = useSheetEdits({ batchId, showBatch, onGone: () => removed() })
-  const removed = () => {
+  const saved = useSheetEdits({ batchId, showBatch, onEnded: (how) => end(how) })
+  const end = (how: Ended) => {
     saved.cancel()
-    setMissing('removed')
+    setMissing(how)
   }
   const edits: typeof saved = {
     ...saved,
@@ -87,14 +89,27 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     },
   }
 
-  /** Where the import stands on the server; null when it can't be reached. A removed one ends the page. */
-  const lookAgain = async (): Promise<ImportBatch | 'removed' | null> => {
+  /** Where the import stands on the server; null when it can't be reached. One that is over ends the page. */
+  const lookAgain = async (): Promise<ImportBatch | 'over' | null> => {
     try {
       return await getBatch(batchId)
     } catch (err) {
-      if (!isGone(err)) return null
-      removed()
-      return 'removed'
+      const how = endedBy(err)
+      if (how) end(how)
+      return how ? 'over' : null
+    }
+  }
+
+  /** A call failed. It may have gone through though the answer never came, or the import was finished in another tab. */
+  const lookInto = async (err: unknown, fallback: string, cantTell: string) => {
+    if (endedBy(err) === 'expired') return end('expired')
+    const now = await lookAgain()
+    if (now === 'over') return
+    if (now && now.status !== 'draft') {
+      setMoved(true)
+      openBatch(now)
+    } else {
+      setError(now ? failureText(err, fallback) : cantTell)
     }
   }
 
@@ -102,6 +117,12 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     setBusy('check')
     setError(null)
     try {
+      if (check) {
+        // Asked again: the lists may be what changed, in another tab.
+        const now = await getBatch(batchId)
+        openBatch(now)
+        if (now.status !== 'draft') return
+      }
       const result = await checkSaved({
         flush: () => edits.flush(),
         hasFailures: edits.hasFailures,
@@ -110,67 +131,62 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
         check: () => checkBatch(batchId),
       })
       if (result.outcome === 'checked') {
-        setChecked(result)
+        setChanges(check && checkChanges(check, result.check))
+        setCheck(result.check)
+        setOutdated(false)
         setMoved(true)
       } else if (result.outcome === 'unsaved') setError('Your last change didn’t save. Press Retry at the top, then check again.')
       else if (result.outcome === 'refused') setError('Your last change couldn’t be made, so we put it back. Look it over, then check again.')
       else setError('Something changed while we were checking. Check again.')
     } catch (err) {
-      const now = await lookAgain()
-      if (now === 'removed') return
-      if (now && now.status !== 'draft') openBatch(now)
-      else setError(failureText(err, 'The lists couldn’t be checked. Try again in a minute.'))
+      const failed = 'The lists couldn’t be checked. Try again in a minute.'
+      await lookInto(err, failed, failed)
     } finally {
       setBusy(null)
     }
   }
 
   const apply = async (fillBlanks: boolean) => {
-    if (!checked) return
-    const { check, of } = checked
-    const leftOut: ImportSummary['leftOut'] = { count: leftOutCount(check), problems: splitProblems(check.problems).leftOut }
-    /** It is in. The server's own list of what was left out is the better one. */
-    const done = (now: ImportBatch) => {
-      setMoved(true)
-      openBatch({ ...now, summary: { ...now.summary, leftOut: now.summary?.leftOut ?? leftOut } })
-    }
+    if (!check) return
     setBusy('apply')
     setError(null)
     try {
-      // Changed in another tab, or by someone else: that is not what was checked.
-      const now = await lookAgain()
-      if (now === 'removed') return
-      if (!now) return setError('We couldn’t reach SchoolMule, so nothing was brought in. Check your connection and try again.')
-      if (now.status !== 'draft' || setupOf(now.sheets) !== of) return openBatch(now)
-
-      const { counts, invitesPending } = await applyBatch(batchId, { fillBlanks })
-      setFilled(filledLine(counts))
+      const { counts, invitesPending, fills, fillsTotal } = await applyBatch(batchId, { checkToken: check.checkToken, fillBlanks })
       const created = { students: counts.students.created, staff: counts.staff.created, classes: counts.classes.created }
-      done({ ...now, status: 'applied', appliedAt: new Date().toISOString(), summary: { ...now.summary, created }, invitesPending })
+      setMoved(true)
+      // As GET answers it from now on.
+      showBatch((b) => ({
+        ...b,
+        status: 'applied',
+        appliedAt: new Date().toISOString(),
+        invitesPending,
+        summary: { ...b.summary, created, filled: counts.students.filled, fills, fillsTotal, leftOut: { rows: leftOutCount(check), problems: check.problems } },
+      }))
     } catch (err) {
-      // It may have gone through though the answer never came: look before saying it failed.
-      const now = await lookAgain()
-      if (now === 'removed') return
-      if (now && now.status !== 'draft') done(now)
-      else setError(now ? failureText(err, 'Nothing was brought in. Try again in a minute.') : 'We lost the connection, so we can’t tell if your lists came in. Refresh this page to see.')
+      if (isApiError(err) && (err.code === 'CHECK_AGAIN' || err.code === 'NOT_READY')) setOutdated(true)
+      else await lookInto(err, 'Nothing was brought in. Try again in a minute.', 'We lost the connection, so we can’t tell if your lists came in. Refresh this page to see.')
     } finally {
       setBusy(null)
     }
   }
 
   const backToFound = () => {
-    setChecked(null)
+    setCheck(null)
+    setChanges(null)
+    setOutdated(false)
     setError(null)
     setMoved(true)
   }
 
-  if (!batch || missing === 'removed') {
+  if (!batch || missing) {
     return (
       <>
         <PageHeader title="Bring in your lists" back={<Back />} />
         <div className={PAGE_BODY}>
           {missing === 'removed' ? (
             <EmptyState icon={DocumentMagnifyingGlassIcon} title="This import was removed" description="Someone threw its files away, so there is nothing left to bring in from it." action={again} />
+          ) : missing === 'expired' ? (
+            <EmptyState icon={DocumentMagnifyingGlassIcon} title="These lists are no longer kept" description="We keep lists for 30 days. Drop the files in again to go on." action={again} />
           ) : missing === 'gone' ? (
             <EmptyState icon={DocumentMagnifyingGlassIcon} title="This import isn’t available" description="It may have been thrown away, or bringing in lists may be switched off for your school." action={again} />
           ) : missing === 'failed' ? (
@@ -194,10 +210,11 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     edits.cancel()
     router.push(IMPORT_PATH)
   }))
-  const askUndo = () => setAsking(undoRequest(batch, (result) => {
-    setUndone(result)
+  const askUndo = () => setAsking(undoRequest(batch, ({ undone, result }) => {
+    setNothingUndone(undone ? null : result)
+    if (!undone) return
     setMoved(true)
-    showBatch((b) => ({ ...b, status: 'undone' }))
+    showBatch((b) => ({ ...b, status: 'undone', undone: result ?? undefined }))
   }))
 
   return (
@@ -208,21 +225,21 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
         back={<Back />}
         actions={draft && (
           <>
-            {touched && !checked && <SaveStatusPill status={edits.status} onRetry={() => void edits.retry()} className="mr-1" />}
+            {touched && !check && <SaveStatusPill status={edits.status} onRetry={() => void edits.retry()} className="mr-1" />}
             <button type="button" disabled={busy !== null} onClick={askDiscard} className={headerButton}>Throw away</button>
           </>
         )}
       />
       <div className={`${PAGE_BODY} max-w-5xl`}>
         {(draft || batch.status === 'applied') && (
-          <div className="mb-6 max-w-lg"><Stepper steps={STEPS} at={draft ? (checked ? 1 : 0) : 2} /></div>
+          <div className="mb-6 max-w-lg"><Stepper steps={STEPS} at={draft ? (check ? 1 : 0) : 2} /></div>
         )}
         {draft && <YearWarning year={year} otherwise="If that isn’t what you want, throw these files away, choose the year at the top of the menu and drop them in again." />}
         {batch.status === 'applied' ? (
           <DoneStep
             batch={batch}
-            filled={filled}
             justNow={moved}
+            nothingUndone={nothingUndone}
             onInvited={(invitesPending) => showBatch((b) => ({ ...b, invitesPending }))}
             onUndo={askUndo}
           />
@@ -233,17 +250,18 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
               <StepTitle take={moved}>This import was undone</StepTitle>
             </div>
             <div className="mt-2">
-              <UndoneNote undone={undone} />
+              <UndoneNote undone={batch.undone ?? null} />
             </div>
             <div className="mt-6">{again}</div>
           </>
         ) : batch.status === 'failed' ? (
           <EmptyState icon={ExclamationTriangleIcon} title="This import didn’t go through" description="Nothing from it was saved to your school. Drop the same files in to try again." action={again} />
-        ) : checked ? (
+        ) : check ? (
           <CheckStep
             sheets={batch.sheets}
-            check={checked.check}
-            outdated={setupOf(batch.sheets) !== checked.of}
+            check={check}
+            changes={changes}
+            outdated={outdated}
             busy={busy}
             error={error}
             onBack={backToFound}

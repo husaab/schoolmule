@@ -43,11 +43,16 @@ describe('list import', () => {
     expect((body as FormData).getAll('files').map((f) => (f as File).name)).toEqual(['Students.csv', 'Staff.csv'])
   })
 
+  it('keeps which file a refusal was about', async () => {
+    vi.stubGlobal('fetch', answer(400, { status: 'failed', code: 'EMPTY_FILE', message: 'This file is empty.', file: 1 }))
+    await expect(createBatch([new File(['Name'], 'Students.csv'), new File([''], 'Staff.csv')])).rejects.toMatchObject({ code: 'EMPTY_FILE', data: { file: 1 } })
+  })
+
   it.each([
     ['getBatch', () => getBatch('b 1'), ['/list-import/batches/b%201', 'GET', undefined]],
     ['updateSheet', () => updateSheet('b1', 's1', { mapping: { 0: 'name', 1: null } }), ['/list-import/batches/b1/sheets/s1', 'PATCH', { mapping: { 0: 'name', 1: null } }]],
     ['checkBatch', () => checkBatch('b1'), ['/list-import/batches/b1/check', 'POST', undefined]],
-    ['applyBatch', () => applyBatch('b1', { fillBlanks: false }), ['/list-import/batches/b1/apply', 'POST', { fillBlanks: false }]],
+    ['applyBatch', () => applyBatch('b1', { checkToken: 't1', fillBlanks: false }), ['/list-import/batches/b1/apply', 'POST', { checkToken: 't1', fillBlanks: false }]],
     ['sendBatchInvites', () => sendBatchInvites('b1'), ['/list-import/batches/b1/invites', 'POST', undefined]],
     ['undoBatch', () => undoBatch('b1'), ['/list-import/batches/b1/undo', 'POST', undefined]],
     ['deleteBatch', () => deleteBatch('b1'), ['/list-import/batches/b1', 'DELETE', undefined]],

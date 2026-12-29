@@ -17,14 +17,17 @@ export const startsOver = (patch: SheetPatch): boolean => patch.kind !== undefin
 
 export const isStartingOver = (steps: readonly SheetPatch[] | undefined): boolean => Boolean(steps?.some(startsOver))
 
+/** The order in which the server puts one request on a sheet. */
+const STAGES: readonly (readonly (keyof SheetPatch)[])[] = [['kind', 'headerRow'], ['mapping'], ['valueMaps'], ['nameOrder']]
+const stagesOf = (patch: SheetPatch): number[] => STAGES.flatMap((keys, i) => (keys.some((k) => patch[k] !== undefined) ? [i] : []))
+
 /**
- * One more change to a sheet, in the same request where it can be. The server
- * puts a request on the sheet as kind and headings, then columns, then values:
- * a change that has to come after a later one of those goes in its own request.
+ * One more change to a sheet, in the same request where it can be: one that
+ * the server would put on before something changed earlier goes in its own.
  */
 function addPatch(steps: SheetPatch[], patch: SheetPatch): SheetPatch[] {
   const last = steps[steps.length - 1]
-  if (!last || (startsOver(patch) && (last.mapping || last.valueMaps)) || (patch.mapping && last.valueMaps)) return [...steps, patch]
+  if (!last || Math.min(...stagesOf(patch)) < Math.max(...stagesOf(last))) return [...steps, patch]
   const together: SheetPatch = { ...last, ...patch }
   if (last.mapping && patch.mapping) together.mapping = { ...last.mapping, ...patch.mapping }
   if (last.valueMaps && patch.valueMaps) together.valueMaps = withValues(last.valueMaps, patch.valueMaps)
@@ -55,13 +58,19 @@ export interface SaveResult {
   why: string | null
   /** The server won't have a change: its words. The sheet is back to what the server has. */
   refused: string | null
-  /** The import was removed. */
-  gone: boolean
+  /** There is nothing left to save to. */
+  ended: Ended | null
 }
+
+/** The import was removed, or its lists are no longer kept. */
+export type Ended = 'removed' | 'expired'
 
 const NOT_SAVED = "Your change didn't save."
 
-export const isGone = (err: unknown): boolean => isApiError(err) && err.status === 404
+export function endedBy(err: unknown): Ended | null {
+  if (!isApiError(err)) return null
+  return err.status === 404 ? 'removed' : err.code === 'EXPIRED' ? 'expired' : null
+}
 
 /** The server won't have this change, however often it is sent. */
 const isRefusal = (err: unknown): boolean => isApiError(err) && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status)
@@ -74,7 +83,8 @@ export async function saveSheets(patches: SheetPatches, tools: SaveTools): Promi
     const sheet = sheets.find((s) => s.sheetId === id)
     if (sheet && tools.changesOf(id) === sentAt.get(id)) tools.showSheet(sheet)
   }
-  const result: SaveResult = { unsaved: null, why: null, refused: null, gone: false }
+  const over = (ended: Ended | null): SaveResult => ({ unsaved: null, why: null, refused: null, ended })
+  const result = over(null)
 
   for (const id of sheetIds) {
     const steps = patches[id]
@@ -92,17 +102,18 @@ export async function saveSheets(patches: SheetPatches, tools: SaveTools): Promi
           keep(err)
           break
         }
+        if (endedBy(err) === 'expired') return over('expired')
         let now: ImportBatch
         try {
           now = await tools.getBatch()
         } catch (lookErr) {
-          if (isGone(lookErr)) return { unsaved: null, why: null, refused: null, gone: true }
+          if (endedBy(lookErr)) return over(endedBy(lookErr))
           keep(lookErr)
           break
         }
         if (now.status !== 'draft') {
           tools.showBatch(now)
-          return { unsaved: null, why: null, refused: null, gone: false }
+          return over(null)
         }
         result.refused = failureText(err, NOT_SAVED)
         if (isLast) show(id, now)
@@ -120,13 +131,13 @@ export const setupOf = (sheets: readonly ImportSheet[]): string =>
     s.sheetId,
     s.kind,
     s.headerRow ?? null,
+    s.nameOrder ?? null,
     s.columns.map((c) => [c.index, c.mappedTo]),
     READ_FIELDS.map((f) => Object.entries(s.valueMaps[f] ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))),
   ]))
 
 export type CheckOutcome =
-  /** `of` is what was checked (setupOf): the answer is good only while the sheets are still that. */
-  | { outcome: 'checked'; check: ImportCheck; of: string }
+  | { outcome: 'checked'; check: ImportCheck }
   | { outcome: 'unsaved' | 'refused' | 'changed' }
 
 /** Saves what is waiting, then checks, and answers only about what is saved. */
@@ -143,7 +154,7 @@ export async function checkSaved(tools: {
   await tools.flush()
   if (tools.hasFailures()) return { outcome: 'unsaved' }
   if (tools.refusals() !== refusedBefore) return { outcome: 'refused' }
-  const of = setupOf(tools.sheets())
+  const before = setupOf(tools.sheets())
   const check = await tools.check()
-  return setupOf(tools.sheets()) === of ? { outcome: 'checked', check, of } : { outcome: 'changed' }
+  return setupOf(tools.sheets()) === before ? { outcome: 'checked', check } : { outcome: 'changed' }
 }

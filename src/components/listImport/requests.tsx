@@ -4,24 +4,32 @@
 
 import type { ConfirmRequest } from '@/components/finance/ConfirmActionModal'
 import { failureText, importTime, listCounts, summaryLine } from '@/lib/listImport'
-import { isGone } from '@/lib/listImportSaves'
+import { endedBy } from '@/lib/listImportSaves'
 import { deleteBatch, getBatch, undoBatch } from '@/services/listImportService'
-import type { ImportListItem, ImportUndone } from '@/services/types/listImport'
+import type { ImportListItem, UndoneResult } from '@/services/types/listImport'
 
-/** Undoes it. The answer can be lost on the way, so a failure is looked into: null means it was undone, without the details. */
-async function undo(batchId: string): Promise<ImportUndone | null> {
+/** How an undo went. `undone: false`: nothing could be taken back, and the import stays as it is. */
+export interface UndoOutcome {
+  undone: boolean
+  /** Null when all that is known is that it was undone. */
+  result: UndoneResult | null
+}
+
+/** Undoes it. The answer can be lost on the way, so a failure is looked into. */
+async function undo(batchId: string): Promise<UndoOutcome> {
   try {
-    return await undoBatch(batchId)
+    const { status, ...result } = await undoBatch(batchId)
+    return { undone: status === 'undone', result }
   } catch (err) {
     const now = await getBatch(batchId).catch(() => null)
-    if (now?.status === 'undone') return null
+    if (now?.status === 'undone') return { undone: true, result: now.undone ?? null }
     throw new Error(now
       ? failureText(err, "The import couldn't be undone. Nothing was changed. Try again in a minute.")
       : "We lost the connection, so we can't tell if the import was undone. Refresh the page to see.")
   }
 }
 
-export function undoRequest(item: ImportListItem, onUndone: (undone: ImportUndone | null) => void): ConfirmRequest {
+export function undoRequest(item: ImportListItem, onDone: (outcome: UndoOutcome) => void): ConfirmRequest {
   const made = summaryLine(listCounts(item))
   return {
     title: 'Undo this import?',
@@ -36,7 +44,7 @@ export function undoRequest(item: ImportListItem, onUndone: (undone: ImportUndon
       ],
     },
     confirmLabel: 'Undo this import',
-    onConfirm: async () => onUndone(await undo(item.batchId)),
+    onConfirm: async () => onDone(await undo(item.batchId)),
   }
 }
 
@@ -50,7 +58,7 @@ export function discardRequest(item: ImportListItem, onDiscarded: () => void): C
         await deleteBatch(item.batchId)
       } catch (err) {
         // Someone else threw it away first.
-        if (!isGone(err)) throw new Error(failureText(err, "The files couldn't be thrown away. Try again in a minute."))
+        if (!endedBy(err)) throw new Error(failureText(err, "The files couldn't be thrown away. Try again in a minute."))
       }
       onDiscarded()
     },

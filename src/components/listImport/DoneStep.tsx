@@ -6,11 +6,13 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-import { canUndo, failureText, importTime, invitesLine, listCounts, splitProblems, summaryLine, unlistedRows } from '@/lib/listImport'
-import { sendBatchInvites } from '@/services/listImportService'
-import type { ImportBatch } from '@/services/types/listImport'
+import { canUndo, failureText, filledLine, importTime, invitesLine, invitingLine, listCounts, splitProblems, summaryLine, unlistedRows } from '@/lib/listImport'
+import { getBatch, sendBatchInvites } from '@/services/listImportService'
+import type { ImportBatch, UndoneResult } from '@/services/types/listImport'
+import FillsList from './FillsList'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
+import UndoneNote from './UndoneNote'
 
 export const SEE_THEM = [
   { href: '/students', label: 'Students' },
@@ -20,23 +22,21 @@ export const SEE_THEM = [
 
 interface Props {
   batch: ImportBatch
-  /** "Filled in blanks on 2 students…", right after it came in. */
-  filled: string | null
   justNow: boolean
+  /** An undo was tried, and nothing could be taken back: what was kept and why. */
+  nothingUndone: UndoneResult | null
   onInvited: (stillPending: number) => void
   onUndo: () => void
 }
 
-export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: Props) {
+export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onUndo }: Props) {
   const [sending, setSending] = useState(false)
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null)
   const now = useMemo(() => new Date(), [])
   const created = listCounts(batch)
   const made = summaryLine(created)
-  // Without a count from the server, the staff it made are the ones who may need one.
-  const { invitesPending } = batch
-  const toInvite = invitesPending ?? created?.staff ?? 0
-  const { leftOut } = batch.summary ?? {}
+  const toInvite = batch.invitesPending ?? 0
+  const { leftOut, filled = 0, fills = [], fillsTotal = filled } = batch.summary ?? {}
   const leftOutRows = splitProblems(leftOut?.problems ?? []).leftOut
 
   const invite = async () => {
@@ -47,7 +47,10 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
       setSaid({ text: invitesLine(result), bad: result.refused > 0 })
       onInvited(result.refused)
     } catch (err) {
-      setSaid({ text: failureText(err, "The invitations didn't go out. Try again in a minute."), bad: true })
+      // Some may be on their way though the answer never came: say how many are left, not that none went.
+      const now = await getBatch(batch.batchId).catch(() => null)
+      if (now?.invitesPending !== undefined) onInvited(now.invitesPending)
+      setSaid({ text: failureText(err, "The invitations stopped. Try again in a minute: nobody gets two."), bad: true })
     } finally {
       setSending(false)
     }
@@ -61,9 +64,9 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
       </div>
       <p className="mt-2 text-[15px] text-slate-700">
         {made ? `We added ${made}.` : created && 'Everyone in your lists was already here.'}
-        {filled && ` ${filled}`}
-        {Boolean(leftOut?.count) && ` ${leftOut?.count.toLocaleString('en-CA')} ${leftOut?.count === 1 ? 'row was' : 'rows were'} left out.`}
+        {Boolean(leftOut?.rows) && ` ${leftOut?.rows.toLocaleString('en-CA')} ${leftOut?.rows === 1 ? 'row was' : 'rows were'} left out.`}
       </p>
+      {filled > 0 && <div className="mt-2"><FillsList line={filledLine(filled)} fills={fills} total={fillsTotal} /></div>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-slate-600">See them in</span>
         {SEE_THEM.map(({ href, label }) => <Link key={href} href={href} className={headerButton}>{label}</Link>)}
@@ -74,11 +77,10 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
           <h3 id="invite-staff" className="font-display text-lg font-semibold text-slate-900">Invite your staff</h3>
           {toInvite > 0 && (
             <p className="mt-1 text-sm text-slate-600">
-              {invitesPending === undefined
-                ? 'The staff you brought in can’t sign in until they have an invitation. Each gets an email to set a password.'
-                : `${invitesPending} ${invitesPending === 1 ? 'person has' : 'people have'} no invitation yet, so they can’t sign in. Each gets an email to set a password.`}
+              {`${toInvite} ${toInvite === 1 ? 'person has' : 'people have'} no invitation yet, so they can’t sign in. Each gets an email to set a password.`}
             </p>
           )}
+          {sending && <p role="status" className="mt-2 text-sm font-medium text-slate-900">{invitingLine(toInvite)} You can go on working meanwhile.</p>}
           {said && <p role={said.bad ? 'alert' : 'status'} className={`mt-2 text-sm font-medium ${said.bad ? 'text-amber-800' : 'text-emerald-700'}`}>{said.text}</p>}
           {toInvite > 0 && (
             <button type="button" disabled={sending} onClick={() => void invite()} className={`${headerPrimary} mt-3`}>
@@ -88,8 +90,8 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
         </section>
       )}
 
-      {leftOut && leftOut.count > 0 && (
-        <ProblemList title="Left out" problems={leftOutRows} unlisted={unlistedRows(leftOut.count, leftOutRows)} sheets={batch.sheets}>
+      {leftOut && leftOut.rows > 0 && (
+        <ProblemList title="Left out" problems={leftOutRows} unlisted={unlistedRows(leftOut.rows, leftOutRows)} sheets={batch.sheets}>
           <p>To add these, bring the file in again and put right what is listed here, or add them by hand. Whoever is already here isn’t added twice.</p>
         </ProblemList>
       )}
@@ -101,6 +103,7 @@ export default function DoneStep({ batch, filled, justNow, onInvited, onUndo }: 
             <p className="mt-1 text-sm text-slate-600">
               This came in{batch.appliedAt && ` ${importTime(batch.appliedAt)}`} and can be undone for 30 days. Anything changed since is kept.
             </p>
+            {nothingUndone && <div className="mt-3"><UndoneNote undone={nothingUndone} nothing /></div>}
             <button type="button" onClick={onUndo} className={`${headerButton} mt-3`}>Undo this import</button>
           </>
         ) : (

@@ -9,12 +9,14 @@
 import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
 import { isApiError } from '@/services/apiClient'
 import type {
-  ImportApplied, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
-  ImportSheet, ImportStatus, ReadField, SheetKind, SheetPatch, ValueMaps,
+  ImportAdmin, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
+  ImportSheet, ImportStatus, KeptRecord, NameOrder, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
 import type { SchoolYear } from '@/services/types/schoolYear'
 
 export const IMPORT_PATH = '/admin-panel/import'
+/** The imports so far, on that page. */
+export const YOUR_IMPORTS_PATH = `${IMPORT_PATH}#imports`
 /** The privacy policy's AI section: what an import sends to OpenAI. */
 export const AI_PRIVACY_PATH = '/privacy#ai'
 
@@ -207,6 +209,14 @@ export function columnNote({ filled, distinct, type }: Pick<ImportColumn, 'fille
   return [`${filled.toLocaleString('en-CA')} filled`, what].filter(Boolean).join(' · ')
 }
 
+/** "3 rows above the headings were not read", so a list cut short doesn't go unnoticed. */
+export const skippedLine = (n: number | undefined): string | null =>
+  (n ? `${count(n, 'row', 'rows')} above the headings ${n === 1 ? 'was' : 'were'} not read` : null)
+
+/** How the names are written, on a sheet that has whole names in one column; null on any other. */
+export const namesAreWritten = ({ nameOrder, columns }: Pick<ImportSheet, 'nameOrder' | 'columns'>): NameOrder | null =>
+  (nameOrder && columns.some((c) => c.mappedTo === 'name' || c.mappedTo === 'fullName') ? nameOrder : null)
+
 /** The column's heading, or its letter in the spreadsheet when it has none: "Column C". */
 export function columnName({ heading, index }: Pick<ImportColumn, 'heading' | 'index'>): string {
   const typed = (heading ?? '').replace(/\s+/g, ' ').trim()
@@ -298,6 +308,7 @@ export function withPatch(sheet: ImportSheet, patch: SheetPatch): ImportSheet {
     }
   }
   if (patch.headerRow !== undefined) next.headerRow = patch.headerRow
+  if (patch.nameOrder) next.nameOrder = patch.nameOrder
   const { mapping } = patch
   if (mapping) {
     next.columns = next.columns.map((c) => {
@@ -335,10 +346,8 @@ export const rowCounts = (sheets: readonly Pick<ImportSheet, 'kind' | 'rowCount'
 export const listCounts = ({ status, summary }: Pick<ImportListItem, 'status' | 'summary'>): ImportCounts | null =>
   (status === 'applied' || status === 'undone' ? summary?.created : summary?.rows) ?? null
 
-export function filledLine(counts: ImportApplied['counts']): string | null {
-  const n = counts.students.filled ?? 0
-  return n ? `Filled in blanks on ${kindCount('students', n)} who ${n === 1 ? 'was' : 'were'} already here.` : null
-}
+export const fillLine = (n: number): string => `${kindCount('students', n)} ${n === 1 ? 'gets' : 'get'} missing details filled in`
+export const filledLine = (n: number): string => `${kindCount('students', n)} who ${n === 1 ? 'was' : 'were'} already here had missing details filled in`
 
 // ── Files ──────────────────────────────────────────────────────────────────
 
@@ -374,6 +383,34 @@ export function failureText(err: unknown, fallback: string): string {
   return err.status < 500 && err.message && err.message !== NO_WORDS ? err.message : fallback
 }
 
+/** Unfinished imports a school can have. The server says no to more. */
+const MAX_OPEN_DRAFTS = 5
+
+export interface DropFailure<F> {
+  text: string
+  /** The files that weren't the trouble, when we know which one was. */
+  others: F[]
+  /** The same files may do better in a moment. */
+  retry: boolean
+  /** There is an import to finish first. */
+  tooMany: boolean
+}
+
+/** What to say about a drop that failed. The server gives a file's place in the drop, never its name. */
+export function dropFailure<F extends { name: string }>(err: unknown, files: readonly F[]): DropFailure<F> {
+  const answer = isApiError(err) ? err : null
+  if (answer?.code === 'TOO_MANY_DRAFTS') {
+    return { text: `You have ${MAX_OPEN_DRAFTS} imports in progress. Finish or remove one first.`, others: [], retry: true, tooMany: true }
+  }
+  if (answer?.code === 'BUSY') return { text: "We're reading another school's files. Try again in a moment.", others: [], retry: true, tooMany: false }
+  const text = failureText(err, "We couldn't read that. Try again in a minute.")
+  const at = (answer?.data as { file?: unknown } | null)?.file
+  const file = typeof at === 'number' ? files[at] : undefined
+  // A refusal is about the files themselves: the same ones would be refused again.
+  const retry = !answer || answer.status >= 500
+  return retry || !file ? { text, others: [], retry, tooMany: false } : { text: `${file.name}: ${text}`, others: files.filter((f) => f !== file), retry, tooMany: false }
+}
+
 // ── Problems ───────────────────────────────────────────────────────────────
 
 /** Everything that can be wrong with a row, a value in it, or a whole sheet. The server uses these codes. */
@@ -388,12 +425,17 @@ export const PROBLEM_CODES = [
   'EMAIL_NOT_ALLOWED',
   'BAD_PHONE',
   'BAD_DATE',
+  'GENDER_NOT_READ',
+  'STUDENT_EMAIL_NOT_ALLOWED',
+  'ALREADY_AS_OTHER_ROLE',
   'ROLE_NOT_READ',
   'MISSING_SUBJECT',
   'MISSING_TEACHER',
   'TEACHER_NOT_FOUND',
   'HOMEROOM_NOT_FOUND',
   'DUPLICATE_IN_FILE',
+  'POSSIBLE_DUPLICATE',
+  'OEN_OF_ANOTHER',
   'NO_MAPPING_FOR_REQUIRED',
   'NO_ACTIVE_TERM',
 ] as const
@@ -402,8 +444,8 @@ export type ProblemCode = (typeof PROBLEM_CODES)[number]
 /** These are about a whole sheet or the school, so nothing can come in until they are dealt with. */
 export const BLOCKING_CODES: readonly ProblemCode[] = ['NO_MAPPING_FOR_REQUIRED', 'NO_ACTIVE_TERM']
 
-/** `field` is the field's name mid-sentence, `value` what is in the cell, in quotes; either can be ''. */
-const SENTENCES: Record<ProblemCode, (field: string, value: string) => string> = {
+/** `field` is the field's name mid-sentence, `value` what is in the cell, in quotes, `message` the server's words; any can be ''. */
+const SENTENCES: Record<ProblemCode, (field: string, value: string, message: string) => string> = {
   MISSING_NAME: () => 'There is no name in this row.',
   MISSING_GRADE: () => 'There is no grade in this row.',
   GRADE_NOT_READ: (_f, v) => (v ? `We couldn't read ${v} as a grade.` : "We couldn't read the grade."),
@@ -414,12 +456,18 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string) => string> =
   EMAIL_NOT_ALLOWED: (_f, v) => `${v || 'This email'} can't be used for a staff account.`,
   BAD_PHONE: (f, v) => (v ? `${v}${f && ` (${f})`} isn't a phone number.` : `The ${f || 'phone number'} isn't a phone number.`),
   BAD_DATE: (f, v) => (v ? `We couldn't read ${v} as a date.` : `We couldn't read the ${f || 'date'}.`),
+  GENDER_NOT_READ: (_f, v) => (v ? `We couldn't read ${v} as a gender.` : "We couldn't read the gender."),
+  // Several reasons, the student form's own.
+  STUDENT_EMAIL_NOT_ALLOWED: (_f, v, m) => `${v && `${v}: `}${m || "This address can't be used for the student."}`,
+  ALREADY_AS_OTHER_ROLE: (_f, v) => `${v && `${v}: `}This person already has an account here as a parent or under another role.`,
   ROLE_NOT_READ: (_f, v) => `We couldn't tell if ${v || 'this person'} is a teacher or an administrator.`,
   MISSING_SUBJECT: () => 'There is no subject in this row.',
   MISSING_TEACHER: () => 'There is no teacher in this row. Every class needs one.',
   TEACHER_NOT_FOUND: (_f, v) => `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
   HOMEROOM_NOT_FOUND: (_f, v) => `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
-  DUPLICATE_IN_FILE: () => 'This is in your lists more than once. Only the first one comes in.',
+  DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This row is in your file more than once. It comes in once.`,
+  POSSIBLE_DUPLICATE: (_f, v) => `${v && `${v}: `}A student with this name and grade is already here, but their OEN or birth date is different. This row comes in as a new student.`,
+  OEN_OF_ANOTHER: (_f, v) => `${v && `${v}: `}This OEN belongs to a different student already here. Nothing was changed on that student.`,
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
   NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings.",
 }
@@ -429,17 +477,25 @@ const isProblemCode = (code: string): code is ProblemCode => (PROBLEM_CODES as r
 export function problemText({ code, field, value, message }: ImportProblem, kind: SheetKind): string {
   if (!isProblemCode(code)) return message || "This row can't come in as it is."
   const label = field && isImportKind(kind) ? inSentence(fieldLabel(kind, field)) : ''
-  return SENTENCES[code](label, value ? `“${value}”` : '')
+  return SENTENCES[code](label, value ? `“${value}”` : '', message)
 }
 
 const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
 
-/** What stops everything, the rows left out, and the rows that come in without the value that is wrong. */
-export const splitProblems = (problems: readonly ImportProblem[]) => ({
-  blocking: problems.filter(isBlocking),
-  leftOut: problems.filter((p) => !isBlocking(p) && !p.rowComesIn),
-  withoutValue: problems.filter((p) => !isBlocking(p) && p.rowComesIn),
-})
+/** These are about who a student is. The row counts as it is, and no value is left blank. */
+const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER'] satisfies ProblemCode[]
+const isWhoIsWho = ({ code }: ImportProblem): boolean => WHO_IS_WHO.includes(code)
+
+/** What stops everything, the rows left out, the students to make sure of, and the rows that come in without the value that is wrong. */
+export function splitProblems(problems: readonly ImportProblem[]) {
+  const rows = problems.filter((p) => !isBlocking(p))
+  return {
+    blocking: problems.filter(isBlocking),
+    leftOut: rows.filter((p) => !p.rowComesIn),
+    whoIsWho: rows.filter((p) => p.rowComesIn && isWhoIsWho(p)),
+    withoutValue: rows.filter((p) => p.rowComesIn && !isWhoIsWho(p)),
+  }
+}
 
 /** Rows left out, counted by the server. */
 export const leftOutCount = ({ counts }: Pick<ImportCheck, 'counts'>): number => IMPORT_KINDS.reduce((n, k) => n + counts[k].problems, 0)
@@ -457,18 +513,21 @@ export interface Advice {
   goBack: boolean
 }
 
-const GO_BACK: Partial<Record<ProblemCode, string>> = {
+/** By code; "ROLE_NOT_READ title" is that code on a job title. */
+const GO_BACK: Record<string, string> = {
   NO_MAPPING_FOR_REQUIRED: 'Choose the missing column.',
   GRADE_NOT_READ: 'Say which grade each one is.',
   ROLE_NOT_READ: 'Say who is a teacher and who is an administrator.',
+  'ROLE_NOT_READ title': 'We read these from the job title. Send that column to Role instead, and you can say who is a teacher and who is an administrator.',
+  GENDER_NOT_READ: 'Say what each gender value means.',
 }
 const NOT_HERE_YET: readonly string[] = ['TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND']
 const IN_THE_FILE: readonly string[] = [
   'MISSING_NAME', 'MISSING_GRADE', 'MISSING_EMAIL', 'MISSING_SUBJECT', 'MISSING_TEACHER',
-  'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
+  'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED', 'STUDENT_EMAIL_NOT_ALLOWED',
 ] satisfies ProblemCode[]
 /** The codes that a column sent to the wrong field gives, row after row. */
-const WRONG_COLUMN: readonly string[] = ['BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'GRADE_NOT_READ', 'ROLE_NOT_READ']
+const WRONG_COLUMN: readonly string[] = ['BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'GRADE_NOT_READ', 'GENDER_NOT_READ', 'ROLE_NOT_READ']
 
 /** Columns where so many rows are wrong that the column is likelier than the typing. */
 function wrongColumns(problems: readonly ImportProblem[], sheets: readonly ImportSheet[]) {
@@ -487,8 +546,10 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
   const rest = problems.filter((p) => !columns.some((c) => c.theirs.includes(p)))
   const has = (codes: readonly string[]) => rest.some((p) => codes.includes(p.code))
   const advice: Advice[] = columns.map(({ text }) => ({ text, goBack: true }))
-  for (const [code, text] of Object.entries(GO_BACK)) if (has([code])) advice.push({ text, goBack: true })
+  const keys = new Set(rest.map((p) => (p.code === 'ROLE_NOT_READ' && p.field === 'title' ? `${p.code} title` : p.code)))
+  for (const [key, text] of Object.entries(GO_BACK)) if (keys.has(key)) advice.push({ text, goBack: true })
   if (has(NOT_HERE_YET)) advice.push({ text: 'Bring in your staff list with these files, or add the teacher in Users. Then check again.', goBack: false })
+  if (has(['ALREADY_AS_OTHER_ROLE'])) advice.push({ text: 'Change their account in Users. Then check again.', goBack: false })
   if (has(IN_THE_FILE)) {
     advice.push({
       text: rowsComeIn
@@ -505,11 +566,30 @@ export function importBlocker(check: ImportCheck, fillBlanks: boolean, sheets: r
   const blocking = check.problems.find(isBlocking)
   if (blocking) return problemText(blocking, sheets.find((s) => s.sheetId === blocking.sheetId)?.kind ?? 'unknown')
   const total = (what: 'create' | 'already' | 'problems') => IMPORT_KINDS.reduce((n, k) => n + check.counts[k][what], 0)
-  if (!total('create') && !(fillBlanks && check.counts.students.already)) {
+  if (!total('create') && !(fillBlanks && check.fillsTotal)) {
     if (total('already')) return 'Everyone and everything in these lists is already here.'
     return total('problems') ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
   }
   return check.ready ? null : 'Something in these lists still needs fixing.'
+}
+
+/** What a new check says that the one before it didn't: never nothing, since something made the old one stop working. */
+export function checkChanges(before: ImportCheck, after: ImportCheck): string[] {
+  const changes: string[] = []
+  const number = (label: string, was: number, now: number) => { if (was !== now) changes.push(`${label}: ${now.toLocaleString('en-CA')}, was ${was.toLocaleString('en-CA')}`) }
+  for (const kind of IMPORT_KINDS) {
+    const [many, was, now] = [KIND_WORDS[kind][1], before.counts[kind], after.counts[kind]]
+    number(`New ${many}`, was.create, now.create)
+    number(`${kindLabel(kind)} already here`, was.already, now.already)
+    number(`${kindLabel(kind)} left out`, was.problems, now.problems)
+  }
+  number('Students with missing details to fill in', before.fillsTotal, after.fillsTotal)
+  const others = (these: ImportAdmin[], those: ImportAdmin[]) => these.filter((a) => !those.some((b) => b.email === a.email)).map((a) => a.name)
+  const [added, dropped] = [others(after.admins, before.admins), others(before.admins, after.admins)]
+  if (added.length) changes.push(`Now an administrator: ${andList(added)}`)
+  if (dropped.length) changes.push(`No longer an administrator: ${andList(dropped)}`)
+  if (after.enrolSummary && after.enrolSummary !== before.enrolSummary) changes.push(after.enrolSummary)
+  return changes.length ? changes : ['The numbers are the same. One of the people or classes behind them changed.']
 }
 
 // ── Afterwards ─────────────────────────────────────────────────────────────
@@ -538,13 +618,23 @@ export function invitesLine({ sent, refused }: ImportInvites): string {
   return parts.join(' ')
 }
 
-// Why undo leaves something alone. The server may send one of these or its own words.
+/** While invitations go out: the server waits 0.6 s between two. */
+export function invitingLine(n: number): string {
+  const seconds = n * 0.6
+  const long = seconds < 10 ? 'a few seconds' : seconds < 45 ? 'about half a minute' : seconds < 90 ? 'about a minute' : `about ${Math.round(seconds / 60)} minutes`
+  return `Sending ${count(n, 'invite', 'invites')}. This takes ${long}.`
+}
+
+// Why undo leaves something alone.
 const KEPT: Record<string, string> = {
   HAS_MARKS: 'Has marks',
   HAS_ATTENDANCE: 'Has attendance',
   ENROLMENT_CHANGED: 'Moved to other classes',
+  IN_KEPT_CLASS: 'In a class that was kept',
   HAS_SIGNED_IN: 'Has signed in',
   HAS_STUDENTS: 'Has students',
   CHANGED: 'Changed since',
 }
-export const keptReason = (reason: string): string => KEPT[reason] ?? (!reason || /^[A-Z_]+$/.test(reason) ? KEPT.CHANGED : reason)
+// The same code means something else on these.
+const KEPT_ON: Record<string, string> = { 'user CHANGED': 'Invited or changed since', 'class ENROLMENT_CHANGED': 'Students joined or left' }
+export const keptReason = ({ entity, reason }: KeptRecord): string => KEPT_ON[`${entity} ${reason}`] ?? KEPT[reason] ?? KEPT.CHANGED

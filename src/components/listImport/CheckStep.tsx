@@ -1,14 +1,16 @@
 'use client'
 
-// Step 2, Check: what would come in, what is here already, the rows that are
-// left out, and the ones that come in without a value. The lists can only be
-// brought in as they were checked: once they are changed, they are checked again.
+// Step 2, Check: what would come in, who would open the whole school, what is
+// here already, the rows that are left out, and the ones that come in without a
+// value. The lists come in only as they were checked: once something changed,
+// at the school or in the lists, they are checked again, in one press.
 
 import { useState } from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { IMPORT_KINDS, PROBLEMS_LISTED, importBlocker, kindLabel, leftOutCount, problemAdvice, splitProblems, unlistedRows } from '@/lib/listImport'
+import { IMPORT_KINDS, PROBLEMS_LISTED, fillLine, importBlocker, kindLabel, leftOutCount, problemAdvice, splitProblems, unlistedRows } from '@/lib/listImport'
 import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
+import FillsList from './FillsList'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 
@@ -19,7 +21,9 @@ const heading = 'px-3 py-2 text-right font-medium'
 interface Props {
   sheets: ImportSheet[]
   check: ImportCheck
-  /** The lists were changed after this check. */
+  /** What this check says that the one before it didn't, when it was asked again. */
+  changes: string[] | null
+  /** Something changed after this check, so the server won't bring the lists in on it. */
   outdated: boolean
   busy: 'check' | 'apply' | null
   error: string | null
@@ -28,32 +32,35 @@ interface Props {
   onApply: (fillBlanks: boolean) => void
 }
 
-export default function CheckStep({ sheets, check, outdated, busy, error, onBack, onCheck, onApply }: Props) {
+export default function CheckStep({ sheets, check, changes, outdated, busy, error, onBack, onCheck, onApply }: Props) {
   const [fillBlanks, setFillBlanks] = useState(false)
-  const { counts, problems } = check
+  const { counts, problems, admins, fills, fillsTotal, enrolSummary } = check
+  const fill = fillBlanks && fillsTotal > 0
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
-  const blocker = outdated ? null : importBlocker(check, fillBlanks, sheets)
-  const { blocking, leftOut, withoutValue } = splitProblems(problems)
+  const blocker = outdated ? null : importBlocker(check, fill, sheets)
+  const { blocking, leftOut, whoIsWho, withoutValue } = splitProblems(problems)
   const unlisted = unlistedRows(leftOutCount(check), leftOut)
 
+  const wayBack = (
+    <button type="button" disabled={busy !== null} onClick={onBack} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60">
+      Back to what we found
+    </button>
+  )
   const advice = (list: ImportProblem[], rowsComeIn = false) => problemAdvice(list, sheets, rowsComeIn).map(({ text, goBack }) => (
-    <p key={text}>
-      {text}
-      {goBack && (
-        <>
-          {' '}
-          <button type="button" disabled={busy !== null} onClick={onBack} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60">
-            Back to what we found
-          </button>
-        </>
-      )}
-    </p>
+    <p key={text}>{text}{goBack && <> {wayBack}</>}</p>
   ))
 
   return (
     <>
       <StepTitle take>Check</StepTitle>
       <p className={`${PAGE_LEAD} mt-1`}>This is what comes in. Nothing is saved to your school yet.</p>
+
+      {changes && !outdated && (
+        <div role="status" className="mb-6 max-w-2xl rounded-lg bg-side px-4 py-3 text-sm text-slate-700">
+          <p className="font-medium text-slate-900">What changed since you last checked</p>
+          <ul className="mt-1 space-y-0.5">{changes.map((change) => <li key={change}>{change}</li>)}</ul>
+        </div>
+      )}
 
       <table className="w-full max-w-2xl text-sm">
         <thead className="border-b border-line text-xs text-slate-500">
@@ -78,28 +85,46 @@ export default function CheckStep({ sheets, check, outdated, busy, error, onBack
           })}
         </tbody>
       </table>
-      <p className="mt-2 max-w-[68ch] text-sm text-slate-600">Anyone or anything already here is left as it is.</p>
+      <div className="mt-2 max-w-[68ch] space-y-1 text-sm text-slate-600">
+        <p>Anyone or anything already here is left as it is.</p>
+        {enrolSummary && <p>{enrolSummary}</p>}
+      </div>
 
-      {counts.students.already > 0 && (
-        <label className="mt-5 flex max-w-2xl cursor-pointer items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={fillBlanks}
-            disabled={busy !== null}
-            onChange={(e) => setFillBlanks(e.target.checked)}
-            className="h-5 w-5 shrink-0 cursor-pointer accent-accent"
-          />
-          <span>
-            <span className="block font-medium text-slate-900">Fill in blanks on students who are already here</span>
-            <span className="block text-slate-600">Adds what is missing, like a birthday or a parent’s phone. Never changes what is there.</span>
-          </span>
-        </label>
+      {admins.length > 0 && (
+        <section aria-labelledby="import-admins" className="mt-6 max-w-2xl rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <h3 id="import-admins" className="font-semibold">{admins.length === 1 ? 'This person will be an administrator' : 'These people will be administrators'}</h3>
+          <p>Administrators can see and change everything at your school. If that isn’t right, change how their role is read. {wayBack}</p>
+          <ul className="mt-2 max-h-60 space-y-0.5 overflow-y-auto">
+            {admins.map(({ sheetId, row, name, email }) => (
+              <li key={`${sheetId}-${row}`} className="break-words"><span className="font-medium">{name}</span>, {email}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {fillsTotal > 0 && (
+        <div className="mt-5 max-w-2xl">
+          <label className="flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={fillBlanks}
+              disabled={busy !== null}
+              onChange={(e) => setFillBlanks(e.target.checked)}
+              className="h-5 w-5 shrink-0 cursor-pointer accent-accent"
+            />
+            <span>
+              <span className="block font-medium text-slate-900">Fill in blanks on students who are already here</span>
+              <span className="block text-slate-600">Adds what is missing, like a birthday or a parent’s phone. Never changes what is there.</span>
+            </span>
+          </label>
+          <div className="ml-8 mt-1.5"><FillsList line={fillLine(fillsTotal)} fills={fills} total={fillsTotal} /></div>
+        </div>
       )}
 
       {outdated && (
         <p role="alert" className="mt-6 flex max-w-2xl gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          These lists were changed after this check. Check them again before you bring them in.
+          Something changed since you checked, at your school or in these lists, so nothing was brought in. Check again to see what is different.
         </p>
       )}
       {error && <p role="alert" className="mt-6 max-w-2xl rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}
@@ -108,7 +133,7 @@ export default function CheckStep({ sheets, check, outdated, busy, error, onBack
         {outdated ? (
           <button type="button" disabled={busy !== null} onClick={onCheck} className={headerPrimary}>{busy === 'check' ? 'Checking…' : 'Check again'}</button>
         ) : (
-          <button type="button" disabled={busy !== null || blocker !== null} onClick={() => onApply(fillBlanks)} aria-describedby={blocker ? 'import-blocker' : undefined} className={headerPrimary}>
+          <button type="button" disabled={busy !== null || blocker !== null} onClick={() => onApply(fill)} aria-describedby={blocker ? 'import-blocker' : undefined} className={headerPrimary}>
             {busy === 'apply' ? 'Bringing them in…' : 'Bring them in'}
           </button>
         )}
@@ -127,6 +152,11 @@ export default function CheckStep({ sheets, check, outdated, busy, error, onBack
         <ProblemList title="Left out" problems={leftOut} unlisted={unlisted} sheets={sheets}>
           <p>These rows don’t come in. The rest still do.</p>
           {advice(leftOut)}
+        </ProblemList>
+      )}
+      {whoIsWho.length > 0 && (
+        <ProblemList title="Make sure of these students" problems={whoIsWho} sheets={sheets}>
+          <p>If the OEN or birth date on your school’s record is wrong, correct it in Students and check again. If your file is wrong, fix it there and bring it in again.</p>
         </ProblemList>
       )}
       {withoutValue.length > 0 && (

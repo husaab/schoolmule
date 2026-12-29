@@ -51,6 +51,13 @@ describe('changes waiting to be saved', () => {
     expect(mergePatches({ a: [{ valueMaps: { grade: { K: 'SK' } } }] }, { a: [to(null)] })).toEqual({ a: [{ valueMaps: { grade: { K: 'SK' } } }, to(null)] })
   })
 
+  it('and the order of the names, which the server looks at last', () => {
+    expect(mergePatches({ a: [to('name')] }, { a: [{ nameOrder: 'last_first' }] })).toEqual({ a: [{ ...to('name'), nameOrder: 'last_first' }] })
+    // The column with the names was let go afterwards: together, the server would refuse both.
+    expect(mergePatches({ a: [{ nameOrder: 'last_first' }] }, { a: [to(null)] })).toEqual({ a: [{ nameOrder: 'last_first' }, to(null)] })
+    expect(mergePatches({ a: [{ nameOrder: 'last_first' }] }, { a: [{ kind: 'staff' }] })).toEqual({ a: [{ nameOrder: 'last_first' }, { kind: 'staff' }] })
+  })
+
   it('know when a sheet’s columns are being worked out again', () => {
     expect(isStartingOver([to('name'), { kind: 'staff' }])).toBe(true)
     expect(isStartingOver([{ headerRow: 0 }])).toBe(true)
@@ -62,7 +69,7 @@ describe('changes waiting to be saved', () => {
 describe('saveSheets', () => {
   it('sends each sheet’s changes in order and shows its last answer', async () => {
     const { shown, tools } = page()
-    expect(await saveSheets({ a: [to('motherEmail'), { headerRow: 2 }], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: null, gone: false })
+    expect(await saveSheets({ a: [to('motherEmail'), { headerRow: 2 }], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: null, ended: null })
     expect(vi.mocked(tools.updateSheet).mock.calls).toEqual([['a', to('motherEmail')], ['a', { headerRow: 2 }], ['b', to('name')]])
     expect(tools.showSheet).toHaveBeenCalledTimes(2)
     expect(shown).toEqual({ a: null, b: 'name' })
@@ -88,7 +95,7 @@ describe('saveSheets', () => {
   it('a refused change goes back to what the server has, and the other sheet still saves', async () => {
     const { shown, tools } = page()
     vi.mocked(tools.updateSheet).mockRejectedValueOnce(refusal)
-    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: "Two columns can't both go to Grade.", gone: false })
+    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: "Two columns can't both go to Grade.", ended: null })
     expect(shown).toEqual({ a: 'server', b: 'name' })
     expect(tools.showBatch).not.toHaveBeenCalled()
   })
@@ -104,7 +111,7 @@ describe('saveSheets', () => {
     const { shown, tools } = page()
     vi.mocked(tools.updateSheet).mockImplementationOnce(async () => batch([sheet('a', 'name')])).mockRejectedValueOnce(offline)
     expect(await saveSheets({ a: [to('name')], b: [to('grade'), { kind: 'staff' }] }, tools)).toMatchObject({
-      unsaved: { b: [to('grade'), { kind: 'staff' }] }, why: expect.stringMatching(/couldn't reach SchoolMule/), refused: null, gone: false,
+      unsaved: { b: [to('grade'), { kind: 'staff' }] }, why: expect.stringMatching(/couldn't reach SchoolMule/), refused: null, ended: null,
     })
     expect(shown).toEqual({ a: 'name' })
     // The first of a sheet's two changes got there: only the second waits.
@@ -115,12 +122,18 @@ describe('saveSheets', () => {
   it('a refusal it can’t look into yet is kept too', async () => {
     const { tools } = page({ getBatch: vi.fn().mockRejectedValue(offline) })
     vi.mocked(tools.updateSheet).mockRejectedValueOnce(refusal)
-    expect(await saveSheets({ a: [to('grade')] }, tools)).toMatchObject({ unsaved: { a: [to('grade')] }, refused: null, gone: false })
+    expect(await saveSheets({ a: [to('grade')] }, tools)).toMatchObject({ unsaved: { a: [to('grade')] }, refused: null, ended: null })
   })
 
   it('stops when the import was removed', async () => {
     const { tools } = page({ getBatch: vi.fn().mockRejectedValue(notFound), updateSheet: vi.fn().mockRejectedValue(notFound) })
-    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: null, gone: true })
+    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: null, ended: 'removed' })
+    expect(tools.updateSheet).toHaveBeenCalledTimes(1)
+  })
+
+  it('and when its lists are no longer kept', async () => {
+    const { tools } = page({ updateSheet: vi.fn().mockRejectedValue(new ApiError('Lists are kept for 30 days.', { status: 409, code: 'EXPIRED' })) })
+    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toMatchObject({ unsaved: null, ended: 'expired' })
     expect(tools.updateSheet).toHaveBeenCalledTimes(1)
   })
 
@@ -128,7 +141,7 @@ describe('saveSheets', () => {
     const done = batch([sheet('a')], { status: 'applied' })
     const { tools } = page({ getBatch: vi.fn().mockResolvedValue(done) })
     vi.mocked(tools.updateSheet).mockRejectedValueOnce(new ApiError('Already done.', { status: 409, code: 'NOT_A_DRAFT' }))
-    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: null, gone: false })
+    expect(await saveSheets({ a: [to('grade')], b: [to('name')] }, tools)).toEqual({ unsaved: null, why: null, refused: null, ended: null })
     expect(tools.showBatch).toHaveBeenCalledWith(done)
     expect(tools.updateSheet).toHaveBeenCalledTimes(1)
   })
@@ -148,6 +161,7 @@ describe('setupOf', () => {
       sheet('a', 'grade', { valueMaps: { grade: { K: 'SK' } } }),
       { ...base, kind: 'staff' as const },
       { ...base, headerRow: 2 },
+      { ...base, nameOrder: 'last_first' as const },
     ]
     for (const other of others) expect(setupOf([other])).not.toBe(setupOf([base]))
   })
@@ -155,16 +169,19 @@ describe('setupOf', () => {
 
 describe('checkSaved', () => {
   const none = { create: 0, already: 0, problems: 0 }
-  const answer: ImportCheck = { counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, classes: none }, problems: [], ready: true }
+  const answer: ImportCheck = {
+    counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, classes: none }, problems: [], ready: true,
+    admins: [], fills: [], fillsTotal: 0, enrolSummary: null, checkToken: 't1',
+  }
   const flow = (over: Partial<Parameters<typeof checkSaved>[0]> = {}) => {
     const now = { sheets: [sheet('a', 'name')] }
     return { now, args: { flush: vi.fn(async () => {}), hasFailures: () => false, refusals: () => 0, sheets: () => now.sheets, check: vi.fn(async () => answer), ...over } }
   }
 
-  it('saves first, then checks, and remembers what it checked', async () => {
+  it('saves first, then checks', async () => {
     const { now, args } = flow()
     args.flush = vi.fn(async () => { now.sheets = [sheet('a', 'grade')] })
-    expect(await checkSaved(args)).toEqual({ outcome: 'checked', check: answer, of: setupOf([sheet('a', 'grade')]) })
+    expect(await checkSaved(args)).toEqual({ outcome: 'checked', check: answer })
   })
 
   it('never checks past a change that didn’t save, or that the server refused', async () => {

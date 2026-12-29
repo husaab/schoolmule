@@ -7,10 +7,10 @@ import { useId, useState } from 'react'
 import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Segmented from '@/components/shared/Segmented'
 import {
-  DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, fieldGroups, fieldLabel, FIELDS, lookTwice, readings,
-  sampleOf, sendTo, sheetDoubts, sheetSays, valueChoices, type Reading,
+  DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, fieldGroups, fieldLabel, FIELDS, lookTwice, namesAreWritten, readings,
+  sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, valueChoices, type Reading,
 } from '@/lib/listImport'
-import type { ImportColumn, ImportKind, ImportSheet, SheetPatch } from '@/services/types/listImport'
+import type { ImportColumn, ImportKind, ImportSheet, NameOrder, SheetPatch } from '@/services/types/listImport'
 
 const select =
   'cursor-pointer rounded-lg border py-2 pl-3 pr-8 text-sm transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
@@ -157,6 +157,9 @@ function FirstRows({ sheet, startOpen }: { sheet: ImportSheet; startOpen: boolea
   )
 }
 
+const smallSelect =
+  'cursor-pointer rounded-md border-0 bg-fill py-1 pl-2 pr-7 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
+
 // Rows the headings can be moved to. Zero: the list starts straight away.
 const HEADING_ROWS = Array.from({ length: 11 }, (_, i) => i)
 
@@ -177,6 +180,8 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
   const { kind } = sheet
   const says = startingOver ? null : sheetSays(sheet) ?? sheetDoubts(sheet)
   const { headerRow } = sheet
+  const skipped = startingOver ? null : skippedLine(sheet.skippedAbove)
+  const nameOrder = startingOver ? null : namesAreWritten(sheet)
   // "Grade now comes from …", until the next change.
   const [moved, setMoved] = useState<string | null>(null)
 
@@ -197,7 +202,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4">
         <div className="min-w-0 flex-1 basis-60">
           <h3 id={id} className="break-words font-display text-lg font-semibold text-slate-900">{title}</h3>
-          <div className="flex flex-wrap items-center gap-x-2 text-sm text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
             <span>{rowsLabel(sheet.rowCount)}</span>
             {headerRow !== undefined && kind !== 'skip' && (
               <label className="flex items-center gap-1.5">
@@ -206,14 +211,24 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
                   value={headerRow}
                   disabled={startingOver || locked}
                   onChange={(e) => change({ headerRow: Number(e.target.value) })}
-                  className="cursor-pointer rounded-md border-0 bg-fill py-1 pl-2 pr-7 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  className={smallSelect}
                 >
                   {HEADING_ROWS.map((n) => <option key={n} value={n}>{n ? `in row ${n}` : 'not in the file'}</option>)}
                   {headerRow >= HEADING_ROWS.length && <option value={headerRow}>in row {headerRow}</option>}
                 </select>
               </label>
             )}
+            {kind !== 'skip' && nameOrder && (
+              <label className="flex items-center gap-1.5">
+                <span aria-hidden="true">·</span> Names are written
+                <select value={nameOrder} disabled={locked} onChange={(e) => change({ nameOrder: e.target.value as NameOrder })} className={smallSelect}>
+                  <option value="first_last">First Last</option>
+                  <option value="last_first">Last First</option>
+                </select>
+              </label>
+            )}
           </div>
+          {kind !== 'skip' && skipped && <p className="mt-1 text-sm text-slate-600">{skipped}</p>}
         </div>
         <div className="max-w-full overflow-x-auto p-0.5">
           <Segmented label={`What ${title} holds`} options={KIND_CHOICES} value={kind} disabled={locked} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />

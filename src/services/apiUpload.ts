@@ -34,7 +34,7 @@ export async function apiUpload<T>(
   });
 
   if (!response.ok) {
-    let errorBody: { message?: string; code?: string; data?: unknown } = {};
+    let errorBody: { message?: string; code?: string; data?: unknown; file?: unknown } = {};
     try {
       errorBody = await response.json();
     } catch {
@@ -44,7 +44,8 @@ export async function apiUpload<T>(
     throw new ApiError(errorBody.message || 'Something went wrong', {
       status: response.status,
       code: errorBody.code ?? null,
-      data: errorBody.data ?? null,
+      // `file`: which of the files sent it is about, from 0 (list import).
+      data: errorBody.data ?? (typeof errorBody.file === 'number' ? { file: errorBody.file } : null),
     });
   }
 
