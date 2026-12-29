@@ -18,6 +18,20 @@ Defaults taken where no answer was given: the demo is **15 minutes**, because th
 
 Sections below that say *(FOUNDER)* are resolved by this table.
 
+### Changed 2026-12-29: a free 30-day trial, started on the site
+
+The founder reversed "Trial or demo: Demo only". A principal can now start their own school on `/start`: free for 30 days, no card, no manual approval. The table above and §3 to §5 are kept as they were decided in October; where they differ, this note wins.
+
+- **Main call to action:** "Start your school" (→ `/start`) is the filled button in the navbar and leads the phone menu. The homepage hero leads with "Start your school free".
+- **Book a demo** stays as the second button in the homepage hero, second in the phone and tablet menu, in the footer, and as the main button in the other pages' heroes and in every closer.
+- **Homepage hero (§3.1, row 1):** under the buttons, "Free for 30 days. No card needed." with the usage claim, then the film as a text link. Beside it, a card for people whose school already uses SchoolMule (→ `/signup`), in place of the links to the four views, which are still in the Product menu and in the section below. Under both, "Starting takes three steps".
+- **Closer:** "Starting a new school?" goes to `/start` instead of `/contact`.
+- **Price:** still no price on the site. The FAQ says it is free for 30 days with no card, then depends on the size of the school.
+- **Events:** `start_click` with `from`, next to `demo_click`.
+- **Not changed:** the Terms and Privacy pages. Their wording for schools that sign themselves up is the founder's to decide.
+
+Design: `docs/superpowers/specs/2026-12-29-self-serve-signup-design.md` in the workspace.
+
 ---
 
 ## 1. Positioning and messaging
