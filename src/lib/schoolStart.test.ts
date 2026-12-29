@@ -191,7 +191,8 @@ describe('the forms', () => {
   it('asks for a name and an email', () => {
     expect(accountProblems({ fullName: ' ', email: 'nope' })).toEqual({ fullName: 'Enter your name.', email: 'Enter a valid email address.' })
     expect(accountProblems({ fullName: 'Test Admin', email: ' admin@example.test ' })).toEqual({})
-    expect(accountProblems({ fullName: 'x'.repeat(161), email: 'admin@example.test' }).fullName).toMatch(/160/)
+    expect(accountProblems({ fullName: 'x'.repeat(100), email: 'admin@example.test' })).toEqual({})
+    expect(accountProblems({ fullName: 'x'.repeat(101), email: 'admin@example.test' }).fullName).toMatch(/100/)
   })
 
   const school = { name: 'Maple Grove Academy', linkName: null, grades: ['JK'], sizeBand: '50_150' as const }

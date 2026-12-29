@@ -196,7 +196,7 @@ export function clearProgress(): void {
 // ── The forms ──────────────────────────────────────────────────────────────
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const FULL_NAME_MAX = 160
+const FULL_NAME_MAX = 100
 
 export function accountProblems({ fullName, email }: { fullName: string; email: string }): { fullName?: string; email?: string } {
   const name = fullName.trim()
