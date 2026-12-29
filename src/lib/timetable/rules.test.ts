@@ -191,10 +191,35 @@ describe('the rule editor helpers', () => {
     expect(ruleProblem(rule({ kind: 'spread', params: {} }), s)).toBe('needsLimit')
     expect(ruleProblem(rule({ kind: 'load', params: {} }), s)).toBe('needsLimit')
     expect(ruleProblem(rule({ kind: 'consecutive', params: { maxInRow: 0 } }), s)).toBe('badNumber')
-    expect(ruleProblem(rule({ kind: 'load', params: { maxPerDay: -1 } }), s)).toBe('badNumber')
+    expect(ruleProblem(rule({ kind: 'load', params: { maxPerDay: -1 } }), s)).toBe('badLimit')
     for (const kind of ['window', 'availability', 'spread', 'consecutive', 'load', 'avoid_after'] as const) {
       expect(ruleProblem(newRule(kind, s, 'x'), s)).toBeNull()
     }
+  })
+
+  it('needs a gap of at least 1 minute, as the scheduler does', () => {
+    const s = setup()
+    const gap = (breakMinutes: unknown) => rule({ kind: 'consecutive', target: { peopleIds: ['t1'] }, params: { maxInRow: 3, breakMinutes } })
+    expect(ruleProblem(gap(0), s)).toBe('badGap')
+    expect(ruleProblem(gap(-5), s)).toBe('badGap')
+    expect(ruleProblem(gap(2.5), s)).toBe('badGap')
+    expect(ruleProblem(gap(1), s)).toBeNull()
+    expect(ruleProblem(gap(15), s)).toBeNull()
+    expect(ruleProblem(rule({ kind: 'consecutive', params: { maxInRow: 3 } }), s)).toBeNull()
+  })
+
+  it('needs every load count to be at least 1, and days a week at most 7', () => {
+    const s = setup()
+    const load = (params: Record<string, unknown>) => rule({ kind: 'load', target: { peopleIds: ['t1'] }, params })
+    for (const key of ['maxPerDay', 'maxPerWeek', 'maxDaysPerWeek', 'maxSparesPerDay']) {
+      expect(ruleProblem(load({ [key]: 0 }), s)).toBe('badLimit')
+      expect(ruleProblem(load({ [key]: 1.5 }), s)).toBe('badLimit')
+      expect(ruleProblem(load({ [key]: 1 }), s)).toBeNull()
+      // A 0 beside a good limit is still refused: the scheduler would refuse the whole rule.
+      expect(ruleProblem(load({ maxPerWeek: 20, [key === 'maxPerWeek' ? 'maxPerDay' : key]: 0 }), s)).toBe('badLimit')
+    }
+    expect(ruleProblem(load({ maxDaysPerWeek: 7 }), s)).toBeNull()
+    expect(ruleProblem(load({ maxDaysPerWeek: 8 }), s)).toBe('badLimit')
   })
 
   it('changing the kind keeps every target, and the editor shows each one', () => {

@@ -201,16 +201,16 @@ export default function RuleEditor({
       {draft.kind === 'consecutive' && (
         <div className="grid gap-3 sm:grid-cols-2">
           <NumberField label={RULES.maxInRow} value={numText('maxInRow')} onChange={(v) => setNum('maxInRow', v)} min={1} />
-          <NumberField label={RULES.gap} value={numText('breakMinutes')} onChange={(v) => setNum('breakMinutes', v)} hint={RULES.gapHint} />
+          <NumberField label={RULES.gap} value={numText('breakMinutes')} onChange={(v) => setNum('breakMinutes', v)} hint={RULES.gapHint} min={1} />
         </div>
       )}
 
       {draft.kind === 'load' && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <NumberField label={RULES.loadMaxPerDay} value={numText('maxPerDay')} onChange={(v) => setNum('maxPerDay', v)} />
-          <NumberField label={RULES.loadMaxPerWeek} value={numText('maxPerWeek')} onChange={(v) => setNum('maxPerWeek', v)} />
-          <NumberField label={RULES.loadMaxDays} value={numText('maxDaysPerWeek')} onChange={(v) => setNum('maxDaysPerWeek', v)} />
-          <NumberField label={RULES.loadSpares} value={numText('maxSparesPerDay')} onChange={(v) => setNum('maxSparesPerDay', v)} hint={RULES.sparesHint} />
+          <NumberField label={RULES.loadMaxPerDay} value={numText('maxPerDay')} onChange={(v) => setNum('maxPerDay', v)} min={1} />
+          <NumberField label={RULES.loadMaxPerWeek} value={numText('maxPerWeek')} onChange={(v) => setNum('maxPerWeek', v)} min={1} />
+          <NumberField label={RULES.loadMaxDays} value={numText('maxDaysPerWeek')} onChange={(v) => setNum('maxDaysPerWeek', v)} min={1} />
+          <NumberField label={RULES.loadSpares} value={numText('maxSparesPerDay')} onChange={(v) => setNum('maxSparesPerDay', v)} hint={RULES.sparesHint} min={1} />
         </div>
       )}
 

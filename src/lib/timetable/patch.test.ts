@@ -68,4 +68,22 @@ describe('applyPatch', () => {
     const out = applyPatch(setup, [{ op: 'add', path: '/activities/0/a~1b~0c', value: 1 }])
     expect((out.activities[0] as unknown as Record<string, unknown>)['a/b~c']).toBe(1)
   })
+
+  it('refuses paths into the object prototype, so a patch can never pollute it (as the backend does)', () => {
+    for (const path of ['/__proto__/polluted', '/people/0/__proto__/polluted', '/constructor/prototype/polluted', '/activities/0/__proto__', '/prototype']) {
+      expect(() => applyPatch(mapleSetup(), [{ op: 'add', path, value: true }])).toThrow(PatchError)
+      expect(() => applyPatch(mapleSetup(), [{ op: 'replace', path, value: true }])).toThrow(PatchError)
+      expect(() => applyPatch(mapleSetup(), [{ op: 'remove', path }])).toThrow(PatchError)
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect((Object.prototype as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
+  it('refuses a forbidden key as the last step too, and a path that is not text', () => {
+    expect(() => applyPatch(mapleSetup(), [{ op: 'add', path: '/people/0/constructor', value: 1 }])).toThrow('Bad path')
+    expect(() => applyPatch(mapleSetup(), [{ op: 'add', path: 123 as unknown as string, value: 1 }])).toThrow(PatchError)
+    // A name that only contains the word is fine.
+    const out = applyPatch(mapleSetup(), [{ op: 'add', path: '/people/0/role', value: 'constructor teacher' }])
+    expect(out.people[0].role).toBe('constructor teacher')
+  })
 })

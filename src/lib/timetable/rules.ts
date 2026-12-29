@@ -231,9 +231,14 @@ export function finishRule(rule: SetupRule, setup: TimetableSetup): SetupRule {
   return { ...out, text: ruleSentence(out, setup) }
 }
 
-export type RuleProblem = 'needsActivity' | 'needsBefore' | 'needsBreak' | 'needsWindow' | 'badWindow' | 'needsLimit' | 'badNumber'
+export type RuleProblem =
+  | 'needsActivity' | 'needsBefore' | 'needsBreak' | 'needsWindow' | 'badWindow' | 'needsLimit' | 'badNumber' | 'badGap' | 'badLimit'
 
-const badCount = (v: unknown, min: number) => v !== undefined && !(Number.isInteger(v) && (v as number) >= min)
+const badCount = (v: unknown, min: number, max = Infinity) =>
+  v !== undefined && !(Number.isInteger(v) && (v as number) >= min && (v as number) <= max)
+
+/** The load limits. Each is 1 or more, as the scheduler takes them (a 0 is refused there). */
+const LOAD_LIMITS: [string, number][] = [['maxPerDay', Infinity], ['maxPerWeek', Infinity], ['maxDaysPerWeek', 7], ['maxSparesPerDay', Infinity]]
 
 /** What stops a rule from being saved, or null. */
 export function ruleProblem(rule: SetupRule, setup: TimetableSetup): RuleProblem | null {
@@ -252,11 +257,12 @@ export function ruleProblem(rule: SetupRule, setup: TimetableSetup): RuleProblem
       return badCount(p.maxPerDay, 1) || badCount(p.maxDaysWithRepeats, 0) ? 'badNumber' : null
     }
     case 'consecutive':
-      return badCount(p.maxInRow ?? 0, 1) || badCount(p.breakMinutes, 0) ? 'badNumber' : null
+      if (badCount(p.maxInRow ?? 0, 1)) return 'badNumber'
+      // A gap of 0 would never end a run; the scheduler refuses it.
+      return badCount(p.breakMinutes, 1) ? 'badGap' : null
     case 'load': {
-      const keys = ['maxPerDay', 'maxPerWeek', 'maxDaysPerWeek', 'maxSparesPerDay']
-      if (keys.every((k) => p[k] === undefined)) return 'needsLimit'
-      return keys.some((k) => badCount(p[k], 0)) ? 'badNumber' : null
+      if (LOAD_LIMITS.every(([k]) => p[k] === undefined)) return 'needsLimit'
+      return LOAD_LIMITS.some(([k, max]) => badCount(p[k], 1, max)) ? 'badLimit' : null
     }
     case 'same_time':
       return known(rule.target.activityIds).length ? null : 'needsActivity'

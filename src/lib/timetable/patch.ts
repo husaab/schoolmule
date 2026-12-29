@@ -9,10 +9,16 @@ export class PatchError extends Error {
 
 const unescape = (s: string) => s.replace(/~1/g, '/').replace(/~0/g, '~')
 
+// Patches come from the AI and from people, so a key that walks into Object.prototype is refused.
+// The backend's services/timetable/patch.js has the same guard: keep the two in step.
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 const parse = (path: string): string[] => {
   if (path === '') return []
-  if (!path.startsWith('/')) throw new PatchError(`Bad path "${path}"`)
-  return path.slice(1).split('/').map(unescape)
+  if (typeof path !== 'string' || !path.startsWith('/')) throw new PatchError(`Bad path "${path}"`)
+  const keys = path.slice(1).split('/').map(unescape)
+  if (keys.some((k) => FORBIDDEN_KEYS.has(k))) throw new PatchError(`Bad path "${path}"`)
+  return keys
 }
 
 const isContainer = (v: unknown): v is Record<string, unknown> | unknown[] => typeof v === 'object' && v !== null

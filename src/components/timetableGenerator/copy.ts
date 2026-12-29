@@ -392,6 +392,8 @@ export const RULES = {
     badWindow: 'Each time needs an end after the start.',
     needsLimit: 'Set at least one limit.',
     badNumber: 'Use whole numbers, and 1 or more for most in a row.',
+    badGap: 'The gap needs to be a whole number of minutes, 1 or more. Leave it blank for 10.',
+    badLimit: 'Each limit needs to be a whole number, 1 or more (most days a week is 7 at most). Leave a box blank for no limit.',
   } satisfies Record<RuleProblem, string>,
 }
 
