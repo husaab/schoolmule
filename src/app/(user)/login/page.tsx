@@ -9,6 +9,7 @@ import { isApiError } from '@/services/apiClient'
 import { startSession } from '@/services/sessionSync'
 import type { LoginResponse } from '@/services/types/auth'
 import GoogleSignIn from '@/components/auth/GoogleSignIn'
+import StartLink from '@/components/marketing/StartLink'
 import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_APPROVED, LOGIN_NOTICE_LINK_EXPIRED } from '@/lib/loginNotice'
 import { landingFor } from '@/lib/authRouting'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -155,7 +156,11 @@ const LoginPage: FC = () => {
                 Don&apos;t have an account?{' '}
                 <Link href="/signup" className="text-cyan-600 hover:text-cyan-700 font-semibold">
                   Sign up
-                </Link>
+                </Link>{' '}
+                or{' '}
+                <StartLink from="login" variant="plain" className="text-cyan-600 hover:text-cyan-700 font-semibold">
+                  start your school
+                </StartLink>
               </p>
             </div>
           </div>
