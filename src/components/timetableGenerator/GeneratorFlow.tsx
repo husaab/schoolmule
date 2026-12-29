@@ -47,6 +47,11 @@ export interface GeneratorFlowProps {
   resultActions?: ResultStepProps['actions']
   /** A build worked. */
   onBuilt?: (run: FlowRun, setup: TimetableSetup) => void
+  /**
+   * Asked before each build; false stops it. Inside SchoolMule the describe page asks once per
+   * visit before a build replaces the planner's setup.
+   */
+  beforeBuild?: () => Promise<boolean>
 }
 
 interface Failure {
@@ -62,7 +67,7 @@ interface Failure {
 const noSubscribe = () => () => {}
 
 export default function GeneratorFlow({
-  mode, service, flowService, templateCopy = TEMPLATE_COPY, initialTemplate, initialStep = 'describe', resultActions, onBuilt,
+  mode, service, flowService, templateCopy = TEMPLATE_COPY, initialTemplate, initialStep = 'describe', resultActions, onBuilt, beforeBuild,
 }: GeneratorFlowProps) {
   const isPublic = mode === 'public'
   const gen = useMemo(() => service ?? serviceFor(mode), [service, mode])
@@ -249,6 +254,13 @@ export default function GeneratorFlow({
     setFixError(null)
     if (isPublic && !svc.signedIn?.()) return signedIn ? askToSignIn(BUILDING.expired, request) : askToSave(request, null)
     if (isPublic && runsLeft === 0) return showLimit()
+    if (beforeBuild) {
+      // Held while the question is open, so a second press doesn't ask twice.
+      buildingRef.current = true
+      const goAhead = await beforeBuild()
+      buildingRef.current = false
+      if (!goAhead) return
+    }
     buildingRef.current = true
     setBuilding(true)
     lastRequest.current = request

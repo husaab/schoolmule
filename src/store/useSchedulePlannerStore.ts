@@ -30,6 +30,11 @@ interface SchedulePlannerState {
   addSession: (session: Omit<ScheduleSession, 'sessionIndex'>) => void;
   updateSession: (key: string, patch: Partial<ScheduleSession>) => void;
   removeSession: (key: string) => void;
+  /**
+   * A swap the planner checked (or its rollback): the sessions on screen change
+   * and the active option keeps them, so paging away and back keeps the swap.
+   */
+  replaceSessions: (sessions: ScheduleSession[]) => void;
   setViewMode: (mode: PlannerViewMode) => void;
   setSelectedClassGroupId: (id: string | null) => void;
   setSelectedTeacherId: (id: string | null) => void;
@@ -154,6 +159,13 @@ export const useSchedulePlannerStore = create<SchedulePlannerState>((set, get) =
         dirty: true,
       };
     }),
+
+  replaceSessions: (sessions) =>
+    set((state) => ({
+      workingSessions: sessions,
+      candidates: state.candidates.map((c, i) => (i === state.activeCandidateIndex ? { ...c, sessions } : c)),
+      dirty: true,
+    })),
 
   setViewMode: (viewMode) => set({ viewMode }),
   setSelectedClassGroupId: (selectedClassGroupId) => set({ selectedClassGroupId }),

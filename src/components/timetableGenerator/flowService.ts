@@ -125,9 +125,10 @@ const appService: FlowService = {
         const options = out.result.candidates.map((c, i) => ({ index: i, scheduleId: '', title: '', sessions: c.sessions, metrics: c.metrics }))
         return normalizeBuild({ ok: true, run: { id: '', options }, ...named }, BUILD_MESSAGES)
       }
-      const explanation = (out.failure as { explanation?: unknown } | null)?.explanation
-      if (explanation) return normalizeBuild({ ok: false, reason: 'infeasible', explanation, ...named }, BUILD_MESSAGES)
-      return { ok: false, reason: 'error', message: out.message || BUILD_MESSAGES.error, ...named }
+      if (out.kind === 'infeasible') {
+        return normalizeBuild({ ok: false, reason: 'infeasible', message: out.message, explanation: out.explanation, ...named }, BUILD_MESSAGES)
+      }
+      return { ok: false, reason: out.kind === 'busy' ? 'busy' : 'error', message: out.message || BUILD_MESSAGES.error, ...named }
     } catch (err) {
       return failed(err)
     }

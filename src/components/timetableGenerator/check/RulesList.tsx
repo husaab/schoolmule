@@ -29,7 +29,7 @@ function chipClass(rule: SetupRule) {
   return rule.strength === 'must' ? `${CHIP} border-accent bg-accent text-on-accent` : `${CHIP} border-accent bg-white text-accent`
 }
 
-function StrengthChip({ rule, onToggle, onAsk }: { rule: SetupRule; onToggle: () => void; onAsk?: () => void }) {
+export function StrengthChip({ rule, onToggle, onAsk }: { rule: SetupRule; onToggle: () => void; onAsk?: () => void }) {
   if (onAsk) {
     return (
       <button

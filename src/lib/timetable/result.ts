@@ -8,7 +8,8 @@ import type { TimetableSession, TimetableSetup } from './types'
 export interface Preferences {
   kept: number
   total: number
-  missed: { ruleId: string; count: number }[]
+  /** `text`: the rule's own words, when the backend sends them. */
+  missed: { ruleId: string; text?: string; count: number }[]
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -19,8 +20,8 @@ export function preferencesOf(metrics: unknown): Preferences | null {
   const p = isObject(metrics) ? metrics.preferences : undefined
   if (!isObject(p) || !isNumber(p.kept) || !isNumber(p.total)) return null
   const missed = Array.isArray(p.missed)
-    ? p.missed.filter((m): m is { ruleId: string; count: number } => isObject(m) && typeof m.ruleId === 'string' && isNumber(m.count))
-      .map((m) => ({ ruleId: m.ruleId, count: m.count }))
+    ? p.missed.filter((m): m is { ruleId: string; text?: unknown; count: number } => isObject(m) && typeof m.ruleId === 'string' && isNumber(m.count))
+      .map((m) => ({ ruleId: m.ruleId, ...(typeof m.text === 'string' && m.text.trim() ? { text: m.text } : {}), count: m.count }))
     : []
   return { kept: p.kept, total: p.total, missed }
 }

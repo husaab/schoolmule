@@ -71,6 +71,10 @@ interface WeeklyGridProps {
   snapMinutes?: number
   /** Sessions to outline in red (double-booked teacher, class or room). */
   conflictIds?: Set<string>
+  /** Sessions to outline in amber (the lesson picked for a swap). */
+  selectedIds?: Set<string>
+  /** What a click on a session does, said in its tooltip (replaces the edit or pin hint). */
+  clickHint?: string
 }
 
 /** Live drag being previewed before it is committed on pointer-up. */
@@ -140,6 +144,8 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
   onSessionResize,
   snapMinutes = 5,
   conflictIds,
+  selectedIds,
+  clickHint,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -383,6 +389,7 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                 const endMin = dragging ? drag!.endMin : s.endMin
                 const interactive = Boolean(onSessionClick || onTogglePin)
                 const conflicted = conflictIds?.has(s.id)
+                const selected = selectedIds?.has(s.id)
                 return (
                   <div
                     key={s.id}
@@ -392,7 +399,7 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                       editable ? 'touch-none' : ''
                     } ${dragging ? 'z-20 opacity-90 shadow-lg ring-2 ring-cyan-500' : ''} ${
                       conflicted ? 'ring-2 ring-red-500' : ''
-                    } ${s.pinned ? 'ring-2 ring-cyan-600' : ''}`}
+                    } ${s.pinned ? 'ring-2 ring-cyan-600' : ''} ${selected ? 'z-10 ring-[3px] ring-amber-500 ring-offset-1' : ''}`}
                     style={{
                       top: `${topPct(startMin)}%`,
                       height: `${heightPct(startMin, endMin)}%`,
@@ -417,7 +424,9 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                       (s.subtitle ? ` · ${s.subtitle}` : '') +
                       (s.roomName ? ` · ${s.roomName}` : '') +
                       (conflicted ? ' — conflict' : '') +
-                      (onSessionClick
+                      (clickHint
+                        ? ` · ${clickHint}`
+                        : onSessionClick
                         ? ' — click to edit, drag to move'
                         : onTogglePin
                           ? s.pinned

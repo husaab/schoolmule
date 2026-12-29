@@ -25,6 +25,14 @@ import type {
   PlannerSettings,
   PlannerTeacher,
 } from '@/services/types/schedulePlanner'
+import {
+  alsoFor,
+  coursesFor,
+  splitGroupMembers,
+  splitGroupName,
+  splitGroupNames,
+  splitGroupProblem,
+} from '@/lib/plannerCourses'
 
 interface ClassGroupsTabProps {
   classGroups: ClassGroup[]
@@ -44,7 +52,15 @@ interface CourseForm {
   assignedTeacherId: string
   candidateTeacherIds: string[]
   requiredRoomId: string
+  /** Other class groups this course is also for: one combined lesson. */
+  alsoFor: string[]
+  /** '' (none), a split group's name, or NEW_SPLIT. */
+  splitChoice: string
+  newSplitName: string
 }
+
+/** "At the same time as" → a new group of lessons that run together. */
+const NEW_SPLIT = '__new__'
 
 const emptyCourseForm: CourseForm = {
   name: '',
@@ -56,6 +72,9 @@ const emptyCourseForm: CourseForm = {
   assignedTeacherId: '',
   candidateTeacherIds: [],
   requiredRoomId: '',
+  alsoFor: [],
+  splitChoice: '',
+  newSplitName: '',
 }
 
 const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
@@ -70,13 +89,17 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
   const [groupName, setGroupName] = useState('')
   const [addingGroup, setAddingGroup] = useState(false)
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null)
-  // Course editing: which group + which course ('new' for adds)
-  const [courseTarget, setCourseTarget] = useState<{ groupId: string; courseId: string | 'new' } | null>(null)
+  // Course editing: the owning group, which course ('new' for adds), and the group whose list
+  // the form opens under (a combined course is edited from any group it is for).
+  const [courseTarget, setCourseTarget] = useState<{ groupId: string; courseId: string | 'new'; shownIn: string } | null>(null)
   const [courseForm, setCourseForm] = useState<CourseForm>(emptyCourseForm)
+  const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const teacherName = (id?: string | null) =>
     teachers.find((t) => t.plannerTeacherId === id)?.displayName || 'Unknown'
+  const groupLabel = (id: string) => classGroups.find((g) => g.classGroupId === id)?.name || 'another class'
+  const splitNames = splitGroupNames(classGroups)
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -125,10 +148,12 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
 
   const startAddCourse = (groupId: string) => {
     setCourseForm({ ...emptyCourseForm, assignedTeacherId: teachers[0]?.plannerTeacherId || '' })
-    setCourseTarget({ groupId, courseId: 'new' })
+    setFormError(null)
+    setCourseTarget({ groupId, courseId: 'new', shownIn: groupId })
   }
 
-  const startEditCourse = (groupId: string, course: CourseRequirement) => {
+  const startEditCourse = (groupId: string, course: CourseRequirement, shownIn: string = groupId) => {
+    const split = course.parallelGroup?.trim() ? splitGroupName(course.parallelGroup, classGroups) ?? '' : ''
     setCourseForm({
       name: course.name,
       sessionsPerWeek: String(course.sessionsPerWeek),
@@ -139,8 +164,12 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
       assignedTeacherId: course.assignedTeacherId || teachers[0]?.plannerTeacherId || '',
       candidateTeacherIds: course.candidateTeacherIds || [],
       requiredRoomId: course.requiredRoomId || '',
+      alsoFor: alsoFor(course),
+      splitChoice: split,
+      newSplitName: '',
     })
-    setCourseTarget({ groupId, courseId: course.courseId })
+    setFormError(null)
+    setCourseTarget({ groupId, courseId: course.courseId, shownIn })
   }
 
   const handleSaveCourse = async () => {
@@ -167,6 +196,33 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
       showNotification('Max repeat days must be 0 or more', 'error')
       return
     }
+    // Lessons at the same time: a group picked by name, or a new one named here.
+    let parallelGroup: string | null = null
+    if (courseForm.splitChoice === NEW_SPLIT) {
+      parallelGroup = splitGroupName(courseForm.newSplitName, classGroups)
+      if (!parallelGroup) {
+        setFormError('Give the lessons that run at the same time a name, like "Grade 7 options".')
+        return
+      }
+    } else if (courseForm.splitChoice) {
+      parallelGroup = courseForm.splitChoice
+    }
+    const problem = splitGroupProblem(
+      {
+        courseId: courseTarget.courseId === 'new' ? null : courseTarget.courseId,
+        name: courseForm.name.trim(),
+        sessionsPerWeek,
+        minutes: durationMinutes ?? settings.defaultDurationMinutes,
+        parallelGroup,
+      },
+      classGroups,
+      settings.defaultDurationMinutes,
+    )
+    if (problem) {
+      setFormError(problem)
+      return
+    }
+    setFormError(null)
     const payload = {
       name: courseForm.name.trim(),
       sessionsPerWeek,
@@ -176,6 +232,8 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
       candidateTeacherIds: courseForm.teacherMode === 'pool' ? courseForm.candidateTeacherIds : [],
       requiredRoomId: courseForm.requiredRoomId || null,
       maxRepeatDays,
+      classGroupIds: [courseTarget.groupId, ...courseForm.alsoFor.filter((id) => id !== courseTarget.groupId)],
+      parallelGroup,
     }
     setSaving(true)
     try {
@@ -189,14 +247,16 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
       setCourseTarget(null)
       onChanged()
     } catch (err) {
-      showNotification(err instanceof Error ? err.message : 'Error saving course', 'error')
+      setFormError(err instanceof Error ? err.message : 'Error saving course')
     } finally {
       setSaving(false)
     }
   }
 
   const handleDeleteCourse = async (course: CourseRequirement) => {
-    if (!confirm(`Delete ${course.name}?`)) return
+    const shared = alsoFor(course)
+    const also = shared.length ? ` It is also for ${shared.map(groupLabel).join(', ')}.` : ''
+    if (!confirm(`Delete ${course.name}?${also}`)) return
     try {
       await deleteCourse(course.courseId)
       showNotification('Course deleted', 'success')
@@ -204,6 +264,13 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
     } catch (err) {
       showNotification(err instanceof Error ? err.message : 'Error deleting course', 'error')
     }
+  }
+
+  const toggleAlsoFor = (id: string) => {
+    setCourseForm((f) => ({
+      ...f,
+      alsoFor: f.alsoFor.includes(id) ? f.alsoFor.filter((x) => x !== id) : [...f.alsoFor, id],
+    }))
   }
 
   const togglePoolTeacher = (id: string) => {
@@ -283,7 +350,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                 )}
                 {group.name}
                 <span className="text-xs font-normal text-gray-400">
-                  {(group.courses || []).length} course{(group.courses || []).length === 1 ? '' : 's'}
+                  {coursesFor(group.classGroupId, classGroups).length} course{coursesFor(group.classGroupId, classGroups).length === 1 ? '' : 's'}
                 </span>
               </button>
               <div className="flex items-center gap-2">
@@ -309,11 +376,15 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
               </div>
             </div>
 
-            {courseTarget?.groupId === group.classGroupId && (
+            {courseTarget?.shownIn === group.classGroupId && (
               <div className="border-t border-cyan-100 bg-cyan-50/40 px-4 py-3">
                 <div className="flex justify-between items-center mb-2">
                   <h4 className="text-sm font-semibold">
-                    {courseTarget.courseId === 'new' ? 'New course' : 'Edit course'}
+                    {courseTarget.courseId === 'new'
+                      ? 'New course'
+                      : courseTarget.groupId !== group.classGroupId
+                        ? `Edit course (${groupLabel(courseTarget.groupId)}'s, shared with ${group.name})`
+                        : 'Edit course'}
                   </h4>
                   <button onClick={() => setCourseTarget(null)} className="cursor-pointer">
                     <XMarkIcon className="h-4 w-4 text-gray-500" />
@@ -437,6 +508,83 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                     </select>
                   </div>
                 </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                  <div>
+                    <span className="block text-xs text-gray-600 mb-1">Also for</span>
+                    {classGroups.filter((g) => g.classGroupId !== courseTarget.groupId).length === 0 ? (
+                      <p className="text-xs text-gray-400">Add another class group to share a lesson with it.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {classGroups
+                          .filter((g) => g.classGroupId !== courseTarget.groupId)
+                          .map((g) => (
+                            <button
+                              key={g.classGroupId}
+                              type="button"
+                              aria-pressed={courseForm.alsoFor.includes(g.classGroupId)}
+                              onClick={() => toggleAlsoFor(g.classGroupId)}
+                              className={`px-2 py-0.5 rounded text-xs border transition cursor-pointer ${
+                                courseForm.alsoFor.includes(g.classGroupId)
+                                  ? 'bg-accent text-white border-cyan-600'
+                                  : 'bg-white text-gray-500 border-gray-300'
+                              }`}
+                            >
+                              {g.name}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                    <p className="mt-1 text-xs text-gray-400">
+                      One lesson for every class ticked, together: same teacher, same time.
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor={`split-${group.classGroupId}`} className="block text-xs text-gray-600 mb-1">
+                      At the same time as
+                    </label>
+                    <select
+                      id={`split-${group.classGroupId}`}
+                      value={courseForm.splitChoice}
+                      onChange={(e) => setCourseForm((f) => ({ ...f, splitChoice: e.target.value }))}
+                      className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                    >
+                      <option value="">No other lessons</option>
+                      {splitNames.map((name) => {
+                        const members = splitGroupMembers(
+                          name,
+                          classGroups,
+                          courseTarget.courseId === 'new' ? null : courseTarget.courseId,
+                        )
+                        return (
+                          <option key={name} value={name}>
+                            {members.length
+                              ? `${name}: ${members.map((m) => `${m.name} (${groupLabel(m.classGroupId)})`).join(', ')}`
+                              : name}
+                          </option>
+                        )
+                      })}
+                      <option value={NEW_SPLIT}>A new group of lessons…</option>
+                    </select>
+                    {courseForm.splitChoice === NEW_SPLIT && (
+                      <input
+                        type="text"
+                        aria-label="Name of the lessons at the same time"
+                        value={courseForm.newSplitName}
+                        onChange={(e) => setCourseForm((f) => ({ ...f, newSplitName: e.target.value }))}
+                        className="mt-1 w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                        placeholder="Grade 7 options"
+                      />
+                    )}
+                    <p className="mt-1 text-xs text-gray-400">
+                      Split lessons, like Band and Choir: they run together, so they need the same lessons a week and the same length.
+                    </p>
+                  </div>
+                </div>
+                {formError && (
+                  <p role="alert" className="mb-2 text-sm text-rose-700">
+                    {formError}
+                  </p>
+                )}
                 <button
                   onClick={handleSaveCourse}
                   disabled={saving}
@@ -447,7 +595,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
               </div>
             )}
 
-            {expanded.has(group.classGroupId) && (group.courses || []).length > 0 && (
+            {expanded.has(group.classGroupId) && coursesFor(group.classGroupId, classGroups).length > 0 && (
               <div className="border-t border-gray-100 px-4 py-2">
                 <table className="w-full text-sm">
                   <thead>
@@ -461,9 +609,21 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {(group.courses || []).map((course) => (
+                    {coursesFor(group.classGroupId, classGroups).map(({ course, ownerId }) => (
                       <tr key={course.courseId} className="border-t border-gray-50">
-                        <td className="py-1.5 pr-4 font-medium">{course.name}</td>
+                        <td className="py-1.5 pr-4">
+                          <span className="font-medium">{course.name}</span>
+                          {ownerId !== group.classGroupId ? (
+                            <span className="block text-xs text-gray-500">With {groupLabel(ownerId)}</span>
+                          ) : alsoFor(course).length > 0 ? (
+                            <span className="block text-xs text-gray-500">
+                              Also for {alsoFor(course).map(groupLabel).join(', ')}
+                            </span>
+                          ) : null}
+                          {course.parallelGroup && (
+                            <span className="block text-xs text-gray-500">At the same time as {course.parallelGroup}</span>
+                          )}
+                        </td>
                         <td className="py-1.5 pr-4">{course.sessionsPerWeek}×</td>
                         <td className="py-1.5 pr-4">
                           {course.durationMinutes ?? settings.defaultDurationMinutes}
@@ -478,7 +638,7 @@ const ClassGroupsTab: React.FC<ClassGroupsTabProps> = ({
                         </td>
                         <td className="py-1.5 text-right whitespace-nowrap">
                           <button
-                            onClick={() => startEditCourse(group.classGroupId, course)}
+                            onClick={() => startEditCourse(ownerId, course, group.classGroupId)}
                             className="mr-2 cursor-pointer"
                           >
                             <PencilIcon className="h-4 w-4 text-gray-400 hover:text-cyan-600" />

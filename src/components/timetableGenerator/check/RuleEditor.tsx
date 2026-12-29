@@ -39,13 +39,19 @@ function lessonPicker(setup: TimetableSetup, selected: string[]) {
 const toggleId = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
 export default function RuleEditor({
-  setup, copy, rule, onSave, onCancel,
+  setup, copy, rule, onSave, onCancel, kinds = RULE_KINDS, check, withSpares = true,
 }: {
   setup: TimetableSetup
   copy: TemplateCopy
   rule: SetupRule
   onSave: (rule: SetupRule) => void
   onCancel: () => void
+  /** The kinds on offer (the Schedule Planner leaves some out). */
+  kinds?: RuleKind[]
+  /** One more check before saving: a plain sentence, or null. */
+  check?: (rule: SetupRule) => string | null
+  /** The Schedule Planner keeps spares a day on the teacher, so its editor leaves that box out. */
+  withSpares?: boolean
 }) {
   const [draft, setDraft] = useState(rule)
   const [error, setError] = useState<string | null>(null)
@@ -67,6 +73,8 @@ export default function RuleEditor({
   const save = () => {
     const problem = ruleProblem(draft, setup)
     if (problem) return setError(RULES.problems[problem])
+    const more = check?.(draft)
+    if (more) return setError(more)
     onSave(finishRule(draft, setup))
   }
 
@@ -86,7 +94,7 @@ export default function RuleEditor({
             value={draft.kind}
             onChange={(e) => setDraft(withKind(draft, e.target.value as RuleKind, setup))}
           >
-            {RULE_KINDS.map((k) => <option key={k} value={k}>{RULES.kinds[k]}</option>)}
+            {(kinds.includes(draft.kind) ? kinds : [draft.kind, ...kinds]).map((k) => <option key={k} value={k}>{RULES.kinds[k]}</option>)}
           </select>
         </div>
         <div>
@@ -210,7 +218,9 @@ export default function RuleEditor({
           <NumberField label={RULES.loadMaxPerDay} value={numText('maxPerDay')} onChange={(v) => setNum('maxPerDay', v)} min={1} />
           <NumberField label={RULES.loadMaxPerWeek} value={numText('maxPerWeek')} onChange={(v) => setNum('maxPerWeek', v)} min={1} />
           <NumberField label={RULES.loadMaxDays} value={numText('maxDaysPerWeek')} onChange={(v) => setNum('maxDaysPerWeek', v)} min={1} />
-          <NumberField label={RULES.loadSpares} value={numText('maxSparesPerDay')} onChange={(v) => setNum('maxSparesPerDay', v)} hint={RULES.sparesHint} min={1} />
+          {withSpares && (
+            <NumberField label={RULES.loadSpares} value={numText('maxSparesPerDay')} onChange={(v) => setNum('maxSparesPerDay', v)} hint={RULES.sparesHint} min={1} />
+          )}
         </div>
       )}
 

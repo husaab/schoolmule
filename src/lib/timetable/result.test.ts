@@ -48,6 +48,11 @@ describe('preferencesOf', () => {
     expect(preferencesOf(null)).toBeNull()
     expect(preferencesOf({ preferences: { kept: 'a' } })).toBeNull()
   })
+
+  it("keeps a missed rule's own words when the backend sends them", () => {
+    expect(preferencesOf({ preferences: { kept: 1, total: 2, missed: [{ ruleId: 'r', text: 'No Math after lunch', count: 2 }] } })?.missed)
+      .toEqual([{ ruleId: 'r', text: 'No Math after lunch', count: 2 }])
+  })
 })
 
 describe('movedPins', () => {

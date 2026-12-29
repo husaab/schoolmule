@@ -9,11 +9,14 @@ import type {
   CourseRequirement,
   DayTemplate,
   FixedBlock,
+  GenerateExplanation,
   GenerateFailureData,
   GenerateRequest,
   GenerateResult,
   PeriodRule,
   PlannerConfig,
+  PlannerRule,
+  PlannerRuleInput,
   PlannerRoom,
   PlannerSettings,
   PlannerTeacher,
@@ -21,6 +24,7 @@ import type {
   RetimeModel,
   RetimePreview,
   RetimeRequest,
+  ScheduleCandidate,
   ScheduleDraft,
   ScheduleSession,
   ScheduleSummary,
@@ -202,41 +206,139 @@ export const deletePeriodRule = async (ruleId: string): Promise<ApiResponse<Peri
     method: 'DELETE',
   });
 
+// ─── Rules (Must and Prefer, of the new kinds) ────────────────────────────
+// The older teach/keep-free rules stay under /period-rules above.
+
+export const listPlannerRules = async (): Promise<ApiResponse<PlannerRule[]>> =>
+  apiClient<ApiResponse<PlannerRule[]>>(`${BASE}/rules`);
+
+/** A body the backend can't use is a 400 with a plain message, thrown as an ApiError. */
+export const createPlannerRule = async (payload: PlannerRuleInput): Promise<ApiResponse<PlannerRule>> =>
+  apiClient<ApiResponse<PlannerRule>, PlannerRuleInput>(`${BASE}/rules`, {
+    method: 'POST',
+    body: payload,
+  });
+
+export const updatePlannerRule = async (
+  ruleId: string,
+  payload: PlannerRuleInput
+): Promise<ApiResponse<PlannerRule>> =>
+  apiClient<ApiResponse<PlannerRule>, PlannerRuleInput>(`${BASE}/rules/${encodeURIComponent(ruleId)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+
+export const deletePlannerRule = async (ruleId: string): Promise<ApiResponse<unknown>> =>
+  apiClient<ApiResponse<unknown>>(`${BASE}/rules/${encodeURIComponent(ruleId)}`, {
+    method: 'DELETE',
+  });
+
 // ─── Generate & schedules ─────────────────────────────────────────────────
+
+/**
+ * Why a generate gave no timetable. Each is said in plain words, never as the
+ * raw error: busy (503) and internal can be tried again; needsCpsat can't until
+ * the new scheduler is switched on; infeasible may carry an explanation.
+ */
+export type GenerateFailureKind = 'infeasible' | 'busy' | 'needsCpsat' | 'internal' | 'rateLimited' | 'error';
 
 export type GenerateOutcome =
   | { ok: true; result: GenerateResult }
-  | { ok: false; message: string; failure: GenerateFailureData | null };
+  | {
+      ok: false;
+      kind: GenerateFailureKind;
+      /** The HTTP status; 0 when the request never got an answer. */
+      status: number;
+      message: string;
+      failure: GenerateFailureData | null;
+      explanation?: GenerateExplanation;
+    };
+
+/** What a failed generate says when the backend's own words can't be shown. */
+export const GENERATE_MESSAGES: Record<GenerateFailureKind, string> = {
+  infeasible: 'No timetable fits the current setup.',
+  busy: 'The scheduler is busy. Try again in a minute.',
+  needsCpsat: "This timetable needs the new scheduler. It isn't switched on yet.",
+  internal: 'Something went wrong building this timetable. Try again, or change a rule.',
+  rateLimited: 'Too many timetables at once. Wait a minute and try again.',
+  error: "The timetable couldn't be made. Check your connection and try again.",
+};
+
+type Loose = Record<string, unknown>;
+const isLoose = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
+const textOf = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+const codesOf = (data: Loose | null): string[] =>
+  Array.isArray(data?.diagnostics)
+    ? (data.diagnostics as unknown[]).map((d) => (isLoose(d) ? textOf(d.code) : '')).filter(Boolean)
+    : [];
+
+const explanationOf = (v: unknown): GenerateExplanation | undefined =>
+  isLoose(v) && Array.isArray(v.causes) && Array.isArray(v.fixes) ? (v as unknown as GenerateExplanation) : undefined;
+
+/** A failed generate's answer as one plain outcome. */
+export function readGenerateFailure(status: number, body: unknown): Extract<GenerateOutcome, { ok: false }> {
+  const b = isLoose(body) ? body : {};
+  const data = isLoose(b.data) ? b.data : null;
+  const own = textOf(b.message);
+  const fail = (kind: GenerateFailureKind, message: string, failure: GenerateFailureData | null = null) =>
+    ({ ok: false as const, kind, status, message, failure });
+
+  const needsCpsat = [b.code, b.error, data?.code, data?.phase].includes('NEEDS_CPSAT') || codesOf(data).includes('NEEDS_CPSAT');
+  if (needsCpsat) return fail('needsCpsat', GENERATE_MESSAGES.needsCpsat);
+  if (status === 503) return fail('busy', own || GENERATE_MESSAGES.busy);
+  if (status === 429) return fail('rateLimited', own || GENERATE_MESSAGES.rateLimited);
+  if (status === 422) {
+    const failure = (data as unknown as GenerateFailureData | null) ?? null;
+    if (data?.phase === 'internal' || codesOf(data).includes('SOLVER_ORACLE_MISMATCH')) {
+      return fail('internal', GENERATE_MESSAGES.internal, failure);
+    }
+    const explanation = explanationOf(data?.explanation) ?? explanationOf(b.explanation);
+    return { ...fail('infeasible', own || GENERATE_MESSAGES.infeasible, failure), ...(explanation ? { explanation } : {}) };
+  }
+  // A 4xx carries the backend's words for people ("Add at least one teacher"); a 5xx may not.
+  return fail('error', status > 0 && status < 500 && own ? own : GENERATE_MESSAGES.error);
+}
+
+/** The options as candidates; a newer backend may call them `options`. */
+function readGenerateResult(data: unknown): GenerateResult {
+  const d = isLoose(data) ? data : {};
+  const list = (Array.isArray(d.candidates) ? d.candidates : Array.isArray(d.options) ? d.options : []) as ScheduleCandidate[];
+  const candidates = list.map((c, i) => ({ ...c, candidateIndex: typeof c.candidateIndex === 'number' ? c.candidateIndex : i }));
+  return { ...(d as unknown as GenerateResult), candidates };
+}
 
 /**
  * POST /generate — custom fetch (not apiClient) so that 422 infeasibility
  * responses keep their full diagnostics payload instead of collapsing to a
  * single error message. Must mirror apiClient's X-School-Year header, or the
  * backend falls back to the ACTIVE year and generates against different
- * planner data than the rest of the UI is showing.
+ * planner data than the rest of the UI is showing. Never throws: a network
+ * failure or a page that isn't JSON is an `error` outcome.
  */
 export const generateSchedules = async (payload: GenerateRequest): Promise<GenerateOutcome> => {
   const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
   const selectedYearId =
     typeof window === 'undefined' ? null : useSchoolYearStore.getState().selectedYearId;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}${BASE}/generate`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(selectedYearId ? { 'X-School-Year': selectedYearId } : {}),
-    },
-    body: JSON.stringify(payload),
-  });
-  const body = await res.json();
-  if (res.ok) {
-    return { ok: true, result: body.data as GenerateResult };
+  let res: Response;
+  try {
+    res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}${BASE}/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(selectedYearId ? { 'X-School-Year': selectedYearId } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return readGenerateFailure(0, null);
   }
-  return {
-    ok: false,
-    message: body.message || 'Failed to generate schedules',
-    failure: res.status === 422 ? (body.data as GenerateFailureData) : null,
-  };
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok && isLoose(body)) {
+    return { ok: true, result: readGenerateResult(body.data) };
+  }
+  return readGenerateFailure(res.ok ? 0 : res.status, body);
 };
 
 export const listSchedules = async (): Promise<ApiResponse<ScheduleSummary[]>> =>
