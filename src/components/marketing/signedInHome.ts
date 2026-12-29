@@ -1,7 +1,7 @@
 import { roleHome } from '@/lib/authRouting'
 
 // Where the website's navbar and footer send a signed-in visitor instead of
-// offering Log in, Sign up and Book a demo. A signed-in user only sees the
+// offering Log in, Sign up and Start your school. A signed-in user only sees the
 // website from the app's "SchoolMule website" link (lib/websiteVisit) or on a
 // page that never redirects, such as /privacy.
 export type SignedInHome = {
