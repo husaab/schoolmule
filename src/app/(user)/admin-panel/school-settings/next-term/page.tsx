@@ -8,14 +8,15 @@
 import { Suspense, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/shared/modal'
 import { Button, ModalBody, ModalFooter } from '@/components/shared/modalKit'
-import PageHeader, { PAGE, PAGE_BODY, PAGE_LEAD, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE, PAGE_BODY, PAGE_LEAD, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 import { CHECK, DecisionRow, GradeSection, NoteRow, WhatHappens } from '@/components/nextTerm/NextTermParts'
 import { useLoad } from '@/hooks/useLoad'
 import {
@@ -50,7 +51,7 @@ function Header({ title, meta, primary }: { title: string; meta?: string; primar
     <PageHeader
       title={title}
       meta={meta}
-      back={<Link href={SETTINGS} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" /> School Settings</Link>}
+      back={<HeaderBack href={SETTINGS}>School Settings</HeaderBack>}
       primary={primary}
     />
   )

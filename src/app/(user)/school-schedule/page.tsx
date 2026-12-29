@@ -454,7 +454,7 @@ function SchoolScheduleContent() {
               {isWeek && focus ? ` · ${focus}` : ''}
             </>
           )}
-          back={<span className="print:hidden"><AdminBackLink /></span>}
+          back={<AdminBackLink />}
           actions={data?.schedule && (
             <button type="button" onClick={() => window.print()} className={`${headerButton} max-md:hidden`}>
               <PrinterIcon className="h-4 w-4" />

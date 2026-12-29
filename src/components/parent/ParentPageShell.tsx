@@ -12,6 +12,8 @@ interface ParentPageShellProps {
   meta?: React.ReactNode
   /** One sentence under it, when it says something the title doesn't. */
   lead?: string
+  /** The way back (HeaderBack), first in the title row. */
+  back?: React.ReactNode
   /** The page's own buttons and pickers, e.g. a term picker. */
   actions?: React.ReactNode
   children: React.ReactNode
@@ -21,14 +23,14 @@ interface ParentPageShellProps {
  * Standard scaffold for every parent-portal page: sidebar, the title row with
  * Ask Muley, and the phone tab bar below lg.
  */
-export default function ParentPageShell({ title, meta, lead, actions, children }: ParentPageShellProps) {
+export default function ParentPageShell({ title, meta, lead, back, actions, children }: ParentPageShellProps) {
   return (
     <>
       <Navbar />
       <Sidebar />
       {/* pb-24: room for the phone tab bar below lg. */}
       <main className={`${PAGE} pb-24 lg:pb-0`}>
-        <PageHeader title={title} meta={meta} actions={actions} />
+        <PageHeader title={title} meta={meta} back={back} actions={actions} />
         <div className={`${PAGE_BODY} max-w-7xl`}>
           {lead && <p className={PAGE_LEAD}>{lead}</p>}
           {children}

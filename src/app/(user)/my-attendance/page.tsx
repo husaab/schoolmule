@@ -6,7 +6,6 @@
 // Wi-Fi, days are fixed by the office, so the calendar is read only.
 
 import React, { useEffect, useState, useCallback, Suspense } from 'react'
-import Link from 'next/link'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import { useUserStore } from '@/store/useUserStore'
@@ -29,8 +28,8 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { format, addMonths, subMonths } from 'date-fns'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { useFilterParams } from '@/hooks/useFilterParams'
-import PageHeader, { PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const HISTORY_LENGTH = 3
 
@@ -155,7 +154,7 @@ function MyAttendanceContent() {
           title="My Attendance"
           meta={partTime && month ? `You work ${formatWorkDays(month.workDays)}` : undefined}
           // Staff Attendance managers land here from it; give them the way back.
-          back={can(user, 'staff_attendance') && <Link href="/staff-attendance" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Staff Attendance</Link>}
+          back={can(user, 'staff_attendance') && <HeaderBack href="/staff-attendance">Staff Attendance</HeaderBack>}
         />
         <div className={`${PAGE_BODY} max-w-3xl`}>
 

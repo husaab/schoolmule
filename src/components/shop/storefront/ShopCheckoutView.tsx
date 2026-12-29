@@ -21,7 +21,7 @@
 import React, { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftIcon, BanknotesIcon, CreditCardIcon, HomeIcon, LockClosedIcon, TruckIcon } from '@heroicons/react/24/outline'
+import { BanknotesIcon, CreditCardIcon, HomeIcon, LockClosedIcon, TruckIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import { gradeLabel } from '@/lib/paymentRequests'
 import {
@@ -69,6 +69,7 @@ import { useShop } from './ShopShell'
 import { useCartQuote } from './useCartQuote'
 import { CodeBox } from './discountParts'
 import { ButtonSpinner, Notice, PhoneActionBar, Placeholder, QuantityStepper, Totals, card, primaryButton, textLink } from './storefrontUi'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const input =
   'block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm transition-colors duration-150 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 sm:text-sm motion-reduce:transition-none'
@@ -279,9 +280,7 @@ function Checkout({ shop }: { shop: PublicShop }) {
 
   return (
     <div data-checkout className="space-y-5 pb-28 lg:pb-0">
-      <Link href={shopHref(slug, 'cart')} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-cyan-700 sm:min-h-0">
-        <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />Back to your cart
-      </Link>
+      <HeaderBack inBody href={shopHref(slug, 'cart')}>Back to your cart</HeaderBack>
       <h1 className="font-display text-2xl font-bold text-slate-900">Checkout</h1>
 
       <form

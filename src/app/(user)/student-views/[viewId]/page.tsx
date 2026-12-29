@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import BackLink from '@/components/shared/BackLink'
 import { useParams, useRouter } from 'next/navigation'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
@@ -21,7 +20,6 @@ import {
   ShieldCheckIcon,
   LockClosedIcon,
   UsersIcon,
-  ArrowLeftIcon,
   ArrowPathIcon,
   EnvelopeIcon,
   EyeIcon,
@@ -38,7 +36,8 @@ import Modal from '@/components/shared/modal'
 import { ModalBody } from '@/components/shared/modalKit'
 import { listCertificateTemplates } from '@/services/certificateTemplateService'
 import type { CertificateTemplateList } from '@/services/types/certificateTemplate'
-import PageHeader, { PAGE, PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE, PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 import KebabMenu from '@/components/classes/shared/KebabMenu'
 
 export default function StudentViewDetailPage() {
@@ -219,7 +218,7 @@ export default function StudentViewDetailPage() {
           meta={view.isSystem ? <Badge icon={ShieldCheckIcon} label="System" tone="amber" />
             : view.isShared ? <Badge icon={UsersIcon} label="Shared" tone="cyan" />
             : <Badge icon={LockClosedIcon} label="Private" tone="slate" />}
-          back={<BackLink to="/student-views" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Student Views</BackLink>}
+          back={<HeaderBack to="/student-views">Student Views</HeaderBack>}
           actions={(
             <>
               <KebabMenu

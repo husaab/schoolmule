@@ -10,11 +10,10 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
-import BackLink from '@/components/shared/BackLink'
 import ClassBanner from '@/components/classes/identity/ClassBanner'
 import ClassIcon from '@/components/classes/identity/ClassIcon'
-import PageHeader, { PAGE_GUTTER, headerBack } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_GUTTER } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 import { CLASS_TABS_PX } from '@/lib/classStickyHeader'
 import { classTitle, headerMeta } from '@/lib/classesHome'
 import type { ClassPageData } from '@/services/types/classroom'
@@ -35,7 +34,7 @@ export default function ClassHeader({ data, children, slotRef }: ClassHeaderProp
         icon={<ClassIcon identity={cls.identity} size={36} />}
         title={cls.subject}
         meta={headerMeta(cls, data.teachers)}
-        back={<BackLink to="/classes" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Classes</BackLink>}
+        back={<HeaderBack to="/classes">Classes</HeaderBack>}
         primary={<div ref={slotRef} className="flex flex-wrap items-center gap-2 empty:hidden" />}
       />
       <div className={`sticky top-page-bar z-30 border-b border-line bg-white ${PAGE_GUTTER}`} style={{ height: CLASS_TABS_PX }}>

@@ -10,7 +10,6 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownTrayIcon,
-  ArrowLeftIcon,
   ArrowsPointingOutIcon,
   CheckIcon,
   ChevronLeftIcon,
@@ -20,7 +19,6 @@ import {
 } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
-import BackLink from '@/components/shared/BackLink'
 import Avatar from '@/components/avatar/Avatar'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import PdfViewerModal from '@/components/reports/PdfViewerModal'
@@ -39,7 +37,8 @@ import { useFilterParams } from '@/hooks/useFilterParams'
 import { currentTermClasses, classPickerOptions } from '@/lib/classListFilters'
 import { gradeKey, gradeRank, sectionLabel } from '@/lib/classGradeSections'
 import { saveBlob } from '@/lib/pdfDownload'
-import PageHeader, { PAGE_BODY, PAGE_LEAD, headerBack } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 type Orientation = 'horizontal' | 'vertical'
 type Scope = 'class' | 'all'
@@ -242,7 +241,7 @@ const StudentSummaryContent = () => {
       <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
         <PageHeader
           title="Student summary"
-          back={<BackLink to="/reports" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Reports</BackLink>}
+          back={<HeaderBack to="/reports">Reports</HeaderBack>}
         />
         <div className={PAGE_BODY}>
           <p className={PAGE_LEAD}>

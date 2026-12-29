@@ -10,9 +10,8 @@ import Sidebar from '@/components/sidebar/Sidebar'
 import type { ChipTone, StockSummary } from '@/lib/shop'
 import { productChip } from '@/lib/shop'
 import type { ShopProduct } from '@/services/types/shop'
-import Link from 'next/link'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
-import { PAGE, PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
+import { PAGE, PAGE_BODY } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 export const shopCard = 'rounded-2xl border border-slate-200 bg-white shadow-sm'
 
@@ -30,12 +29,10 @@ export function ShopPage({ header, children, width = 'max-w-7xl' }: { header: Re
   )
 }
 
-/** The way back to a shop list, above the title. */
+/** The way back to a shop list, first in the title row. */
 export function ShopBack({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className={headerBack}>
-      <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" /> {children}
-    </Link>
+    <HeaderBack href={href}>{children}</HeaderBack>
   )
 }
 

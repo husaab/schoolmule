@@ -16,7 +16,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { ArrowLeftIcon, ShoppingBagIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { ShoppingBagIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { formatCents } from '@/lib/paymentField'
 import {
   applyFix,
@@ -42,6 +42,7 @@ import { useShop } from './ShopShell'
 import { useCartQuote } from './useCartQuote'
 import { CodeBox, LineOffNote, LinePrice } from './discountParts'
 import { LineThumb, Notice, PhoneActionBar, Placeholder, QuantityStepper, Totals, card, primaryButton, secondaryButton } from './storefrontUi'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 /** What a cart line needs from the page around it: its fixes, its link, the most it can be raised to, and (a bundle) where to choose again. */
 export function lineProps(line: QuoteLine, shop: PublicShop, slug: string, key: string) {
@@ -66,9 +67,7 @@ export default function ShopCartView() {
   if (!shop) return <CartSkeleton />
 
   const keepShopping = (
-    <Link href={shopHref(slug)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-cyan-700 sm:min-h-0">
-      <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />Keep shopping
-    </Link>
+    <HeaderBack inBody href={shopHref(slug)}>Keep shopping</HeaderBack>
   )
 
   if (cart.length === 0) {

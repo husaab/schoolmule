@@ -1,7 +1,7 @@
 'use client'
 
 import React, { Suspense, useEffect, useState } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -16,8 +16,9 @@ import ParentEmptyState from '@/components/parent/ParentEmptyState'
 import Spinner from '@/components/Spinner'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import ChildAvatar from '@/components/parent/ChildAvatar'
-import { useFilterParams, useRememberedHref } from '@/hooks/useFilterParams'
-import { EyeIcon, ArrowDownTrayIcon, ArrowLeftIcon, DocumentTextIcon } from '@heroicons/react/24/outline'
+import { useFilterParams } from '@/hooks/useFilterParams'
+import { EyeIcon, ArrowDownTrayIcon, DocumentTextIcon } from '@heroicons/react/24/outline'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 type ReportCardRow = {
   student_id: string
@@ -28,7 +29,6 @@ type ReportCardRow = {
 }
 
 const ParentStudentReportCardsContent: React.FC = () => {
-  const router = useRouter()
   const { studentId } = useParams() as { studentId: string }
   const user = useUserStore((state) => state.user)
   const showNotification = useNotificationStore(state => state.showNotification)
@@ -36,7 +36,6 @@ const ParentStudentReportCardsContent: React.FC = () => {
   // memory all restore it; Back returns to the list as the parent left it.
   const { get, setParams } = useFilterParams()
   const term = get('term')
-  const backHref = useRememberedHref('/parent/report-cards')
 
   const [student, setStudent] = useState<ParentStudentPayload | null>(null)
   const [reportCards, setReportCards] = useState<ReportCardRow[]>([])
@@ -171,15 +170,8 @@ const ParentStudentReportCardsContent: React.FC = () => {
     <ParentPageShell
       title={student ? `${childName}'s Report Cards` : 'Report Cards'}
       meta={student?.student?.grade != null ? `Grade ${student.student.grade}` : undefined}
+      back={<HeaderBack to="/parent/report-cards">Report Cards</HeaderBack>}
     >
-      <button
-        onClick={() => router.push(backHref)}
-        className="flex items-center gap-2 text-sm text-amber-700 hover:text-amber-800 mb-6 cursor-pointer"
-      >
-        <ArrowLeftIcon className="h-4 w-4" />
-        Back to Report Cards
-      </button>
-
       {loading && (
         <div className="flex justify-center items-center py-12">
           <Spinner size="lg" />

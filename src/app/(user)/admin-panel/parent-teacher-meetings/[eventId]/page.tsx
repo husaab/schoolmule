@@ -7,11 +7,10 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { ArrowLeftIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
+import { PencilSquareIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
-import BackLink from '@/components/shared/BackLink'
 import SetupTab from '@/components/meetings/office/SetupTab'
 import BoardTab from '@/components/meetings/office/BoardTab'
 import MeetingPhasePill from '@/components/meetings/office/MeetingPhasePill'
@@ -22,7 +21,8 @@ import type { MeetingSetup } from '@/services/types/meetings'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { dayShort, joinNames } from '@/lib/meetings'
-import PageHeader, { PAGE_GUTTER, headerBack } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_GUTTER } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const EventContent: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>()
@@ -79,7 +79,7 @@ const EventContent: React.FC = () => {
             </span>
           ) : 'Parent–Teacher Meetings'}
           meta={setup && renaming == null ? `${setup.days.length ? joinNames(setup.days.map((d) => dayShort(d.date))) : 'No days yet'} · ${setup.slotMinutes} minutes each` : undefined}
-          back={<BackLink to="/admin-panel/parent-teacher-meetings" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Parent–Teacher Meetings</BackLink>}
+          back={<HeaderBack to="/admin-panel/parent-teacher-meetings">Parent–Teacher Meetings</HeaderBack>}
           actions={setup && (
             <>
               <ShowMeHow tour="meetings-setup" fromStep="setup-days" />

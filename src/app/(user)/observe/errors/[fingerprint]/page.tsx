@@ -26,7 +26,7 @@ export default function ErrorGroupPage({ params }: { params: Promise<{ fingerpri
 
   return (
     <div className="space-y-4">
-      <Link href="/observe/errors" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"><ArrowLeftIcon className="h-4 w-4" /> Errors</Link>
+      <Link href="/observe/errors" className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-white/10 pl-2.5 pr-3.5 text-[15px] font-medium text-slate-100 hover:bg-white/15"><ArrowLeftIcon className="h-4 w-4" /> Errors</Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1"><SourcePill source={d.group.source} /><span className="font-mono text-[11px] text-slate-500">{d.group.fingerprint}</span></div>

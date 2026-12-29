@@ -7,19 +7,16 @@
 // Slice 8: what a staff viewer sees on something that needs a child.
 
 import React from 'react'
-import Link from 'next/link'
-import { ArrowLeftIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { UserGroupIcon } from '@heroicons/react/24/outline'
 import { colourSwatch } from '@/lib/shopOptions'
 import { shopHref } from '@/lib/shopCart'
 import { FAMILIES_ONLY, familiesNote } from '@/lib/shopDiscounts'
 import type { PublicShop, PublicShopViewer } from '@/services/types/shop'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 export function BackLink({ slug }: { slug: string }) {
   return (
-    <Link href={shopHref(slug)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-slate-600 transition-colors hover:text-cyan-700 sm:min-h-0">
-      <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-      Back to the shop
-    </Link>
+    <HeaderBack inBody href={shopHref(slug)}>Back to the shop</HeaderBack>
   )
 }
 

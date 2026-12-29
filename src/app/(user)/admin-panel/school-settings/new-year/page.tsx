@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -10,7 +9,8 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { getRolloverPreview, createSchoolYear, executeRollover, getSchoolYears } from '@/services/schoolYearService'
 import type { RolloverPreview, RolloverSummary } from '@/services/types/schoolYear'
 import { CheckCircleIcon, ArrowLeftIcon, ArrowRightIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
-import PageHeader, { PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const STEPS = ['Year', 'Students', 'Classes', 'Terms & extras', 'Review'] as const
 
@@ -193,7 +193,7 @@ export default function NewYearWizard() {
       <PageHeader
         title="New School Year"
         meta={`Rolling over from ${preview.sourceYear.label}`}
-        back={<Link href="/admin-panel/school-settings" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> School Settings</Link>}
+        back={<HeaderBack href="/admin-panel/school-settings">School Settings</HeaderBack>}
       />
       <div className={`${PAGE_BODY} max-w-4xl`}>
 

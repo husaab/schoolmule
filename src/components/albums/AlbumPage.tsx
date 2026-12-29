@@ -3,7 +3,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeftIcon, PhotoIcon } from '@heroicons/react/24/outline'
+import { PhotoIcon } from '@heroicons/react/24/outline'
 import { useMediaViewer } from '@/components/media/useMediaViewer'
 import ParentEmptyState from '@/components/parent/ParentEmptyState'
 import Spinner from '@/components/Spinner'
@@ -16,6 +16,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useParentAlbumsStore } from '@/store/useParentAlbumsStore'
 import { QUIET } from './AlbumCards'
 import { AlbumGrid, AlbumHead } from './AlbumView'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 /** Picture links last an hour at most, and the album may have changed: read again when the parent comes back to it. */
 const RENEW_MS = 60_000
@@ -131,9 +132,7 @@ export default function AlbumPage({ albumId, onBack }: { albumId: string; onBack
 
   return (
     <div>
-      <button type="button" onClick={onBack} className="-ml-2 mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-amber-800 hover:bg-amber-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
-        <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />All albums
-      </button>
+      <div className="mb-4"><HeaderBack inBody onClick={onBack}>All albums</HeaderBack></div>
       {state === 'loading' && <div className="flex justify-center py-20" role="status" aria-label="Loading the album"><Spinner size="lg" /></div>}
       {state === 'gone' && <ParentEmptyState icon={PhotoIcon} title="This album isn’t available any more" message="Your school may have stopped sharing it, or it isn’t for your child’s class now." />}
       {state === 'failed' && <div className="rounded-2xl border border-stone-200/70 bg-white p-12 text-center"><p className="mb-4 text-sm text-slate-600">The album couldn’t be loaded.</p><button type="button" className={QUIET} onClick={() => { setState('loading'); void read() }}>Try again</button></div>}

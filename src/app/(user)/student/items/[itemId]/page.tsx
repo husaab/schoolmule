@@ -22,7 +22,7 @@ import { studentTone } from '@/components/studentPortal/studentTone'
 import { refreshTodoBadge } from '@/components/studentPortal/useStudentBadges'
 import WorkMessages from '@/components/studentPortal/work/WorkMessages'
 import YourWorkCard, { type WorkActions } from '@/components/studentPortal/work/YourWorkCard'
-import BackLink from '@/components/shared/BackLink'
+import HeaderBack from '@/components/shell/HeaderBack'
 import { useLoad } from '@/hooks/useLoad'
 import { turnInModeOf } from '@/lib/itemPageText'
 import { studentClassHref, studentTodoHref } from '@/lib/portalRoutes'
@@ -96,10 +96,7 @@ function StudentItemContent() {
   const back = (
     <div>
       {fromTodo ? (
-        <BackLink to={studentTodoHref()} className="inline-flex min-h-11 items-center gap-2 rounded-xl py-2 pr-3 text-[15px] font-medium text-slate-700 hover:text-indigo-700">
-          <ArrowLeftIcon className="h-5 w-5" aria-hidden="true" />
-          Back to To-do
-        </BackLink>
+        <HeaderBack inBody to={studentTodoHref()}>To-do</HeaderBack>
       ) : data ? (
         <Link
           href={studentClassHref(data.classId, 'classwork')}

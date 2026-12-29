@@ -543,7 +543,7 @@ export default function GradebookWorkspace({
     setDensity(next)
     writeGridDensity(window.localStorage, next)
   }
-  const rowPad = density === 'compact' ? 'h-9 py-0' : 'h-[46px] py-0.5'
+  const rowPad = density === 'compact' ? 'h-9 py-0' : 'h-[58px] py-0.5'
 
   // Hand each student's live grade (null = nothing graded yet) and coverage to
   // the report card and progress comment sub-tabs (bulkFeedbackGrades).
@@ -918,7 +918,7 @@ export default function GradebookWorkspace({
         <div
           className="frozen-grid relative isolate overflow-x-auto"
           // --score-h: a score's box, so it leaves white above and below in either density.
-          style={{ '--frozen-top': classStickyTop(), '--score-h': density === 'compact' ? '1.75rem' : '2rem' } as React.CSSProperties}
+          style={{ '--frozen-top': classStickyTop(), '--score-h': density === 'compact' ? '1.75rem' : '2.25rem' } as React.CSSProperties}
           ref={gridRef}
         >
           <table className="w-full border-separate border-spacing-0">

@@ -10,7 +10,6 @@
 import { Suspense, useEffect } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import ItemDetail from '@/components/classroom/ItemDetail'
 import LoadError from '@/components/classroom/LoadError'
 import LensBanner from '@/components/parent/classes/LensBanner'
@@ -25,6 +24,7 @@ import { getLensFileUrl, getLensItem } from '@/services/parentClassroomService'
 import type { Attachment } from '@/services/types/classwork'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { ALL_CHILDREN, useChildStoreHydrated, useSelectedChildStore } from '@/store/useSelectedChildStore'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 function ParentItemContent() {
   const { studentId, itemId } = useParams() as { studentId: string; itemId: string }
@@ -65,7 +65,10 @@ function ParentItemContent() {
   const first = firstNameOf(name)
 
   return (
-    <ParentPageShell title="Classes">
+    <ParentPageShell
+      title={data?.subject ?? 'Classes'}
+      back={data && <HeaderBack href={parentClassesHref({ classId: data.classId, tab: 'classwork' })}>Classwork</HeaderBack>}
+    >
       <div className="flex flex-col gap-5">
         {child && <LensBanner childName={child.name} onBack={goAllChildren} />}
 
@@ -87,16 +90,6 @@ function ParentItemContent() {
           </div>
         ) : (
           <>
-            <Link
-              href={parentClassesHref({ classId: data.classId, tab: 'classwork' })}
-              className="inline-flex min-h-11 items-center gap-2.5 self-start rounded-xl py-2 pr-3 text-[15px] font-medium text-stone-700 hover:text-amber-800"
-            >
-              <ArrowLeftIcon className="h-5 w-5" aria-hidden="true" />
-              {/* eslint-disable-next-line @next/next/no-img-element -- static class icon */}
-              <img src={data.identity.iconUrl} alt="" className="h-6 w-6 rounded-[7px]" />
-              Back to {data.subject}
-            </Link>
-
             <div className="flex flex-wrap items-start gap-7">
               <div className={`min-w-0 flex-[999_1_480px] basis-full lg:basis-[480px] ${data.kind === 'material' ? 'max-w-3xl' : ''}`}>
                 <ItemDetail item={data} resolveAttachmentUrl={resolveAttachmentUrl} />

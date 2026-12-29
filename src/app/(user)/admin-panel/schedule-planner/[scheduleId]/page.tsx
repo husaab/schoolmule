@@ -36,7 +36,6 @@ import { dayLabel } from '@/components/schedulePlanner/timeUtils'
 import { withBellTimes } from '@/lib/bellTimes'
 import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
 import {
-  ArrowLeftIcon,
   ArrowPathIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -46,7 +45,8 @@ import {
   PlusIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline'
-import PageHeader, { PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const ScheduleWorkspacePage = () => {
   const params = useParams<{ scheduleId: string }>()
@@ -521,9 +521,7 @@ const ScheduleWorkspacePage = () => {
           title={scheduleName || 'New schedule'}
           meta={scheduleStatus === 'published' ? <span className="font-medium text-emerald-700">Published</span> : undefined}
           back={(
-            <button type="button" onClick={() => { if (confirmLeave()) router.push(plannerHref) }} className={`${headerBack} cursor-pointer`}>
-              <ArrowLeftIcon className="h-3.5 w-3.5" /> Schedule Planner
-            </button>
+            <HeaderBack onClick={() => { if (confirmLeave()) router.push(plannerHref) }}>Schedule Planner</HeaderBack>
           )}
         />
         <div className={PAGE_BODY}>

@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import BackLink from '@/components/shared/BackLink';
 import { useFilterParams, type FilterPatch } from '@/hooks/useFilterParams';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
@@ -51,7 +50,6 @@ import { can } from '@/lib/permissions';
 import type { ImportScope } from '@/services/types/registrationImport';
 import type { SubmissionStatusDef } from '@/services/types/registrationStatus';
 import {
-  ArrowLeftIcon,
   EyeIcon,
   TrashIcon,
   PencilIcon,
@@ -65,7 +63,8 @@ import {
   TagIcon,
   BanknotesIcon,
 } from '@heroicons/react/24/outline';
-import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 // ─── URL (de)serialization ───────────────────────────────────────────
 // Every list control lives in the query string (useFilterParams), so refresh,
@@ -551,7 +550,7 @@ function FormSubmissionsContent() {
         <PageHeader
           title={form.title}
           meta={`${pagination.total} submission${pagination.total !== 1 ? 's' : ''}`}
-          back={<BackLink to="/admin-panel/forms/submissions" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Form Submissions</BackLink>}
+          back={<HeaderBack to="/admin-panel/forms/submissions">Form Submissions</HeaderBack>}
           actions={(
             <>
               <SheetSyncStatus target={sheetTarget} refreshKey={sheetRefreshKey} onOpenSettings={() => setSheetModalOpen(true)} />

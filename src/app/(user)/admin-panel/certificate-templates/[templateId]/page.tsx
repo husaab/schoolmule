@@ -12,7 +12,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { ArrowLeftIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { ArrowTopRightOnSquareIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import Spinner from '@/components/Spinner';
@@ -33,7 +33,8 @@ import {
 } from '@/services/certificateTemplateService';
 import type { CertificateDesign, CertificateSetup } from '@/services/types/certificateTemplate';
 import { PAPER_LABEL, STARTING_LOOKS, sameDesign } from '@/lib/certificateDesign';
-import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const LIST = '/admin-panel/certificate-templates';
 const NEW_NAME = 'Untitled certificate';
@@ -358,7 +359,7 @@ function Shell({ children, wide = false, title = 'Certificate template', ...head
       <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
         <PageHeader
           title={title}
-          back={<Link href={LIST} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Certificate Templates</Link>}
+          back={<HeaderBack href={LIST}>Templates</HeaderBack>}
           {...header}
         />
         {/* A free layout gets the room: its page sits between two rails. */}

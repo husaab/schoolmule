@@ -22,15 +22,15 @@
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { ExclamationTriangleIcon, MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { CheckCircleIcon } from '@heroicons/react/20/solid'
 import Avatar from '@/components/avatar/Avatar'
 import Spinner from '@/components/Spinner'
-import BackLink from '@/components/shared/BackLink'
 import DayStepper from '@/components/shared/DayStepper'
 import FilterChips from '@/components/shared/FilterChips'
 import SearchField from '@/components/shared/SearchField'
-import PageHeader, { PAGE_GUTTER, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_GUTTER, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import StudentNameLink from '@/components/student/profile/StudentNameLink'
@@ -461,7 +461,7 @@ export default function AttendanceRoll({ title, subtitle, extra, note, back, loa
       <PageHeader
         title={title}
         meta={subtitle}
-        back={back && <BackLink to={back.to} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden /> {back.label}</BackLink>}
+        back={back && <HeaderBack to={back.to}>{back.label}</HeaderBack>}
         actions={(
           <>
             {extra}

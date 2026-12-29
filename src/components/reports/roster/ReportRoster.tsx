@@ -16,7 +16,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowDownTrayIcon,
-  ArrowLeftIcon,
   CalendarDaysIcon,
   DocumentPlusIcon,
   DocumentTextIcon,
@@ -28,7 +27,6 @@ import {
 } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
-import BackLink from '@/components/shared/BackLink'
 import EmptyState from '@/components/ui/EmptyState'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { useUserStore } from '@/store/useUserStore'
@@ -77,7 +75,8 @@ import SentEmailReportModal from '../email/SentEmailReportModal'
 import SingleEmailReportModal from '../email/SingleEmailReportModal'
 import BulkEmailReportModal from '../email/BulkEmailReportModal'
 import type { ReportDoc } from '../reportDocs'
-import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 type Dialog =
   | { kind: 'view'; row: Row; url: string }
@@ -424,7 +423,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
         <PageHeader
           title={doc.title}
           meta={summary}
-          back={doc.back && <BackLink to={doc.back.href} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> {doc.back.label}</BackLink>}
+          back={doc.back && <HeaderBack to={doc.back.href}>{doc.back.label}</HeaderBack>}
           actions={(
             <>
               {canOpenPath(REPORT_TEMPLATES_PATH, user) && (

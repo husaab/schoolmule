@@ -20,9 +20,8 @@ import type {
   EvaluatedStudent,
   StudentViewPayload } from '@/services/types/studentView'
 import type { TermPayload } from '@/services/types/term'
-import Link from 'next/link'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
-import PageHeader, { PAGE, PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE, PAGE_BODY } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 export default function EditStudentViewPage() {
   const { viewId } = useParams<{ viewId: string }>()
@@ -151,7 +150,7 @@ export default function EditStudentViewPage() {
       <main className={PAGE}>
         <PageHeader
           title="Edit View"
-          back={<Link href={`/student-views/${viewId}`} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> {view.name}</Link>}
+          back={<HeaderBack href={`/student-views/${viewId}`}>{view.name}</HeaderBack>}
         />
         <div className={PAGE_BODY}>
 

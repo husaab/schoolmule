@@ -76,7 +76,7 @@ export default function GradingHeader({
           href={backHref}
           onClick={onBack}
           aria-label={backLabel}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-fill"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-fill text-slate-900 transition-colors hover:bg-slate-200"
         >
           <ArrowLeftIcon className="h-5 w-5" strokeWidth={2} />
         </Link>

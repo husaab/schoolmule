@@ -29,14 +29,12 @@ const HEADER_BUTTON = 'inline-flex h-10 shrink-0 cursor-pointer items-center jus
 export const headerPrimary = `${HEADER_BUTTON} bg-accent text-on-accent hover:bg-accent-strong`
 /** Any other button in the title row. */
 export const headerButton = `${HEADER_BUTTON} bg-fill text-slate-900 hover:bg-slate-200`
-/** The way back above the title. */
-export const headerBack = 'inline-flex items-center gap-1 rounded text-xs font-medium text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 
 interface PageHeaderProps {
   title: ReactNode
   /** A short fact beside the title: "110 active", "Term 1 · 2026–2027". */
   meta?: ReactNode
-  /** The way back, above the title (AdminBackLink, BackLink). */
+  /** The way back, first in the row (HeaderBack, AdminBackLink). */
   back?: ReactNode
   /** A mark before the title (a class's icon, an avatar). */
   icon?: ReactNode
@@ -76,15 +74,16 @@ export default function PageHeader({ title, meta, back, icon, actions, primary, 
   return (
     <header ref={ref} className={`z-30 bg-white lg:sticky lg:top-0 print:static ${className}`}>
       <div className={`flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2 lg:min-h-16 ${gutter}`}>
-        {icon}
-        <div className="min-w-0 grow">
-          {back && <div className="leading-4">{back}</div>}
+        {/* One group, so a long title wraps beside the back button and never drops under it. */}
+        <div className="flex min-w-0 grow items-center gap-x-3">
+          {back}
+          {icon}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
             <h1 className="min-w-0 font-display text-2xl font-semibold leading-8 text-slate-900">{title}</h1>
             {meta && <div className="min-w-0 text-sm text-slate-500">{meta}</div>}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 empty:hidden print:hidden">
+        <div className="flex flex-wrap items-center gap-2 empty:hidden lg:ml-auto lg:justify-end print:hidden">
           {actions}
           <AskMuley />
           {primary}

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import BackLink from '@/components/shared/BackLink';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AgendaOutline, { type SlotId } from '@/components/agenda/AgendaOutline';
@@ -33,8 +32,8 @@ import type {
   AgendaAnchor,
   AgendaFitMode,
 } from '@/services/types/agenda';
-import { ArrowLeftIcon } from '@heroicons/react/24/outline';
-import PageHeader, { PAGE_BODY, headerBack, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const AgendaEditorPage = () => {
   const params = useParams<{ agendaId: string }>();
@@ -303,7 +302,7 @@ const AgendaEditorPage = () => {
         <PageHeader
           title={agenda ? `${agenda.title} ${agenda.academicYear}` : 'Loading…'}
           meta={manifest ? `${manifest.totalPages} pages · dates regenerate automatically for ${agenda?.academicYear}` : undefined}
-          back={<BackLink to="/admin-panel/agendas" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Agenda Editor</BackLink>}
+          back={<HeaderBack to="/admin-panel/agendas">Agenda Editor</HeaderBack>}
         />
         <div className={PAGE_BODY}>
           {agenda && (

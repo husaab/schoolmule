@@ -2,14 +2,13 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import FormBuilder from '@/components/registration/FormBuilder/FormBuilder';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import * as registrationService from '@/services/registrationService';
 import type { RegistrationFormWithFields } from '@/services/types/registration';
-import { ArrowLeftIcon } from '@heroicons/react/24/outline';
+import HeaderBack from '@/components/shell/HeaderBack';
 
 export default function FormBuilderPage() {
   const params = useParams();
@@ -43,13 +42,7 @@ export default function FormBuilderPage() {
       <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
         <div className="p-6 lg:p-8 max-w-5xl mx-auto">
           {/* Back link */}
-          <Link
-            href="/admin-panel/forms"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-cyan-600 mb-6 transition-colors"
-          >
-            <ArrowLeftIcon className="w-4 h-4" />
-            Back to forms
-          </Link>
+          <div className="mb-6"><HeaderBack inBody href="/admin-panel/forms">Forms</HeaderBack></div>
 
           {/* Loading */}
           {loading && (

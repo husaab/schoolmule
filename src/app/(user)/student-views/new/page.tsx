@@ -17,10 +17,10 @@ import {
   getStudentView } from '@/services/studentViewService'
 import type { StudentViewCriteria, EvaluatedStudent } from '@/services/types/studentView'
 import type { TermPayload } from '@/services/types/term'
-import BackLink from '@/components/shared/BackLink'
 import { useRememberedHref } from '@/hooks/useFilterParams'
-import { ArrowLeftIcon, DocumentDuplicateIcon } from '@heroicons/react/24/outline'
-import PageHeader, { PAGE, PAGE_BODY, headerBack } from '@/components/shell/PageHeader'
+import { DocumentDuplicateIcon } from '@heroicons/react/24/outline'
+import PageHeader, { PAGE, PAGE_BODY } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
 
 const DEFAULT_CRITERIA: StudentViewCriteria = {
   termScope: 'active',
@@ -132,7 +132,7 @@ export default function NewStudentViewPage() {
       <main className={PAGE}>
         <PageHeader
           title={sourceName ? 'Duplicate Student View' : 'New Student View'}
-          back={<BackLink to="/student-views" className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" /> Student Views</BackLink>}
+          back={<HeaderBack to="/student-views">Student Views</HeaderBack>}
         />
         <div className={PAGE_BODY}>
 

@@ -347,8 +347,8 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
       <div className="fixed inset-0 z-[60] hidden flex-col bg-slate-100 lg:flex" data-testid="designer">
         {/* top bar */}
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3">
-          <Link href="/admin-panel/report-templates" className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100" title="Back to report templates">
-            <ArrowLeftIcon className="h-4 w-4" />
+          <Link href="/admin-panel/report-templates" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-fill text-slate-900 hover:bg-slate-200" title="Back to report templates" aria-label="Back to report templates">
+            <ArrowLeftIcon className="h-5 w-5" strokeWidth={2} />
           </Link>
           <div className="min-w-0">
             <input
