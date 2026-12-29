@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import LogoPicker, { type LogoChoice } from '@/components/branding/LogoPicker'
 import { cleanSchoolName } from '@/lib/observeSchools'
 import {
-  defaultLinkName, linkNameError, linkNameStatus, LOGO_AGAIN, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startSchoolYear,
+  defaultLinkName, linkNameError, linkNameStatus, LOGO_AGAIN, refusedNameText, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startSchoolYear,
   type LinkNameAnswer, type SchoolDraft, type SchoolProblems,
 } from '@/lib/schoolStart'
+import { isApiError } from '@/services/apiClient'
 import { checkLinkName } from '@/services/schoolSignupService'
 import type { CreateSchoolRequest } from '@/services/types/schoolSignup'
 import LinkNameField from './LinkNameField'
@@ -35,7 +36,7 @@ interface Props {
 
 const CHECK_PAUSE_MS = 500
 
-/** Asks the server about a link name after a pause in typing. */
+/** Asks the server about a link name, and the school's name with it, after a pause in typing. */
 function useLinkNameAnswer(ticket: string, name: string, linkName: string, onRefused: Props['onRefused']) {
   const [answer, setAnswer] = useState<LinkNameAnswer | null>(null)
   const school = cleanSchoolName(name)
@@ -46,7 +47,11 @@ function useLinkNameAnswer(ticket: string, name: string, linkName: string, onRef
     const timer = setTimeout(() => {
       checkLinkName({ ticket, name: school, linkName }).then(
         (checked) => { if (current) setAnswer({ ...checked, linkName }) },
-        (err) => { if (current && !onRefused(err)) setAnswer({ linkName, failed: true }) },
+        (err) => {
+          if (!current || onRefused(err)) return
+          const badName = isApiError(err) && err.code === 'BAD_NAME' ? { name: school, text: err.message } : undefined
+          setAnswer({ linkName, failed: true, badName })
+        },
       )
     }, CHECK_PAUSE_MS)
     return () => {
@@ -98,14 +103,17 @@ export default function SchoolStep({
   const [answer, setAnswer] = useLinkNameAnswer(ticket, draft.name, linkName, onRefused)
   const named = !schoolNameProblem(draft.name)
   const link = linkNameStatus(linkName, answer)
-  const problems = tried ? schoolProblems(draft, link, agreed) : {}
+  // Said as soon as the server answers, not only once they press Create.
+  const refusedName = refusedNameText(draft.name, answer)
+  const allProblems = (): SchoolProblems => ({ ...schoolProblems(draft, link, agreed), ...(refusedName && { name: refusedName }) })
+  const problems: SchoolProblems = tried ? allProblems() : refusedName ? { name: refusedName } : {}
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (creating) return
     setTried(true)
     setFailure(null)
-    const wrong = schoolProblems(draft, link, agreed)
+    const wrong = allProblems()
     const first = FIELDS.find(([field]) => wrong[field])
     if (first || !draft.sizeBand) {
       // After this render: a link that can't be made from the name opens its field.

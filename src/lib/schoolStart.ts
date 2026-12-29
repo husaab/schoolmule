@@ -46,7 +46,12 @@ export function linkNameError(value: string): string | null {
 }
 
 /** The last answer about a link name; `failed` when the server couldn't be asked. */
-export type LinkNameAnswer = LinkNameCheck | { linkName: string; failed: true }
+export type LinkNameAnswer = LinkNameCheck | {
+  linkName: string
+  failed: true
+  /** It failed because of the school's name: another school has it. `text` is the server's sentence. */
+  badName?: { name: string; text: string }
+}
 export type LinkNameStatus = 'invalid' | 'checking' | 'available' | 'taken' | 'reserved' | 'unknown'
 
 export function linkNameStatus(linkName: string, answer: LinkNameAnswer | null): LinkNameStatus {
@@ -55,6 +60,12 @@ export function linkNameStatus(linkName: string, answer: LinkNameAnswer | null):
   if ('failed' in answer) return 'unknown'
   if (answer.available) return 'available'
   return answer.reason === 'taken' ? 'taken' : 'reserved'
+}
+
+/** Why the server won't have this school name, once it has said so about this very name. */
+export function refusedNameText(name: string, answer: LinkNameAnswer | null): string | null {
+  const refused = answer && 'failed' in answer ? answer.badName : undefined
+  return refused && refused.name === cleanSchoolName(name) ? refused.text : null
 }
 
 // ── The code ───────────────────────────────────────────────────────────────

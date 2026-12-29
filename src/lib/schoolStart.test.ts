@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   SIZE_BANDS, START_GRADES, accountProblems, backToAccount, blankProgress, clearProgress, codeSent, defaultLinkName,
-  emailProven, linkNameError, linkNameStatus, loadProgress, nextCodeBoxes, saveProgress, schoolProblems, startErrorText,
+  emailProven, linkNameError, linkNameStatus, loadProgress, nextCodeBoxes, refusedNameText, saveProgress, schoolProblems, startErrorText,
   startSchoolYear, wrongCodeText,
 } from './schoolStart'
 
@@ -46,6 +46,19 @@ describe('link names', () => {
     expect(linkNameStatus('admin', { ...taken, linkName: 'admin', reason: 'reserved' })).toBe('reserved')
     // The check itself failed: say nothing, the server decides when the school is made.
     expect(linkNameStatus('maplegrove', { linkName: 'maplegrove', failed: true })).toBe('unknown')
+  })
+})
+
+describe('a school name the server refused', () => {
+  const text = 'A school with this name is already on SchoolMule. Add your city or campus.'
+  const refused = { linkName: 'maplegrove', failed: true as const, badName: { name: 'Maple Grove', text } }
+
+  it('is said while the name is the one that was refused, whatever the link name', () => {
+    expect(refusedNameText('Maple Grove', refused)).toBe(text)
+    expect(refusedNameText('  Maple   Grove ', refused)).toBe(text)
+    expect(refusedNameText('Maple Grove North', refused)).toBeNull()
+    expect(refusedNameText('Maple Grove', { linkName: 'maplegrove', failed: true })).toBeNull()
+    expect(refusedNameText('Maple Grove', null)).toBeNull()
   })
 })
 
