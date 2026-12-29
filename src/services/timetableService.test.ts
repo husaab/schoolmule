@@ -94,6 +94,40 @@ describe('timetableService', () => {
     }
   })
 
+  it('renames a timetable with PATCH {title} and deletes one with DELETE, with the workspace token', async () => {
+    memory.set('sm.timetable.token', 'tok-1')
+    reply(200, { ok: true, schedule: { id: 's 1', title: 'Term 2 draft' } })
+    const renamed = await service.renameSchedule('s 1', 'Term 2 draft')
+    expect(last().url.endsWith('/timetable/workspace/schedules/s%201')).toBe(true)
+    expect(last().init.method).toBe('PATCH')
+    expect(JSON.parse(String(last().init.body))).toEqual({ title: 'Term 2 draft' })
+    expect(last().init.headers['X-Workspace-Token']).toBe('tok-1')
+    expect(renamed).toEqual({ ok: true, schedule: { id: 's 1', title: 'Term 2 draft' } })
+
+    reply(200, { ok: true })
+    await service.deleteSchedule('s1')
+    expect(last().url.endsWith('/timetable/workspace/schedules/s1')).toBe(true)
+    expect(last().init.method).toBe('DELETE')
+    expect(last().init.headers['X-Workspace-Token']).toBe('tok-1')
+    // Deleting one timetable keeps the workspace.
+    expect(memory.get('sm.timetable.token')).toBe('tok-1')
+  })
+
+  it('a timetable that is gone is a normal error with the backend words', async () => {
+    memory.set('sm.timetable.token', 'tok-1')
+    reply(404, { ok: false, message: 'That timetable is gone.' })
+    await expect(service.deleteSchedule('s1')).rejects.toMatchObject({ status: 404, message: 'That timetable is gone.' })
+    reply(404, { ok: false, message: 'That timetable is gone.' })
+    await expect(service.renameSchedule('s1', 'New')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('signs in with only the email and code', async () => {
+    reply(200, { token: 'again', workspace: { id: 'w' } })
+    await service.verify({ email: 'a@example.test', code: '123456' })
+    expect(JSON.parse(String(last().init.body))).toEqual({ email: 'a@example.test', code: '123456' })
+    expect(memory.get('sm.timetable.token')).toBe('again')
+  })
+
   it('deletes the workspace and forgets the token', async () => {
     memory.set('sm.timetable.token', 'tok-1')
     reply(200, { ok: true })

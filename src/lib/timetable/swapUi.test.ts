@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FREE_RUNS, nextPick, runsLeftLabel, toneStyle } from './swapUi'
+import { FREE_RUNS, nextPick, replyApplies, runsLeftLabel, toneStyle } from './swapUi'
 
 describe('runsLeftLabel', () => {
   it('says how many of the 3 free timetables are left', () => {
@@ -69,5 +69,24 @@ describe('nextPick: click (or Enter) one lesson, then the other', () => {
     expect(nextPick('math:0', { type: 'pick', key: 'pe:0' }, { busy: true })).toEqual({ selected: 'math:0', swap: null })
     expect(nextPick(null, { type: 'drop', from: 'math:0', to: 'pe:0' }, { busy: true })).toEqual({ selected: null, swap: null })
     expect(nextPick('math:0', { type: 'cancel' }, { busy: true })).toEqual({ selected: null, swap: null })
+  })
+})
+
+describe('replyApplies', () => {
+  const sessions = [{}]
+  const run = { id: 'r1' }
+  const sent = { sessions, depth: 2, run, option: 0 }
+
+  it('applies a swap check reply only to the screen it was asked about', () => {
+    expect(replyApplies(sent, { ...sent, live: true })).toBe(true)
+  })
+
+  it('drops it when the lessons, the undo stack, the run or the option changed, or the screen closed', () => {
+    expect(replyApplies(sent, { ...sent, sessions: [{}], live: true })).toBe(false)
+    expect(replyApplies(sent, { ...sent, depth: 1, live: true })).toBe(false)
+    expect(replyApplies(sent, { ...sent, depth: 3, live: true })).toBe(false)
+    expect(replyApplies(sent, { ...sent, run: { id: 'r1' }, live: true })).toBe(false)
+    expect(replyApplies(sent, { ...sent, option: 1, live: true })).toBe(false)
+    expect(replyApplies(sent, { ...sent, live: false })).toBe(false)
   })
 })

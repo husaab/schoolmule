@@ -74,7 +74,7 @@ const tokenHeader = (): Record<string, string> => {
  * `{ workspaceExpired }` comes back.
  */
 async function publicFetch<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T | WorkspaceExpired> {
@@ -103,7 +103,7 @@ async function publicFetch<T>(
 }
 
 const get = <T>(path: string) => publicFetch<T>('GET', path)
-const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => publicFetch<T>(method, path, body)
+const send = <T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => publicFetch<T>(method, path, body)
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -133,6 +133,12 @@ export interface VerifyInput {
   marketingConsent: boolean
   template: Template
   setup?: TimetableSetup
+}
+
+/** Signing in again with an email the workspace already has: only the email and code are sent. */
+export interface SignInInput {
+  email: string
+  code: string
 }
 
 export interface Fix {
@@ -196,7 +202,7 @@ export const templates = () => guard(() => get<unknown>(`${PUBLIC}/templates`))
 
 export const requestCode = (email: string) => guard(() => send<{ sent: boolean }>('POST', `${PUBLIC}/auth/request-code`, { email }))
 
-export const verify = (input: VerifyInput) =>
+export const verify = (input: VerifyInput | SignInInput) =>
   guard(async () => {
     const out = await send<{ token: string; workspace: Workspace }>('POST', `${PUBLIC}/auth/verify`, input)
     if (!isWorkspaceExpired(out)) setToken(out.token)
@@ -224,6 +230,11 @@ export const checkSwap = (input: { runId: string; optionIndex: number; sessions:
 
 export const listSchedules = () => guard(() => get<unknown[]>(`${PUBLIC}/workspace/schedules`))
 export const getSchedule = (id: string) => guard(() => get<unknown>(`${PUBLIC}/workspace/schedules/${encodeURIComponent(id)}`))
+/** PATCH {title} (1 to 80 characters): `{ ok, schedule }`. A timetable that is gone is a 404 with a message. */
+export const renameSchedule = (id: string, title: string) =>
+  guard(() => send<{ ok: true; schedule: { id: string; title: string; [key: string]: unknown } }>('PATCH', `${PUBLIC}/workspace/schedules/${encodeURIComponent(id)}`, { title }))
+/** Deletes one timetable; the workspace and its other timetables stay. */
+export const deleteSchedule = (id: string) => guard(() => send<{ ok: true }>('DELETE', `${PUBLIC}/workspace/schedules/${encodeURIComponent(id)}`))
 export const saveSchedule = (id: string, sessions: TimetableSession[]) =>
   guard(() => send<unknown>('PUT', `${PUBLIC}/workspace/schedules/${encodeURIComponent(id)}`, { sessions }))
 

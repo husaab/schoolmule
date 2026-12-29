@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { inputClass } from '@/components/shared/modalKit'
 import type { TimetableSetup } from '@/lib/timetable/types'
 import { trackTimetable } from '../analytics'
-import { SHARE } from '../copy'
+import { SHARE, thingOf } from '../copy'
 import { BTN_PRIMARY, BTN_SECONDARY } from '../FlowBar'
 import { copyText } from './files'
 
@@ -27,6 +27,7 @@ export default function SharePanel({
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const url = links[scheduleId]
+  const thing = thingOf(template)
 
   useEffect(() => {
     if (!open) return
@@ -54,7 +55,7 @@ export default function SharePanel({
     setBusy(true)
     const out = await share(scheduleId)
     setBusy(false)
-    if (!out.ok || !out.value?.url) return setError(out.ok ? SHARE.copyThis : out.message)
+    if (!out.ok || !out.value?.url) return setError(out.ok ? SHARE.failed : out.message)
     setLinks((l) => ({ ...l, [scheduleId]: out.value.url }))
     setCopied(await copyText(out.value.url))
     trackTimetable('tt_share', template, { lessons })
@@ -68,7 +69,7 @@ export default function SharePanel({
       {open && (busy || url || error) && (
         <div className="absolute right-0 z-20 mt-1.5 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2.5 rounded-xl border border-line bg-white p-3.5 shadow-lg">
           <div aria-live="polite" className="text-sm leading-snug text-slate-700">
-            {error ? <p role="alert" className="text-rose-700">{error}</p> : url ? <p>{copied ? SHARE.copied : SHARE.copyThis}</p> : <p>{SHARE.working}</p>}
+            {error ? <p role="alert" className="text-rose-700">{error}</p> : url ? <p>{copied ? SHARE.copied(thing) : SHARE.copyThis(thing)}</p> : <p>{SHARE.working}</p>}
           </div>
           {url && (
             <>

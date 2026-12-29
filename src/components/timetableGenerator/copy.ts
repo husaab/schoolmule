@@ -9,6 +9,7 @@ import type { WeekProblem } from '@/lib/timetable/edits'
 import type { RuleKind, RuleProblem, TargetKey } from '@/lib/timetable/rules'
 import type { TimetableSetup } from '@/lib/timetable/types'
 import { plural } from '@/lib/timetable/text'
+import { DEMO_MINUTES } from '@/lib/marketing/site'
 
 export type Template = TimetableSetup['template']
 
@@ -26,6 +27,8 @@ export interface TemplateCopy {
   title: string
   /** "Your school, in your own words", "Read my school". */
   noun: string
+  /** What one build makes: a school's timetable, a camp's schedule. */
+  thing: { one: string; many: string }
   heading: string
   lead: string
   /** The template's words for each list (spec 6b). */
@@ -57,6 +60,7 @@ export const TEMPLATE_COPY: Record<Template, TemplateCopy> = {
     id: 'school',
     title: 'School timetable',
     noun: 'school',
+    thing: { one: 'timetable', many: 'timetables' },
     heading: 'Describe your school week. Get a timetable in seconds.',
     lead: "Write it the way you'd explain it to a new office manager: classes, teachers, subjects, breaks and your rules. We turn it into a timetable where nothing clashes, ready to print.",
     labels: { groups: 'Classes', people: 'Teachers', activities: 'Subjects', places: 'Rooms', days: 'Days' },
@@ -91,6 +95,7 @@ export const TEMPLATE_COPY: Record<Template, TemplateCopy> = {
     id: 'camp',
     title: 'Camp or program',
     noun: 'camp',
+    thing: { one: 'schedule', many: 'schedules' },
     heading: 'Describe your camp week. Get a schedule in seconds.',
     lead: "Write it the way you'd explain it to a new leader: groups, leaders, activities, places and your rules. We turn it into a schedule where nothing clashes, ready to print.",
     labels: { groups: 'Groups', people: 'Leaders', activities: 'Activities', places: 'Places', days: 'Days' },
@@ -115,6 +120,7 @@ export const TEMPLATE_COPY: Record<Template, TemplateCopy> = {
     id: 'event',
     title: 'Event or conference',
     noun: 'event',
+    thing: { one: 'schedule', many: 'schedules' },
     heading: 'Describe your event. Get a schedule in seconds.',
     lead: "Write it the way you'd explain it to a new volunteer: tracks, speakers, sessions, rooms and your rules. We turn it into a schedule where nothing clashes, ready to print.",
     labels: { groups: 'Tracks', people: 'Speakers', activities: 'Sessions', places: 'Rooms', days: 'Days' },
@@ -139,6 +145,7 @@ export const TEMPLATE_COPY: Record<Template, TemplateCopy> = {
     id: 'league',
     title: 'League or tournament',
     noun: 'league',
+    thing: { one: 'schedule', many: 'schedules' },
     heading: 'Describe your league. Get a game schedule in seconds.',
     lead: "Write it the way you'd explain it to a new coach: teams, fields, game days and your rules. We turn it into a schedule where nothing clashes, ready to print.",
     labels: { groups: 'Teams', people: 'Officials', activities: 'Games', places: 'Fields', days: 'Dates' },
@@ -427,8 +434,8 @@ export const NOTES = {
 
 // ─── After Check: Save, the timetable, Nothing fits, After 3 ──────────────
 
-/** What one build makes: a school gets a timetable, everything else a schedule. */
-export const thingOf = (template: Template) => (template === 'school' ? 'timetable' : 'schedule')
+/** What one build makes, in the template's word ("timetable", "schedule"). */
+export const thingOf = (template: Template) => TEMPLATE_COPY[template].thing.one
 
 /** The owner sets the price; until then the mockup's placeholder shows. */
 export const PRICE_LABEL = '[PRICE]'
@@ -564,10 +571,11 @@ export const EXPORT = {
 export const SHARE = {
   button: 'Share with staff',
   working: 'Making a link',
-  copied: 'Link copied. Anyone with it can see this timetable, but not change it.',
-  copyThis: 'Copy this link to share it. Anyone with it can see this timetable, but not change it.',
+  copied: (thing: string) => `Link copied. Anyone with it can see this ${thing}, but not change it.`,
+  copyThis: (thing: string) => `Copy this link to share it. Anyone with it can see this ${thing}, but not change it.`,
   copy: 'Copy link',
   copiedShort: 'Copied',
+  failed: "Couldn't make a link. Try again.",
   link: 'Share link',
   close: 'Close',
 }
@@ -582,13 +590,13 @@ export const NOTHING_FITS = {
   fixes: 'Ways to fix it',
   useFix: 'Use this fix',
   usingFix: 'Trying this fix',
-  fixNote: 'Each fix was checked before it was shown. Using one makes a new timetable, which counts as 1 of your free ones.',
+  fixNote: (thing: string) => `Each fix was checked before it was shown. Using one makes a new ${thing}, which counts as 1 of your free ones.`,
   noFixes: "I couldn't find a quick fix this time. Say it differently, or change the cards.",
   differentTitle: 'Or say it differently',
   differentText: 'Go back to the cards and type the change in your own words. Nothing is built until you say so.',
   different: 'Say it differently',
   undo: 'Undo my change',
-  fixFailed: "That fix doesn't fit your setup any more. Try another, or say it differently.",
+  fixFailed: 'This fix no longer fits your setup. Try Say it differently.',
 }
 
 export const AFTER = {
@@ -614,7 +622,7 @@ export const AFTER = {
   move: 'Move my school to SchoolMule',
   moving: 'Sending',
   moved: "Thanks. We'll email you soon to set up your school.",
-  call: 'Book a 20-minute call',
+  call: `Book a ${DEMO_MINUTES}-minute call`,
   noCard: 'No card today.',
   onlyTitle: 'Only needed the timetable?',
   onlyText: "That's fine. Your timetables stay saved here for free.",
@@ -632,22 +640,44 @@ export const AFTER = {
 }
 
 export const HOME = {
-  title: 'Your timetables',
+  title: (things: string) => `Your ${things}`,
   lead: (school?: string) => (school ? `Saved for ${school}. Open one to print, download or share it.` : 'Open one to print, download or share it.'),
-  loading: 'Loading your timetables',
-  none: 'No timetables here yet. Make your first one.',
+  loading: (things: string) => `Loading your ${things}`,
+  none: (things: string) => `No ${things} here yet. Make your first one.`,
   open: 'Open',
   opening: 'Opening',
   made: (date: string) => `Made ${date}`,
   newOne: 'Start a new one',
   editSetup: 'Change my setup and build again',
+  rename: 'Rename',
+  renameLabel: (title: string) => `New name for ${title}`,
+  renameButton: (title: string) => `Rename ${title}`,
+  save: 'Save',
+  saving: 'Saving',
+  cancel: 'Cancel',
+  titleEmpty: 'Give it a name first.',
+  titleLong: (max: number) => `Keep it to ${max} characters.`,
+  remove: 'Delete',
+  removeLabel: (title: string) => `Delete ${title}`,
+  removeAsk: (title: string) => `Delete ${title}? This can't be undone.`,
+  removing: 'Deleting',
   delete: 'Delete my workspace',
-  deleteAsk: "Delete your setup and every timetable you made here? This can't be undone.",
+  deleteAsk: (thing: string) => `Delete your setup and every ${thing} you made here? This can't be undone.`,
   deleteYes: 'Delete everything',
   deleteNo: 'Keep it',
   deleting: 'Deleting',
   deleted: 'Your workspace is deleted. Nothing of it is kept.',
   failed: "Couldn't open that. Check your connection and try again.",
+  expired: 'Your session ended. Sign in with your email to see your timetables.',
+  signInLink: 'Sign in to see your timetables',
+}
+
+export const SIGN_IN = {
+  title: 'Sign in to see your timetables',
+  lead: "We'll email you a 6-digit code. No password, and nothing is built.",
+  submit: 'Sign in',
+  signingIn: 'Signing in',
+  back: 'Back',
 }
 
 export const SHARED = {

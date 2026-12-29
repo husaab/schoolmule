@@ -31,8 +31,9 @@ describe('toOutcome', () => {
       .toEqual({ ok: false, rateLimited: true, message: 'Try again in 10 minutes.' })
   })
 
-  it('turns an ended session into its message', async () => {
-    expect(await toOutcome(async () => ({ workspaceExpired: true, message: 'Sign in again.' }))).toEqual({ ok: false, message: 'Sign in again.' })
+  it('turns an ended session into its message, marked expired so the page can ask to sign in', async () => {
+    expect(await toOutcome(async () => ({ workspaceExpired: true, message: 'Sign in again.' })))
+      .toEqual({ ok: false, expired: true, message: 'Sign in again.' })
   })
 
   it("shows the server's plain refusal, and hides server faults and network errors", async () => {

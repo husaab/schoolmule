@@ -3,6 +3,7 @@
 // Readers are forgiving (camelCase or snake_case, a wrapper or not) because those replies are still
 // loosely typed. Pure: the app copies this file.
 
+import { PatchError, applyPatch } from './patch'
 import { FREE_RUNS } from './swapUi'
 import type { SetupDay, SetupPatch, TimetableSession, TimetableSetup } from './types'
 
@@ -292,4 +293,28 @@ export function sharedFrom(raw: unknown): SharedTimetable | null {
     },
     sessions,
   }
+}
+
+/**
+ * "Use this fix": the fix's patch on the setup Nothing fits was explained against, never on what the
+ * store holds now. Pressing it again (after a busy build) or another fix starts from the same base,
+ * so a fix is never applied twice or stacked on another. Null when the patch no longer fits.
+ */
+export function fixedSetup(base: TimetableSetup, fix: Fix): TimetableSetup | null {
+  try {
+    return applyPatch(base, fix.patch)
+  } catch (err) {
+    if (err instanceof PatchError) return null
+    throw err
+  }
+}
+
+export const SCHEDULE_TITLE_MAX = 80
+
+/** A new name for a saved timetable: trimmed, 1 to 80 characters. */
+export function scheduleTitle(input: string): { ok: true; title: string } | { ok: false; problem: 'empty' | 'long' } {
+  const title = input.trim()
+  if (!title) return { ok: false, problem: 'empty' }
+  if (title.length > SCHEDULE_TITLE_MAX) return { ok: false, problem: 'long' }
+  return { ok: true, title }
 }

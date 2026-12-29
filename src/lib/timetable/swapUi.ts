@@ -49,3 +49,21 @@ export function nextPick(selected: string | null, event: PickEvent, { busy = fal
   if (selected === event.key) return { selected: null, swap: null }
   return { selected: null, swap: [selected, event.key] }
 }
+
+/** What was on screen when a swap was sent for checking. Compared by identity. */
+export interface SwapTicket {
+  sessions: unknown
+  /** The undo stack's depth right after the swap. */
+  depth: number
+  run: unknown
+  option: number
+}
+
+/**
+ * A swap check's reply belongs to the screen only if nothing moved since: the same lessons, the same
+ * undo depth (so rolling back pops this swap and nothing else), the same run and option, and the
+ * screen is still open. Otherwise the reply is dropped.
+ */
+export function replyApplies(sent: SwapTicket, now: SwapTicket & { live: boolean }): boolean {
+  return now.live && now.sessions === sent.sessions && now.depth === sent.depth && now.run === sent.run && now.option === sent.option
+}

@@ -2,8 +2,10 @@
 // The week as the mockup draws it: a row for each start time and each break, a column for each day.
 // With `onPick` and `onDrop` the lessons are buttons: drag one onto another, or click (or press
 // Enter on) one and then the other. Escape lets go. Without them it is read only (the share page).
+// After a keyboard swap (or its rollback) the lesson now in the slot the person acted on gets the
+// focus back, so the keyboard never drops to the top of the page.
 
-import { useRef, type DragEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type DragEvent, type KeyboardEvent } from 'react'
 import { clock } from '@/lib/timetable/time'
 import type { GridCell, GridLesson, ScheduleGridModel } from '@/lib/timetable/grid'
 import { RESULT } from '../copy'
@@ -23,6 +25,18 @@ const LESSON = 'flex min-h-14 flex-1 flex-col items-start justify-center gap-px 
 
 export default function ScheduleGrid({ model, selected = null, onPick, onDrop, onCancel, disabled = false }: ScheduleGridProps) {
   const dragFrom = useRef<string | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  // The slot ("day:start") of the last lesson picked with the keyboard; null after a pointer pick.
+  const keySlot = useRef<string | null>(null)
+
+  useEffect(() => {
+    const slot = keySlot.current
+    if (!slot || !box.current) return
+    const active = document.activeElement
+    // Only when the focused lesson went away with the change, never away from something else.
+    if (active && active !== document.body) return
+    box.current.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus()
+  }, [model])
   const interactive = !!onPick && !!onDrop
   const columns = `minmax(64px, 92px) repeat(${model.days.length}, minmax(0, 1fr))`
 
@@ -54,20 +68,24 @@ export default function ScheduleGrid({ model, selected = null, onPick, onDrop, o
       <div
         key={l.key}
         role="button"
+        data-slot={`${l.day}:${l.startMin}`}
         tabIndex={disabled ? -1 : 0}
         draggable={!disabled}
         aria-pressed={on}
         aria-label={label}
         aria-disabled={disabled || undefined}
         onClick={() => {
+          keySlot.current = null
           if (!disabled) onPick?.(l.key)
         }}
         onKeyDown={(e: KeyboardEvent) => {
           if (disabled || (e.key !== 'Enter' && e.key !== ' ')) return
           e.preventDefault()
+          keySlot.current = `${l.day}:${l.startMin}`
           onPick?.(l.key)
         }}
         onDragStart={(e: DragEvent) => {
+          keySlot.current = null
           dragFrom.current = l.key
           e.dataTransfer.effectAllowed = 'move'
           e.dataTransfer.setData('text/plain', l.key)
@@ -126,7 +144,7 @@ export default function ScheduleGrid({ model, selected = null, onPick, onDrop, o
   }
 
   return (
-    <div className="overflow-x-auto print:overflow-visible" onKeyDown={onKeyDown}>
+    <div ref={box} className="overflow-x-auto print:overflow-visible" onKeyDown={onKeyDown}>
       <div className="grid min-w-[640px] gap-[5px] print:min-w-0" style={{ gridTemplateColumns: columns }}>
         <span aria-hidden style={{ gridRow: 1, gridColumn: 1 }} />
         {model.days.map((day, d) => (

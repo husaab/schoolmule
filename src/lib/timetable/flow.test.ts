@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import {
-  normalizeBuild, runsLeftOf, scheduleFrom, schedulesFrom, sharedFrom, stepAfterBuild, workspaceInfo,
-  type BuildMessages, type BuildOutcome,
+  SCHEDULE_TITLE_MAX, fixedSetup, normalizeBuild, runsLeftOf, scheduleFrom, scheduleTitle, schedulesFrom, sharedFrom,
+  stepAfterBuild, workspaceInfo,
+  type BuildMessages, type BuildOutcome, type Fix,
 } from './flow'
 
 const MESSAGES: BuildMessages = {
@@ -179,5 +180,43 @@ describe('sharedFrom', () => {
   it('refuses what is not a shared timetable', () => {
     expect(sharedFrom(null)).toBeNull()
     expect(sharedFrom({ title: 'T' })).toBeNull()
+  })
+})
+
+describe('fixedSetup', () => {
+  const addPerson: Fix = { id: 'f1', title: 'Add a teacher', detail: '', patch: [{ op: 'add', path: '/people/-', value: { id: 't3', name: 'New Teacher' } }] }
+  const dropFirst: Fix = { id: 'f2', title: 'Drop a class', detail: '', patch: [{ op: 'remove', path: '/groups/0' }] }
+
+  it('applies a fix to the setup it was explained against, never to what is on screen now', () => {
+    const base = mapleSetup()
+    const once = fixedSetup(base, addPerson)!
+    // Pressing it again after a busy build starts from the same base: one teacher added, not two.
+    const twice = fixedSetup(base, addPerson)!
+    expect(once.people.map((p) => p.id)).toEqual(['t1', 't2', 't3'])
+    expect(twice.people.map((p) => p.id)).toEqual(['t1', 't2', 't3'])
+    expect(base.people).toHaveLength(2)
+  })
+
+  it('a second fix replaces the first instead of stacking on it', () => {
+    const base = mapleSetup()
+    fixedSetup(base, addPerson)
+    const other = fixedSetup(base, dropFirst)!
+    expect(other.people).toHaveLength(2)
+    expect(other.groups.map((g) => g.id)).toEqual(['g5'])
+  })
+
+  it('says null when the patch no longer fits', () => {
+    const bad: Fix = { id: 'f3', title: 'Gone', detail: '', patch: [{ op: 'remove', path: '/groups/9' }] }
+    expect(fixedSetup(mapleSetup(), bad)).toBeNull()
+  })
+})
+
+describe('scheduleTitle', () => {
+  it('trims a new name and keeps it between 1 and 80 characters', () => {
+    expect(SCHEDULE_TITLE_MAX).toBe(80)
+    expect(scheduleTitle('  Term 2 draft  ')).toEqual({ ok: true, title: 'Term 2 draft' })
+    expect(scheduleTitle('   ')).toEqual({ ok: false, problem: 'empty' })
+    expect(scheduleTitle('x'.repeat(80))).toEqual({ ok: true, title: 'x'.repeat(80) })
+    expect(scheduleTitle('x'.repeat(81))).toEqual({ ok: false, problem: 'long' })
   })
 })

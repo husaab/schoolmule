@@ -8,7 +8,10 @@ import type { ReadInput } from '@/services/timetableService'
 import type { QuickCheck, ReadResult, SetupPatch, TimetableSetup } from '@/lib/timetable/types'
 import { ERRORS } from './copy'
 
-export type Outcome<T> = { ok: true; value: T } | { ok: false; message: string; rateLimited?: true }
+export type Outcome<T> =
+  | { ok: true; value: T }
+  /** `expired`: the free workspace's token is dead (it was cleared); sign in again to go on. */
+  | { ok: false; message: string; rateLimited?: true; expired?: true }
 
 export interface Revision {
   patch: SetupPatch
@@ -36,7 +39,7 @@ export async function toOutcome<T>(run: () => Promise<unknown>): Promise<Outcome
   try {
     const out = await run()
     if (tt.isRateLimited(out)) return { ok: false, rateLimited: true, message: out.message }
-    if (tt.isWorkspaceExpired(out)) return { ok: false, message: out.message }
+    if (tt.isWorkspaceExpired(out)) return { ok: false, expired: true, message: out.message }
     // The planner's routes answer { status, data }; the public ones answer the value itself.
     if (isObject(out) && 'status' in out && 'data' in out) return { ok: true, value: out.data as T }
     return { ok: true, value: out as T }

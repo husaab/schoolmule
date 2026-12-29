@@ -45,6 +45,10 @@ export interface FlowService {
   workspace?: () => Promise<Outcome<unknown>>
   schedules?: () => Promise<Outcome<unknown>>
   schedule?: (id: string) => Promise<Outcome<unknown>>
+  /** Public only: a saved timetable's new name (1 to 80 characters). */
+  renameSchedule?: (id: string, title: string) => Promise<Outcome<unknown>>
+  /** Public only: one saved timetable, gone for good. */
+  deleteSchedule?: (id: string) => Promise<Outcome<unknown>>
   removeWorkspace?: () => Promise<Outcome<unknown>>
   moveRequest?: () => Promise<Outcome<unknown>>
   wantMore?: () => Promise<Outcome<unknown>>
@@ -93,6 +97,8 @@ const publicService: FlowService = {
   workspace: () => toOutcome<unknown>(() => tt.getWorkspace()),
   schedules: () => toOutcome<unknown>(() => tt.listSchedules()),
   schedule: (id) => toOutcome<unknown>(() => tt.getSchedule(id)),
+  renameSchedule: (id, title) => toOutcome<unknown>(() => tt.renameSchedule(id, title)),
+  deleteSchedule: (id) => toOutcome<unknown>(() => tt.deleteSchedule(id)),
   removeWorkspace: () => toOutcome<unknown>(() => tt.deleteWorkspace()),
   moveRequest: () => toOutcome<unknown>(() => tt.moveRequest()),
   wantMore: () => toOutcome<unknown>(() => tt.wantMore()),

@@ -7,11 +7,11 @@
 // A build that is busy, times out or fails stays on the same screen with the backend's words and
 // Try again, and never counts. Nothing fits never counts either.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import HeaderBack from '@/components/shell/HeaderBack'
 import { patchFrom } from '@/lib/timetable/edits'
 import {
-  schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
+  fixedSetup, schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
   type BuildOutcome, type Explanation, type Fix, type FlowRun, type SavedSchedule,
 } from '@/lib/timetable/flow'
 import { FREE_RUNS } from '@/lib/timetable/swapUi'
@@ -31,7 +31,7 @@ import { serviceFor, type GeneratorService } from './service'
 import YourTimetables from './YourTimetables'
 import { BODY_FONT } from './check/ui'
 
-export type FlowScreen = 'home' | 'describe' | 'check' | 'save' | 'result' | 'nothingFits' | 'after'
+export type FlowScreen = 'home' | 'signIn' | 'describe' | 'check' | 'save' | 'result' | 'nothingFits' | 'after'
 
 export interface GeneratorFlowProps {
   mode: 'public' | 'app'
@@ -55,7 +55,11 @@ interface Failure {
   instruction?: string
   /** The change was taken into the setup, so Undo my change can put it back. */
   undoable: boolean
+  /** The setup this was explained against: every fix is applied to it, so none is applied twice or stacked. */
+  base: TimetableSetup | null
 }
+
+const noSubscribe = () => () => {}
 
 export default function GeneratorFlow({
   mode, service, flowService, templateCopy = TEMPLATE_COPY, initialTemplate, initialStep = 'describe', resultActions, onBuilt,
@@ -82,6 +86,10 @@ export default function GeneratorFlow({
   const [homeError, setHomeError] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
   const [saveNote, setSaveNote] = useState<string | null>(null)
+  // A token in this browser. False on the server, so Describe's sign-in link never mismatches.
+  const hasToken = useSyncExternalStore(noSubscribe, () => !!svc.signedIn?.(), () => false)
+  // A swap is being checked on the timetable: Try again waits for it.
+  const [swapPending, setSwapPending] = useState(false)
 
   // Builds.
   const [building, setBuilding] = useState(false)
@@ -103,8 +111,17 @@ export default function GeneratorFlow({
     stepRef.current = next
     setStep(next)
     setProblem(null)
+    setSwapPending(false)
     if (next !== 'check') setFocusChange(false)
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 })
+  }
+
+  /** The workspace's token died (cleared by the service): sign in with the email to go on. */
+  const askToSignIn = (note: string | null, request: BuildRequest | null = null) => {
+    setSignedIn(false)
+    pendingRequest.current = request
+    setSaveNote(note)
+    go('signIn')
   }
 
   const loadHome = async () => {
@@ -113,8 +130,17 @@ export default function GeneratorFlow({
     setHomeError(null)
     const out = await svc.schedules?.()
     if (!out) return setSchedules([])
+    if (!out.ok && out.expired) return askToSignIn(HOME.expired)
     setSchedules(out.ok ? schedulesFrom(out.value) : [])
     if (!out.ok) setHomeError(out.message)
+  }
+
+  const takeWorkspace = (raw: unknown) => {
+    const info = workspaceInfo(raw)
+    setSignedIn(true)
+    if (info?.runsLeft !== undefined) setRunsLeft(info.runsLeft)
+    if (info?.schoolName) setSchoolName(info.schoolName)
+    if (info?.setup) setSavedSetup(info.setup)
   }
 
   // A returning visitor with a live workspace starts on "Your timetables". The page renders Describe
@@ -124,13 +150,16 @@ export default function GeneratorFlow({
     let live = true
     void (async () => {
       const out = await svc.workspace!()
-      if (!live || !out.ok) return
-      const info = workspaceInfo(out.value)
-      setSignedIn(true)
-      if (info?.runsLeft !== undefined) setRunsLeft(info.runsLeft)
-      if (info?.schoolName) setSchoolName(info.schoolName)
-      setSavedSetup(info?.setup ?? null)
+      if (!live) return
       const fresh = stepRef.current === 'describe' && !useTimetableGeneratorStore.getState().readResult
+      // The token was there but is dead: a second device signed in (that rotates it) or it ran out.
+      // Their timetables are still theirs: sign in with the email to see them.
+      if (!out.ok && out.expired) {
+        if (fresh) askToSignIn(HOME.expired)
+        return
+      }
+      if (!out.ok) return
+      takeWorkspace(out.value)
       if (fresh) void loadHome()
     })()
     return () => {
@@ -194,10 +223,7 @@ export default function GeneratorFlow({
       if (st.setup) onBuilt?.(out.run, st.setup)
       return go('result')
     }
-    if (next === 'save') {
-      setSignedIn(false)
-      return askToSave(request, out.message || BUILDING.expired)
-    }
+    if (next === 'save') return askToSignIn(out.message || BUILDING.expired, request)
     if (next === 'after') return showLimit()
     trackTimetable('tt_build_fail', template, {
       [out.reason]: 1,
@@ -206,7 +232,8 @@ export default function GeneratorFlow({
     })
     if (next === 'nothingFits') {
       const taken = out.setup ? adopt(out.setup) : false
-      setFailure({ explanation: out.explanation, message: out.message, instruction: request.instruction, undoable: taken || changedHere })
+      const base = useTimetableGeneratorStore.getState().setup ?? out.setup ?? null
+      setFailure({ explanation: out.explanation, message: out.message, instruction: request.instruction, undoable: taken || changedHere, base })
       return go('nothingFits')
     }
     // Busy, timeout or an error: say so where they are. After Save, that's back where they pressed build.
@@ -220,7 +247,7 @@ export default function GeneratorFlow({
     if (!current) return
     setProblem(null)
     setFixError(null)
-    if (isPublic && !svc.signedIn?.()) return askToSave(request, null)
+    if (isPublic && !svc.signedIn?.()) return signedIn ? askToSignIn(BUILDING.expired, request) : askToSave(request, null)
     if (isPublic && runsLeft === 0) return showLimit()
     buildingRef.current = true
     setBuilding(true)
@@ -249,8 +276,12 @@ export default function GeneratorFlow({
   }
 
   const tryFix = async (fix: Fix) => {
+    if (buildingRef.current || !failure?.base) return
     setFixError(null)
-    if (!useTimetableGeneratorStore.getState().applyPatch(fix.patch)) return setFixError(NOTHING_FITS.fixFailed)
+    // From the setup Nothing fits explained, so pressing it again (or another fix) never stacks.
+    const next = fixedSetup(failure.base, fix)
+    if (!next) return setFixError(NOTHING_FITS.fixFailed)
+    useTimetableGeneratorStore.getState().setSetup(next)
     setBusyFix(fix.id)
     await runBuild({ fixTitle: fix.title })
     setBusyFix(null)
@@ -271,6 +302,7 @@ export default function GeneratorFlow({
     setHomeError(null)
     const out = await svc.schedule(id)
     setOpening(null)
+    if (!out.ok && out.expired) return askToSignIn(HOME.expired)
     const saved = out.ok ? scheduleFrom(out.value) : null
     const withSetup = saved?.setup ?? savedSetup
     if (!saved || !withSetup) return setHomeError(out.ok ? HOME.failed : out.message)
@@ -315,8 +347,34 @@ export default function GeneratorFlow({
     return true
   }
 
+  const renameOne = async (id: string, title: string): Promise<string | null> => {
+    if (!svc.renameSchedule) return HOME.failed
+    const out = await svc.renameSchedule(id, title)
+    if (!out.ok) {
+      if (out.expired) askToSignIn(HOME.expired)
+      return out.message
+    }
+    setSchedules((list) => list?.map((s) => (s.id === id ? { ...s, title } : s)) ?? list)
+    return null
+  }
+
+  const removeOne = async (id: string): Promise<string | null> => {
+    if (!svc.deleteSchedule) return HOME.failed
+    const out = await svc.deleteSchedule(id)
+    if (!out.ok) {
+      if (out.expired) askToSignIn(HOME.expired)
+      return out.message
+    }
+    setSchedules((list) => list?.filter((s) => s.id !== id) ?? list)
+    return null
+  }
+
+  // The workspace's own template names its list: "Your schedules" for a camp.
+  const homeTemplate = savedSetup?.template ?? setup?.template ?? 'school'
+  const things = (templateCopy[homeTemplate] ?? TEMPLATE_COPY[homeTemplate]).thing
+
   const toHome = signedIn && isPublic ? (
-    <button type="button" onClick={() => void loadHome()} className={BTN_LINK}>{HOME.title}</button>
+    <button type="button" onClick={() => void loadHome()} className={BTN_LINK}>{HOME.title(things.many)}</button>
   ) : null
 
   const screen = () => {
@@ -329,17 +387,41 @@ export default function GeneratorFlow({
             schedules={schedules}
             opening={opening}
             error={homeError}
+            things={things}
             hasSetup={!!savedSetup}
             onOpen={(id) => void openSchedule(id)}
+            onRename={renameOne}
+            onRemove={removeOne}
             onNew={() => startOver(null)}
             onEditSetup={() => startOver(savedSetup)}
             onDelete={removeWorkspace}
           />
         )
+      case 'signIn':
+        return (
+          <SaveStep
+            purpose="signIn"
+            note={saveNote}
+            building={building}
+            onBack={() => go('describe')}
+            onSaved={async (workspace) => {
+              takeWorkspace(workspace)
+              setSaveNote(null)
+              const request = pendingRequest.current
+              pendingRequest.current = null
+              // Signed in in the middle of a build: carry on with it. Otherwise, their timetables.
+              if (request && useTimetableGeneratorStore.getState().setup) await runBuild(request)
+              else await loadHome()
+            }}
+          />
+        )
       case 'describe':
         return (
           <div className="flex flex-col gap-4">
-            {toHome && <HeaderBack inBody onClick={() => void loadHome()}>{HOME.title}</HeaderBack>}
+            {toHome && <HeaderBack inBody onClick={() => void loadHome()}>{HOME.title(things.many)}</HeaderBack>}
+            {isPublic && !signedIn && !hasToken && (
+              <button type="button" onClick={() => askToSignIn(null)} className={`${BTN_LINK} self-end`}>{HOME.signInLink}</button>
+            )}
             {flash && <p role="status" className="rounded-xl bg-cyan-50 px-4 py-3 text-[15px] text-cyan-800">{flash}</p>}
             <DescribeStep mode={mode} service={gen} templateCopy={templateCopy} initialTemplate={initialTemplate} onRead={() => go('check')} />
           </div>
@@ -365,11 +447,8 @@ export default function GeneratorFlow({
             note={saveNote}
             onBack={() => go(returnTo)}
             onSaved={async (workspace) => {
-              const info = workspaceInfo(workspace)
-              setSignedIn(true)
+              takeWorkspace(workspace)
               setSaveNote(null)
-              if (info?.runsLeft !== undefined) setRunsLeft(info.runsLeft)
-              if (info?.schoolName) setSchoolName(info.schoolName)
               const request = pendingRequest.current ?? {}
               pendingRequest.current = null
               await runBuild(request)
@@ -398,6 +477,7 @@ export default function GeneratorFlow({
                 go('after')
               } : undefined}
               actions={resultActions}
+              onCheckingChange={setSwapPending}
             />
           </div>
         )
@@ -410,6 +490,7 @@ export default function GeneratorFlow({
             </div>
             <NothingFits
               setup={setup}
+              copy={copy}
               mode={mode}
               explanation={failure?.explanation}
               message={failure?.message}
@@ -417,6 +498,7 @@ export default function GeneratorFlow({
               runsLeft={runsLeft}
               schoolName={schoolName}
               busyFix={busyFix}
+              building={building}
               error={fixError}
               onUseFix={(fix) => void tryFix(fix)}
               onSayDifferently={() => {
@@ -455,7 +537,9 @@ export default function GeneratorFlow({
               {problem}
               {isPublic && ` ${BUILDING.notCounted}`}
             </p>
-            <button type="button" onClick={() => void runBuild(lastRequest.current)} className={BTN_SECONDARY}>{BUILDING.tryAgain}</button>
+            <button type="button" disabled={swapPending} onClick={() => void runBuild(lastRequest.current)} className={BTN_SECONDARY}>
+              {BUILDING.tryAgain}
+            </button>
           </div>
         ) : null}
       </div>

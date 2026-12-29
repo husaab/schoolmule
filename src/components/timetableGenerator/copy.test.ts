@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import * as copy from './copy'
-import { PRICE_LABEL, PRIVACY_LINE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf } from './copy'
+import { causeBars } from '@/lib/timetable/nothingFits'
+import { DEMO_MINUTES } from '@/lib/marketing/site'
+import {
+  AFTER, HOME, NOTHING_FITS, PRICE_LABEL, PRIVACY_LINE, SHARE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf, thingOf,
+} from './copy'
 
 // Every string in copy.ts, including what its little functions return.
 const SAMPLE_ARGS: unknown[][] = [[], [0], [1], [2], [3, 'Sample'], ['Sample'], ['Sample', 2], [2, 'Sample', 'Others']]
@@ -127,5 +131,47 @@ describe('fixed wording', () => {
 
   it('keeps the price a placeholder until the owner sets it', () => {
     expect(PRICE_LABEL).toBe('[PRICE]')
+  })
+})
+
+describe('the words after Check come from the template', () => {
+  const others = TEMPLATE_ORDER.filter((t) => t !== 'school')
+
+  it('a school makes timetables; a camp, an event and a league make schedules', () => {
+    expect(TEMPLATE_COPY.school.thing).toEqual({ one: 'timetable', many: 'timetables' })
+    for (const t of others) {
+      expect(TEMPLATE_COPY[t].thing, t).toEqual({ one: 'schedule', many: 'schedules' })
+      expect(thingOf(t), t).toBe('schedule')
+    }
+  })
+
+  it('share, home and the fix note say schedule for camps, events and leagues', () => {
+    for (const t of others) {
+      const { one, many } = TEMPLATE_COPY[t].thing
+      const said = [SHARE.copied(one), SHARE.copyThis(one), HOME.title(many), HOME.loading(many), HOME.none(many), HOME.deleteAsk(one), NOTHING_FITS.fixNote(one)]
+      for (const line of said) {
+        expect(line, `${t}: ${line}`).not.toMatch(/timetable/i)
+        expect(line, `${t}: ${line}`).toMatch(/schedule/)
+      }
+    }
+    expect(HOME.title('timetables')).toBe('Your timetables')
+    expect(SHARE.copied('timetable')).toBe('Link copied. Anyone with it can see this timetable, but not change it.')
+  })
+
+  it("Nothing fits's bars use the template's words, never lessons and periods for a camp", () => {
+    for (const t of others) {
+      const c = TEMPLATE_COPY[t]
+      const labels = causeBars({ needed: 10, available: 6 }, { lessons: c.lesson.many, slots: c.slots }).map((b) => b.label)
+      expect(labels, t).toHaveLength(2)
+      for (const label of labels) expect(label, t).not.toMatch(/lesson|period/i)
+    }
+    const school = TEMPLATE_COPY.school
+    expect(causeBars({ needed: 10, available: 6 }, { lessons: school.lesson.many, slots: school.slots }).map((b) => b.label))
+      .toEqual(['Lessons needed', 'Periods free'])
+  })
+
+  it('the call offered after 3 is as long as the demo it books', () => {
+    expect(AFTER.call).toBe(`Book a ${DEMO_MINUTES}-minute call`)
+    expect(AFTER.call).toBe('Book a 15-minute call')
   })
 })

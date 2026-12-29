@@ -7,13 +7,13 @@
 // Prefer it misses stays with an amber note, otherwise "Swapped. Everything still fits." On the free
 // page a kept swap (or an Undo) is saved to the workspace after a short pause, last write wins.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Printer, Undo2 } from 'lucide-react'
 import type { FlowOption } from '@/lib/timetable/flow'
 import { scheduleGrid, viewChoices } from '@/lib/timetable/grid'
 import { movedPins } from '@/lib/timetable/result'
 import { createSaveQueue, type SaveState } from '@/lib/timetable/saveQueue'
-import { nextPick, toneStyle, type PickEvent, type SwapTone } from '@/lib/timetable/swapUi'
+import { nextPick, replyApplies, toneStyle, type PickEvent, type SwapTicket, type SwapTone } from '@/lib/timetable/swapUi'
 import type { TimetableSession } from '@/lib/timetable/types'
 import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import { trackTimetable } from './analytics'
@@ -48,13 +48,15 @@ export interface ResultStepProps {
   onSeeIncluded?: () => void
   /** More buttons for the top row (in the planner: keep this option as a draft). */
   actions?: (option: FlowOption, sessions: TimetableSession[]) => ReactNode
+  /** A swap is being checked: the page holds back Try again until it's answered. */
+  onCheckingChange?: (checking: boolean) => void
 }
 
 type Line = { tone: SwapTone; text: string } | null
 const SAVE_DELAY_MS = 800
 
 export default function ResultStep({
-  mode, service, copy, runsLeft, schoolName, builtIn, notice, building, onRebuild, onSeeIncluded, actions,
+  mode, service, copy, runsLeft, schoolName, builtIn, notice, building, onRebuild, onSeeIncluded, actions, onCheckingChange,
 }: ResultStepProps) {
   const setup = useTimetableGeneratorStore((s) => s.setup)
   const runs = useTimetableGeneratorStore((s) => s.runs)
@@ -109,6 +111,24 @@ export default function ResultStep({
       : null,
   )
   useEffect(() => () => void queue?.flush(), [queue])
+
+  // A swap waiting for its check, and whether this screen is still open. A reply only counts for the
+  // screen it was asked about (replyApplies); leaving while one is out takes that swap back, since it
+  // was never confirmed.
+  const live = useRef(true)
+  const pending = useRef<SwapTicket | null>(null)
+  useEffect(() => {
+    const out = pending
+    live.current = true
+    return () => {
+      live.current = false
+      const ticket = out.current
+      out.current = null
+      if (!ticket) return
+      const st = useTimetableGeneratorStore.getState()
+      if (st.sessions === ticket.sessions && st.undoStack.length === ticket.depth) st.undo()
+    }
+  }, [])
   useEffect(() => {
     if (!queue) return
     const onLeave = (e: BeforeUnloadEvent) => {
@@ -141,13 +161,26 @@ export default function ResultStep({
   const doSwap = async (a: string, b: string) => {
     const before = useTimetableGeneratorStore.getState().sessions
     swap(a, b)
-    const after = useTimetableGeneratorStore.getState().sessions
+    const sent = useTimetableGeneratorStore.getState()
+    const after = sent.sessions
     if (after === before) return
-    const depth = useTimetableGeneratorStore.getState().undoStack.length
+    const depth = sent.undoStack.length
+    const ticket: SwapTicket = { sessions: after, depth, run: sent.runs.at(-1), option: sent.selectedOption }
+    pending.current = ticket
     setChecking(true)
+    onCheckingChange?.(true)
     setLine({ tone: 'info', text: RESULT.checking })
     const out = await service.checkSwap({ runId: run.id, optionIndex: option.index, sessions: after, a, b })
+    if (pending.current === ticket) pending.current = null
+    if (!live.current) return
     setChecking(false)
+    onCheckingChange?.(false)
+    const now = useTimetableGeneratorStore.getState()
+    if (!replyApplies(ticket, { sessions: now.sessions, depth: now.undoStack.length, run: now.runs.at(-1), option: now.selectedOption, live: live.current })) {
+      // Something else moved since (a new run, an Undo, another option): this reply is about a grid
+      // that isn't on screen any more.
+      return setLine(null)
+    }
     if (!out.ok) {
       undo()
       return setLine({ tone: 'error', text: out.rateLimited ? out.message : RESULT.swapFailed })

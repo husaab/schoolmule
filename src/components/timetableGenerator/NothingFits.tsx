@@ -8,12 +8,14 @@ import type { ReactNode } from 'react'
 import { causeBars } from '@/lib/timetable/nothingFits'
 import type { Explanation, Fix } from '@/lib/timetable/flow'
 import type { TimetableSetup } from '@/lib/timetable/types'
-import { NOTHING_FITS, thingOf } from './copy'
+import { NOTHING_FITS, thingOf, type TemplateCopy } from './copy'
 import FlowBar, { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY } from './FlowBar'
 import { BODY_FONT } from './check/ui'
 
 export interface NothingFitsProps {
   setup: TimetableSetup
+  /** The template's words: the bars say "Activities needed" for a camp, not "Lessons". */
+  copy: TemplateCopy
   mode: 'public' | 'app'
   explanation?: Explanation
   /** The backend's own words, when it gave no explanation. */
@@ -24,6 +26,8 @@ export interface NothingFitsProps {
   schoolName?: string
   /** The fix being tried. */
   busyFix?: string | null
+  /** Any build is running (Try again too): no fix can start until it ends. */
+  building?: boolean
   /** Said under the fixes, such as "That fix doesn't fit your setup any more". */
   error?: string | null
   onUseFix: (fix: Fix) => void
@@ -35,12 +39,13 @@ export interface NothingFitsProps {
 }
 
 export default function NothingFits({
-  setup, mode, explanation, message, instruction, runsLeft, schoolName, busyFix = null, error, onUseFix, onSayDifferently, onUndoChange, closest,
+  setup, copy, mode, explanation, message, instruction, runsLeft, schoolName, busyFix = null, building = false, error, onUseFix, onSayDifferently,
+  onUndoChange, closest,
 }: NothingFitsProps) {
   const thing = thingOf(setup.template)
   const causes = explanation?.causes ?? []
   const fixes = explanation?.fixes ?? []
-  const busy = busyFix !== null
+  const busy = busyFix !== null || building
 
   return (
     <div className={`${BODY_FONT} flex flex-col gap-6 text-slate-900`}>
@@ -60,7 +65,7 @@ export default function NothingFits({
         </h2>
         {!causes.length && message && <p className="text-[15px] leading-relaxed text-slate-700">{message}</p>}
         {causes.map((c, i) => {
-          const bars = causeBars(c.numbers)
+          const bars = causeBars(c.numbers, { lessons: copy.lesson.many, slots: copy.slots })
           return (
             <div key={i} className="flex flex-col gap-3">
               <p className="text-[15px] leading-relaxed text-slate-800">{c.text}</p>
@@ -103,7 +108,7 @@ export default function NothingFits({
           ))}
         </ul>
         <div aria-live="polite">{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}</div>
-        {fixes.length > 0 && mode === 'public' && <p className="text-[13px] leading-normal text-slate-500">{NOTHING_FITS.fixNote}</p>}
+        {fixes.length > 0 && mode === 'public' && <p className="text-[13px] leading-normal text-slate-500">{NOTHING_FITS.fixNote(thing)}</p>}
       </section>
 
       <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-5">
