@@ -11,7 +11,7 @@ import Modal from '@/components/shared/modal'
 import {
   Button, Field, FieldRow, FormSection, ModalBody, ModalFooter, ModalHeader, inputClass, selectClass,
 } from '@/components/shared/modalKit'
-import LogoPicker, { type LogoChoice } from './LogoPicker'
+import LogoPicker, { type LogoChoice } from '@/components/branding/LogoPicker'
 import {
   adminInviteError, adminsToSend, blankAdmin, cleanSchoolName, codeFromName, isBlankAdmin, schoolNameError,
 } from '@/lib/observeSchools'
