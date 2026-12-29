@@ -40,10 +40,14 @@ const isAccountNotVerified = (status: number, body: ErrorBody): boolean =>
   status === 403 &&
   (body?.code === 'ACCOUNT_NOT_VERIFIED' || /not fully verified/i.test(body?.message ?? ''));
 
+// The school's account is paused: every signed-in request is refused.
+const isSchoolSuspended = (status: number, body: ErrorBody): boolean => status === 403 && body?.code === 'SCHOOL_SUSPENDED';
+
 /**
  * Shared by every fetch wrapper: signs the user out when the response says
- * the session is dead (401) or stale (403 ACCOUNT_NOT_VERIFIED). Both handlers
- * are idempotent and preview-aware; see services/sessionExpiry.ts.
+ * the session is dead (401) or stale (403 ACCOUNT_NOT_VERIFIED), or the school
+ * is paused (403 SCHOOL_SUSPENDED). Every handler is idempotent and
+ * preview-aware; see services/sessionExpiry.ts.
  */
 export const handleSessionFailure = async (status: number, body: ErrorBody, sentToken: string | null): Promise<void> => {
   if (typeof window === 'undefined') return;
@@ -53,6 +57,9 @@ export const handleSessionFailure = async (status: number, body: ErrorBody, sent
   } else if (isAccountNotVerified(status, body)) {
     const { handleAccountNotVerified } = await import('./sessionExpiry');
     await handleAccountNotVerified(sentToken);
+  } else if (isSchoolSuspended(status, body)) {
+    const { handleSchoolSuspended } = await import('./sessionExpiry');
+    await handleSchoolSuspended(sentToken);
   }
 };
 
@@ -126,7 +133,7 @@ async function apiClient<T, B = unknown>(
         }
 
         // Session failures are expected flow, not errors worth a report.
-        if (response.status !== 401 && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && typeof window !== 'undefined') {
+        if (response.status !== 401 && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && typeof window !== 'undefined') {
             const { reportClientEvent } = await import('./clientErrors');
             reportClientEvent({
                 kind: 'api_failure',

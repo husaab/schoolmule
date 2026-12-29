@@ -5,7 +5,8 @@
 // 403 ACCOUNT_NOT_VERIFIED while the app believes the user is approved: the
 // token was minted before the school approved the account, and only a fresh
 // sign-in mints one with the new claims, so sign out and say so on the login
-// page. During an admin "view as" preview only the preview token died, so
+// page. 403 SCHOOL_SUSPENDED: the school's account is paused, so sign out and
+// say that. During an admin "view as" preview only the preview token died, so
 // hand the admin their own session back instead.
 //
 // Idempotent on purpose: several requests are usually in flight when a token
@@ -17,7 +18,7 @@ import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import { useSelectedChildStore } from '@/store/useSelectedChildStore';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useImpersonationStore } from '@/store/useImpersonationStore';
-import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_APPROVED } from '@/lib/loginNotice';
+import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_APPROVED, LOGIN_NOTICE_SUSPENDED } from '@/lib/loginNotice';
 
 // True when the token this request was sent with is still the live session.
 const sessionUnchangedSince = (sentToken: string | null): boolean => {
@@ -61,3 +62,8 @@ export const handleAccountNotVerified = async (sentToken: string | null): Promis
     window.location.href = `/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_APPROVED}`;
   });
 };
+
+export const handleSchoolSuspended = (sentToken: string | null): Promise<void> =>
+  endSession(sentToken, () => {
+    window.location.href = `/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_SUSPENDED}`;
+  });
