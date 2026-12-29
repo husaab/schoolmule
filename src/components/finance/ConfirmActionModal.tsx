@@ -59,7 +59,8 @@ function ConfirmContent({ request, onClose }: { request: ConfirmRequest; onClose
         )}
       </ModalBody>
       <ModalFooter>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
+        {/* The keyboard starts inside the dialog, on the safe answer. */}
+        <Button variant="secondary" onClick={onClose} disabled={busy} autoFocus>
           Cancel
         </Button>
         <Button variant={tone === 'danger' ? 'danger' : 'warning'} onClick={confirm} loading={busy}>
@@ -80,7 +81,7 @@ const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({ request, onClos
   }
 
   return (
-    <Modal isOpen={!!request} onClose={onClose} size="md">
+    <Modal isOpen={!!request} onClose={onClose} size="md" closeOnEscape ariaLabel={shown?.title}>
       {shown && <ConfirmContent key={seq} request={shown} onClose={onClose} />}
     </Modal>
   )
