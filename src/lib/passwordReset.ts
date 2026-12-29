@@ -23,6 +23,13 @@ export type ResetPageKind = 'join' | 'first' | 'welcome' | 'reset'
 export const resetPageKind = (inviteLink: boolean, account: { email: string } | null): ResetPageKind =>
   account ? (inviteLink ? 'join' : 'first') : inviteLink ? 'welcome' : 'reset'
 
+/** What to say once the password is saved but nobody was signed in by it. `signedIn`: someone is signed in here already. */
+export const passwordSavedText = (kind: ResetPageKind, signedIn: boolean): string => {
+  if (kind === 'join' || kind === 'first') return 'Password saved. Use it the next time you sign in.'
+  if (signedIn) return 'Password reset successfully. Use it the next time you sign in.'
+  return kind === 'welcome' ? 'Password set. You can now log in.' : 'Password reset successfully. You can now log in.'
+}
+
 /**
  * - dead_link: unknown, expired or already used; the page offers a new link
  * - blocked: the school signs students in with Google only

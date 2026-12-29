@@ -21,7 +21,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { CheckIcon } from '@heroicons/react/24/solid'
 import { homeFor, landingFor, safeNextPath } from '@/lib/authRouting'
-import { inviteRoleWords, minPasswordLength, passwordRuleFrom, resetFailure, resetPageKind, type PasswordRule } from '@/lib/passwordReset'
+import { inviteRoleWords, minPasswordLength, passwordRuleFrom, passwordSavedText, resetFailure, resetPageKind, type PasswordRule } from '@/lib/passwordReset'
 import { passwordSetText } from '@/lib/passwordSettings'
 
 // checking → ready (the form), or one of three cards: a dead link, a school
@@ -120,14 +120,10 @@ const ResetPasswordPage: FC = () => {
         openSession(response.data)
         return
       }
-      if (signedIn) {
-        // The link may belong to someone else, so the session here stays as it is.
-        notify('Password reset successfully. Use it the next time you sign in.', 'success')
-        router.replace(landingFor(user, next || null))
-        return
-      }
-      notify(isInvite ? 'Password set. You can now log in.' : 'Password reset successfully. You can now log in.', 'success')
-      router.push(next ? `/login?next=${encodeURIComponent(next)}` : '/login')
+      notify(passwordSavedText(kind, signedIn), 'success')
+      // The link may belong to someone else, so a session here stays as it is.
+      if (signedIn) router.replace(landingFor(user, next || null))
+      else router.push(next ? `/login?next=${encodeURIComponent(next)}` : '/login')
     } catch (err) {
       // The link can die while the form is open (15 minutes, or used in
       // another tab); a refused password keeps the form and says why.
