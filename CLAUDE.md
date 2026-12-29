@@ -189,7 +189,7 @@ A principal makes their own school at `/start` and lands signed in as its first 
 - **Session fields** (`SessionExtras`, `services/sessionSync.ts`): `schoolSlug`, `schoolTrialEndsAt`, `schoolSetupOpen`. After changing something the session carries (the logo, the checklist), call `refreshSession()`.
 - **The trial line and Get started never show for a school that wasn't self-made.** The server sends such a school a null `schoolTrialEndsAt` and a false `schoolSetupOpen`: read those (`trialLineFor`, `getStartedShows`), never the school's code. The trial line is for full admins, on the web only; the app shows no trial wording. Nothing is blocked when a trial ends.
 - **No password yet**: a founder who joined with a code sets one on Get started, in Settings, or from an emailed link. `/reset-password` opens for signed-in people too, and says "Join …" only when its address has `invite=1`.
-- **Suspended** (Observe → Schools): a 403 `SCHOOL_SUSPENDED` on a signed-in API call signs the person out to `/login?notice=suspended` (`services/sessionExpiry.ts`). Not on sign-in, sign-up and `/public/school-signup/` calls, which only show the server's words, nor on the web's AI routes (`services/aiClient.ts` passes on 401 only).
+- **Suspended** (Observe → Schools): a 403 `SCHOOL_SUSPENDED` on a signed-in API call signs the person out to `/login?notice=suspended` (`services/sessionExpiry.ts`). Not on sign-in, sign-up and `/public/school-signup/` calls, which only show the server's words, nor on the web's AI routes, which refuse with a 403 (`lib/server/aiUsage.ts`; `services/aiClient.ts` signs out on 401 only).
 
 ## Custom Types (Enums)
 

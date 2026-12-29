@@ -47,6 +47,20 @@ describe('startAiRequest', () => {
     })
   })
 
+  it('answers 403 when the school is suspended', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      json(403, { status: 'failed', code: 'SCHOOL_SUSPENDED', message: "This school's account is paused. Contact SchoolMule to restore it." }),
+    ))
+    const { startAiRequest } = await load()
+
+    const refused = await startAiRequest(session, 'analytics_chat')
+    expect(refused?.status).toBe(403)
+    expect(await refused?.json()).toEqual({
+      error: "This school's account is paused. Contact SchoolMule to restore it.",
+      code: 'SCHOOL_SUSPENDED',
+    })
+  })
+
   it.each([
     ['the general rate limiter\'s 429', () => json(429, { message: 'Too many requests' })],
     ['a preview session\'s 403', () => json(403, { code: 'IMPERSONATION_READ_ONLY' })],

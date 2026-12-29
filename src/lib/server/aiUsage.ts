@@ -8,7 +8,7 @@
 //
 // Both calls fail open: a backend that can't be reached, or one that predates
 // these endpoints, never switches an AI feature off. Only a clear "limit
-// reached" answer stops a request.
+// reached" or "this school is suspended" answer stops a request.
 
 import { NextResponse } from 'next/server'
 import type { AiSession } from '@/lib/server/aiSession'
@@ -41,21 +41,25 @@ const post = (path: string, token: string, body: unknown) =>
     cache: 'no-store',
   })
 
+// Other 429s (the backend's general rate limiter) and 403s (a preview session) let the request go ahead.
+const stops = (status: number, code: string) =>
+  (status === 429 && code.startsWith('AI_LIMIT_')) || (status === 403 && code === 'SCHOOL_SUSPENDED')
+
 /**
  * Call before spending the key. Null when the request may go ahead; otherwise
- * the 429 response to send back, carrying the backend's message.
+ * the response to send back (429 at a limit, 403 for a suspended school),
+ * carrying the backend's message.
  */
 export async function startAiRequest(session: AiSession, feature: AiFeature): Promise<NextResponse | null> {
   if (!BACKEND_URL || !session.token) return null
   try {
     const res = await post('/ai-usage/start', session.token, { feature })
-    if (res.status !== 429) return null
+    if (res.ok) return null
     const data = await res.json().catch(() => null)
-    // The backend's general rate limiter also answers 429; only its AI limits stop a request.
-    if (typeof data?.code !== 'string' || !data.code.startsWith('AI_LIMIT_')) return null
+    if (typeof data?.code !== 'string' || !stops(res.status, data.code)) return null
     return NextResponse.json(
-      { error: typeof data.message === 'string' ? data.message : 'AI limit reached', code: data.code },
-      { status: 429 },
+      { error: typeof data.message === 'string' ? data.message : 'AI features are not available right now', code: data.code },
+      { status: res.status },
     )
   } catch (err) {
     console.error('AI usage: the limit could not be checked', err)
