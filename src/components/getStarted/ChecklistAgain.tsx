@@ -1,7 +1,7 @@
 'use client'
 
 // School Settings → Setup checklist: the way back to Get started for a school
-// that made itself and hid the page. Nothing for any other school.
+// that made itself, once an admin has hidden the page. Nothing for any other school.
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -44,7 +44,7 @@ export default function ChecklistAgain() {
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-6 py-4 shadow-sm">
       <div>
         <h2 className="text-xl font-semibold">Setup checklist</h2>
-        <p className="mt-1 text-sm text-gray-600">You hid the Get started page. Everything you added is still here.</p>
+        <p className="mt-1 text-sm text-gray-600">The Get started page is hidden. Everything you added is still here.</p>
       </div>
       <button type="button" disabled={busy} onClick={() => void show()} className={headerButton}>Show the setup checklist again</button>
     </div>

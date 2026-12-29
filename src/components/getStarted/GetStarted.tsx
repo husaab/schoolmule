@@ -4,7 +4,7 @@
 // left, the setup checklist on the right, until they hide it (School Settings
 // brings it back).
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ClipboardDocumentCheckIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
@@ -35,9 +35,12 @@ export default function GetStarted() {
   const [busy, setBusy] = useState(false)
   const [choosingPassword, setChoosingPassword] = useState(false)
 
+  const loaded = useRef(false)
+
   const load = useCallback(async () => {
     try {
       const next = await getSchoolSetup()
+      loaded.current = true
       setSetup(next)
       setFailed(false)
       // The menu may have been read before a logo went up, or before another admin hid the page.
@@ -45,8 +48,9 @@ export default function GetStarted() {
       if ((now.schoolLogoUrl ?? null) !== next.school.logoUrl || Boolean(now.schoolSetupOpen) !== next.open) void refreshSession()
     } catch {
       setFailed(true)
+      if (loaded.current) showNotification("The checklist couldn't be updated. Refresh the page to see the latest.", 'error')
     }
-  }, [])
+  }, [showNotification])
   useEffect(() => { void load() }, [load])
 
   const onStep = (steps: Partial<SchoolSetup['steps']>) =>
