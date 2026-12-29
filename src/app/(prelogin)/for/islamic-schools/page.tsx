@@ -39,7 +39,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'What does SchoolMule cost?',
-    a: 'Pricing depends on the size of your school. You’ll get an exact number on your demo call.',
+    a: 'You can start free for 30 days, with no card. After that, pricing depends on the size of your school. Book a demo for an exact number.',
   },
 ]
 

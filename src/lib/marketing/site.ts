@@ -101,13 +101,13 @@ export const MARKETING_PAGES = [
 // only trusts lastmod when it is accurate, so bump a page's date when you
 // change what it says (not for styling), and add new pages here.
 export const PAGE_UPDATED: Record<(typeof MARKETING_PAGES)[number] | '/privacy' | '/terms', string> = {
-  '/': '2026-11-27',
+  '/': '2026-12-29',
   '/product': '2026-10-26',
   '/for/school-leaders': '2026-10-26',
   '/for/teachers': '2026-11-27',
   '/for/parents': '2026-11-27',
   '/for/students': '2026-11-27',
-  '/for/islamic-schools': '2026-11-27',
+  '/for/islamic-schools': '2026-12-29',
   '/about': '2026-10-26',
   '/demo': '2026-10-26',
   '/contact': '2026-10-25',

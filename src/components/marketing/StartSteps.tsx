@@ -22,7 +22,7 @@ export default function StartSteps({ className }: { className?: string }) {
             </span>
             <div className="grid gap-1">
               <h3 className="text-[1.05rem] font-semibold text-ink">{step.title}</h3>
-              <p className="text-[0.95rem] leading-normal text-slate-600">{step.text}</p>
+              <p className="text-balance text-[0.95rem] leading-normal text-slate-600">{step.text}</p>
             </div>
           </li>
         ))}
