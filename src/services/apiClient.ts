@@ -101,8 +101,8 @@ async function apiClient<T, B = unknown>(
 
         // A refused sign-in is a verdict on the credentials, not on any
         // session already in storage; never let a wrong password sign
-        // someone out.
-        if (!['/auth/login', '/auth/register', '/auth/google', '/auth/email-link', '/auth/student-qr', '/auth/student-invite'].some((p) => endpoint.startsWith(p))) {
+        // someone out. Starting a school (/start) has no session to lose.
+        if (!['/auth/login', '/auth/register', '/auth/google', '/auth/email-link', '/auth/student-qr', '/auth/student-invite', '/public/school-signup/'].some((p) => endpoint.startsWith(p))) {
             await handleSessionFailure(response.status, errorBody, token);
         }
 

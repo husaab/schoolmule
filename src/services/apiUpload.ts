@@ -18,9 +18,10 @@ const getToken = (): string | null => {
 export async function apiUpload<T>(
   endpoint: string,
   form: FormData,
-  options: { method?: 'POST' | 'PATCH' | 'PUT' } = {},
+  /** `token`: send with this session rather than the stored one (a school's logo, before its founder is signed in). */
+  options: { method?: 'POST' | 'PATCH' | 'PUT'; token?: string } = {},
 ): Promise<T> {
-  const token = getToken();
+  const token = options.token ?? getToken();
   const selectedYearId =
     typeof window === 'undefined' ? null : useSchoolYearStore.getState().selectedYearId;
 

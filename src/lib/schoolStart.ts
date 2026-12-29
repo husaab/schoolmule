@@ -1,0 +1,265 @@
+// src/lib/schoolStart.ts
+// The rules behind /start, where someone makes their own school: account,
+// 6-digit code, school details. Pure, and tested in schoolStart.test.ts; the
+// one thing here that touches the browser is `tabStorage`.
+//
+// The link name is the school's code in small letters, so its rules mirror
+// the backend's (services/schoolSignup/rules.js). Which names are taken or
+// reserved is the server's to say.
+
+import { cleanSchoolName, codeFromName, SCHOOL_NAME_MAX, SCHOOL_NAME_MIN } from '@/lib/observeSchools'
+import type { CodeSent, LinkNameCheck, SignupProof, SizeBand } from '@/services/types/schoolSignup'
+
+// ── Choices ────────────────────────────────────────────────────────────────
+
+export const SIZE_BANDS: { value: SizeBand; label: string }[] = [
+  { value: 'under_50', label: 'Under 50' },
+  { value: '50_150', label: '50 to 150' },
+  { value: '150_300', label: '150 to 300' },
+  { value: 'over_300', label: 'Over 300' },
+]
+
+export const START_GRADES = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8']
+
+/** The school year a new school starts in, as the server picks it: from July on, the one that begins that September. "2026–27". */
+export function startSchoolYear(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: 'numeric' }).formatToParts(now)
+  const read = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  const first = read('month') >= 7 ? read('year') : read('year') - 1
+  return `${first}–${String((first + 1) % 100).padStart(2, '0')}`
+}
+
+// ── The link name ──────────────────────────────────────────────────────────
+
+const LINK_NAME_RE = /^[a-z][a-z0-9]{2,39}$/
+
+/** "Maple Grove Academy" → "maplegroveacademy"; '' when the name has no Latin letters or digits. */
+export const defaultLinkName = (name: string): string => codeFromName(name).toLowerCase()
+
+/** What is wrong with a link name, or null. */
+export function linkNameError(value: string): string | null {
+  if (LINK_NAME_RE.test(value)) return null
+  if (!value) return 'Type a short name for your link, like maplegrove.'
+  if (/[^a-z0-9]/.test(value)) return 'Use small letters and numbers only, with no spaces.'
+  if (!/^[a-z]/.test(value)) return 'Start with a letter.'
+  return value.length < 3 ? 'Use at least 3 letters or numbers.' : 'Use 40 letters or numbers at most.'
+}
+
+/** The last answer about a link name; `failed` when the server couldn't be asked. */
+export type LinkNameAnswer = LinkNameCheck | { linkName: string; failed: true }
+export type LinkNameStatus = 'invalid' | 'checking' | 'available' | 'taken' | 'reserved' | 'unknown'
+
+export function linkNameStatus(linkName: string, answer: LinkNameAnswer | null): LinkNameStatus {
+  if (linkNameError(linkName)) return 'invalid'
+  if (answer?.linkName !== linkName) return 'checking'
+  if ('failed' in answer) return 'unknown'
+  if (answer.available) return 'available'
+  return answer.reason === 'taken' ? 'taken' : 'reserved'
+}
+
+// ── The code ───────────────────────────────────────────────────────────────
+
+export const CODE_LENGTH = 6
+export const emptyCode = (): string[] => Array<string>(CODE_LENGTH).fill('')
+
+/**
+ * The six boxes after `input` arrives in box `index`: a typed digit, a pasted
+ * code, or '' for backspace. `focus` is the box to be in next.
+ */
+export function nextCodeBoxes(current: string[], index: number, input: string): { boxes: string[]; focus: number } {
+  const boxes = [...current]
+  if (input === '') {
+    const at = boxes[index] ? index : Math.max(index - 1, 0)
+    boxes[at] = ''
+    return { boxes, focus: at }
+  }
+  let digits = input.replace(/\D/g, '')
+  // Something other than a digit typed into a box: nothing happens.
+  if (!digits || (digits === current[index] && digits !== input)) return { boxes, focus: index }
+  // Typed beside the digit already in the box: the new one takes its place.
+  if (current[index] && digits.length === 2) digits = digits.replace(current[index], '')
+  const start = digits.length >= CODE_LENGTH ? 0 : index
+  const fill = digits.slice(0, CODE_LENGTH - start)
+  for (let i = 0; i < fill.length; i++) boxes[start + i] = fill[i]
+  return { boxes, focus: Math.min(start + fill.length, CODE_LENGTH - 1) }
+}
+
+// ── The steps ──────────────────────────────────────────────────────────────
+
+export type StartStep = 'account' | 'code' | 'school'
+
+export interface SchoolDraft {
+  name: string
+  /** Null while it follows the school's name. */
+  linkName: string | null
+  grades: string[]
+  sizeBand: SizeBand | null
+}
+
+export interface StartProgress {
+  step: StartStep
+  fullName: string
+  email: string
+  /** The sign-up a code was sent for. */
+  signupId: string | null
+  /** When another code may be sent (ms). */
+  resendAt: number | null
+  /** Proof of the email, for the school step. Never put it in an address. */
+  ticket: string | null
+  school: SchoolDraft
+}
+
+export const blankProgress = (): StartProgress => ({
+  step: 'account',
+  fullName: '',
+  email: '',
+  signupId: null,
+  resendAt: null,
+  ticket: null,
+  school: { name: '', linkName: null, grades: [...START_GRADES], sizeBand: null },
+})
+
+export const codeSent = (p: StartProgress, sent: CodeSent, now: number): StartProgress =>
+  ({ ...p, step: 'code', signupId: sent.signupId, resendAt: now + sent.resendInSeconds * 1000, ticket: null })
+
+export const emailProven = (p: StartProgress, proof: SignupProof): StartProgress =>
+  ({ ...p, step: 'school', ticket: proof.ticket, email: proof.email, fullName: proof.fullName, signupId: null, resendAt: null })
+
+/** A different email, or a proof that ran out: what was typed stays. */
+export const backToAccount = (p: StartProgress): StartProgress =>
+  ({ ...p, step: 'account', signupId: null, resendAt: null, ticket: null })
+
+// ── What a refresh brings back ─────────────────────────────────────────────
+
+const PROGRESS_KEY = 'sm.schoolStart'
+
+// Kept for this tab only. Private windows and blocked storage throw on touch.
+function tabStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+const isStep = (v: unknown): v is StartStep => v === 'account' || v === 'code' || v === 'school'
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+const textOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+
+function readProgress(raw: string | null): StartProgress | null {
+  if (!raw) return null
+  const saved = JSON.parse(raw) as (Partial<StartProgress> & { school?: Partial<SchoolDraft> }) | null
+  if (!saved || !isStep(saved.step)) return null
+  const grades = saved.school?.grades
+  const progress: StartProgress = {
+    step: saved.step,
+    fullName: text(saved.fullName),
+    email: text(saved.email),
+    signupId: textOrNull(saved.signupId),
+    resendAt: typeof saved.resendAt === 'number' ? saved.resendAt : null,
+    ticket: textOrNull(saved.ticket),
+    school: {
+      name: text(saved.school?.name),
+      linkName: textOrNull(saved.school?.linkName),
+      grades: Array.isArray(grades) ? START_GRADES.filter((g) => grades.includes(g)) : [...START_GRADES],
+      sizeBand: SIZE_BANDS.find((b) => b.value === saved.school?.sizeBand)?.value ?? null,
+    },
+  }
+  const missing = (progress.step === 'code' && !progress.signupId) || (progress.step === 'school' && !progress.ticket)
+  return missing ? backToAccount(progress) : progress
+}
+
+export function loadProgress(): StartProgress | null {
+  try {
+    return readProgress(tabStorage()?.getItem(PROGRESS_KEY) ?? null)
+  } catch {
+    return null
+  }
+}
+
+export function saveProgress(progress: StartProgress): void {
+  try {
+    tabStorage()?.setItem(PROGRESS_KEY, JSON.stringify(progress))
+  } catch {
+    // Storage is full or blocked: the flow still works, a refresh starts over.
+  }
+}
+
+export function clearProgress(): void {
+  try {
+    tabStorage()?.removeItem(PROGRESS_KEY)
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+// ── The forms ──────────────────────────────────────────────────────────────
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const FULL_NAME_MAX = 160
+
+export function accountProblems({ fullName, email }: { fullName: string; email: string }): { fullName?: string; email?: string } {
+  const name = fullName.trim()
+  return {
+    ...(!name && { fullName: 'Enter your name.' }),
+    ...(name.length > FULL_NAME_MAX && { fullName: `Use ${FULL_NAME_MAX} characters at most.` }),
+    ...(!EMAIL_RE.test(email.trim()) && { email: 'Enter a valid email address.' }),
+  }
+}
+
+export type SchoolProblems = { name?: string; linkName?: string; grades?: string; sizeBand?: string; terms?: string }
+
+export const LINK_NAME_REFUSED = {
+  taken: 'Another school already uses that link name. Choose a different one.',
+  reserved: "That link name can't be used. Choose a different one.",
+}
+
+export function schoolNameProblem(raw: string): string | null {
+  const { length } = cleanSchoolName(raw)
+  if (length < SCHOOL_NAME_MIN) return "Enter your school's name."
+  return length > SCHOOL_NAME_MAX ? `Use ${SCHOOL_NAME_MAX} characters at most.` : null
+}
+
+/** What stops the school being made. A link name still being checked doesn't: the server has the last word. */
+export function schoolProblems(draft: SchoolDraft, link: LinkNameStatus, agreed: boolean): SchoolProblems {
+  const name = schoolNameProblem(draft.name)
+  // Without a name there is no link to speak of yet, unless one was typed.
+  const linkName =
+    name && draft.linkName === null ? null
+    : link === 'invalid' ? linkNameError(draft.linkName ?? defaultLinkName(draft.name))
+    : link === 'taken' || link === 'reserved' ? LINK_NAME_REFUSED[link]
+    : null
+  return {
+    ...(name && { name }),
+    ...(linkName && { linkName }),
+    ...(!draft.grades.length && { grades: 'Pick at least one grade.' }),
+    ...(!draft.sizeBand && { sizeBand: 'Pick about how many students you have.' }),
+    ...(!agreed && { terms: 'Tick the box to agree before you create your school.' }),
+  }
+}
+
+// ── Refusals ───────────────────────────────────────────────────────────────
+
+// TOO_MANY, BAD_NAME and BAD_INPUT have several reasons: the server's own
+// words say which, so they are left out on purpose.
+const ERROR_TEXT: Record<string, string> = {
+  CODE_WRONG: "That code isn't right. Check the email and try again.",
+  CODE_EXPIRED: 'That code no longer works. Send a new one.',
+  GOOGLE_FAILED: "Google sign-in didn't work. Try again, or use your email.",
+  GOOGLE_UNVERIFIED: "Google hasn't confirmed that email address. Use your email instead.",
+  ACCOUNT_EXISTS: 'You already have a SchoolMule account. Sign in instead.',
+  SIGNUPS_CLOSED: "We're not taking new schools online right now. Book a demo and we'll set you up.",
+  SIGNUPS_FULL: "We've reached today's limit for new schools. Try again tomorrow, or book a demo.",
+  TICKET_EXPIRED: "It's been a while, so please confirm your email again. What you typed is still here.",
+  LINK_TAKEN: LINK_NAME_REFUSED.taken,
+}
+
+/** The sentence for a refusal's code, else `fallback` (the server's words). */
+export const startErrorText = (code: string | null, fallback: string): string => (code && ERROR_TEXT[code]) || fallback
+
+/** CODE_WRONG, with the tries left when the server says. */
+export function wrongCodeText(attemptsLeft: unknown): string {
+  if (typeof attemptsLeft !== 'number') return ERROR_TEXT.CODE_WRONG
+  if (attemptsLeft <= 0) return ERROR_TEXT.CODE_EXPIRED
+  return `That code isn't right. ${attemptsLeft} ${attemptsLeft === 1 ? 'try' : 'tries'} left.`
+}
