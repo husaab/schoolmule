@@ -380,10 +380,25 @@ export interface RetimeRequest {
 
 /** Materialized session (published schedule; used by widget + public page) */
 export interface PublishedSession {
+  /**
+   * This row's own id. The class views (/school-schedule, the share link) send
+   * a combined lesson once per class, each copy with its own sessionId.
+   */
   sessionId: string;
+  /**
+   * The published lesson behind the row, the same on every copy of a combined
+   * lesson. Rows from before combined lessons have none: the row is the lesson
+   * (lib/combinedLessons.ts).
+   */
+  lessonId?: string;
   scheduleId: string;
+  /** The row's class: on a combined lesson's copy, the class that copy is for. */
   classGroupId?: string | null;
   classGroupName: string;
+  /** Every class the lesson is for, the lesson's own first; one for an ordinary lesson. */
+  classGroupIds?: string[];
+  /** Their names, in the same order. */
+  classGroupNames?: string[];
   courseName: string;
   plannerTeacherId?: string | null;
   teacherUserId?: string | null;

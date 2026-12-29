@@ -2,13 +2,15 @@
 
 // "Who is where" for the whole school: every teacher in class right now, then
 // everyone in the next period to start. Shared by the admin navbar popover and
-// the admin dashboard card.
+// the admin dashboard card. A combined lesson, which the whole-school store has
+// once per class, is one row naming its classes (lib/combinedLessons.ts).
 
 import React from 'react'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import type { PublishedSession } from '@/services/types/schedulePlanner'
 import { colorForLabel, formatMin } from './timeUtils'
 import { periodsAround } from './myScheduleUtils'
+import { lessonClassesText, uniqueLessons } from '@/lib/combinedLessons'
 
 interface SchoolNowListProps {
   /** Today's sessions across the school */
@@ -34,7 +36,7 @@ const SessionRow: React.FC<{ s: PublishedSession; time: string; compact: boolean
     <div className="min-w-0 flex-1">
       <p className="text-sm font-medium text-slate-900 truncate">{s.teacherName}</p>
       <p className="text-xs font-medium text-slate-700 truncate">
-        {s.courseName} · {s.classGroupName}
+        {s.courseName} · {lessonClassesText(s)}
       </p>
     </div>
     <div className="shrink-0 text-right">
@@ -78,9 +80,10 @@ const SchoolNowList: React.FC<SchoolNowListProps> = ({ sessions, nowMin, compact
   const { now, next } = periodsAround(sessions, nowMin)
 
   if (now.length === 0 && next.length === 0) {
+    const taught = uniqueLessons(sessions).length
     return (
       <p className="px-3 py-6 text-sm text-slate-500 text-center">
-        Classes are done for today — {sessions.length} period{sessions.length === 1 ? '' : 's'} taught.
+        Classes are done for today: {taught} period{taught === 1 ? '' : 's'} taught.
       </p>
     )
   }

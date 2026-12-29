@@ -11,6 +11,7 @@ import type { PublishedSession } from '@/services/types/schedulePlanner'
 import SchoolNowList from './SchoolNowList'
 import { periodsAround } from './myScheduleUtils'
 import { formatMin } from './timeUtils'
+import { uniqueLessons } from '@/lib/combinedLessons'
 
 interface SchoolNowStripProps {
   /** Today's sessions, after the page's filters. */
@@ -20,7 +21,9 @@ interface SchoolNowStripProps {
 
 const SchoolNowStrip: React.FC<SchoolNowStripProps> = ({ sessions, nowMin }) => {
   const [open, setOpen] = useState(false)
+  // A combined lesson is one period, however many classes it is for.
   const { now, next } = periodsAround(sessions, nowMin)
+  const taught = uniqueLessons(sessions).length
   const done = now.length === 0 && next.length === 0
   const notStarted = now.length === 0 && next.length > 0 && next[0].startMin > nowMin
 
@@ -42,7 +45,7 @@ const SchoolNowStrip: React.FC<SchoolNowStripProps> = ({ sessions, nowMin }) => 
         </span>
         <span className="min-w-0 truncate text-sm text-slate-600">
           {done ? (
-            <>Classes are done for today — {sessions.length} period{sessions.length === 1 ? '' : 's'} taught.</>
+            <>Classes are done for today: {taught} period{taught === 1 ? '' : 's'} taught.</>
           ) : notStarted ? (
             <>
               First bell at <span className="font-medium text-slate-900">{formatMin(next[0].startMin)}</span> —{' '}

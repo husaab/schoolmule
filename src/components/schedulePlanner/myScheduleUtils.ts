@@ -8,6 +8,7 @@ import type {
   ScheduleClosure,
 } from '@/services/types/schedulePlanner'
 import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
+import { uniqueLessons } from '@/lib/combinedLessons'
 import type { GridFixedBlock, GridSession } from './WeeklyGrid'
 
 /** The whole-school timetable page, open to every staff member. */
@@ -69,16 +70,19 @@ export const sessionsOn = (sessions: PublishedSession[], day: number): Published
   sessions.filter((s) => s.dayOfWeek === day).sort((a, b) => a.startMin - b.startMin)
 
 /**
- * The whole-school picture at a moment: every session in progress, and every
- * session in the next period to start. Classes run on staggered bells, so
+ * The whole-school picture at a moment: every lesson in progress, and every
+ * lesson in the next period to start. Classes run on staggered bells, so
  * "next" is whatever begins soonest after `nowMin`, not a fixed period number.
+ * A combined lesson, which the whole-school store has once per class, is one
+ * lesson here, so its teacher is listed once (lib/combinedLessons.ts).
  */
 export const periodsAround = (
-  sessions: PublishedSession[],
+  rows: PublishedSession[],
   nowMin: number
 ): { now: PublishedSession[]; next: PublishedSession[] } => {
   const byTeacher = (a: PublishedSession, b: PublishedSession) =>
     a.teacherName.localeCompare(b.teacherName)
+  const sessions = uniqueLessons(rows)
   const now = sessions.filter((s) => s.startMin <= nowMin && nowMin < s.endMin).sort(byTeacher)
   const upcoming = sessions.filter((s) => s.startMin > nowMin)
   const nextStart = upcoming.length > 0 ? Math.min(...upcoming.map((s) => s.startMin)) : null
