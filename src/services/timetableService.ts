@@ -52,14 +52,58 @@ async function guard<T>(run: () => Promise<T>): Promise<T | RateLimited> {
   }
 }
 
-const auth = (): HeadersInit => {
+export interface WorkspaceExpired {
+  workspaceExpired: true
+  message: string
+}
+
+export const isWorkspaceExpired = (v: unknown): v is WorkspaceExpired =>
+  typeof v === 'object' && v !== null && (v as WorkspaceExpired).workspaceExpired === true
+
+const baseUrl = () => process.env.NEXT_PUBLIC_BASE_URL
+
+const tokenHeader = (): Record<string, string> => {
   const token = getToken()
   return token ? { 'X-Workspace-Token': token } : {}
 }
 
-const get = <T>(path: string) => apiClient<T>(path, { headers: auth() })
-const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) =>
-  apiClient<T>(path, { method, body, headers: auth() })
+/**
+ * Public calls use their own fetch, not apiClient: they must never carry the
+ * SchoolMule session (Authorization) or reach its sign-out handling. A 401
+ * with a workspace token means that token is dead: it is cleared and
+ * `{ workspaceExpired }` comes back.
+ */
+async function publicFetch<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T | WorkspaceExpired> {
+  const sentToken = getToken()
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  const res = await fetch(`${baseUrl()}${path}`, {
+    method,
+    headers: { ...(isForm || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...tokenHeader() },
+    ...(body === undefined ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
+  })
+  if (!res.ok) {
+    let err: { message?: string; code?: string | null; data?: unknown } = {}
+    try {
+      err = await res.json()
+    } catch {
+      err = { message: res.statusText || `Request failed (${res.status})` }
+    }
+    const message = err.message || 'Something went wrong'
+    if (res.status === 401 && sentToken) {
+      clearToken()
+      return { workspaceExpired: true, message }
+    }
+    throw new ApiError(message, { status: res.status, code: err.code ?? null, data: err.data ?? null })
+  }
+  return res.json() as Promise<T>
+}
+
+const get = <T>(path: string) => publicFetch<T>('GET', path)
+const send = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => publicFetch<T>(method, path, body)
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -142,7 +186,7 @@ const readForm = ({ text, template, setup, files }: ReadInput): FormData => {
   return form
 }
 
-export const read = (input: ReadInput) => guard(() => apiUpload<ReadResult>(`${PUBLIC}/read`, readForm(input)))
+export const read = (input: ReadInput) => guard(() => send<ReadResult>('POST', `${PUBLIC}/read`, readForm(input)))
 export const revise = (setup: TimetableSetup, instruction: string) =>
   guard(() => send<{ setup: TimetableSetup; patch: SetupPatch; summary: string }>('POST', `${PUBLIC}/revise`, { setup, instruction }))
 export const check = (setup: TimetableSetup) => guard(() => send<QuickCheck>('POST', `${PUBLIC}/check`, { setup }))
@@ -155,7 +199,7 @@ export const requestCode = (email: string) => guard(() => send<{ sent: boolean }
 export const verify = (input: VerifyInput) =>
   guard(async () => {
     const out = await send<{ token: string; workspace: Workspace }>('POST', `${PUBLIC}/auth/verify`, input)
-    setToken(out.token)
+    if (!isWorkspaceExpired(out)) setToken(out.token)
     return out
   })
 
@@ -203,8 +247,12 @@ export const exportUrl = (scheduleId: string, { format, view, shareToken }: Expo
 }
 
 /** Downloads a workspace export with the token header. A 429 gives `{ rateLimited, message }`. */
-export const exportBlob = async (scheduleId: string, options: ExportOptions): Promise<Blob | RateLimited> => {
-  const res = await fetch(exportUrl(scheduleId, options), { headers: options.shareToken ? {} : auth() })
+export const exportBlob = async (scheduleId: string, options: ExportOptions): Promise<Blob | RateLimited | WorkspaceExpired> => {
+  const res = await fetch(exportUrl(scheduleId, options), { headers: options.shareToken ? {} : tokenHeader() })
+  if (res.status === 401 && !options.shareToken) {
+    clearToken()
+    return { workspaceExpired: true, message: 'Your session ended. Sign in again.' }
+  }
   if (res.status === 429) {
     const body = await res.json().catch(() => ({}))
     return { rateLimited: true, message: body.message || 'Too many tries. Wait a minute.' }

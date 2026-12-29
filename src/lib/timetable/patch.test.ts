@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PatchError, applyPatch } from './patch'
-import { mapleSetup } from './fixtures'
+import { mapleSetup } from '@/test/timetableFixtures'
 
 describe('applyPatch', () => {
   it('replaces a value', () => {

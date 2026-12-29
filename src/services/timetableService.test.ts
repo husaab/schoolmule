@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const handleUnauthorized = vi.fn()
+vi.mock('./sessionExpiry', () => ({ handleUnauthorized, handleAccountNotVerified: vi.fn() }))
 vi.mock('./clientErrors', () => ({ reportClientEvent: vi.fn() }))
 
 const memory = new Map<string, string>()
@@ -15,7 +17,7 @@ const reply = (status: number, body: unknown) =>
   })
 
 const service = await import('./timetableService')
-import { mapleSetup } from '@/lib/timetable/fixtures'
+import { mapleSetup } from '@/test/timetableFixtures'
 
 const last = () => {
   const [url, init] = fetchMock.mock.calls.at(-1)!
@@ -24,6 +26,7 @@ const last = () => {
 
 beforeEach(() => {
   memory.clear()
+  handleUnauthorized.mockReset()
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('window', {})
@@ -111,6 +114,40 @@ describe('timetableService', () => {
     expect(form.get('template')).toBe('school')
     expect(JSON.parse(String(form.get('setup'))).version).toBe(1)
     expect(form.getAll('files')).toHaveLength(1)
+  })
+
+  it('never sends the SchoolMule session on public calls, even when one exists', async () => {
+    memory.set('auth_token', 'session-jwt')
+    memory.set('sm.timetable.token', 'tok-1')
+    const calls = [
+      () => service.templates(), () => service.getWorkspace(), () => service.check(mapleSetup()),
+      () => service.read({ text: 't', template: 'school' }), () => service.requestCode('a@example.test'),
+      () => service.getShared('abc'),
+    ]
+    for (const call of calls) {
+      reply(200, {})
+      await call()
+      const h = last().init.headers ?? {}
+      expect(Object.keys(h).map((k) => k.toLowerCase())).not.toContain('authorization')
+      expect(Object.keys(h).map((k) => k.toLowerCase())).not.toContain('x-school-year')
+    }
+  })
+
+  it('on a public 401, keeps the person signed in, clears the workspace token and says it expired', async () => {
+    memory.set('auth_token', 'session-jwt')
+    memory.set('sm.timetable.token', 'old')
+    reply(401, { message: 'Sign in again.' })
+    const out = await service.getWorkspace()
+    expect(service.isWorkspaceExpired(out)).toBe(true)
+    expect(memory.has('sm.timetable.token')).toBe(false)
+    expect(memory.get('auth_token')).toBe('session-jwt')
+    expect(handleUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('a refused code with no workspace token is a normal error, not an expiry', async () => {
+    reply(401, { message: 'That code is wrong.' })
+    await expect(service.requestCode('a@example.test')).rejects.toMatchObject({ status: 401 })
+    expect(handleUnauthorized).not.toHaveBeenCalled()
   })
 
   it('builds export urls, public and shared', () => {

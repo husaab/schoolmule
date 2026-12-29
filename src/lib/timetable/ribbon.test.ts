@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayRibbon } from './ribbon'
-import { mapleSetup } from './fixtures'
+import { mapleSetup } from '@/test/timetableFixtures'
 
 describe('dayRibbon', () => {
   it("gives the mockup's Monday: 8 lessons, 3 breaks, 390 minutes", () => {

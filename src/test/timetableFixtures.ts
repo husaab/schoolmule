@@ -1,4 +1,4 @@
-import type { TimetableSession, TimetableSetup } from './types'
+import type { TimetableSession, TimetableSetup } from '@/lib/timetable/types'
 
 // Made-up school for tests: "Maple Grove Academy".
 const ranges = [{ startMin: 510, endMin: 900 }] // 8:30 to 15:00

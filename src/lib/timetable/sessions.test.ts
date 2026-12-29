@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupByView, sessionKey, swapSessions } from './sessions'
-import { mapleSessions, mapleSetup } from './fixtures'
+import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 
 describe('sessionKey', () => {
   it('matches the planner convention', () => {

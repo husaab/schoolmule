@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useTimetableGeneratorStore } from './useTimetableGeneratorStore'
-import { mapleSessions, mapleSetup } from '@/lib/timetable/fixtures'
+import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import type { ReadResult } from '@/lib/timetable/types'
 
 const store = () => useTimetableGeneratorStore.getState()
