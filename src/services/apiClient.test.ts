@@ -5,9 +5,12 @@ const handleUnauthorized = vi.fn()
 const handleAccountNotVerified = vi.fn()
 const handleSchoolSuspended = vi.fn()
 const handleSchoolReadOnly = vi.fn()
+const handleSavedWhileReadOnly = vi.fn()
+let user: Record<string, unknown> = {}
 const reportClientEvent = vi.fn()
 vi.mock('./sessionExpiry', () => ({ handleUnauthorized, handleAccountNotVerified, handleSchoolSuspended }))
-vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly }))
+vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly, handleSavedWhileReadOnly }))
+vi.mock('@/store/useUserStore', () => ({ useUserStore: { getState: () => ({ user }) } }))
 vi.mock('./clientErrors', () => ({ reportClientEvent }))
 
 import apiClient, { handleSessionFailure, noteReadOnly } from './apiClient'
@@ -91,6 +94,34 @@ describe('a read-only school', () => {
     for (const signsOut of [handleUnauthorized, handleAccountNotVerified, handleSchoolSuspended]) expect(signsOut).not.toHaveBeenCalled()
     // Expected at such a school, so nothing to report.
     expect(reportClientEvent).not.toHaveBeenCalled()
+  })
+
+  it('a save that goes through while the session says read-only has it read again; nothing else does', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response('{}', { status: 200 })))
+    const save = async () => {
+      await apiClient('/students', { method: 'POST', body: {} })
+      await apiUpload('/school-setup/logo', new FormData())
+      await vi.dynamicImportSettled()
+    }
+    user = { schoolBilling: { state: 'read_only' } }
+    await apiClient('/students')
+    await vi.dynamicImportSettled()
+    expect(handleSavedWhileReadOnly).not.toHaveBeenCalled()
+    await save()
+    expect(handleSavedWhileReadOnly).toHaveBeenCalledTimes(2)
+
+    // A school that pays, one on its trial, and every school from before plans.
+    handleSavedWhileReadOnly.mockReset()
+    for (const schoolBilling of [{ state: 'active' }, { state: 'trial' }, null, undefined]) {
+      user = { schoolBilling }
+      await save()
+    }
+    expect(handleSavedWhileReadOnly).not.toHaveBeenCalled()
+  })
+
+  it('asked too soon: the failure says how long to wait', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ status: 'failed', code: 'TOO_MANY_TRIES', message: 'Wait a few seconds and try again.', retryAfterSeconds: 6 }), { status: 429 })))
+    await expect(apiClient('/billing/refresh', { method: 'POST', expected: [429] })).rejects.toMatchObject({ status: 429, code: 'TOO_MANY_TRIES', data: { retryAfterSeconds: 6 } })
   })
 
   it('is not any other 402', async () => {

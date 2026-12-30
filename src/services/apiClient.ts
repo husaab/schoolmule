@@ -1,6 +1,7 @@
 // services/apiClient.ts
 import { isReadOnlyRefusal, refusalText, saysSchoolIsPaused } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
+import { useUserStore } from '@/store/useUserStore';
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -76,6 +77,16 @@ export const noteReadOnly = async (response: Response, sentToken: string | null)
   if (response.status === 402) await handleSessionFailure(402, await response.clone().json().catch(() => null), sentToken);
 };
 
+/**
+ * A save went through. When the session still says the school is read-only, it
+ * may have a plan by now: the session is read again (once, however many saves),
+ * so the line above an open page goes away.
+ */
+export const noteSaved = (): void => {
+  if (typeof window === 'undefined' || useUserStore.getState().user.schoolBilling?.state !== 'read_only') return;
+  void import('./schoolReadOnly').then(({ handleSavedWhileReadOnly }) => handleSavedWhileReadOnly());
+};
+
 interface ApiClientOptions<T = unknown> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: T;
@@ -117,7 +128,7 @@ async function apiClient<T, B = unknown>(
     const response = await fetch(`${baseURL}${endpoint}`, config);
     if (!response.ok) {
         // A proxy or crash page is HTML, not JSON: keep the status, not a SyntaxError.
-        let errorBody: { code?: string | null; message?: string; data?: unknown } = {};
+        let errorBody: { code?: string | null; message?: string; data?: unknown; retryAfterSeconds?: unknown } = {};
         try {
             errorBody = await response.json();
         } catch {
@@ -164,10 +175,12 @@ async function apiClient<T, B = unknown>(
         throw new ApiError(refusalText(response.status, errorBody) || 'Something went wrong', {
             status: response.status,
             code: errorBody.code ?? null,
-            data: errorBody.data ?? null,
+            // Asked too soon: how long to wait, when the server says.
+            data: errorBody.data ?? (typeof errorBody.retryAfterSeconds === 'number' ? { retryAfterSeconds: errorBody.retryAfterSeconds } : null),
         });
     }
 
+    if (method !== 'GET') noteSaved();
     return response.json() as Promise<T>;
 }
 

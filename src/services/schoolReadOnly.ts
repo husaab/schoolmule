@@ -16,6 +16,14 @@ import { useUserStore } from '@/store/useUserStore'
 
 const WINDOW_MS = 10_000
 let lastHandledAt: number | null = null
+let lastSavedAt: number | null = null
+
+/** A refusal and a save can land together: they share one look at the session. */
+let reading: Promise<void> | null = null
+const readSessionOnce = (): Promise<void> => {
+  reading ??= refreshSession().finally(() => { reading = null })
+  return reading
+}
 
 export const handleSchoolReadOnly = async (sentToken: string | null, now: number = Date.now()): Promise<void> => {
   // Refused for a session that has since ended or changed.
@@ -26,10 +34,23 @@ export const handleSchoolReadOnly = async (sentToken: string | null, now: number
   if (useUserStore.getState().user.schoolBilling?.state !== 'read_only') {
     useNotificationStore.getState().showNotification(READ_ONLY_MESSAGE, 'info')
   }
-  await refreshSession()
+  await readSessionOnce()
 }
 
-/** Tests only: forget the last refusal. */
+/**
+ * A save went through while the session says read-only (apiClient noteSaved):
+ * the school has a plan again, or it was one of the few things that still save
+ * there. One look at the session settles it, at most once per window.
+ */
+export const handleSavedWhileReadOnly = async (now: number = Date.now()): Promise<void> => {
+  if (lastSavedAt !== null && now - lastSavedAt < WINDOW_MS) return
+  lastSavedAt = now
+  await readSessionOnce()
+}
+
+/** Tests only: forget the last refusal and the last save. */
 export const resetSchoolReadOnly = (): void => {
   lastHandledAt = null
+  lastSavedAt = null
+  reading = null
 }

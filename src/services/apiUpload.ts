@@ -5,7 +5,7 @@
 // headers, same ApiError on a non-2xx response — but the body is a FormData
 // and the browser sets Content-Type (with the boundary) itself.
 
-import { ApiError, handleSessionFailure } from './apiClient';
+import { ApiError, handleSessionFailure, noteSaved } from './apiClient';
 import { refusalText } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 
@@ -50,6 +50,7 @@ export async function apiUpload<T>(
     });
   }
 
+  noteSaved();
   return response.json() as Promise<T>;
 }
 
