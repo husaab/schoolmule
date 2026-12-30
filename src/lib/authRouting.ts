@@ -121,7 +121,7 @@ const KNOWN_APP_ROUTES = [
   'login', 'signup', 'about', 'product', 'pricing', 'contact', 'demo',
   'forgot-password', 'reset-password', 'dashboard', 'students', 'classes',
   'gradebook', 'attendance', 'reports', 'report-cards',
-  'admin-panel', 'settings', 'support',
+  'admin-panel', 'billing', 'settings', 'support',
   'contact-us', 'verify-email', 'verify-email-token', 'school-approval',
   'staff-attendance', 'my-attendance', 'my-schedule', 'my-meetings', 'school-schedule', 'whats-new', 'parent',
   'finance', 'messages', 'observe', 'student-views', 'analytics',
@@ -237,11 +237,13 @@ const prefsQuery = (search: string) => {
   const set = parseSetParam(new URLSearchParams(search).get('set'))
   return set ? `?set=${set}` : ''
 }
-// A copied Media Library link does the same for staff, and so does "Open
-// SchoolMule" in a new school's welcome email.
+// A copied Media Library link does the same for staff, and so do "Open
+// SchoolMule" in a new school's welcome email and the button in a billing email.
 const MEDIA_LINK_PATH = '/media-library/open'
+// lib/billing BILLING_WEB_PATH, which can't be imported: the app copies this file and leaves that one out.
+const BILLING_LINK_PATH = '/billing'
 export const signInDetourFor = (path: string, search: string): string | null => {
-  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH && path !== GET_STARTED_PATH) return null
+  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH && path !== GET_STARTED_PATH && path !== BILLING_LINK_PATH) return null
   const query = path === PARENT_PREFS_PATH ? prefsQuery(search) : search
   const next = safeNextPath(`${path}${query}`)
   return next ? `/login?next=${encodeURIComponent(next)}` : null

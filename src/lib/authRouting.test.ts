@@ -512,6 +512,20 @@ describe("a parent email's portal link opened signed out", () => {
     expect(signInDetourFor('/get-startedx', '')).toBeNull()
   })
 
+  it('a billing email’s button, or a bank, opens Plan and billing: signed out, through sign-in', () => {
+    const admin: RouteUser = { id: 'f1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null }
+    expect(resolveRedirect('/billing', { hasToken: false, user: anonymous })).toBe('/')
+    expect(signInDetourFor('/billing', '')).toBe('/login?next=%2Fbilling')
+    expect(landingFor(admin, nextOf(signInDetourFor('/billing', '?done=1')))).toBe('/billing?done=1')
+    // Full admins only, as the page in the Admin Panel is.
+    expect(landingFor({ ...admin, isFullAdmin: false, accessRole: { id: 'r', name: 'Office' } }, '/billing')).toBe('/dashboard')
+    expect(landingFor({ ...admin, role: 'TEACHER', isFullAdmin: false }, '/billing')).toBe('/dashboard')
+    expect(landingFor(parent(), '/billing')).toBe('/parent/dashboard')
+    // Never a school's own page, and never a school's name.
+    expect(isPublicFormPath('/billing/trip')).toBe(false)
+    expect(isWebsiteSection('billing')).toBe(true)
+  })
+
   it('leaves pages outside the parent portal going to the front page', () => {
     expect(signInDetourFor('/dashboard', '?thread=t1')).toBeNull()
     expect(signInDetourFor('/settings', '')).toBeNull()

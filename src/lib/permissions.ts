@@ -262,6 +262,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/muley', rule: FULL_ADMIN },
   { path: '/admin-panel/import', rule: FULL_ADMIN },
   { path: '/admin-panel/billing', rule: FULL_ADMIN },
+  { path: '/billing', rule: FULL_ADMIN }, // the same page, at an address no app claims (lib/billing BILLING_WEB_PATH)
 
   // School-wide areas
   { path: '/staff-attendance', rule: NEEDS('staff_attendance') },
