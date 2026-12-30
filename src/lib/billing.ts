@@ -1,0 +1,342 @@
+// src/lib/billing.ts
+// A school's plan with SchoolMule: the plans and their prices, the line above
+// the page, what the billing page says in each state, and what Observe shows.
+// Pure (billing.test.ts). Days are the school's: Toronto's calendar.
+//
+// Web only. Every price and every way to pay is here or in a component that
+// reads it from here (the website's too), so the app can leave this file out:
+// the app shows no prices and no way to pay (store rules). Nothing the app
+// copies may import it.
+
+import { CONTACT_EMAIL } from '@/lib/marketing/site'
+import { isFullAdmin, type AccessUser } from '@/lib/permissions'
+import { torontoDateKey } from '@/lib/studentAccounts'
+import { isApiError } from '@/services/apiClient'
+import type {
+  Billing, BillingDetails, BillingInterval, BillingPlan, BillingState, ObserveSchoolBilling, PlanKey, SchoolBilling,
+} from '@/services/types/billing'
+
+/** Admin Panel → School setup → Plan and billing. */
+export const BILLING_PATH = '/admin-panel/billing'
+
+// ── Plans and prices ───────────────────────────────────────────────────────
+
+/** A year is paid as ten months: two are free. */
+const ANNUAL_MONTHS = 10
+
+const plan = (key: PlanKey, name: string, minStudents: number, maxStudents: number, monthlyCents: number) =>
+  ({ key, name, minStudents, maxStudents, monthlyCents, annualCents: monthlyCents * ANNUAL_MONTHS }) satisfies BillingPlan
+
+/**
+ * What a school pays, in Canadian cents. Every feature is in every plan. The
+ * website shows these; the billing page shows the server's own list. Change
+ * both together (schoolmule-backend/services/billing/rules.js).
+ */
+export const PLANS = [
+  plan('small', 'Small', 0, 49, 7_900),
+  plan('medium', 'Medium', 50, 150, 17_900),
+  plan('large', 'Large', 151, 300, 27_500),
+] as const
+
+export const PLAN_NAMES: Record<PlanKey, string> = { small: 'Small', medium: 'Medium', large: 'Large', custom: 'Own price' }
+
+const RANGES: Record<PlanKey, string> = {
+  small: 'Under 50 students',
+  medium: '50 to 150 students',
+  large: '150 to 300 students',
+  custom: 'Over 300 students',
+}
+
+/** "50 to 150 students" */
+export const planRange = ({ key }: { key: PlanKey; minStudents?: number; maxStudents?: number | null }): string => RANGES[key]
+
+/** The plan for this many students. Over 300 has a price of its own. */
+export const planForStudents = (students: number): PlanKey => PLANS.find((p) => students <= p.maxStudents)?.key ?? 'custom'
+
+/** "$79", "$1,790", "$79.50" */
+export const formatPrice = (cents: number): string => {
+  const decimals = cents % 100 === 0 ? 0 : 2
+  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(cents / 100)
+}
+
+type Priced = Pick<BillingPlan, 'monthlyCents' | 'annualCents'>
+
+export const priceIn = (p: Priced, interval: BillingInterval): number | null => (interval === 'year' ? p.annualCents : p.monthlyCents)
+
+/** "$79 a month", "$790 a year"; null for a plan without a price. */
+export function planPrice(p: Priced, interval: BillingInterval): string | null {
+  const cents = priceIn(p, interval)
+  return cents === null ? null : `${formatPrice(cents)} a ${interval}`
+}
+
+/** What a year paid at once saves over twelve months, in cents. */
+export const annualSaving = (p: Priced): number => (p.monthlyCents ?? 0) * 12 - (p.annualCents ?? 0)
+
+export const customAnnualCents = (monthlyCents: number): number => monthlyCents * ANNUAL_MONTHS
+
+/** "$79": the lowest monthly price, for "from $79 a month". */
+export const startingPrice = (): string => formatPrice(Math.min(...PLANS.map((p) => p.monthlyCents)))
+
+// ── Days ───────────────────────────────────────────────────────────────────
+
+const dateOf = (iso: string | null | undefined): Date | null => {
+  const date = iso ? new Date(iso) : null
+  return date && !Number.isNaN(date.getTime()) ? date : null
+}
+
+const dayNumber = (date: Date): number => Date.parse(`${torontoDateKey(date)}T00:00:00Z`) / 86_400_000
+const daysUntil = (date: Date, now: Date): number => dayNumber(date) - dayNumber(now)
+
+/** "February 6", with the year when it isn't this one. */
+const dayText = (date: Date, now: Date): string =>
+  date.toLocaleDateString('en-CA', {
+    timeZone: 'America/Toronto', month: 'long', day: 'numeric',
+    ...(torontoDateKey(date).slice(0, 4) !== torontoDateKey(now).slice(0, 4) && { year: 'numeric' }),
+  })
+
+/** " by February 6", " today" on the day itself, and nothing for a date that is gone or unknown. */
+function byWhen(iso: string | null | undefined, now: Date): string {
+  const date = dateOf(iso)
+  if (!date || date <= now) return ''
+  return daysUntil(date, now) === 0 ? ' today' : ` by ${dayText(date, now)}`
+}
+
+/** " on February 6", " today", or " soon" when the date is gone or unknown. */
+const onDay = (iso: string | null | undefined, now: Date): string => byWhen(iso, now).replace(' by ', ' on ') || ' soon'
+
+const inDays = (days: number): string => (days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`)
+
+const TRIAL_OVER = 'Your free trial has ended.'
+const choosePlan = (until: string | null, now: Date): string => `${TRIAL_OVER} Choose a plan${byWhen(until, now)} to keep working.`
+const updateCard = (until: string | null, now: Date): string => `We couldn't take your payment. Update your card${byWhen(until, now)} to keep working.`
+
+// ── The line above the page ────────────────────────────────────────────────
+
+/** A trial says nothing until it has this many days left. */
+const BANNER_FROM_DAYS_LEFT = 7
+
+export interface Banner {
+  /** info: worth knowing. warning: something to do. stopped: nothing can be saved. */
+  tone: 'info' | 'warning' | 'stopped'
+  text: string
+  action: { href: string; label: string } | null
+}
+
+interface Viewer {
+  isFullAdmin: boolean
+  /** A parent or a student: they hear only that the school is read-only. */
+  family?: boolean
+  now: Date
+}
+
+const ASK = "Questions? Ask your school's administrator."
+const CHOOSE = { href: BILLING_PATH, label: 'Choose a plan' }
+
+function trialBanner({ until, daysLeft }: SchoolBilling, { isFullAdmin: admin, now }: Viewer): Banner | null {
+  const ends = dateOf(until)
+  // It ran out while the page was open; the next answer from the server says what now.
+  if (ends && ends <= now) return { tone: 'warning', text: admin ? choosePlan(null, now) : `Your school's free trial has ended. ${ASK}`, action: admin ? CHOOSE : null }
+  const days = ends ? daysUntil(ends, now) : daysLeft
+  if (days === null || days > BANNER_FROM_DAYS_LEFT) return null
+  return admin
+    ? { tone: 'info', text: `Your free trial ends ${inDays(days)}.`, action: CHOOSE }
+    : { tone: 'info', text: `Your school's free trial ends ${inDays(days)}. ${ASK}`, action: null }
+}
+
+/** What to say above every page about the school's plan, or null when there is nothing to say. */
+export function bannerFor(billing: SchoolBilling | null | undefined, viewer: Viewer): Banner | null {
+  if (!billing) return null
+  const { isFullAdmin: admin, family, now } = viewer
+  const { state, until } = billing
+  if (family) return state === 'read_only' ? { tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", action: null } : null
+
+  if (state === 'trial') return trialBanner(billing, viewer)
+  if (state === 'grace') {
+    return admin
+      ? { tone: 'warning', text: choosePlan(until, now), action: CHOOSE }
+      : { tone: 'warning', text: `Your school's free trial has ended. SchoolMule becomes read-only${onDay(until, now)}. ${ASK}`, action: null }
+  }
+  if (state === 'past_due') {
+    return admin
+      ? { tone: 'warning', text: updateCard(until, now), action: { href: BILLING_PATH, label: 'Update your card' } }
+      : { tone: 'warning', text: `Your school's plan needs attention${byWhen(until, now)}. Ask your school's administrator.`, action: null }
+  }
+  if (state === 'read_only') {
+    const text = 'SchoolMule is read-only for your school. You can still see everything, and nothing has been deleted.'
+    // The trial or the plan ended, or a card failed. Only the page knows which.
+    return admin
+      ? { tone: 'stopped', text, action: { href: BILLING_PATH, label: 'Open Plan and billing' } }
+      : { tone: 'stopped', text: `${text} ${ASK}`, action: null }
+  }
+  return null
+}
+
+// ── Who sees the page ──────────────────────────────────────────────────────
+
+type BillingUser = AccessUser & { schoolBilling?: SchoolBilling | null }
+
+/**
+ * Whether Plan and billing exists for this person: a full admin of a school
+ * that pays here. The session says (null for every school from before plans,
+ * and where plans are off); once GET /billing has answered, that does.
+ */
+export function billingPageShows(user: BillingUser, billing?: Billing | null): boolean {
+  if (!isFullAdmin(user)) return false
+  if (billing) return billing.enabled && billing.state !== 'exempt'
+  return Boolean(user.schoolBilling) && user.schoolBilling?.state !== 'exempt'
+}
+
+/** The menu's trial line opens the page, where there is one. */
+export const trialLinksToBilling = (user: BillingUser): boolean => billingPageShows(user)
+
+// ── The page ───────────────────────────────────────────────────────────────
+
+/** A plan that is running, or waiting for its payment: changed in Stripe's portal, never bought again. */
+export const hasSubscription = ({ state, plan: key, pastDueSince }: BillingDetails): boolean =>
+  state === 'active' || state === 'past_due' || (state === 'read_only' && key !== null && pastDueSince !== null)
+
+/** A school with a price of its own, or big enough to need one. */
+export const showsOwnPrice = ({ customMonthlyCents, recommendedPlan }: BillingDetails): boolean => customMonthlyCents !== null || recommendedPlan === 'custom'
+
+export interface BillingSummary {
+  title: string
+  text: string | null
+}
+
+const KEPT = 'Everyone can still see everything. Nothing has been deleted.'
+
+function readOnlyTitle(b: BillingDetails): string {
+  if (hasSubscription(b)) return "We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on."
+  const ended = b.plan ? 'Your plan has ended' : 'Your free trial has ended'
+  return `${ended}, so SchoolMule is read-only. Choose a plan to carry on.`
+}
+
+function activeSummary({ plan: key, currentPeriodEnd, cancelAtPeriodEnd }: BillingDetails, now: Date): BillingSummary {
+  const end = dateOf(currentPeriodEnd)
+  const name = key && key !== 'custom' ? `${PLAN_NAMES[key]} plan` : null
+  if (cancelAtPeriodEnd) {
+    return {
+      title: `Your ${name ?? 'plan'} ends${end ? ` on ${dayText(end, now)}` : ' soon'}.`,
+      text: 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.',
+    }
+  }
+  return {
+    title: name ? `You're on the ${name}.` : key === 'custom' ? "You're on your school's own plan." : 'Your school has a plan.',
+    text: end ? `It renews on ${dayText(end, now)}.` : null,
+  }
+}
+
+/** The state of the school's plan, in a sentence and what follows from it. */
+export function billingSummary(b: BillingDetails, now: Date): BillingSummary {
+  switch (b.state) {
+    case 'trial': {
+      const ends = dateOf(b.trialEndsAt)
+      if (!ends) return { title: "You're on a free trial.", text: 'Choose a plan whenever you are ready. It starts the day you pay.' }
+      if (ends <= now) return { title: choosePlan(b.graceEndsAt, now), text: null }
+      const days = daysUntil(ends, now)
+      const on = days <= 0 ? '' : days === 1 ? `, ${dayText(ends, now)}` : `, on ${dayText(ends, now)}`
+      return { title: `Your free trial ends ${inDays(days)}${on}.`, text: 'Choose a plan whenever you are ready. It starts the day you pay.' }
+    }
+    case 'grace':
+      return { title: choosePlan(b.graceEndsAt ?? b.readOnlyFrom, now), text: 'After that SchoolMule is read-only until you do. Nothing is deleted.' }
+    case 'read_only':
+      return { title: readOnlyTitle(b), text: KEPT }
+    case 'past_due':
+      return { title: updateCard(b.readOnlyFrom, now), text: 'After that SchoolMule is read-only until it is paid. Nothing is deleted.' }
+    case 'active':
+      return activeSummary(b, now)
+    case 'exempt':
+      return { title: "Your school doesn't need a plan.", text: null }
+  }
+}
+
+export interface BillingFailure {
+  text: string
+  /** Manage billing is the way out. */
+  manage: boolean
+}
+
+/** What to say when a page of Stripe's couldn't be opened. Nothing has been paid by then. */
+export function billingFailure(err: unknown): BillingFailure {
+  const say = (text: string, manage = false): BillingFailure => ({ text, manage })
+  if (!isApiError(err)) return say("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
+  switch (err.code) {
+    case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. To change it, open Manage billing.', true)
+    case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree a price for your school first. Email ${CONTACT_EMAIL}.`)
+    case 'BILLING_NOT_NEEDED': return say("Your school doesn't need a plan. There is nothing to pay.")
+    case 'NO_CUSTOMER': return say('There is no billing to manage yet. Choose a plan first.')
+  }
+  return say(err.status < 500 && err.message ? err.message : "The payment page didn't open, and nothing was charged. Try again in a minute.")
+}
+
+const CONFIRM_FOR_MS = 10_000
+const CONFIRM_EVERY_MS = 1_500
+
+/**
+ * Back from paying: Stripe tells the server a moment later, so ask again for up
+ * to ten seconds. Answers the last thing the server said (null: nothing).
+ */
+export async function waitForPlan(
+  read: () => Promise<Billing>,
+  { sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) }), signal }: { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal } = {},
+): Promise<Billing | null> {
+  let last: Billing | null = null
+  for (let waited = 0; ; waited += CONFIRM_EVERY_MS) {
+    last = await read().catch(() => last)
+    if (signal?.aborted || (last?.enabled && last.state === 'active') || waited + CONFIRM_EVERY_MS > CONFIRM_FOR_MS) return last
+    await sleep(CONFIRM_EVERY_MS)
+    if (signal?.aborted) return last
+  }
+}
+
+// ── Observe → Schools (the platform owner) ─────────────────────────────────
+
+export const TRIAL_DAYS_MAX = 90
+const CUSTOM_CENTS_MIN = 100
+const CUSTOM_CENTS_MAX = 10_000_000
+
+const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' }> = {
+  exempt: { label: 'Never pays', tone: 'neutral' },
+  trial: { label: 'Free trial', tone: 'neutral' },
+  grace: { label: 'Trial ended', tone: 'warn' },
+  read_only: { label: 'Read-only', tone: 'bad' },
+  active: { label: 'Paying', tone: 'good' },
+  past_due: { label: 'Payment failed', tone: 'bad' },
+}
+
+/** One school's plan for the owner's list: a label, and the facts under it. */
+export function observeBilling(b: ObserveSchoolBilling, now: Date) {
+  const paid = b.plan !== null && (b.state === 'active' || b.state === 'past_due' || b.state === 'read_only')
+  const own = b.customMonthlyCents === null ? null : { monthlyCents: b.customMonthlyCents, annualCents: customAnnualCents(b.customMonthlyCents) }
+  const facts: string[] = []
+
+  if (paid && b.plan) {
+    const prices = b.plan === 'custom' ? own : PLANS.find((p) => p.key === b.plan)
+    facts.push([PLAN_NAMES[b.plan], prices && planPrice(prices, b.interval ?? 'month')].filter(Boolean).join(', '))
+  }
+  const until = dateOf(paid ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
+  if (until) facts.push(`${paid ? 'Paid to' : until > now ? 'Ends' : 'Ended'} ${dayText(until, now)}`)
+
+  const count = `${b.students} ${b.students === 1 ? 'student' : 'students'}`
+  facts.push(paid || b.state === 'exempt' ? count : `${count}, ${PLAN_NAMES[planForStudents(b.students)]}`)
+  if (own && !paid) facts.push(`Price set: ${planPrice(own, 'month')}`)
+  return { ...OBSERVED[b.state], facts }
+}
+
+/** When a trial would end with this many days more: from its end, or from now once it is over. Null outside 1 to 90. */
+export function trialEndAfter(trialEndsAt: string | null, days: number, now: Date): Date | null {
+  if (!Number.isInteger(days) || days < 1 || days > TRIAL_DAYS_MAX) return null
+  const ends = dateOf(trialEndsAt)
+  return new Date(Math.max(ends?.getTime() ?? 0, now.getTime()) + days * 86_400_000)
+}
+
+/** Cents from "420", "$1,250.50"; null for anything that isn't a price from $1 to $100,000. */
+export function centsFromDollars(typed: string): number | null {
+  const text = typed.trim().replace(/^\$/, '').replace(/,/g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+  const cents = Math.round(Number(text) * 100)
+  return cents >= CUSTOM_CENTS_MIN && cents <= CUSTOM_CENTS_MAX ? cents : null
+}
+
+/** The date of a trial or a price change, for the owner's dialogs. */
+export const billingDay = (date: Date, now: Date): string => dayText(date, now)

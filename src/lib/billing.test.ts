@@ -1,0 +1,327 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/services/apiClient'
+import type { BillingDetails, BillingState, SchoolBilling } from '@/services/types/billing'
+import { PERMISSIONS } from './permissions'
+import {
+  BILLING_PATH, PLANS, annualSaving, bannerFor, billingFailure, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
+  hasSubscription, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
+} from './billing'
+
+describe('the plans', () => {
+  it('are the prices the owner set', () => {
+    expect(PLANS.map((p) => [p.key, p.monthlyCents, p.annualCents])).toEqual([
+      ['small', 7900, 79000],
+      ['medium', 17900, 179000],
+      ['large', 27500, 275000],
+    ])
+    expect(startingPrice()).toBe('$79')
+  })
+
+  it('a year costs ten months', () => {
+    for (const p of PLANS) expect(p.annualCents, p.key).toBe((p.monthlyCents ?? 0) * 10)
+    expect(PLANS.map((p) => formatPrice(annualSaving(p)))).toEqual(['$158', '$358', '$550'])
+    expect(customAnnualCents(42_050)).toBe(420_500)
+  })
+
+  it('go by the number of students, with the ends where the owner drew them', () => {
+    const at = (n: number) => planForStudents(n)
+    expect([0, 1, 49].map(at)).toEqual(['small', 'small', 'small'])
+    expect([50, 51, 150].map(at)).toEqual(['medium', 'medium', 'medium'])
+    expect([151, 300].map(at)).toEqual(['large', 'large'])
+    expect([301, 2000].map(at)).toEqual(['custom', 'custom'])
+  })
+
+  it('every count belongs to one plan, and more students never means a smaller one', () => {
+    const order = ['small', 'medium', 'large', 'custom']
+    for (let n = 0; n < 400; n++) expect(order.indexOf(planForStudents(n + 1)), String(n)).toBeGreaterThanOrEqual(order.indexOf(planForStudents(n)))
+    for (const p of PLANS) for (const n of [p.minStudents, p.maxStudents ?? 0]) expect(planForStudents(n), `${p.key} ${n}`).toBe(p.key)
+  })
+
+  it('say who they are for', () => {
+    expect(PLANS.map(planRange)).toEqual(['Under 50 students', '50 to 150 students', '150 to 300 students'])
+    expect(planRange({ key: 'custom', minStudents: 301, maxStudents: null })).toBe('Over 300 students')
+  })
+})
+
+describe('formatPrice', () => {
+  it('has no cents when there are none, and a comma from a thousand', () => {
+    expect([7900, 79000, 179000, 7950, 7905, 0].map(formatPrice)).toEqual(['$79', '$790', '$1,790', '$79.50', '$79.05', '$0'])
+  })
+
+  it('with how often it is paid', () => {
+    expect(planPrice(PLANS[0], 'month')).toBe('$79 a month')
+    expect(planPrice(PLANS[2], 'year')).toBe('$2,750 a year')
+    expect(planPrice({ monthlyCents: null, annualCents: null }, 'month')).toBeNull()
+  })
+})
+
+const iso = (day: string, time = '15:00') => `${day}T${time}:00.000Z`
+const NOW = new Date(iso('2027-01-23'))
+const at = (state: BillingState, until: string | null = null, daysLeft: number | null = null): SchoolBilling => ({ state, until, daysLeft })
+const admin = { isFullAdmin: true, now: NOW }
+const staff = { isFullAdmin: false, now: NOW }
+const family = { isFullAdmin: false, family: true, now: NOW }
+
+describe('bannerFor', () => {
+  it('counts a trial down from seven days', () => {
+    const text = (day: string) => bannerFor(at('trial', iso(day)), admin)?.text ?? null
+    expect(text('2027-02-20')).toBeNull()
+    expect(text('2027-01-31')).toBeNull()
+    expect(text('2027-01-30')).toBe('Your free trial ends in 7 days.')
+    expect(text('2027-01-28')).toBe('Your free trial ends in 5 days.')
+    expect(text('2027-01-25')).toBe('Your free trial ends in 2 days.')
+    expect(text('2027-01-24')).toBe('Your free trial ends tomorrow.')
+    expect(bannerFor(at('trial', iso('2027-01-23', '20:00')), admin)?.text).toBe('Your free trial ends today.')
+  })
+
+  it('counts on the school’s calendar, not UTC’s', () => {
+    // 9 pm on the 22nd in Toronto, already the 23rd in UTC.
+    const now = new Date(iso('2027-01-23', '02:00'))
+    expect(bannerFor(at('trial', iso('2027-01-23')), { isFullAdmin: true, now })?.text).toBe('Your free trial ends tomorrow.')
+  })
+
+  it('goes by the server’s count when it sends no date', () => {
+    expect(bannerFor(at('trial', null, 3), admin)?.text).toBe('Your free trial ends in 3 days.')
+    expect(bannerFor(at('trial', null, 12), admin)).toBeNull()
+    expect(bannerFor(at('trial'), admin)).toBeNull()
+  })
+
+  it('a trial that ran out while the page was open has ended', () => {
+    expect(bannerFor(at('trial', iso('2027-01-23', '14:00')), admin)?.text).toBe('Your free trial has ended. Choose a plan to keep working.')
+  })
+
+  it('says until when, in the week after a trial and after a failed payment', () => {
+    expect(bannerFor(at('grace', iso('2027-02-06')), admin)?.text).toBe('Your free trial has ended. Choose a plan by February 6 to keep working.')
+    expect(bannerFor(at('grace', iso('2027-01-23', '20:00')), admin)?.text).toBe('Your free trial has ended. Choose a plan today to keep working.')
+    expect(bannerFor(at('grace'), admin)?.text).toBe('Your free trial has ended. Choose a plan to keep working.')
+    expect(bannerFor(at('past_due', iso('2027-02-06')), admin)?.text).toBe("We couldn't take your payment. Update your card by February 6 to keep working.")
+    expect(bannerFor(at('past_due'), admin)?.text).toBe("We couldn't take your payment. Update your card to keep working.")
+  })
+
+  it('a full admin gets the way to fix it', () => {
+    const action = (b: SchoolBilling) => bannerFor(b, admin)?.action
+    expect(action(at('trial', iso('2027-01-28')))).toEqual({ href: BILLING_PATH, label: 'Choose a plan' })
+    expect(action(at('grace', iso('2027-02-06')))).toEqual({ href: BILLING_PATH, label: 'Choose a plan' })
+    expect(action(at('past_due', iso('2027-02-06')))).toEqual({ href: BILLING_PATH, label: 'Update your card' })
+    // Its plan ended, or its card failed: the page says which.
+    expect(action(at('read_only'))).toEqual({ href: BILLING_PATH, label: 'Open Plan and billing' })
+  })
+
+  it('other staff are told who to ask, never what went wrong with the money', () => {
+    for (const b of [at('trial', iso('2027-01-28')), at('grace', iso('2027-02-06')), at('past_due', iso('2027-02-06')), at('read_only')]) {
+      const banner = bannerFor(b, staff)
+      expect(banner?.text, b.state).toMatch(/[Aa]sk your school's administrator\.$/)
+      expect(banner?.text, b.state).not.toMatch(/card|payment|\$/)
+      expect(banner?.action, b.state).toBeNull()
+    }
+    expect(bannerFor(at('grace', iso('2027-02-06')), staff)?.text)
+      .toBe("Your school's free trial has ended. SchoolMule becomes read-only on February 6. Questions? Ask your school's administrator.")
+    expect(bannerFor(at('grace'), staff)?.text).toContain('becomes read-only soon.')
+    expect(bannerFor(at('past_due', iso('2027-02-06')), staff)?.text).toBe("Your school's plan needs attention by February 6. Ask your school's administrator.")
+    expect(bannerFor(at('trial', iso('2027-01-24')), staff)?.text).toBe("Your school's free trial ends tomorrow. Questions? Ask your school's administrator.")
+  })
+
+  it('families hear only that it is read-only', () => {
+    for (const b of [at('trial', iso('2027-01-24')), at('grace', iso('2027-02-06')), at('past_due', iso('2027-02-06')), at('active')]) expect(bannerFor(b, family), b.state).toBeNull()
+    expect(bannerFor(at('read_only'), family)).toEqual({ tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", action: null })
+  })
+
+  it('gets stronger as it matters more', () => {
+    expect([at('trial', iso('2027-01-28')), at('grace', iso('2027-02-06')), at('past_due', iso('2027-02-06')), at('read_only')].map((b) => bannerFor(b, admin)?.tone))
+      .toEqual(['info', 'warning', 'warning', 'stopped'])
+  })
+
+  it('is nothing for a school that pays, never pays, or whose server doesn’t say', () => {
+    for (const viewer of [admin, staff, family]) for (const b of [at('active'), at('exempt'), null, undefined]) expect(bannerFor(b, viewer)).toBeNull()
+  })
+
+  it('never shows a date it can’t read, or uses a dash', () => {
+    for (const state of ['trial', 'grace', 'past_due', 'read_only'] as const) {
+      const text = bannerFor(at(state, 'soon', 3), admin)?.text ?? ''
+      expect(text, state).not.toMatch(/Invalid|NaN|undefined|null|—/)
+      expect(text.length, state).toBeGreaterThan(10)
+    }
+  })
+})
+
+const fullAdmin = { role: 'ADMIN', isFullAdmin: true, permissions: [...PERMISSIONS] }
+const details = (over: Partial<BillingDetails> = {}): BillingDetails => ({
+  enabled: true, state: 'trial', plan: null, interval: null, trialEndsAt: iso('2027-02-06'), graceEndsAt: iso('2027-02-13'), readOnlyFrom: iso('2027-02-13'),
+  currentPeriodEnd: null, cancelAtPeriodEnd: false, pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
+  plans: PLANS.map((p) => ({ ...p })), taxNote: 'Plus applicable taxes.', ...over,
+})
+
+describe('billingPageShows', () => {
+  it('goes by the session until the page has asked', () => {
+    expect(billingPageShows({ ...fullAdmin, schoolBilling: at('trial', iso('2027-02-06')) })).toBe(true)
+    expect(billingPageShows({ ...fullAdmin, schoolBilling: at('active') })).toBe(true)
+    // A school from before plans, plans switched off, an older server: nothing.
+    for (const schoolBilling of [null, undefined, at('exempt')]) expect(billingPageShows({ ...fullAdmin, schoolBilling })).toBe(false)
+  })
+
+  it('then by the answer', () => {
+    const user = { ...fullAdmin, schoolBilling: at('trial', iso('2027-02-06')) }
+    expect(billingPageShows(user, details())).toBe(true)
+    expect(billingPageShows(user, details({ state: 'exempt' }))).toBe(false)
+    expect(billingPageShows(user, { enabled: false })).toBe(false)
+  })
+
+  it('is for full admins only', () => {
+    const schoolBilling = at('grace', iso('2027-02-06'))
+    expect(billingPageShows({ role: 'ADMIN', isFullAdmin: false, permissions: ['school_setup', 'finance'], schoolBilling })).toBe(false)
+    for (const role of ['TEACHER', 'PARENT', 'STUDENT']) expect(billingPageShows({ role, schoolBilling }, details()), role).toBe(false)
+  })
+
+  it('and so is the trial line’s link', () => {
+    expect(trialLinksToBilling({ ...fullAdmin, schoolBilling: at('trial', iso('2027-02-06')) })).toBe(true)
+    expect(trialLinksToBilling({ ...fullAdmin, schoolBilling: null })).toBe(false)
+  })
+})
+
+describe('billingSummary', () => {
+  const say = (over: Partial<BillingDetails>) => billingSummary(details(over), NOW)
+
+  it('a trial, with the day it ends and what choosing now means', () => {
+    expect(say({}).title).toBe('Your free trial ends in 14 days, on February 6.')
+    expect(say({ trialEndsAt: iso('2027-01-24') }).title).toBe('Your free trial ends tomorrow, January 24.')
+    expect(say({ trialEndsAt: iso('2027-01-23', '20:00') }).title).toBe('Your free trial ends today.')
+    expect(say({}).text).toBe('Choose a plan whenever you are ready. It starts the day you pay.')
+  })
+
+  it('the week after', () => {
+    const summary = say({ state: 'grace', trialEndsAt: iso('2027-01-22'), graceEndsAt: iso('2027-01-29') })
+    expect(summary.title).toBe('Your free trial has ended. Choose a plan by January 29 to keep working.')
+    expect(summary.text).toBe('After that SchoolMule is read-only until you do. Nothing is deleted.')
+  })
+
+  it('read-only, for the reason it is', () => {
+    expect(say({ state: 'read_only' }).title).toBe('Your free trial has ended, so SchoolMule is read-only. Choose a plan to carry on.')
+    expect(say({ state: 'read_only', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-01-01') }).title)
+      .toBe('Your plan has ended, so SchoolMule is read-only. Choose a plan to carry on.')
+    expect(say({ state: 'read_only', plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-10') }).title)
+      .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on.")
+    expect(say({ state: 'read_only' }).text).toBe('Everyone can still see everything. Nothing has been deleted.')
+  })
+
+  it('a plan, and when it renews or ends', () => {
+    const paying = { state: 'active', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-02-20') } as const
+    expect(say(paying)).toMatchObject({ title: "You're on the Medium plan.", text: 'It renews on February 20.' })
+    expect(say({ ...paying, interval: 'year', currentPeriodEnd: iso('2028-01-20') }).text).toBe('It renews on January 20, 2028.')
+    expect(say({ ...paying, cancelAtPeriodEnd: true })).toMatchObject({
+      title: 'Your Medium plan ends on February 20.',
+      text: 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.',
+    })
+    expect(say({ ...paying, plan: 'custom' }).title).toBe("You're on your school's own plan.")
+    expect(say({ ...paying, currentPeriodEnd: null }).text).toBeNull()
+  })
+
+  it('a payment that failed', () => {
+    expect(say({ state: 'past_due', plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-20'), readOnlyFrom: iso('2027-01-27') })).toMatchObject({
+      title: "We couldn't take your payment. Update your card by January 27 to keep working.",
+      text: 'After that SchoolMule is read-only until it is paid. Nothing is deleted.',
+    })
+  })
+
+  it('has words for every state, whatever is missing', () => {
+    const states: BillingState[] = ['exempt', 'trial', 'grace', 'read_only', 'active', 'past_due']
+    for (const state of states) {
+      const { title, text } = say({ state, trialEndsAt: null, graceEndsAt: null, readOnlyFrom: null })
+      expect(title.length, state).toBeGreaterThan(10)
+      expect(`${title} ${text ?? ''}`, state).not.toMatch(/Invalid|NaN|undefined|null|—/)
+    }
+  })
+})
+
+describe('what the page offers', () => {
+  it('Manage billing for a plan that is running or waiting for a payment, and plans for everyone else', () => {
+    expect(hasSubscription(details({ state: 'active', plan: 'small' }))).toBe(true)
+    expect(hasSubscription(details({ state: 'past_due', plan: 'small', pastDueSince: iso('2027-01-20') }))).toBe(true)
+    expect(hasSubscription(details({ state: 'read_only', plan: 'small', pastDueSince: iso('2027-01-10') }))).toBe(true)
+    // It ended: they choose again.
+    expect(hasSubscription(details({ state: 'read_only', plan: 'small', currentPeriodEnd: iso('2027-01-01') }))).toBe(false)
+    for (const state of ['trial', 'grace', 'read_only'] as const) expect(hasSubscription(details({ state })), state).toBe(false)
+  })
+
+  it('the school’s own price when it has one, or is over 300 students', () => {
+    expect(showsOwnPrice(details())).toBe(false)
+    expect(showsOwnPrice(details({ students: 340, recommendedPlan: 'custom' }))).toBe(true)
+    expect(showsOwnPrice(details({ customMonthlyCents: 42_000 }))).toBe(true)
+  })
+})
+
+describe('billingFailure', () => {
+  const refused = (code: string, status = 409) => new ApiError('server words', { status, code })
+
+  it('says what to do about each refusal', () => {
+    expect(billingFailure(refused('ALREADY_SUBSCRIBED'))).toEqual({ text: 'Your school already has a plan. To change it, open Manage billing.', manage: true })
+    expect(billingFailure(refused('CUSTOM_PRICE_NEEDED', 400)).text).toMatch(/^We need to agree a price for your school first\. Email /)
+    expect(billingFailure(refused('BILLING_NOT_NEEDED')).text).toBe("Your school doesn't need a plan. There is nothing to pay.")
+    expect(billingFailure(refused('NO_CUSTOMER')).text).toBe('There is no billing to manage yet. Choose a plan first.')
+  })
+
+  it('otherwise the server’s words, or that nothing was charged', () => {
+    expect(billingFailure(new ApiError('Choose a plan.', { status: 400, code: 'BAD_PLAN' })).text).toBe('Choose a plan.')
+    expect(billingFailure(new ApiError('stack trace', { status: 502 })).text).toBe("The payment page didn't open, and nothing was charged. Try again in a minute.")
+    expect(billingFailure(new TypeError('Failed to fetch')).text).toBe("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
+  })
+})
+
+describe('waitForPlan', () => {
+  const sleep = () => Promise.resolve()
+
+  it('stops as soon as the plan is there', async () => {
+    const read = vi.fn().mockResolvedValueOnce(details()).mockResolvedValueOnce(details()).mockResolvedValue(details({ state: 'active', plan: 'small' }))
+    expect(await waitForPlan(read, { sleep })).toMatchObject({ state: 'active' })
+    expect(read).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives up after about ten seconds, with the last answer', async () => {
+    const waits: number[] = []
+    const read = vi.fn().mockResolvedValue(details())
+    expect(await waitForPlan(read, { sleep: async (ms) => { waits.push(ms) } })).toMatchObject({ state: 'trial' })
+    const waited = waits.reduce((a, b) => a + b, 0)
+    expect(waited).toBeGreaterThan(8_000)
+    expect(waited).toBeLessThanOrEqual(10_000)
+  })
+
+  it('a read that fails is only a read that failed', async () => {
+    const read = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(details({ state: 'active' }))
+    expect(await waitForPlan(read, { sleep })).toMatchObject({ state: 'active' })
+    expect(await waitForPlan(vi.fn().mockRejectedValue(new Error('offline')), { sleep })).toBeNull()
+  })
+
+  it('stops when the page is left', async () => {
+    const gone = new AbortController()
+    const read = vi.fn().mockImplementation(async () => { gone.abort(); return details() })
+    await waitForPlan(read, { sleep, signal: gone.signal })
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('in Observe', () => {
+  const school = { state: 'trial', plan: null, interval: null, currentPeriodEnd: null, trialEndsAt: iso('2027-02-06'), customMonthlyCents: null, exempt: false, students: 132 } as const
+
+  it('one label and the facts under it', () => {
+    expect(observeBilling(school, NOW)).toEqual({ label: 'Free trial', tone: 'neutral', facts: ['Ends February 6', '132 students, Medium'] })
+    expect(observeBilling({ ...school, state: 'active', plan: 'small', interval: 'year', currentPeriodEnd: iso('2027-09-01'), students: 1 }, NOW))
+      .toEqual({ label: 'Paying', tone: 'good', facts: ['Small, $790 a year', 'Paid to September 1', '1 student'] })
+    expect(observeBilling({ ...school, state: 'past_due', plan: 'custom', interval: 'month', customMonthlyCents: 42_000, students: 340 }, NOW))
+      .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price, $420 a month', '340 students'] })
+    expect(observeBilling({ ...school, state: 'grace', trialEndsAt: iso('2027-01-20') }, NOW)).toMatchObject({ label: 'Trial ended', tone: 'warn', facts: ['Ended January 20', '132 students, Medium'] })
+    expect(observeBilling({ ...school, state: 'read_only' }, NOW)).toMatchObject({ label: 'Read-only', tone: 'bad' })
+    expect(observeBilling({ ...school, state: 'exempt', exempt: true }, NOW)).toEqual({ label: 'Never pays', tone: 'neutral', facts: ['132 students'] })
+    expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set: $420 a month')
+  })
+
+  it('a longer trial runs from its end, or from now once it is over', () => {
+    expect(trialEndAfter(iso('2027-02-06'), 14, NOW)?.toISOString()).toBe(iso('2027-02-20'))
+    expect(trialEndAfter(iso('2027-01-01'), 14, NOW)?.toISOString()).toBe(iso('2027-02-06'))
+    expect(trialEndAfter(null, 1, NOW)?.toISOString()).toBe(iso('2027-01-24'))
+    for (const days of [0, 91, 1.5, Number.NaN]) expect(trialEndAfter(null, days, NOW), String(days)).toBeNull()
+  })
+
+  it('reads a price typed in dollars', () => {
+    expect(['420', '$420', '1,250.50', ' 420.5 ', '1', '100000'].map(centsFromDollars)).toEqual([42_000, 42_000, 125_050, 42_050, 100, 10_000_000])
+    for (const typed of ['', 'free', '0', '0.99', '-5', '100000.01', '4.205', '4 20', '1e3']) expect(centsFromDollars(typed), typed).toBeNull()
+  })
+})
