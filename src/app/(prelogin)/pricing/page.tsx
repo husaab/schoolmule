@@ -46,11 +46,11 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'How do we pay?',
-    a: 'By card, here in SchoolMule. Card details go straight to Stripe, our payment provider, and SchoolMule never sees them. Your invoices are on your school’s Plan and billing page.',
+    a: 'By card, here in SchoolMule. Card details go straight to Stripe, our payment provider. SchoolMule never sees your card number. Your invoices are on your school’s Plan and billing page.',
   },
   {
     q: 'Can we stop?',
-    a: 'Yes, at any time, from your school’s Plan and billing page. Your plan runs to the end of the time you have paid for. After that your school is read-only, and nothing is deleted.',
+    a: 'Yes, at any time, from your school’s Plan and billing page. Your plan runs to the end of the time you have paid for. A plan cancelled before its first payment ends straight away. After that your school is read-only, and nothing is deleted.',
   },
   {
     q: 'Are taxes included?',
