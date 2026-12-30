@@ -5,13 +5,13 @@
 
 import { useRef, useState } from 'react'
 import Modal from '@/components/shared/modal'
-import { Button, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
+import { Button, ModalBody, ModalHeader } from '@/components/shared/modalKit'
 import Segmented from '@/components/shared/Segmented'
 import { planPrice, planRange } from '@/lib/billing'
 import { billingFailure, changeOptions, isCurrentChoice, newAmounts, previewRows, previewWords, type BillingFailure } from '@/lib/billingManage'
 import { previewPlan } from '@/services/billingService'
 import type { BillingDetails, BillingInterval, PlanKey, PlanPreview } from '@/services/types/billing'
-import { Problem } from './BillingSection'
+import { DialogEnd, Problem } from './BillingSection'
 import { usePress } from './usePress'
 
 const INTERVALS = [{ id: 'month', label: 'Monthly' }, { id: 'year', label: 'Annual' }] as const
@@ -121,12 +121,11 @@ export default function ChangePlanModal({ billing, onClose, onConfirm, onFix, on
           {look.step === 'ready' && <PreviewCost preview={look.preview} billing={billing} />}
           {look.step === 'refused' && <Problem failure={look.failure} onFix={onFix} />}
         </div>
-        {failure && <Problem failure={failure} onFix={onFix} />}
       </ModalBody>
-      <ModalFooter>
+      <DialogEnd failure={failure} onFix={onFix}>
         <Button type="button" variant="secondary" disabled={working} onClick={onClose}>Not now</Button>
         <Button type="button" loading={working} disabled={look.step !== 'ready'} onClick={confirm}>Confirm change</Button>
-      </ModalFooter>
+      </DialogEnd>
     </Modal>
   )
 }

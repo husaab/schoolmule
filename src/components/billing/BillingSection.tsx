@@ -4,22 +4,26 @@
 
 import { useEffect, useRef, type ReactNode } from 'react'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
-import { Button } from '@/components/shared/modalKit'
+import { Button, ModalFooter } from '@/components/shared/modalKit'
 import type { BillingFailure } from '@/lib/billingManage'
 
-/** Brings what was just said into sight: on a phone the button can be a screen away from it. At once: a slow scroll is dropped when the page changes under it. */
+// What the page's bar can cover at the top.
+const BAR = 96
+
+/** Brings what was just said into sight: on a phone the button can be a screen away from it. (`nearest` counts what the bar covers as seen.) */
 function useInSight<T extends HTMLElement>() {
   const ref = useRef<T>(null)
-  useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }) }, [])
+  useEffect(() => {
+    const box = ref.current?.getBoundingClientRect()
+    if (box && (box.top < BAR || box.bottom > window.innerHeight)) ref.current?.scrollIntoView({ block: 'center' })
+  }, [])
   return ref
 }
-// Clear of the bar above, and of a dialog's buttons below.
-const CLEAR = 'scroll-mt-24 scroll-mb-24'
 
 export function Said({ children }: { children: ReactNode }) {
   const ref = useInSight<HTMLParagraphElement>()
   return (
-    <p ref={ref} role="status" className={`${CLEAR} flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900`}>
+    <p ref={ref} role="status" className="flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
       <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
       {children}
     </p>
@@ -31,9 +35,19 @@ export function Problem({ failure, onFix }: { failure: BillingFailure; onFix?: (
   const { text, fix } = failure
   const ref = useInSight<HTMLDivElement>()
   return (
-    <div ref={ref} role="alert" className={`${CLEAR} flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900`}>
+    <div ref={ref} role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900">
       <p className="min-w-[14rem] flex-1">{text}</p>
       {fix && onFix && <Button type="button" variant="secondary" onClick={() => onFix(fix)}>{fix === 'card' ? 'Update card' : 'Add the address'}</Button>}
+    </div>
+  )
+}
+
+/** A dialog's buttons, with why the last press came to nothing right above them, however long the dialog is. */
+export function DialogEnd({ failure, onFix, children }: { failure: BillingFailure | null; onFix?: (fix: 'card' | 'details') => void; children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 z-10 bg-white">
+      {failure && <div className="border-t border-line px-6 pt-4"><Problem failure={failure} onFix={onFix} /></div>}
+      <ModalFooter>{children}</ModalFooter>
     </div>
   )
 }
