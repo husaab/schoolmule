@@ -85,6 +85,8 @@ export type Billing = { enabled: false } | BillingDetails
 /** What Observe → Schools knows about one school's plan. */
 export interface ObserveSchoolBilling {
   state: BillingState
+  /** The plan was chosen in the free trial: nothing is paid until then (ISO). */
+  firstChargeOn?: string | null
   plan: PlanKey | null
   interval: BillingInterval | null
   currentPeriodEnd: string | null

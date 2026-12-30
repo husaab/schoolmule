@@ -452,10 +452,16 @@ describe('in Observe', () => {
   })
 
   it('a plan chosen in the free trial has paid nothing yet', () => {
-    const chosen = { ...school, state: 'active', plan: 'medium', interval: 'month', trialEndsAt: '2027-02-07T04:59:59.999Z', currentPeriodEnd: '2027-02-07T04:59:59.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } } as const
-    expect(observeBilling(chosen, NOW).facts).toEqual(['Medium', 'Will pay: $179 a month', 'First charge February 6', '132 students'])
-    // Paid in the trial's last days: charged at once, for a month from then.
-    expect(observeBilling({ ...chosen, trialEndsAt: iso('2027-01-24'), currentPeriodEnd: iso('2027-02-23') }, NOW).facts).toContain('Paid to February 23')
+    const chosen = { ...school, state: 'active', plan: 'medium', interval: 'month', trialEndsAt: iso('2027-02-06'), currentPeriodEnd: iso('2027-02-20'), firstChargeOn: iso('2027-02-20'), charged: { amountCents: 17_900, interval: 'month', discountNote: null } } as const
+    // Its first charge was moved in Stripe, so no date but the server's own says it.
+    expect(observeBilling(chosen, NOW)).toEqual({ label: 'Plan chosen, first charge on February 20', tone: 'neutral', facts: ['Medium', 'Will pay: $179 a month', '132 students'] })
+    expect(JSON.stringify(observeBilling(chosen, NOW))).not.toMatch(/Paying|Paid/)
+    // The hour in which Stripe tries the card.
+    expect(observeBilling({ ...chosen, firstChargeOn: iso('2027-01-23', '14:30') }, NOW).label).toBe('Plan chosen, first charge today')
+    // Charged: the trial's end alone means nothing.
+    for (const firstChargeOn of [null, undefined]) {
+      expect(observeBilling({ ...chosen, firstChargeOn, currentPeriodEnd: iso('2027-02-06') }, NOW)).toMatchObject({ label: 'Has a plan', facts: ['Medium', 'Paying: $179 a month', 'Paid to February 6', '132 students'] })
+    }
     expect(observeBilling({ ...school, plan: 'medium' }, NOW).facts).toContain('Cancelled its plan before it started')
   })
 

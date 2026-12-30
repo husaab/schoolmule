@@ -421,22 +421,12 @@ const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' |
   past_due: { label: 'Payment failed', tone: 'bad' },
 }
 
-/**
- * When a plan chosen in the free trial is first charged, for the owner's list,
- * which isn't told: the subscription's first period ends with the trial. One
- * that is paid for already runs a month or more past it.
- */
-function firstChargeOf({ state, plan: key, currentPeriodEnd, trialEndsAt }: ObserveSchoolBilling, now: Date): Date | null {
-  const [ends, trial] = [dateOf(currentPeriodEnd), dateOf(trialEndsAt)]
-  if (state !== 'active' || key === null || !ends || !trial || trial <= now) return null
-  return Math.abs(ends.getTime() - trial.getTime()) < 86_400_000 ? ends : null
-}
-
 /** One school's plan for the owner's list: a label, and the facts under it. */
 export function observeBilling(b: ObserveSchoolBilling, now: Date) {
   const onTrial = b.state === 'trial' || b.state === 'grace'
   const paid = b.plan !== null && !onTrial && b.state !== 'exempt'
-  const starts = firstChargeOf(b, now)
+  // Chosen in the free trial: it has paid nothing yet.
+  const starts = dateOf(b.firstChargeOn)
   // Cancelled, with or without paid days left: no plan any more, but it did pay.
   const didPay = !paid && !onTrial && b.state !== 'exempt' && b.currentPeriodEnd !== null
   const own = b.customMonthlyCents === null ? null : { monthlyCents: b.customMonthlyCents, annualCents: customAnnualCents(b.customMonthlyCents) }
@@ -447,7 +437,6 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
     const price = chargedLine(b.charged)
     if (price) facts.push(`${starts ? 'Will pay' : 'Paying'}: ${price}`)
   }
-  if (starts) facts.push(`First charge ${dayText(starts, now)}`)
   // Its trial can't be extended until Stripe has closed the subscription.
   if (onTrial && b.plan !== null) facts.push('Cancelled its plan before it started')
   const until = starts ? null : dateOf(paid || didPay ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
@@ -457,8 +446,8 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
   const fits = planForStudents(b.students)
   facts.push(paid || b.state === 'exempt' || fits === 'custom' ? count : `${count}, ${PLAN_NAMES[fits]}`)
   if (own) facts.push(`Price set for this school: ${planPrice(own, 'month')}, for a new subscription`)
-  const seen = didPay && b.state === 'active' ? { label: 'Cancelled', tone: 'warn' as const } : OBSERVED[b.state]
-  return { ...seen, facts }
+  if (starts) return { label: `Plan chosen, first charge ${daysUntil(starts, now) <= 0 ? 'today' : `on ${dayText(starts, now)}`}`, tone: 'neutral' as const, facts }
+  return { ...(didPay && b.state === 'active' ? { label: 'Cancelled', tone: 'warn' as const } : OBSERVED[b.state]), facts }
 }
 
 /**
