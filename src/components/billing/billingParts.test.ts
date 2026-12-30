@@ -8,8 +8,8 @@ import CurrentPlan from './CurrentPlan'
 import PlanPicker from './PlanPicker'
 
 const billing = (over: Partial<BillingDetails> = {}): BillingDetails => ({
-  enabled: true, state: 'trial', plan: null, interval: null, trialEndsAt: null, graceEndsAt: null, readOnlyFrom: null, currentPeriodEnd: null,
-  cancelAtPeriodEnd: false, pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
+  enabled: true, state: 'trial', plan: null, interval: null, charged: null, until: null, lastDay: null, daysLeft: null, trialEndsAt: null, graceEndsAt: null, readOnlyFrom: null,
+  currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null, pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
   plans: PLANS.map((p) => ({ ...p })), taxNote: null, ...over,
 })
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
@@ -42,7 +42,7 @@ describe('PlanPicker', () => {
     expect(ask).toContain('Over 300 students? Talk to us')
     expect(ask).not.toContain('Recommended')
     const own = text(pick({ students: 340, recommendedPlan: 'custom', customMonthlyCents: 42_000 }))
-    expect(own).toContain('Your school’s price')
+    expect(own).toContain('Custom plan')
     expect(own).toContain('$420 a month Or $4,200 a year')
     expect(own).not.toContain('Talk to us')
   })
@@ -66,18 +66,20 @@ describe('CurrentPlan', () => {
   it('says what it is, what is charged and when it renews', () => {
     const shown = text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
     for (const said of ['Medium, 50 to 150 students', '$179 a month, plus applicable taxes', 'Renews February 20, 2099', 'Manage billing']) expect(shown).toContain(said)
-    expect(text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', cancelAtPeriodEnd: true }))).toContain('Ends February 20, 2099')
+    // A cancelled one: the last day it works, whatever Stripe's period says.
+    expect(text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', cancelAtPeriodEnd: true, ending: true, lastDay: '2099-02-10' }))).toContain('Ends February 10, 2099')
   })
 
   it('shows only what Stripe charges: never the list price, or the price set for the school since', () => {
     const own = text(current({ plan: 'custom', customMonthlyCents: 50_000, charged: { amountCents: 42_000, interval: 'month', discountNote: null } }))
+    expect(own).toContain('Plan Custom plan')
     expect(own).toContain('$420 a month, plus applicable taxes')
     expect(own.match(/\$[\d,.]*\d/g)).toEqual(['$420'])
     // Stripe's amount is before a discount, so the discount is said with it.
     expect(text(current({ charged: { amountCents: 17_900, interval: 'month', discountNote: '20% off for 3 months' } })))
       .toContain('$179 a month, plus applicable taxes Less your discount: 20% off for 3 months')
     // Not known: no price at all, also when it is asked to move up.
-    for (const charged of [null, undefined]) expect(text(current({ charged, overPlan: true, students: 163, recommendedPlan: 'large', customMonthlyCents: 50_000 }))).not.toContain('$')
+    expect(text(current({ charged: null, overPlan: true, students: 163, recommendedPlan: 'large', customMonthlyCents: 50_000 }))).not.toContain('$')
   })
 
   it('asks a school that outgrew its plan to move up, and blocks nothing', () => {
@@ -92,12 +94,6 @@ describe('CurrentPlan', () => {
     expect(chosen).toContain('First charge March 14, 2099')
     expect(chosen).not.toContain('Renews')
     expect(chosen).toContain('Manage billing')
-  })
-
-  it('one cancelled before it started has only the way to Stripe: no price, nothing to choose', () => {
-    const cancelled = text(current({ state: 'trial', cancelAtPeriodEnd: true, charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
-    expect(cancelled).toContain('Manage billing')
-    expect(cancelled).not.toMatch(/\$|Update your card|Medium|move up/)
   })
 
   it('a failed payment gets the button that fixes it', () => {

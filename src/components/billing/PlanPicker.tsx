@@ -60,7 +60,7 @@ function OwnPrice({ billing, interval, busy, disabled, onChoose }: Omit<PlanPick
     <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border-2 border-accent p-5">
       <div className="space-y-3">
         <div>
-          <h3 className="font-display text-lg font-semibold text-slate-900">Your school’s price</h3>
+          <h3 className="font-display text-lg font-semibold text-slate-900">Custom plan</h3>
           <p className="text-sm text-slate-500">The price we agreed on with your school</p>
         </div>
         <Price plan={{ monthlyCents: monthly, annualCents: customAnnualCents(monthly) }} interval={interval} />

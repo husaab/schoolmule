@@ -281,6 +281,8 @@ describe("the school's name, logo and password in the session", () => {
       { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', ending: true },
       { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', firstChargeOn: '2027-01-28T15:00:00.000Z' },
       { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', readOnlyFrom: '2027-02-04T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', lastDay: '2027-01-28' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', cancelledBeforeStart: true },
       null,
     ]
     for (const schoolBilling of changes) {

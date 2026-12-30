@@ -87,8 +87,9 @@ const sameAvatar = (a: AvatarSpec | null | undefined, b: AvatarSpec | null | und
   (a ?? null) === (b ?? null) || (!!a && !!b && a.style === b.style && a.skin === b.skin && a.bg === b.bg)
 
 const samePlan = (a: SchoolBilling | null | undefined, b: SchoolBilling | null | undefined): boolean =>
-  (a ?? null) === (b ?? null) || (!!a && !!b && a.state === b.state && a.daysLeft === b.daysLeft && a.until === b.until && Boolean(a.ending) === Boolean(b.ending) &&
-    (a.firstChargeOn ?? null) === (b.firstChargeOn ?? null) && (a.readOnlyFrom ?? null) === (b.readOnlyFrom ?? null))
+  (a ?? null) === (b ?? null) || (!!a && !!b && a.state === b.state && a.daysLeft === b.daysLeft && a.until === b.until && (a.lastDay ?? null) === (b.lastDay ?? null) && Boolean(a.ending) === Boolean(b.ending) &&
+    (a.firstChargeOn ?? null) === (b.firstChargeOn ?? null) && (a.readOnlyFrom ?? null) === (b.readOnlyFrom ?? null) &&
+    Boolean(a.cancelledBeforeStart) === Boolean(b.cancelledBeforeStart))
 
 // Brings a persisted user's access flags (and avatar, photo and name) up to
 // date without touching the rest of the session (e.g. the school year they

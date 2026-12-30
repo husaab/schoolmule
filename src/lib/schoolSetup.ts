@@ -74,7 +74,13 @@ export function trialLabel(trialEndsAt: string | null, now: Date): string | null
   const ends = trialEndsAt ? new Date(trialEndsAt) : null
   if (!ends || Number.isNaN(ends.getTime())) return null
   if (now >= ends) return 'Free trial ended'
-  const days = dayNumber(torontoDateKey(ends)) - dayNumber(torontoDateKey(now))
+  return trialDays(torontoDateKey(ends), now)
+}
+
+/** The same from the last day of the trial ("2027-01-28"), all of which it has. */
+function trialDays(lastDay: string, now: Date): string {
+  const days = dayNumber(lastDay) - dayNumber(torontoDateKey(now))
+  if (days < 0) return 'Free trial ended'
   if (days === 0) return 'Free trial ends today'
   return `Free trial · ${days} ${days === 1 ? 'day' : 'days'} left`
 }
@@ -92,6 +98,8 @@ export function trialLineFor(user: TrialUser, now: Date): string | null {
   const firstChargeOn = user.schoolBilling?.firstChargeOn
   if (state === 'active' && firstChargeOn) return now < new Date(firstChargeOn) ? trialLabel(firstChargeOn, now) : null
   if (state && state !== 'trial' && state !== 'grace') return null
+  if (state === 'grace') return 'Free trial ended'
+  if (user.schoolBilling?.lastDay) return trialDays(user.schoolBilling.lastDay, now)
   return trialLabel(user.schoolTrialEndsAt ?? null, now)
 }
 

@@ -1,6 +1,7 @@
 // services/billingService.ts
 // The school's own plan with SchoolMule. Paying, cards, invoices and cancelling
 // happen on Stripe's pages: startCheckout and openPortal answer where to go.
+// The few things done here with Stripe answer the plan as it is afterwards.
 // Always the caller's own school; full admins only.
 
 import apiClient, { isApiError } from './apiClient'
@@ -23,19 +24,32 @@ export async function getBilling(): Promise<Billing> {
   }
 }
 
+export interface AskedStripe {
+  billing: Billing
+  /** Whether Stripe was asked for this answer. If not, it is what was known already. */
+  asked: boolean
+  /** Asked too soon: the seconds until it can be asked again. */
+  retryAfterSeconds: number | null
+}
+
 /**
  * The same, after the server has asked Stripe: for coming back from Stripe's
  * pages, whose news may be on its way or lost. Once in ten seconds for a
- * school; asked sooner, or on an older server, it is what is known now.
+ * school, whoever asks.
  */
-export async function askStripeAgain(): Promise<Billing> {
+export async function askStripeAgain(): Promise<AskedStripe> {
   try {
-    return unwrap(await apiClient<Answer<Billing>>(`${base}/refresh`, { method: 'POST', expected: [404, 429] }))
+    return { billing: unwrap(await apiClient<Answer<Billing>>(`${base}/refresh`, { method: 'POST', expected: [404, 429] })), asked: true, retryAfterSeconds: null }
   } catch (err) {
-    if (isApiError(err) && (err.status === 404 || err.status === 429)) return getBilling()
-    throw err
+    if (!isApiError(err) || (err.status !== 404 && err.status !== 429)) throw err
+    const wait = (err.data as { retryAfterSeconds?: unknown } | null)?.retryAfterSeconds
+    return { billing: await getBilling(), asked: false, retryAfterSeconds: typeof wait === 'number' ? wait : null }
   }
 }
+
+/** Ends a plan that was cancelled before its first charge now, so that another can be chosen. The trial goes on. */
+export const startOver = async (): Promise<Billing> =>
+  unwrap(await apiClient<Answer<Billing>>(`${base}/start-over`, { method: 'POST', expected: [409, 429] }))
 
 /** The address of Stripe's payment page for this plan. */
 export const startCheckout = async (body: { plan: PlanKey; interval: BillingInterval }): Promise<string> =>

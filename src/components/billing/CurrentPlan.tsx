@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/shared/modalKit'
-import { PLAN_NAMES, billingDay, cancelledBeforeStart, chargedPrice, planRange } from '@/lib/billing'
+import { PLAN_NAMES, chargedPrice, dayOf, dayText, planRange } from '@/lib/billing'
 import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import type { BillingDetails } from '@/services/types/billing'
 
@@ -62,11 +62,13 @@ function Manage({ children, busy, onManage, note }: { children: string; busy: bo
   )
 }
 
-export default function CurrentPlan({ billing, busy, onManage }: CurrentPlanProps) {
-  const { plan, interval, currentPeriodEnd, cancelAtPeriodEnd, state, overPlan, students, charged, firstChargeOn } = billing
-  // Nothing of it will be charged, so there is nothing of it to list.
-  if (cancelledBeforeStart(billing)) return <Manage busy={busy} onManage={onManage} note="See the plan you cancelled.">Manage billing</Manage>
+/** The one date to know: the first charge, a cancelled plan's last day, or the renewal. */
+const nextDay = ({ firstChargeOn, ending, lastDay, currentPeriodEnd }: BillingDetails): [string, string | null] =>
+  firstChargeOn ? ['First charge', dayOf(firstChargeOn)] : ending ? ['Ends', lastDay] : ['Renews', dayOf(currentPeriodEnd)]
 
+export default function CurrentPlan({ billing, busy, onManage }: CurrentPlanProps) {
+  const { plan, interval, state, overPlan, students, charged } = billing
+  const [what, day] = nextDay(billing)
   const failed = state === 'past_due' || state === 'read_only'
   const price = chargedPrice(charged)
   const range = rangeOf(billing)
@@ -74,7 +76,7 @@ export default function CurrentPlan({ billing, busy, onManage }: CurrentPlanProp
     <section aria-label="Your plan" className="space-y-6">
       {overPlan && <MoveUp billing={billing} />}
       <dl className="max-w-xl border-t border-line">
-        {plan && <Row label="Plan">{plan === 'custom' ? 'Your school’s own price' : [PLAN_NAMES[plan], range].filter(Boolean).join(', ')}</Row>}
+        {plan && <Row label="Plan">{[PLAN_NAMES[plan], range].filter(Boolean).join(', ')}</Row>}
         {price && (
           <Row label="Price">
             {price}, plus applicable taxes
@@ -82,7 +84,7 @@ export default function CurrentPlan({ billing, busy, onManage }: CurrentPlanProp
           </Row>
         )}
         {interval && <Row label="Paid">{interval === 'year' ? 'Once a year, by card' : 'Every month, by card'}</Row>}
-        {state === 'active' && currentPeriodEnd && <Row label={firstChargeOn ? 'First charge' : cancelAtPeriodEnd ? 'Ends' : 'Renews'}>{billingDay(new Date(currentPeriodEnd), new Date())}</Row>}
+        {state === 'active' && day && <Row label={what}>{dayText(day, new Date())}</Row>}
         <Row label="Students">{students}</Row>
       </dl>
       <Manage busy={busy} onManage={onManage} note="Change your card, see your invoices, switch plans or cancel.">

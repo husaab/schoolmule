@@ -4,7 +4,7 @@
 // just paid, or a payment failed and they may have changed the card).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BILLING_PATH, cancelledBeforeStart, hasSubscription, planIsOn, waitForPlan } from '@/lib/billing'
+import { BILLING_PATH, hasSubscription, planIsOn, waitForPlan } from '@/lib/billing'
 import { askStripeAgain, getBilling } from '@/services/billingService'
 import { refreshSession } from '@/services/sessionSync'
 import type { Billing } from '@/services/types/billing'
@@ -20,6 +20,9 @@ const WATCH_FOR_MS = 10 * 60_000
  */
 export type AfterPaying = 'confirming' | 'unconfirmed' | 'paid' | null
 
+/** Whether Stripe was really asked, and if not, how long until it can be (null: we don't know, or we couldn't ask). */
+export type CheckedAgain = { asked: boolean; retryAfterSeconds: number | null }
+
 export interface BillingView {
   /** Null until the first answer. */
   billing: Billing | null
@@ -28,7 +31,9 @@ export interface BillingView {
   after: AfterPaying
   reload: () => void
   /** Has the server ask Stripe now. Never fails: what is known stays. */
-  checkAgain: () => Promise<void>
+  checkAgain: () => Promise<CheckedAgain>
+  /** Shows the plan as something done with it leaves it. Fails as `change` does. */
+  take: (change: () => Promise<Billing>) => Promise<void>
 }
 
 /** `justPaid`: Stripe sent them back here after a payment (?done=1). */
@@ -46,10 +51,12 @@ export function useBilling(justPaid: boolean): BillingView {
     setFailed(false)
     // The line above the page and the menu go by the session, so the two are
     // brought together on opening, whatever the answer is (a school that was
-    // just let off has none), and when the state changes after that.
-    const now = answer.enabled && answer.state !== 'exempt' ? answer.state : null
-    const known = useUserStore.getState().user.schoolBilling?.state ?? null
-    if (!answered.current || now !== known) void refreshSession()
+    // just let off has none), and when what it says changes after that.
+    const known = useUserStore.getState().user.schoolBilling ?? null
+    const now = answer.enabled && answer.state !== 'exempt' ? answer : null
+    const same = now === null ? known === null
+      : known !== null && known.state === now.state && known.lastDay === now.lastDay && Boolean(known.cancelledBeforeStart) === now.cancelledBeforeStart
+    if (!answered.current || !same) void refreshSession()
     answered.current = true
     return answer
   }, [])
@@ -59,7 +66,17 @@ export function useBilling(justPaid: boolean): BillingView {
     read().catch(() => { if (mounted.current) setFailed(true) })
   }, [read])
 
-  const checkAgain = useCallback(async () => { await read(askStripeAgain).catch(() => {}) }, [read])
+  const take = useCallback(async (change: () => Promise<Billing>) => { await read(change) }, [read])
+
+  const checkAgain = useCallback(async (): Promise<CheckedAgain> => {
+    let checked: CheckedAgain = { asked: false, retryAfterSeconds: null }
+    await read(async () => {
+      const { billing: answer, ...rest } = await askStripeAgain()
+      checked = rest
+      return answer
+    }).catch(() => {})
+    return checked
+  }, [read])
 
   useEffect(() => {
     mounted.current = true
@@ -85,7 +102,7 @@ export function useBilling(justPaid: boolean): BillingView {
 
   const plan = billing?.enabled ? billing : null
   const active = plan !== null && planIsOn(plan)
-  const cancelled = plan !== null && cancelledBeforeStart(plan)
+  const cancelled = plan !== null && plan.cancelledBeforeStart
   const unpaid = plan !== null && !active && !cancelled && hasSubscription(plan)
 
   // Set while drawing rather than in an effect, so nothing old is seen in between.
@@ -101,7 +118,7 @@ export function useBilling(justPaid: boolean): BillingView {
     if (phase === 'paid') window.history.replaceState(window.history.state, '', BILLING_PATH)
   }, [phase])
 
-  // A plan can be chosen again once Stripe has closed the one cancelled in the trial, which it does when the trial ends.
+  // Stripe closes a plan that was cancelled in the trial when the trial ends, and the plans can be chosen again.
   const closing = cancelled && plan.state === 'grace'
   const watching = waiting || unpaid || closing
   useEffect(() => {
@@ -131,5 +148,5 @@ export function useBilling(justPaid: boolean): BillingView {
     }
   }, [read])
 
-  return { billing, failed, after: phase, reload, checkAgain }
+  return { billing, failed, after: phase, reload, checkAgain, take }
 }

@@ -8,13 +8,14 @@ import { CheckCircleIcon, CreditCardIcon, ExclamationTriangleIcon } from '@heroi
 import { headerButton } from '@/components/shell/PageHeader'
 import { Button } from '@/components/shared/modalKit'
 import EmptyState from '@/components/ui/EmptyState'
-import { billingPageShows, billingSummary, hasSubscription, type BillingSummary } from '@/lib/billing'
-import { openPortal, startCheckout } from '@/services/billingService'
+import { CANCELLED_ACTIONS, billingPageShows, billingSummary, hasSubscription, type BillingSummary } from '@/lib/billing'
+import { openPortal, startCheckout, startOver } from '@/services/billingService'
 import type { BillingDetails, BillingInterval, PlanKey } from '@/services/types/billing'
 import { useUserStore } from '@/store/useUserStore'
 import CurrentPlan from './CurrentPlan'
 import PlanPicker from './PlanPicker'
-import { useBilling, type AfterPaying } from './useBilling'
+import Unconfirmed from './Unconfirmed'
+import { useBilling, type BillingView } from './useBilling'
 import { useStripePage } from './useStripePage'
 
 const Spinner = ({ label }: { label: string }) => (
@@ -34,40 +35,33 @@ function Summary({ summary, children }: { summary: BillingSummary; children?: Re
   )
 }
 
-/** Ten seconds went by without word of a payment. */
-function Unconfirmed({ checkAgain }: { checkAgain: () => Promise<void> }) {
-  const [asked, setAsked] = useState<'no' | 'asking' | 'nothing'>('no')
-  const check = async () => {
-    setAsked('asking')
-    await checkAgain()
-    setAsked('nothing')
-  }
+/** A plan chosen in the free trial and cancelled before its first charge: keep it after all, or clear it and choose again. */
+function CancelledPlan({ busy, onUndo, onStartOver }: { busy: 'manage' | 'start-over' | null; onUndo: () => void; onStartOver: () => void }) {
+  const [undo, startAgain] = CANCELLED_ACTIONS
   return (
-    <div role="status" className="max-w-[68ch] rounded-xl bg-fill px-4 py-3 text-sm text-slate-900">
-      We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.{' '}
-      <button
-        type="button"
-        onClick={() => void check()}
-        disabled={asked === 'asking'}
-        className="cursor-pointer rounded font-medium text-accent-strong underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:no-underline"
-      >
-        {asked === 'asking' ? 'Checking…' : 'Check again'}
-      </button>
-      {asked === 'nothing' && <span className="ml-2 text-slate-600">Nothing yet.</span>}
-    </div>
+    <section aria-label="Your cancelled plan" className="space-y-2">
+      <div className="flex flex-wrap gap-2 max-sm:flex-col">
+        <Button type="button" loading={busy === 'manage'} disabled={busy !== null} onClick={onUndo} className="min-h-10">{undo.label}</Button>
+        <Button type="button" variant="secondary" loading={busy === 'start-over'} disabled={busy !== null} onClick={onStartOver} className="min-h-10">{startAgain.label}</Button>
+      </div>
+      <p className="max-w-[60ch] text-sm text-slate-500">
+        Undoing it keeps the plan you chose. Choosing a different one clears it, and nothing is charged for it.
+      </p>
+    </section>
   )
 }
 
-function Ready({ billing, after, reload, checkAgain }: { billing: BillingDetails; after: AfterPaying; reload: () => void; checkAgain: () => Promise<void> }) {
-  const { busy, failure, go } = useStripePage<PlanKey | 'manage'>()
+function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }) {
+  const { after, reload, checkAgain, take } = view
+  const { busy, failure, go, run } = useStripePage<PlanKey | 'manage' | 'start-over'>()
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const subscribed = hasSubscription(billing)
   // It had a plan that ended: the invoices are still there to see.
   const hadPlan = !subscribed && billing.currentPeriodEnd !== null
-  const manage = () => void go('manage', openPortal)
+  const manage = () => void go('manage', 'manage', openPortal)
 
-  // "Already has a plan": somebody just paid for it, and it is there to read now.
-  const outOfDate = failure?.manage === true
+  // Somebody else at the school just paid, or undid the cancellation: it is there to read now.
+  const outOfDate = failure?.stale === true
   useEffect(() => { if (outOfDate) reload() }, [outOfDate, reload])
 
   return (
@@ -90,16 +84,17 @@ function Ready({ billing, after, reload, checkAgain }: { billing: BillingDetails
         </div>
       )}
 
-      {subscribed
-        ? <CurrentPlan billing={billing} busy={busy === 'manage'} onManage={manage} />
+      {billing.cancelledBeforeStart
+        ? <CancelledPlan busy={busy === 'manage' || busy === 'start-over' ? busy : null} onUndo={manage} onStartOver={() => void run('start-over', 'start-over', () => take(startOver))} />
+        : subscribed ? <CurrentPlan billing={billing} busy={busy === 'manage'} onManage={manage} />
         : (
           <PlanPicker
             billing={billing}
             interval={interval}
             onInterval={setInterval}
-            busy={busy === 'manage' ? null : busy}
+            busy={busy === 'manage' || busy === 'start-over' ? null : busy}
             disabled={busy !== null}
-            onChoose={(plan) => void go(plan, () => startCheckout({ plan, interval }))}
+            onChoose={(plan) => void go(plan, 'pay', () => startCheckout({ plan, interval }))}
           />
         )}
       {hadPlan && !failure?.manage && (
@@ -115,7 +110,8 @@ function Ready({ billing, after, reload, checkAgain }: { billing: BillingDetails
 /** `justPaid`: back from Stripe after a payment. */
 export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
   const user = useUserStore((s) => s.user)
-  const { billing, failed, after, reload, checkAgain } = useBilling(justPaid)
+  const view = useBilling(justPaid)
+  const { billing, failed, after, reload } = view
 
   if (billing && !billingPageShows(user, billing)) {
     return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Plans aren’t switched on for your school." />
@@ -131,7 +127,7 @@ export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
       </div>
     )
   }
-  if (billing?.enabled) return <Ready billing={billing} after={after} reload={reload} checkAgain={checkAgain} />
+  if (billing?.enabled) return <Ready billing={billing} view={view} />
   if (failed) {
     return (
       <EmptyState

@@ -114,6 +114,13 @@ describe('who sees what', () => {
     expect(trialLineFor({ ...fullAdmin, ...trial, schoolBilling: { state: 'grace', daysLeft: 3, until: null } }, new Date('2027-01-30T12:00:00.000Z'))).toBe('Free trial ended')
   })
 
+  it('the trial has all of its last day, whatever time of day it was made', () => {
+    const last = { ...fullAdmin, schoolTrialEndsAt: '2027-01-28T15:00:00.000Z', schoolBilling: { state: 'trial' as const, daysLeft: 0, until: '2027-01-29T04:59:59.999Z', lastDay: '2027-01-28' } }
+    expect(trialLineFor(last, new Date('2027-01-28T23:00:00.000Z'))).toBe('Free trial ends today')
+    expect(trialLineFor(last, new Date('2027-01-28T04:59:00.000Z'))).toBe('Free trial · 1 day left')
+    expect(trialLineFor(last, new Date('2027-01-29T05:00:00.000Z'))).toBe('Free trial ended')
+  })
+
   it('the trial line stays for a plan chosen in the free trial, until the card is charged', () => {
     // The server sends no trial once there is a plan: the first charge is the trial's end.
     const chosen = { ...fullAdmin, schoolTrialEndsAt: null, schoolBilling: { state: 'active' as const, daysLeft: null, until: null, firstChargeOn: '2027-01-28T15:00:00.000Z' } }
