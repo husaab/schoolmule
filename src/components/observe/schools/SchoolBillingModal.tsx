@@ -1,5 +1,6 @@
 // src/components/observe/schools/SchoolBillingModal.tsx
-// Observe → Schools → Plan: what the owner can do about what a school pays, each
+// Observe → Schools → Plan: what the owner can do about what a school pays (a
+// school from before plans: AgreedBillingForms), each
 // a small dialog that says what will happen before it does: a longer trial,
 // never paying, a monthly price of its own, and forgetting its Stripe customer.
 'use client'
@@ -14,8 +15,9 @@ import { extendTrial, forgetStripeCustomer, setBillingExempt, setCustomPrice } f
 import type { ObserveSchoolBilling } from '@/services/types/billing'
 import type { ObserveSchool } from '@/services/types/observeSchools'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { EnforceForm, ScheduleForm, StartBillingForm, StopBillingForm } from './AgreedBillingForms'
 
-export type SchoolBillingAction = 'trial' | 'exempt' | 'price' | 'forget'
+export type SchoolBillingAction = 'trial' | 'exempt' | 'price' | 'forget' | 'start' | 'schedule' | 'stop' | 'enforce'
 
 interface BodyProps {
   school: ObserveSchool
@@ -84,7 +86,31 @@ function TrialBody({ school, billing, onClose, onChanged }: BodyProps) {
   )
 }
 
-function ExemptBody({ school, billing, onClose, onChanged }: BodyProps) {
+/** A school from before plans: whether billing can ever be started for it. Nothing changes for the school. */
+function NeverBilledBody({ school, billing, onClose, onChanged }: BodyProps) {
+  const { saving, run } = useChange({ onClose, onChanged })
+  const { exempt } = billing
+  return (
+    <Form onSubmit={() => void run(() => setBillingExempt(school.code, !exempt), exempt ? `${school.name} can be billed` : `${school.name} is never billed`)}>
+      <ModalHeader title={exempt ? 'Turn off “never billed”?' : 'Mark as never billed?'} subtitle={school.name} />
+      <ModalBody>
+        <ConfirmBody>
+          {exempt
+            ? 'Nothing changes for the school: it still pays nothing. You can start billing it after this.'
+            : 'This school pays nothing. Billing can’t be started for it, also not by mistake, until you turn this off. Nothing changes for the school.'}
+        </ConfirmBody>
+      </ModalBody>
+      <ModalFooter>
+        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" loading={saving}>{exempt ? 'Turn it off' : 'Never bill this school'}</Button>
+      </ModalFooter>
+    </Form>
+  )
+}
+
+const ExemptBody = (props: BodyProps) => (props.school.origin === 'self_serve' ? <ExemptionBody {...props} /> : <NeverBilledBody {...props} />)
+
+function ExemptionBody({ school, billing, onClose, onChanged }: BodyProps) {
   const { saving, run } = useChange({ onClose, onChanged })
   const [now] = useState(() => new Date())
   const { exempt, trialEndsAt } = billing
@@ -234,8 +260,12 @@ function ForgetBody({ school, onClose, onChanged }: BodyProps) {
   )
 }
 
-const BODIES = { trial: TrialBody, exempt: ExemptBody, price: PriceBody, forget: ForgetBody }
-const NAMES: Record<SchoolBillingAction, string> = { trial: 'Extend trial', exempt: 'Billing exemption', price: 'Monthly price', forget: 'Forget Stripe customer' }
+const BODIES = {
+  trial: TrialBody, exempt: ExemptBody, price: PriceBody, forget: ForgetBody, start: StartBillingForm, schedule: ScheduleForm, stop: StopBillingForm, enforce: EnforceForm,
+}
+const NAMES: Record<SchoolBillingAction, string> = { trial: 'Extend trial', exempt: 'Billing exemption', price: 'Monthly price', forget: 'Forget Stripe customer',
+  start: 'Start billing', schedule: 'Edit schedule', stop: 'Stop billing', enforce: 'Enforcement',
+}
 
 export default function SchoolBillingModal({ open, onClose, onChanged }: { open: { school: ObserveSchool; action: SchoolBillingAction } | null; onClose: () => void; onChanged: () => void }) {
   // The last one stays drawn while the dialog closes.
@@ -244,7 +274,7 @@ export default function SchoolBillingModal({ open, onClose, onChanged }: { open:
   const shown = open ?? last
   const Body = shown && BODIES[shown.action]
   return (
-    <Modal isOpen={open !== null} onClose={onClose} closeOnEscape ariaLabel={shown ? NAMES[shown.action] : 'Plan'} style="w-full max-w-md">
+    <Modal isOpen={open !== null} onClose={onClose} closeOnEscape ariaLabel={shown ? NAMES[shown.action] : 'Plan'} style={`w-full ${shown?.action === 'start' || shown?.action === 'schedule' ? 'max-w-lg' : 'max-w-md'}`}>
       {Body && shown.school.billing && <Body key={`${shown.school.code}:${shown.action}`} school={shown.school} billing={shown.school.billing} onClose={onClose} onChanged={onChanged} />}
     </Modal>
   )
