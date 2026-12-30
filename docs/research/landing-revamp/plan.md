@@ -32,6 +32,21 @@ The founder reversed "Trial or demo: Demo only". A principal can now start their
 
 Design: `docs/superpowers/specs/2026-12-29-self-serve-signup-design.md` in the workspace.
 
+### Changed 2026-12-30: the prices are on the site
+
+The founder reversed "Price: No price on the site". Where the table above, §3 to §5 or the note of 2026-12-29 say there is no price, this note wins.
+
+- **The prices (CAD, plus applicable taxes):** under 50 students $79 a month or $790 a year; 50 to 150 students $179 or $1,790; 150 to 300 students $275 or $2,750; over 300 students, talk to us. Every plan has every feature. A flat price by size, not the price per student that §3.5 suggested.
+- **`/pricing`** (§3.5): the plans, what happens after the 30 free days, every feature, and questions about paying. In the navbar, the footer and the sitemap.
+- **Homepage** (§3.1, row 10): a pricing section between "How switching works" and the questions. "What does SchoolMule cost?" states the prices, here and on the Islamic schools page.
+- **`/start`:** the side panel says "Free for 30 days, then from $79 a month".
+- **Structured data:** `SoftwareApplication` has `offers` on the two pages that show the prices.
+- **One source:** every price is written from `src/lib/billing.ts` (`PLANS`). Never type one into a page.
+- **Say only what is built.** The free days need no card; the week after them, read-only and "nothing is deleted" are what the backend does.
+- **Not changed:** the Terms and Privacy pages. Their wording for paid plans is the founder's to decide.
+
+Design: `docs/superpowers/specs/2026-12-30-billing-design.md` in the workspace.
+
 ---
 
 ## 1. Positioning and messaging
