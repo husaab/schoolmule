@@ -123,7 +123,7 @@ export default function StatementPreviewModal({ rows, index, onIndex, period, wo
             <div className="text-sm text-slate-600">
               {row.students.map((s) => <div key={s.name}>{s.name}{s.grade ? ` · ${s.grade}` : ''}</div>)}
             </div>
-            <StatusAmount status={row.status} owing={row.owing} credit={row.credit} included={row.included} />
+            <StatusAmount status={row.status} owing={row.owing} credit={row.credit} included={row.included} earlierUnpaid={row.flags.some((f) => f.code === 'EARLIER_BALANCE')} />
           </div>
           {row.flags.length > 0 && (
             <div className="flex flex-wrap gap-1">{row.flags.map((f) => <FlagTag key={f.code} flag={f} />)}</div>

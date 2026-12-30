@@ -110,6 +110,8 @@ describe('tuition statement review list', () => {
     expect(statusText(rows[1])).toBe('Paid in full · Credit $650')
     expect(statusText(rows[4])).toBe('Paid in full')
     expect(statusText(rows[3])).toBe('Not included')
+    // Unpaid months before the period left out: the period only, as the statement says.
+    expect(statusText({ ...rows[4], flags: [{ code: 'EARLIER_BALANCE', amount: 125, before: 'November 2026' }] })).toBe('Nothing owing for this period')
     expect(flagText({ code: 'NO_EMAIL' })).toBe('No email address')
     expect(flagText({ code: 'EARLIER_BALANCE', amount: 700, before: 'October 2026' })).toBe('$700 unpaid from before October 2026')
     expect(flagText({ code: 'CREDIT_AND_BALANCE', credit: 100.5 })).toBe('Also has a credit of $100.50')

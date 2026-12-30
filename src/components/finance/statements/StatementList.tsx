@@ -106,7 +106,7 @@ export default function StatementList({
                 )}
               </button>
               <div className="flex shrink-0 flex-col items-end gap-1.5">
-                <StatusAmount status={r.status} owing={r.owing} credit={r.credit} included={r.included} />
+                <StatusAmount status={r.status} owing={r.owing} credit={r.credit} included={r.included} earlierUnpaid={r.flags.some((f) => f.code === 'EARLIER_BALANCE')} />
                 {r.included ? (
                   <button type="button" onClick={() => onPreview(r.familyId)} className={`${linkButton} inline-flex items-center gap-1`}>
                     <DocumentTextIcon className="h-4 w-4" aria-hidden /> Preview

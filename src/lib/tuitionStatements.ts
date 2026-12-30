@@ -162,12 +162,17 @@ export const filterCounts = (rows: StatementRow[]): Record<StatementFilter, numb
   attention: rows.filter((r) => matchesFilter(r, 'attention')).length,
 })
 
-/** "Owes $1,150", "Paid in full", "Credit $650", or why the family is left out. */
-export function statusText(row: Pick<StatementRow, 'included' | 'reason' | 'status' | 'owing' | 'credit'>): string {
+/**
+ * "Owes $1,150", "Paid in full", "Credit $650", or why the family is left out.
+ * With unpaid months before the period left out of the statement, it is
+ * "Nothing owing for this period", as the statement itself says.
+ */
+export function statusText(row: Pick<StatementRow, 'included' | 'reason' | 'status' | 'owing' | 'credit'> & { flags?: StatementRow['flags'] }): string {
   if (!row.included) return row.reason === 'UNLINKED' ? 'Not included' : 'Nothing to show'
   if (row.status === 'owing') return `Owes ${money(row.owing)}`
-  if (row.status === 'credit') return `Paid in full · Credit ${money(row.credit)}`
-  return 'Paid in full'
+  const earlierUnpaid = row.flags?.some((f) => f.code === 'EARLIER_BALANCE')
+  if (row.status === 'credit') return `${earlierUnpaid ? 'Nothing owing for this period' : 'Paid in full'} · Credit ${money(row.credit)}`
+  return earlierUnpaid ? 'Nothing owing for this period' : 'Paid in full'
 }
 
 const shortDate = (iso: string): string => {

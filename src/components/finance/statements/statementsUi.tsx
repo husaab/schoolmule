@@ -28,8 +28,12 @@ export function FlagTag({ flag }: { flag: StatementFlag }) {
   )
 }
 
-/** "Owes $1,150" / "Paid in full" / "Credit $650", as on the review row. */
-export function StatusAmount({ status, owing, credit, included = true }: { status: StatementStatus; owing: number; credit: number; included?: boolean }) {
+/**
+ * "Owes $1,150" / "Paid in full" / "Credit $650", as on the review row. With
+ * unpaid earlier months left out (`earlierUnpaid`), "Nothing owing for this
+ * period", as the statement itself says.
+ */
+export function StatusAmount({ status, owing, credit, included = true, earlierUnpaid = false }: { status: StatementStatus; owing: number; credit: number; included?: boolean; earlierUnpaid?: boolean }) {
   if (!included) return <span className="text-sm text-slate-400">Not included</span>
   if (status === 'owing') {
     return (
@@ -41,7 +45,7 @@ export function StatusAmount({ status, owing, credit, included = true }: { statu
   }
   return (
     <span className="text-right">
-      <span className="block text-sm font-medium text-emerald-700">Paid in full</span>
+      <span className="block text-sm font-medium text-emerald-700">{earlierUnpaid ? 'Nothing owing for this period' : 'Paid in full'}</span>
       {status === 'credit' && <span className="block text-xs tabular-nums text-slate-500">Credit {money(credit)}</span>}
     </span>
   )
