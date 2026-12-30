@@ -9,9 +9,9 @@
 // copies may import it.
 
 import { CONTACT_EMAIL } from '@/lib/marketing/site'
-import { isFullAdmin, type AccessUser } from '@/lib/permissions'
+import { isFullAdmin, matchRoute, type AccessUser } from '@/lib/permissions'
 import { torontoDateKey } from '@/lib/studentAccounts'
-import { isApiError } from '@/services/apiClient'
+import { ApiError, isApiError } from '@/services/apiClient'
 import type {
   Billing, BillingDetails, BillingInterval, BillingPlan, BillingState, ObserveSchoolBilling, PlanKey, SchoolBilling,
 } from '@/services/types/billing'
@@ -171,6 +171,15 @@ export function bannerFor(billing: SchoolBilling | null | undefined, viewer: Vie
   return null
 }
 
+/**
+ * Whether the line belongs on a page: every page of the school's own, and not
+ * on the way in (sign-in, sign-up, an emailed link) or in Observe.
+ */
+export function noticeShowsOn(path: string): boolean {
+  const match = matchRoute(path)
+  return match?.rule.kind !== 'portal' || match.path === '/parent' || match.path === '/student'
+}
+
 // ── Who sees the page ──────────────────────────────────────────────────────
 
 type BillingUser = AccessUser & { schoolBilling?: SchoolBilling | null }
@@ -267,6 +276,12 @@ export function billingFailure(err: unknown): BillingFailure {
     case 'NO_CUSTOMER': return say('There is no billing to manage yet. Choose a plan first.')
   }
   return say(err.status < 500 && err.message ? err.message : "The payment page didn't open, and nothing was charged. Try again in a minute.")
+}
+
+/** The address our server gave for one of Stripe's pages, if it is one a browser should open. */
+export function webAddress(address: string | null | undefined): string {
+  if (address && /^https?:\/\/[^/]/i.test(address)) return address
+  throw new ApiError('', { status: 502, code: 'NO_ADDRESS' })
 }
 
 const CONFIRM_FOR_MS = 10_000

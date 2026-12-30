@@ -7,6 +7,7 @@ import { GET_STARTED_PATH } from '@/lib/authRouting'
 import { firstNameOf } from '@/lib/classroomText'
 import { canOpenPath, isFullAdmin, type AccessUser } from '@/lib/permissions'
 import { torontoDateKey } from '@/lib/studentAccounts'
+import type { SchoolBilling } from '@/services/types/billing'
 import type { SchoolSetup } from '@/services/types/schoolSetup'
 
 /** Admin Panel → Sign-up page, and the poster to print from it. */
@@ -78,9 +79,18 @@ export function trialLabel(trialEndsAt: string | null, now: Date): string | null
   return `Free trial · ${days} ${days === 1 ? 'day' : 'days'} left`
 }
 
-/** The trial line for this person. Full admins only: nobody else at the school can do anything about it. */
-export const trialLineFor = (user: AccessUser & { schoolTrialEndsAt?: string | null }, now: Date): string | null =>
-  isFullAdmin(user) ? trialLabel(user.schoolTrialEndsAt ?? null, now) : null
+type TrialUser = AccessUser & { schoolTrialEndsAt?: string | null; schoolBilling?: SchoolBilling | null }
+
+/**
+ * The trial line for this person. Full admins only: nobody else at the school
+ * can do anything about it. It goes once the school has a plan or is read-only.
+ */
+export function trialLineFor(user: TrialUser, now: Date): string | null {
+  if (!isFullAdmin(user)) return null
+  const state = user.schoolBilling?.state
+  if (state && state !== 'trial' && state !== 'grace') return null
+  return trialLabel(user.schoolTrialEndsAt ?? null, now)
+}
 
 /** Whether Get started is in the menu. */
 export const getStartedShows = (user: AccessUser & { schoolSetupOpen?: boolean }): boolean =>

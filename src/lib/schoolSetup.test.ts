@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PERMISSIONS, type AccessUser } from './permissions'
 import { getStartedShows, nextPeople, readyTitle, setupComplete, setupRows, signupPath, trialLabel, trialLineFor } from './schoolSetup'
+import type { BillingState } from '@/services/types/billing'
 import type { SchoolSetup } from '@/services/types/schoolSetup'
 
 const fresh: SchoolSetup = {
@@ -104,6 +105,13 @@ describe('who sees what', () => {
     for (const role of ['TEACHER', 'PARENT', 'STUDENT']) expect(trialLineFor({ role, ...trial }, now), role).toBeNull()
     expect(trialLineFor({ ...office, ...trial }, now)).toBeNull()
     expect(trialLineFor(fullAdmin, now)).toBeNull()
+  })
+
+  it('the trial line goes once the school has a plan, or the line above the page says more', () => {
+    const line = (state: BillingState) => trialLineFor({ ...fullAdmin, ...trial, schoolBilling: { state, daysLeft: null, until: null } }, now)
+    expect(line('trial')).toBe('Free trial · 30 days left')
+    for (const state of ['active', 'past_due', 'read_only', 'exempt'] as const) expect(line(state), state).toBeNull()
+    expect(trialLineFor({ ...fullAdmin, ...trial, schoolBilling: { state: 'grace', daysLeft: 3, until: null } }, new Date('2027-01-30T12:00:00.000Z'))).toBe('Free trial ended')
   })
 
   it('Get started shows for a full admin while the checklist is open', () => {

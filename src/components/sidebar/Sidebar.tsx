@@ -56,6 +56,7 @@ import { useParentClassesSeen } from '@/lib/parentClassesSeen'
 import { GET_STARTED_PATH, roleHome } from '@/lib/authRouting'
 import { accessInfo, canOpenPath } from '@/lib/permissions'
 import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
+import { billingPageShows } from '@/lib/billing'
 import { getStartedShows } from '@/lib/schoolSetup'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
 import { PARENT_SHOP_PATH, shopEntryShows } from '@/lib/parentShop'
@@ -145,7 +146,7 @@ const Sidebar = () => {
   const canReportCards = allowed('/report-cards');
   const hasToolsBlock = canGeneralAttendance || canClassAttendance || canReports || canStudentViews || canReportCards;
   const listImport = useListImportOn();
-  const adminPanel = adminPanelNavFor(user, { listImport });
+  const adminPanel = adminPanelNavFor(user, { listImport, billing: billingPageShows(user) });
   const showAdminPanel = adminPanel.show;
   // Parent–teacher meetings: Meetings (parents), My Meetings (teachers) and
   // the office's Meetings (Setup and the Meetings tab) appear only while there is
@@ -285,6 +286,7 @@ const Sidebar = () => {
     {sidebarOpen && <div aria-hidden="true" className="fixed inset-0 z-[56] bg-slate-900/30 lg:hidden" />}
     <aside
       id="mobile-sidebar"
+      data-shell-sidebar="lg"
       className={`
         fixed inset-y-0 left-0 z-[56] flex w-[min(19rem,86vw)] flex-col border-r border-line bg-side
         transition-[translate,visibility] duration-300 ease-out lg:w-sidebar print:hidden

@@ -25,6 +25,7 @@ import { useListImportOn } from '@/hooks/useListImportOn'
 import { SHOP_TOOL_HREF, adminToolsFor, groupOf, searchTools, type AdminTool } from '@/lib/adminTools'
 import { attentionCountFor, attentionItems, attentionState, overviewHealth, plural, toolStatus, type AttentionItem } from '@/lib/adminOverview'
 import { pinnedTools } from '@/lib/adminPins'
+import { billingPageShows } from '@/lib/billing'
 import { newOrdersLine } from '@/lib/shopOrders'
 import { userSchoolName } from '@/lib/schoolUtils'
 import { syncNow } from '@/services/financeService'
@@ -42,7 +43,7 @@ const AdminPanelPage = () => {
   const notify = useNotificationStore((s) => s.showNotification)
 
   const listImport = useListImportOn()
-  const groups = useMemo(() => adminToolsFor(user, { listImport }), [user, listImport])
+  const groups = useMemo(() => adminToolsFor(user, { listImport, billing: billingPageShows(user) }), [user, listImport])
   const overview = useAdminOverview()
   // While another school year loads, keep the last year's answer on screen.
   const data = overview.data ?? overview.previous

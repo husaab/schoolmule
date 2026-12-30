@@ -44,6 +44,14 @@ describe('adminPanelNavFor', () => {
     expect(setup(officeStaffTestUser, true)).not.toContain('Bring in your lists')
   })
 
+  it('has Plan and billing only for a full admin whose school pays, and never the way to it otherwise', () => {
+    const setup = (user: AccessUser, billing?: boolean) => adminPanelNavFor(user, { billing }).groups.find((g) => g.label === 'School setup')?.items.map((i) => i.label) ?? []
+    expect(setup(fullAdmin, true).slice(0, 2)).toEqual(['School Settings', 'Plan and billing'])
+    expect(setup(fullAdmin, false)).not.toContain('Plan and billing')
+    expect(setup(fullAdmin)).not.toContain('Plan and billing')
+    expect(setup(officeStaffTestUser, true)).not.toContain('Plan and billing')
+  })
+
   it('the sign-up page is for whoever manages users', () => {
     expect(labels(restricted(['users']))[0]).toEqual(['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations']])
     expect(labels(restricted(['school_setup'])).flat(2)).not.toContain('Sign-up page')

@@ -47,14 +47,16 @@ describe('the admin tool registry', () => {
 
 describe('adminToolsFor', () => {
   it('gives a full admin every tool', () => {
-    expect(adminToolsFor(fullAdmin, { listImport: true }).flatMap((g) => g.tools)).toHaveLength(allTools.length)
+    expect(adminToolsFor(fullAdmin, { listImport: true, billing: true }).flatMap((g) => g.tools)).toHaveLength(allTools.length)
   })
 
   it('leaves out a tool the server has off, or hasn’t said is on', () => {
-    const hrefs = (features?: { listImport?: boolean }) => adminToolsFor(fullAdmin, features).flatMap((g) => g.tools.map((t) => t.href))
+    const hrefs = (features?: { listImport?: boolean; billing?: boolean }) => adminToolsFor(fullAdmin, features).flatMap((g) => g.tools.map((t) => t.href))
     expect(hrefs({ listImport: true })).toContain('/admin-panel/import')
     expect(hrefs({ listImport: false })).not.toContain('/admin-panel/import')
-    expect(hrefs()).toHaveLength(allTools.length - 1)
+    expect(hrefs({ billing: true })).toContain('/admin-panel/billing')
+    expect(hrefs({ listImport: true })).not.toContain('/admin-panel/billing')
+    expect(hrefs()).toHaveLength(allTools.length - 2)
   })
 
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {

@@ -12,6 +12,7 @@ import {
   ClipboardDocumentListIcon,
   ClockIcon,
   CogIcon,
+  CreditCardIcon,
   CurrencyDollarIcon,
   DocumentTextIcon,
   IdentificationIcon,
@@ -55,6 +56,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   bell: BellAlertIcon,
   qr: QrCodeIcon,
   import: ArrowUpTrayIcon,
+  plan: CreditCardIcon,
 }
 
 /** The small square behind a tool's icon. */

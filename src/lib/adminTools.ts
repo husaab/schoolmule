@@ -38,6 +38,7 @@ export const ADMIN_TOOL_ICONS = [
   'tag',
   'qr',
   'import',
+  'plan',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -118,6 +119,11 @@ const META: Record<string, ToolMeta> = {
     description: 'School years, terms and their dates.',
     keywords: ['terms', 'school year', 'academic year', 'new year', 'rollover', 'next term', 'term 2', 'logo'],
     icon: 'cog',
+  },
+  '/admin-panel/billing': {
+    description: 'Your school’s plan, when it renews, and its invoices.',
+    keywords: ['subscription', 'trial', 'upgrade', 'renewal', 'invoices', 'receipts', 'cancel'],
+    icon: 'plan',
   },
   '/admin-panel/import': {
     description: 'Add students, staff and classes from your own spreadsheets, and undo an import.',

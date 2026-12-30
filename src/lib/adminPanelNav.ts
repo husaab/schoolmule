@@ -13,6 +13,7 @@ import {
   BookOpenIcon,
   CalendarDaysIcon,
   ClockIcon,
+  CreditCardIcon,
   ChatBubbleOvalLeftEllipsisIcon,
   CogIcon,
   DocumentTextIcon,
@@ -31,8 +32,8 @@ import {
 } from '@heroicons/react/24/outline'
 import { canOpenPath, type AccessUser } from '@/lib/permissions'
 
-/** Tools the server can have switched off. Not known yet counts as off. */
-export type PanelFeatures = { listImport?: boolean }
+/** Tools the server can have switched off, or that not every school has. Not known yet counts as off. */
+export type PanelFeatures = { listImport?: boolean; billing?: boolean }
 
 export type PanelLink = {
   href: string
@@ -67,6 +68,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
     label: 'School setup',
     items: [
       { href: '/admin-panel/school-settings', label: 'School Settings', icon: CogIcon },
+      { href: '/admin-panel/billing', label: 'Plan and billing', icon: CreditCardIcon, feature: 'billing' },
       { href: '/admin-panel/import', label: 'Bring in your lists', icon: ArrowUpTrayIcon, feature: 'listImport' },
       { href: '/admin-panel/school-calendar', label: 'School Calendar', icon: CalendarDaysIcon },
       { href: '/admin-panel/attendance-reasons', label: 'Attendance Reasons', icon: TagIcon },

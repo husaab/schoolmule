@@ -5,6 +5,7 @@
 
 import Link from 'next/link'
 import { CheckIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
+import TrialLine from '@/components/billing/TrialLine'
 import SchoolLogo from '@/components/branding/SchoolLogo'
 import { ViewChoices, useViewSwitchFlash } from '@/components/navbar/ViewSwitcher'
 import { useSchoolYears, usePastYear } from '@/hooks/useSchoolYears'
@@ -36,7 +37,6 @@ export default function SchoolMenu() {
       <span className="min-w-0 flex-1 text-left">
         <span className="line-clamp-2 text-[15px] font-medium leading-5 text-slate-900">{userSchoolName(user) || 'SchoolMule'}</span>
         {under && <span className={`mt-0.5 block truncate text-[13px] leading-4 ${past || !selected ? 'text-amber-700' : 'text-slate-500'}`}>{under}</span>}
-        {trial && <span className="mt-0.5 block truncate text-[13px] leading-4 text-slate-500">{trial}</span>}
       </span>
     </>
   )
@@ -95,6 +95,9 @@ export default function SchoolMenu() {
           )}
         </SidebarPopover>
       )}
+
+      {/* Under the button, not in it: it can be a link of its own. Lined up with the name beside the 64px logo. */}
+      {trial && <TrialLine text={trial} className="-mt-0.5 mb-1 ml-[5.125rem] block w-fit max-w-[calc(100%-5.125rem)] truncate text-[13px] leading-4" />}
 
       {past && (
         <div className="mx-1.5 mt-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs text-amber-800">

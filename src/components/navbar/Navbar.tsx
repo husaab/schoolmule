@@ -10,6 +10,7 @@ import { useSidebarStore } from '@/store/useSidebarStore';
 import { useUserStore } from '@/store/useUserStore';
 import { trialLineFor } from '@/lib/schoolSetup';
 import { userSchoolName } from '@/lib/schoolUtils';
+import TrialLine from '@/components/billing/TrialLine';
 import SchoolLogo from '@/components/branding/SchoolLogo';
 import InboxBell from '@/components/messaging/InboxBell';
 import HelpMenu from '@/components/tours/HelpMenu';
@@ -23,7 +24,7 @@ const NavBar: FC = () => {
   const trial = trialLineFor(user, new Date());
 
   return (
-    <nav aria-label="Top" className="fixed inset-x-0 top-0 z-[55] flex h-14 items-center gap-1 border-b border-line bg-white px-1.5 lg:hidden print:hidden">
+    <nav aria-label="Top" data-shell-bar="" className="fixed inset-x-0 top-0 z-[55] flex h-14 items-center gap-1 border-b border-line bg-white px-1.5 lg:hidden print:hidden">
       <button
         type="button"
         onClick={toggleSidebar}
@@ -38,7 +39,7 @@ const NavBar: FC = () => {
         {past ? (
           <p className="truncate text-xs leading-4 text-amber-700">{past.label}{past.note && `, ${past.note}`}</p>
         ) : trial && (
-          <p className="truncate text-xs leading-4 text-slate-500">{trial}</p>
+          <TrialLine text={trial} className="block w-fit max-w-full truncate text-xs leading-4" />
         )}
       </div>
       <HelpMenu />

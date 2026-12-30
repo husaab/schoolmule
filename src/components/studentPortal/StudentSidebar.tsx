@@ -33,7 +33,7 @@ export default function StudentSidebar() {
   const user = useUserStore((s) => s.user)
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line bg-side md:flex">
+    <aside data-shell-sidebar="md" className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line bg-side md:flex">
       <div className="shrink-0 px-3 pb-1 pt-3">
         <Link href="/student" className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
           <SchoolLogo mark schoolCode={user.school ?? null} logoUrl={user.schoolLogoUrl} name={user.schoolName} size={64} />

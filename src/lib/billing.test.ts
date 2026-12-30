@@ -4,7 +4,7 @@ import type { BillingDetails, BillingState, SchoolBilling } from '@/services/typ
 import { PERMISSIONS } from './permissions'
 import {
   BILLING_PATH, PLANS, annualSaving, bannerFor, billingFailure, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
-  hasSubscription, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
+  hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan, webAddress,
 } from './billing'
 
 describe('the plans', () => {
@@ -144,6 +144,16 @@ describe('bannerFor', () => {
   })
 })
 
+describe('noticeShowsOn', () => {
+  it('is every page of the school’s own', () => {
+    for (const p of ['/dashboard', '/get-started', '/admin-panel/billing', '/settings', '/parent/dashboard', '/student', '/student/items/i1/quiz', '/messages']) expect(noticeShowsOn(p), p).toBe(true)
+  })
+
+  it('and not the way in, or Observe', () => {
+    for (const p of ['/login', '/signup/maplegrove', '/start', '/reset-password', '/verify-email', '/school-approval', '/student-invite', '/email-login', '/qr', '/observe/schools']) expect(noticeShowsOn(p), p).toBe(false)
+  })
+})
+
 const fullAdmin = { role: 'ADMIN', isFullAdmin: true, permissions: [...PERMISSIONS] }
 const details = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   enabled: true, state: 'trial', plan: null, interval: null, trialEndsAt: iso('2027-02-06'), graceEndsAt: iso('2027-02-13'), readOnlyFrom: iso('2027-02-13'),
@@ -263,6 +273,15 @@ describe('billingFailure', () => {
     expect(billingFailure(new ApiError('Choose a plan.', { status: 400, code: 'BAD_PLAN' })).text).toBe('Choose a plan.')
     expect(billingFailure(new ApiError('stack trace', { status: 502 })).text).toBe("The payment page didn't open, and nothing was charged. Try again in a minute.")
     expect(billingFailure(new TypeError('Failed to fetch')).text).toBe("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
+  })
+})
+
+describe('webAddress', () => {
+  it('lets only a web address through', () => {
+    expect(webAddress('https://pay.example.test/s1')).toBe('https://pay.example.test/s1')
+    for (const bad of ['javascript:alert(1)', '/admin-panel', 'https://', '', undefined, null]) {
+      expect(() => webAddress(bad), String(bad)).toThrow(ApiError)
+    }
   })
 })
 
