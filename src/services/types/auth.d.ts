@@ -49,6 +49,8 @@ export interface SessionExtras {
   schoolTrialEndsAt?: string | null;
   /** The Get started checklist is open, for this person. */
   schoolSetupOpen?: boolean;
+  /** The school's plan with SchoolMule; null where plans are off, and for a school that never pays here. */
+  schoolBilling?: import('./billing').SchoolBilling | null;
 }
 
 export interface RegisterRequest {

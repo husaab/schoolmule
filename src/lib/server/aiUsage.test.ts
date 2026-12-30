@@ -61,6 +61,17 @@ describe('startAiRequest', () => {
     })
   })
 
+  it('answers 402 when the school is read-only', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      json(402, { status: 'failed', code: 'SCHOOL_READ_ONLY', message: "Your school's plan has ended, so SchoolMule is read-only." }),
+    ))
+    const { startAiRequest } = await load()
+
+    const refused = await startAiRequest(session, 'generate_comment')
+    expect(refused?.status).toBe(402)
+    expect(await refused?.json()).toEqual({ error: "Your school's plan has ended, so SchoolMule is read-only.", code: 'SCHOOL_READ_ONLY' })
+  })
+
   it.each([
     ['the general rate limiter\'s 429', () => json(429, { message: 'Too many requests' })],
     ['a preview session\'s 403', () => json(403, { code: 'IMPERSONATION_READ_ONLY' })],

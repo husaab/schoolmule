@@ -49,7 +49,7 @@ export async function postForPdf(endpoint: string, body: unknown, filename: stri
     } catch {
       errorBody = { message: response.statusText || `Request failed (${response.status})` }
     }
-    if (response.status === 401 || response.status === 403) {
+    if ([401, 402, 403].includes(response.status)) {
       await handleSessionFailure(response.status, errorBody, token)
     }
     throw new ApiError(errorBody.message || 'Something went wrong', {

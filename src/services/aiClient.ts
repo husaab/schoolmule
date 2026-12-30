@@ -20,5 +20,7 @@ export const aiFetch = async (path: string, body: unknown, init: { signal?: Abor
   })
   // A dead session signs out exactly as an API call would.
   if (res.status === 401) await handleSessionFailure(401, null, token)
+  // A read-only school: said once, as for any other save. The caller still reads the answer.
+  if (res.status === 402) await handleSessionFailure(402, await res.clone().json().catch(() => null), token)
   return res
 }

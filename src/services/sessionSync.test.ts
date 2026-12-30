@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SchoolBilling } from './types/billing'
 import type { SchoolYear } from './types/schoolYear'
 
 // startSession is what every fresh sign-in (password, Google, signup) runs,
@@ -37,6 +38,7 @@ const extras = {
   schoolSlug: 'test',
   schoolTrialEndsAt: '2027-01-28T15:00:00.000Z',
   schoolSetupOpen: true,
+  schoolBilling: { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z' } as SchoolBilling | null,
 }
 
 const signIn = {
@@ -242,6 +244,7 @@ describe("the school's name, logo and password in the session", () => {
     delete older.schoolSlug
     delete older.schoolTrialEndsAt
     delete older.schoolSetupOpen
+    delete older.schoolBilling
     expect(refreshAccessFlags(older as typeof signIn, 'session-token')).toBe(false)
     expect(setUser).not.toHaveBeenCalled()
   })
@@ -261,6 +264,31 @@ describe("the school's name, logo and password in the session", () => {
       expect(refreshAccessFlags({ ...signIn, ...change }, 'session-token'), Object.keys(change)[0]).toBe(true)
       expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ ...setup, ...change }))
     }
+  })
+
+  it('notices the school’s plan changing state, but not the same plan sent again', () => {
+    storedToken = 'session-token'
+    storedUser = {
+      id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
+      isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
+      fullName: 'Demo Parent', avatar: null, photoUrl: null, ...extras,
+    }
+    expect(refreshAccessFlags({ ...signIn, schoolBilling: { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z' } }, 'session-token')).toBe(false)
+    const changes: (SchoolBilling | null)[] = [
+      { state: 'read_only', daysLeft: null, until: null },
+      { state: 'trial', daysLeft: 4, until: '2027-01-28T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-02-28T15:00:00.000Z' },
+      null,
+    ]
+    for (const schoolBilling of changes) {
+      setUser.mockReset()
+      expect(refreshAccessFlags({ ...signIn, schoolBilling }, 'session-token'), JSON.stringify(schoolBilling)).toBe(true)
+      expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ schoolBilling }))
+    }
+  })
+
+  it('a sign-in on an older API has no plan', () => {
+    expect(startSession({ ...signIn, schoolBilling: undefined }).schoolBilling).toBeNull()
   })
 
   it('a sign-in on an older API has no link or trial, and no checklist', () => {

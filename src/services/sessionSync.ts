@@ -6,6 +6,7 @@
 
 import { getToken, setToken, removeToken, validateSession, type SessionValidationResponse } from './authService'
 import type { LoginResponse, RegisterResponse } from './types/auth'
+import type { SchoolBilling } from './types/billing'
 import type { AvatarSpec } from './types/profile'
 import { useUserStore, type User } from '@/store/useUserStore'
 import { accessClaimsOf, sameAccess } from '@/lib/permissions'
@@ -23,9 +24,9 @@ const sessionChangedSince = (sentToken: string | null) => !sentToken || getToken
 
 type SignInData = SessionData | LoginResponse['data'] | RegisterResponse['data']
 
-type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen'
+type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen' | 'schoolBilling'
 
-// What the session says about the school, and whether the account has a
+// What the session says about the school and its plan, and whether the account has a
 // password. A payload from an older backend lacks some or all of them: keep
 // what the stored user had (or nothing; `hasPassword` stays unknown rather
 // than guessed).
@@ -36,6 +37,7 @@ const sessionExtrasOf = (data: SignInData, current?: User): Pick<User, Extras> =
   schoolSlug: data.schoolSlug !== undefined ? data.schoolSlug : (current?.schoolSlug ?? null),
   schoolTrialEndsAt: data.schoolTrialEndsAt !== undefined ? data.schoolTrialEndsAt : (current?.schoolTrialEndsAt ?? null),
   schoolSetupOpen: data.schoolSetupOpen ?? current?.schoolSetupOpen,
+  schoolBilling: data.schoolBilling !== undefined ? data.schoolBilling : (current?.schoolBilling ?? null),
 })
 
 // The stored user and school years for a session payload. Every response that
@@ -84,6 +86,9 @@ export const startSession = (data: LoginResponse['data'] | RegisterResponse['dat
 const sameAvatar = (a: AvatarSpec | null | undefined, b: AvatarSpec | null | undefined): boolean =>
   (a ?? null) === (b ?? null) || (!!a && !!b && a.style === b.style && a.skin === b.skin && a.bg === b.bg)
 
+const samePlan = (a: SchoolBilling | null | undefined, b: SchoolBilling | null | undefined): boolean =>
+  (a ?? null) === (b ?? null) || (!!a && !!b && a.state === b.state && a.daysLeft === b.daysLeft && a.until === b.until)
+
 // Brings a persisted user's access flags (and avatar, photo and name) up to
 // date without touching the rest of the session (e.g. the school year they
 // picked). Returns true when anything changed, permissions included, so a
@@ -123,6 +128,7 @@ export const refreshAccessFlags = (data: SessionData, sentToken: string | null):
     next.schoolSlug !== (current.schoolSlug ?? null) ||
     next.schoolTrialEndsAt !== (current.schoolTrialEndsAt ?? null) ||
     next.schoolSetupOpen !== current.schoolSetupOpen ||
+    !samePlan(next.schoolBilling, current.schoolBilling) ||
     !sameAccess(next, current)
   if (changed) useUserStore.getState().setUser(next)
   return changed

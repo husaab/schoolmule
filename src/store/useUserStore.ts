@@ -2,6 +2,7 @@ import { create, StateCreator } from 'zustand';
 import { createJSONStorage, persist, PersistOptions } from 'zustand/middleware';
 import { clearRefusedAnswers } from '@/lib/answerSaveFailure';
 import { clearFilterMemory, getFilterMemoryStorage } from '@/lib/filterMemory';
+import type { SchoolBilling } from '@/services/types/billing';
 import type { AvatarSpec } from '@/services/types/profile';
 import type { AccessRoleRef } from '@/lib/permissions';
 
@@ -51,6 +52,8 @@ export type User = {
     schoolSlug?: string | null;
     schoolTrialEndsAt?: string | null;
     schoolSetupOpen?: boolean;
+    // The school's plan with SchoolMule (null: nothing to say about one).
+    schoolBilling?: SchoolBilling | null;
 }
 
 type UserStore = {

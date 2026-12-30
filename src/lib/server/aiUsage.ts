@@ -8,7 +8,8 @@
 //
 // Both calls fail open: a backend that can't be reached, or one that predates
 // these endpoints, never switches an AI feature off. Only a clear "limit
-// reached" or "this school is suspended" answer stops a request.
+// reached", "this school is suspended" or "this school is read-only" answer stops
+// a request.
 
 import { NextResponse } from 'next/server'
 import type { AiSession } from '@/lib/server/aiSession'
@@ -43,11 +44,12 @@ const post = (path: string, token: string, body: unknown) =>
 
 // Other 429s (the backend's general rate limiter) and 403s (a preview session) let the request go ahead.
 const stops = (status: number, code: string) =>
-  (status === 429 && code.startsWith('AI_LIMIT_')) || (status === 403 && code === 'SCHOOL_SUSPENDED')
+  (status === 429 && code.startsWith('AI_LIMIT_')) || (status === 403 && code === 'SCHOOL_SUSPENDED') || (status === 402 && code === 'SCHOOL_READ_ONLY')
 
 /**
  * Call before spending the key. Null when the request may go ahead; otherwise
- * the response to send back (429 at a limit, 403 for a suspended school),
+ * the response to send back (429 at a limit, 403 for a suspended school, 402
+ * for a read-only one),
  * carrying the backend's message.
  */
 export async function startAiRequest(session: AiSession, feature: AiFeature): Promise<NextResponse | null> {
