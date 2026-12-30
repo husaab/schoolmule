@@ -15,7 +15,7 @@ import type { CodeSent, LinkNameCheck, SignupProof, SizeBand } from '@/services/
 export const SIZE_BANDS: { value: SizeBand; label: string }[] = [
   { value: 'under_50', label: 'Under 50' },
   { value: '50_150', label: '50 to 150' },
-  { value: '150_300', label: '150 to 300' },
+  { value: '150_300', label: '151 to 300' },
   { value: 'over_300', label: 'Over 300' },
 ]
 

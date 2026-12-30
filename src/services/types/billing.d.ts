@@ -6,7 +6,8 @@
 /**
  * trial: free, not over yet. grace: the trial is over, a week to choose a plan.
  * read_only: nothing can be changed until there is a plan. past_due: a payment
- * failed less than a week ago. exempt: a school that never pays here.
+ * failed less than a week ago. exempt: a school that never pays here. active: it
+ * has a plan, also one chosen in the free trial that isn't charged yet.
  */
 export type BillingState = 'exempt' | 'trial' | 'grace' | 'read_only' | 'active' | 'past_due'
 export type PlanKey = 'small' | 'medium' | 'large' | 'custom'
@@ -17,10 +18,14 @@ export interface SchoolBilling {
   state: BillingState
   /** Days until `until`, as the server counts them. */
   daysLeft: number | null
-  /** When this state ends (ISO): the trial, the week after it, or the week to fix a payment. */
+  /** When this state ends (ISO): the trial, the week after it, the week to fix a payment, or a cancelled plan. */
   until: string | null
   /** The plan was cancelled, and runs until `until`. Only with `active`. */
   ending?: boolean
+  /** The plan was chosen in the free trial, and the card is charged then (ISO). Only with `active`. */
+  firstChargeOn?: string | null
+  /** When the school becomes read-only if nothing changes, or did (ISO). Can be later than `until`. */
+  readOnlyFrom?: string | null
 }
 
 /** What Stripe charges for the plan a school has: its own figure, whatever our prices are now. */
@@ -54,8 +59,14 @@ export interface BillingDetails {
   graceEndsAt: string | null
   /** When the school becomes (or became) read-only, if nothing changes. */
   readOnlyFrom: string | null
+  /** The renewal, the end of a cancelled plan, or the first charge of one chosen in the free trial. */
   currentPeriodEnd: string | null
+  /** With `trial` or `grace` and a plan: cancelled before its first charge, and Stripe hasn't closed it yet. */
   cancelAtPeriodEnd: boolean
+  /** Cancelled, and runs to `currentPeriodEnd`. */
+  ending?: boolean
+  /** The plan was chosen in the free trial, and the card is charged then. */
+  firstChargeOn?: string | null
   pastDueSince: string | null
   students: number
   recommendedPlan: PlanKey

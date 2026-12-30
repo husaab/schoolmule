@@ -83,11 +83,14 @@ type TrialUser = AccessUser & { schoolTrialEndsAt?: string | null; schoolBilling
 
 /**
  * The trial line for this person. Full admins only: nobody else at the school
- * can do anything about it. It goes once the school has a plan or is read-only.
+ * can do anything about it. It goes once the school is read-only or its plan is
+ * paid for: one chosen in the free trial keeps the line until its first charge.
  */
 export function trialLineFor(user: TrialUser, now: Date): string | null {
   if (!isFullAdmin(user)) return null
   const state = user.schoolBilling?.state
+  const firstChargeOn = user.schoolBilling?.firstChargeOn
+  if (state === 'active' && firstChargeOn) return now < new Date(firstChargeOn) ? trialLabel(firstChargeOn, now) : null
   if (state && state !== 'trial' && state !== 'grace') return null
   return trialLabel(user.schoolTrialEndsAt ?? null, now)
 }

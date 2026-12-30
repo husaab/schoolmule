@@ -249,7 +249,7 @@ describe('the forms', () => {
     expect(SIZE_BANDS).toEqual([
       { value: 'under_50', label: 'Under 50' },
       { value: '50_150', label: '50 to 150' },
-      { value: '150_300', label: '150 to 300' },
+      { value: '150_300', label: '151 to 300' },
       { value: 'over_300', label: 'Over 300' },
     ])
     expect(START_GRADES).toEqual(['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'])

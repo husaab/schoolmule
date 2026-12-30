@@ -114,6 +114,15 @@ describe('who sees what', () => {
     expect(trialLineFor({ ...fullAdmin, ...trial, schoolBilling: { state: 'grace', daysLeft: 3, until: null } }, new Date('2027-01-30T12:00:00.000Z'))).toBe('Free trial ended')
   })
 
+  it('the trial line stays for a plan chosen in the free trial, until the card is charged', () => {
+    // The server sends no trial once there is a plan: the first charge is the trial's end.
+    const chosen = { ...fullAdmin, schoolTrialEndsAt: null, schoolBilling: { state: 'active' as const, daysLeft: null, until: null, firstChargeOn: '2027-01-28T15:00:00.000Z' } }
+    expect(trialLineFor(chosen, now)).toBe('Free trial · 30 days left')
+    expect(trialLineFor(chosen, new Date('2027-01-28T13:00:00.000Z'))).toBe('Free trial ends today')
+    expect(trialLineFor(chosen, new Date('2027-01-28T15:30:00.000Z'))).toBeNull()
+    expect(trialLineFor({ ...chosen, ...office }, now)).toBeNull()
+  })
+
   it('Get started shows for a full admin while the checklist is open', () => {
     expect(getStartedShows({ ...fullAdmin, schoolSetupOpen: true })).toBe(true)
     expect(getStartedShows({ ...fullAdmin, schoolSetupOpen: false })).toBe(false)
