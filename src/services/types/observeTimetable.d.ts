@@ -29,6 +29,10 @@ export interface TimetableImportResult {
   ok: boolean
   /** The draft schedules made in the school's planner. */
   scheduleIds: string[]
+  /** Teachers whose staff-account link was kept only because the new name matched the account. */
+  keptByAccount: { id: string; name: string; was: string }[]
+  /** Lessons that couldn't be mapped onto the school's planner, so they're missing from the drafts. */
+  droppedLessons: number
   /** Why nothing was imported, when `ok` is false. */
   message?: string
 }

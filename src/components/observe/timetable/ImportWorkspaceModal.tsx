@@ -9,6 +9,7 @@ import Link from 'next/link'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, ModalBody, ModalFooter, ModalHeader, RecordFacts, selectClass } from '@/components/shared/modalKit'
 import { errorMessage } from '@/components/timetableGenerator/service'
+import { importNotes } from '@/lib/timetable/applyNotes'
 import { importedLine, templateLabel } from '@/lib/observeTimetableLeads'
 import { listSchools } from '@/services/observeSchoolsService'
 import { importTimetableWorkspace, listSchoolYearsFor } from '@/services/observeTimetableService'
@@ -34,6 +35,7 @@ export default function ImportWorkspaceModal({ lead, onClose, onImported }: Prop
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [made, setMade] = useState<number | null>(null)
+  const [notes, setNotes] = useState<string[]>([])
 
   useEffect(() => {
     if (!lead) return
@@ -43,6 +45,7 @@ export default function ImportWorkspaceModal({ lead, onClose, onImported }: Prop
     setYearId('')
     setError(null)
     setMade(null)
+    setNotes([])
     let live = true
     listSchools().then(
       (list) => live && setSchools([...list].sort((a, b) => a.name.localeCompare(b.name))),
@@ -86,6 +89,7 @@ export default function ImportWorkspaceModal({ lead, onClose, onImported }: Prop
         return
       }
       setMade(out.scheduleIds.length)
+      setNotes(importNotes(out))
       setStep('done')
       onImported()
     } catch (err) {
@@ -140,6 +144,7 @@ export default function ImportWorkspaceModal({ lead, onClose, onImported }: Prop
         {step === 'done' && made !== null && (
           <div className="space-y-2">
             <p className="text-sm font-medium text-slate-900">{importedLine(made)}</p>
+            {notes.map((n) => <p key={n} className="text-sm text-slate-700">{n}</p>)}
             <Link href={link.href} className="text-sm font-medium text-accent underline underline-offset-4">{link.label}</Link>
           </div>
         )}

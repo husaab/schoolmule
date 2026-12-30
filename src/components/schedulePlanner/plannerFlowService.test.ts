@@ -87,6 +87,25 @@ describe("the planner's build", () => {
     expect(await createPlannerFlowService(d).build(mapleSetup(), {})).toMatchObject({ ok: false, reason: 'infeasible', message: 'Teacher overbooked' })
   })
 
+  it('hands over the accounts the planner kept, once, before generating', async () => {
+    const kept = [{ id: 'pt-1', name: 'Sr. Amina', was: 'Amina Test' }]
+    const onKeptAccounts = vi.fn()
+    const { d } = deps(ok, {
+      onKeptAccounts,
+      applySetup: vi.fn(async () => ({ status: 'success', data: { created: 0, updated: 1, removed: 0, keptByAccount: kept } })),
+    })
+    await createPlannerFlowService(d).build(mapleSetup(), {})
+    expect(onKeptAccounts).toHaveBeenCalledTimes(1)
+    expect(onKeptAccounts).toHaveBeenCalledWith(kept)
+  })
+
+  it('does not call it when no account was kept or the field is missing', async () => {
+    const onKeptAccounts = vi.fn()
+    const { d } = deps(ok, { onKeptAccounts })
+    await createPlannerFlowService(d).build(mapleSetup(), {})
+    expect(onKeptAccounts).not.toHaveBeenCalled()
+  })
+
   it('stops before generating when the planner refuses the setup', async () => {
     const { d } = deps(ok, {
       applySetup: vi.fn(async () => {

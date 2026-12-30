@@ -6,6 +6,7 @@
 import { applySetup, appCheckSwap, appSetup, type SwapCheck } from '@/services/timetableService'
 import { generateSchedules, type GenerateOutcome } from '@/services/schedulePlannerService'
 import type { GenerateRequest, GenerateResult } from '@/services/types/schedulePlanner'
+import { keptAccountsFrom, type KeptAccount } from '@/lib/timetable/applyNotes'
 import { isSetup, normalizeBuild, type BuildOutcome } from '@/lib/timetable/flow'
 import type { TimetableSession, TimetableSetup } from '@/lib/timetable/types'
 import { BUILD_MESSAGES } from '@/components/timetableGenerator/copy'
@@ -19,6 +20,8 @@ export interface PlannerFlowDeps {
   checkSwap: (input: { sessions: TimetableSession[]; a: string; b: string }) => Promise<unknown>
   /** The planner's own answer, so "Open in Schedule Planner" can hand its options over. */
   onGenerated?: (result: GenerateResult) => void
+  /** Teachers whose staff account was kept because the new name matched it. Not called when there are none. */
+  onKeptAccounts?: (kept: KeptAccount[]) => void
 }
 
 /** GET /setup answers { status, data: { setup } }, { setup } or the setup itself. */
@@ -33,7 +36,9 @@ export function createPlannerFlowService(deps: PlannerFlowDeps): FlowService {
   return {
     build: async (setup, { pins }): Promise<BuildOutcome> => {
       try {
-        await deps.applySetup(setup)
+        const applied = await deps.applySetup(setup)
+        const kept = keptAccountsFrom(applied)
+        if (kept.length > 0) deps.onKeptAccounts?.(kept)
         const planner = setupFrom(await deps.readSetup().catch(() => null))
         const named = planner ? { setup: planner } : {}
         const out = await deps.generate({ numCandidates: 3, ...(pins?.length ? { pinnedSessions: pins } : {}) })
@@ -65,11 +70,15 @@ export function createPlannerFlowService(deps: PlannerFlowDeps): FlowService {
 }
 
 /** The real calls. */
-export const plannerFlowService = (onGenerated?: (result: GenerateResult) => void): FlowService =>
+export const plannerFlowService = (
+  onGenerated?: (result: GenerateResult) => void,
+  onKeptAccounts?: (kept: KeptAccount[]) => void,
+): FlowService =>
   createPlannerFlowService({
     applySetup: (setup) => applySetup(setup),
     readSetup: () => appSetup(),
     generate: (request) => generateSchedules(request),
     checkSwap: (input) => appCheckSwap(input),
     onGenerated,
+    onKeptAccounts,
   })

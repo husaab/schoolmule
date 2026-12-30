@@ -60,16 +60,29 @@ describe('observeTimetableService', () => {
     expect(last().url).toMatch(/\/observe\/timetable-workspaces\/w%201\/import$/)
     expect(last().init.method).toBe('POST')
     expect(last().body).toEqual({ school: 'MAPLE', schoolYearId: 'y1' })
-    expect(out).toEqual({ ok: true, scheduleIds: ['s1', 's2', 's3'] })
+    expect(out).toEqual({ ok: true, scheduleIds: ['s1', 's2', 's3'], keptByAccount: [], droppedLessons: 0 })
+  })
+
+  it('carries the kept accounts and the lessons that were left out', async () => {
+    reply(200, { ok: true, scheduleIds: ['s1'], droppedLessons: 2, keptByAccount: [{ id: 't1', name: 'Sr. Amina', was: 'Amina Test' }] })
+    const out = await service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' })
+    expect(out.droppedLessons).toBe(2)
+    expect(out.keptByAccount).toEqual([{ id: 't1', name: 'Sr. Amina', was: 'Amina Test' }])
+  })
+
+  it('reads the extras inside { data } and ignores bad values', async () => {
+    reply(200, { status: 'success', data: { ok: true, scheduleIds: [], droppedLessons: 'many', keptByAccount: 'no' } })
+    const out = await service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' })
+    expect(out).toMatchObject({ droppedLessons: 0, keptByAccount: [] })
   })
 
   it("keeps the backend's words when a 200 says the import didn't happen", async () => {
     reply(200, { ok: false, message: 'This workspace has nothing to import yet.' })
     const out = await service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' })
-    expect(out).toEqual({ ok: false, scheduleIds: [], message: 'This workspace has nothing to import yet.' })
+    expect(out).toEqual({ ok: false, scheduleIds: [], keptByAccount: [], droppedLessons: 0, message: 'This workspace has nothing to import yet.' })
     reply(200, { status: 'success', data: { ok: false }, message: 'Not this time.' })
     expect(await service.importTimetableWorkspace('w1', { school: 'MAPLE', schoolYearId: 'y1' }))
-      .toEqual({ ok: false, scheduleIds: [], message: 'Not this time.' })
+      .toEqual({ ok: false, scheduleIds: [], keptByAccount: [], droppedLessons: 0, message: 'Not this time.' })
   })
 
   it("throws the backend's words when an import is refused", async () => {

@@ -3,6 +3,7 @@
 // and bringing one into a school's Schedule Planner as drafts.
 
 import apiClient from './apiClient'
+import { keptAccountsFrom } from '@/lib/timetable/applyNotes'
 import type {
   ObserveSchoolYear, TimetableImportInput, TimetableImportResult, TimetableLead,
 } from './types/observeTimetable'
@@ -39,6 +40,8 @@ export async function importTimetableWorkspace(id: string, input: TimetableImpor
   return {
     ok,
     scheduleIds: Array.isArray(body?.scheduleIds) ? body.scheduleIds : [],
+    keptByAccount: keptAccountsFrom(body),
+    droppedLessons: typeof body?.droppedLessons === 'number' && body.droppedLessons > 0 ? Math.floor(body.droppedLessons) : 0,
     ...(!ok && said ? { message: said.trim() } : {}),
   }
 }

@@ -258,4 +258,25 @@ describe('timetableService', () => {
       expect(last().init.headers['X-Workspace-Token']).toBeUndefined()
     }
   })
+
+  describe('applySetup answer', () => {
+    it('reads the counts and the kept accounts', async () => {
+      reply(200, { created: 2, updated: 1, removed: 0, keptByAccount: [{ id: 't1', name: 'Sr. Amina', was: 'Amina Test' }] })
+      expect(await service.applySetup(mapleSetup())).toEqual({
+        created: 2, updated: 1, removed: 0, keptByAccount: [{ id: 't1', name: 'Sr. Amina', was: 'Amina Test' }],
+      })
+    })
+
+    it('reads an answer inside { data }', async () => {
+      reply(200, { status: 'success', data: { created: 1, updated: 0, removed: 0, keptByAccount: [{ id: 't1', name: 'Mr. Omar', was: 'Omar Test' }] } })
+      expect((await service.applySetup(mapleSetup())).keptByAccount).toHaveLength(1)
+    })
+
+    it('copes with an older answer that has no keptByAccount', async () => {
+      reply(200, { created: 3, updated: 0, removed: 1 })
+      expect(await service.applySetup(mapleSetup())).toEqual({ created: 3, updated: 0, removed: 1, keptByAccount: [] })
+      reply(200, {})
+      expect(await service.applySetup(mapleSetup())).toEqual({ created: 0, updated: 0, removed: 0, keptByAccount: [] })
+    })
+  })
 })

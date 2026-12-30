@@ -1,6 +1,7 @@
 // Free timetable generator: public calls (workspace token) and the in-app twins (school login).
 
 import apiClient, { ApiError } from './apiClient'
+import { keptAccountsFrom, type KeptAccount } from '@/lib/timetable/applyNotes'
 import apiUpload from './apiUpload'
 import type {
   QuickCheck, ReadResult, SetupPatch, TimetableSession, TimetableSetup, TimetableViewKind,
@@ -303,7 +304,22 @@ export const appRead = (input: ReadInput) => apiUpload<ReadResult>(`${APP}/read`
 export const appRevise = (setup: TimetableSetup, instruction: string) =>
   apiClient<{ setup: TimetableSetup; patch: SetupPatch; summary: string }>(`${APP}/revise`, { method: 'POST', body: { setup, instruction } })
 export const appSetup = () => apiClient<{ setup: TimetableSetup } | TimetableSetup>(`${APP}/setup`)
-export const applySetup = (setup: TimetableSetup) =>
-  apiClient<{ created: number; updated: number; removed: number }>(`${APP}/apply-setup`, { method: 'POST', body: { setup } })
+/** What apply-setup did. `keptByAccount` is empty when the backend sends none (an older one). */
+export interface ApplySetupResult {
+  created: number
+  updated: number
+  removed: number
+  keptByAccount: KeptAccount[]
+}
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+
+export const applySetup = async (setup: TimetableSetup): Promise<ApplySetupResult> => {
+  const raw = await apiClient<unknown>(`${APP}/apply-setup`, { method: 'POST', body: { setup } })
+  const inner = raw && typeof raw === 'object' && 'data' in raw && (raw as { data: unknown }).data && typeof (raw as { data: unknown }).data === 'object'
+    ? (raw as { data: Record<string, unknown> }).data
+    : ((raw ?? {}) as Record<string, unknown>)
+  return { created: count(inner.created), updated: count(inner.updated), removed: count(inner.removed), keptByAccount: keptAccountsFrom(raw) }
+}
 export const appCheckSwap = (input: { sessions: TimetableSession[]; a: string; b: string }) =>
   apiClient<SwapCheck>(`${APP}/check-swap`, { method: 'POST', body: input })

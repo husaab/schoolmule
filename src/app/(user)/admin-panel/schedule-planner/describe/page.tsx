@@ -26,6 +26,8 @@ import type { FlowOption } from '@/lib/timetable/flow'
 import type { TimetableSession } from '@/lib/timetable/types'
 import { getPlannerConfig } from '@/services/schedulePlannerService'
 import { appSetup } from '@/services/timetableService'
+import { keptAccountsNote } from '@/lib/timetable/applyNotes'
+import { useNotificationStore } from '@/store/useNotificationStore'
 import type { GenerateMeta, PlannerConfig } from '@/services/types/schedulePlanner'
 import { useSchedulePlannerStore } from '@/store/useSchedulePlannerStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
@@ -45,6 +47,7 @@ const WORDS = {
 
 export default function DescribeSchoolPage() {
   const router = useRouter()
+  const showNotification = useNotificationStore((s) => s.showNotification)
   const user = useUserStore((s) => s.user)
   const hasHydrated = useUserStore((s) => s.hasHydrated)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
@@ -114,16 +117,22 @@ export default function DescribeSchoolPage() {
 
   const flowService = useMemo(
     () =>
-      plannerFlowService((result) => {
-        setLastMeta(result.meta)
-        // The planner's tables changed: the download menu's names follow.
-        getPlannerConfig()
-          .then((res) => {
-            if (res.status === 'success') setConfig(res.data)
-          })
-          .catch(() => {})
-      }),
-    [],
+      plannerFlowService(
+        (result) => {
+          setLastMeta(result.meta)
+          // The planner's tables changed: the download menu's names follow.
+          getPlannerConfig()
+            .then((res) => {
+              if (res.status === 'success') setConfig(res.data)
+            })
+            .catch(() => {})
+        },
+        (kept) => {
+          const note = keptAccountsNote(kept)
+          if (note) showNotification(note, 'info', 8000)
+        },
+      ),
+    [showNotification],
   )
 
   const beforeBuild = useCallback((): Promise<boolean> => {

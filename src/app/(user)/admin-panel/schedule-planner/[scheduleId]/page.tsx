@@ -27,6 +27,7 @@ import type {
   ScheduleSession,
 } from '@/services/types/schedulePlanner'
 import { appSetup, applySetup } from '@/services/timetableService'
+import { keptAccountsNote } from '@/lib/timetable/applyNotes'
 import WeeklyGrid, { type GridSession } from '@/components/schedulePlanner/WeeklyGrid'
 import GenerateFailurePanel, { type GenerateFailure } from '@/components/schedulePlanner/GenerateFailurePanel'
 import { setupFrom } from '@/components/schedulePlanner/plannerFlowService'
@@ -436,9 +437,10 @@ const ScheduleWorkspacePage = () => {
         setFixError('This fix no longer fits your planner. Generate again to get new fixes.')
         return
       }
-      await applySetup(next)
+      const applied = await applySetup(next)
       setFixUsedFor(explained)
-      showNotification(`Used the fix: ${fix.title}`, 'success')
+      const keptNote = keptAccountsNote(applied.keptByAccount)
+      showNotification(keptNote ? `Used the fix: ${fix.title}. ${keptNote}` : `Used the fix: ${fix.title}`, 'success', keptNote ? 8000 : undefined)
       const configRes = await getPlannerConfig()
       if (configRes.status === 'success') setConfig(configRes.data)
       await handleGenerate()
