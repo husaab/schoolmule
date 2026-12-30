@@ -9,7 +9,7 @@
 import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
 import { isApiError } from '@/services/apiClient'
 import type {
-  ImportAdmin, ImportCheck, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
+  ImportAdmin, ImportCheck, ImportClass, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
   ImportSheet, ImportStatus, KeptRecord, NameOrder, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
 import type { SchoolYear } from '@/services/types/schoolYear'
@@ -634,17 +634,26 @@ export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]
   return check.ready ? null : 'Something in these lists still needs fixing.'
 }
 
-/** Classes that go to someone else than the last check said: the first few by name. No number moves with these. */
-function teacherChanges(before: ImportCheck, after: ImportCheck): string[] {
-  const NAMED = 5
-  const moved = after.classPlan.flatMap((cls) => {
-    const was = before.classPlan.find((c) => c.sheetId === cls.sheetId && c.row === cls.row)?.teacher
-    if (!was || was.email === cls.teacher.email) return []
-    const [now, then] = was.name === cls.teacher.name ? [cls.teacher, was].map((t) => `${t.name} (${t.email})`) : [cls.teacher.name, was.name]
-    return [`“${cls.name}” now goes to ${now}, was ${then}`]
+/** Classes that go to someone else, or have another grade or name, than the last check said. No number moves with these. */
+function classChanges(before: ImportCheck, after: ImportCheck): string[] {
+  const pairs = after.classPlan.flatMap((now) => {
+    const was = before.classPlan.find((c) => c.sheetId === now.sheetId && c.row === now.row)
+    return was ? [{ was, now }] : []
   })
-  const more = moved.length - NAMED
-  return more > 0 ? [...moved.slice(0, NAMED), `${count(more, 'more class goes', 'more classes go')} to someone else now`] : moved
+  const firstFew = (lines: string[], rest: (more: number) => string) => {
+    const NAMED = 5
+    return lines.length > NAMED ? [...lines.slice(0, NAMED), rest(lines.length - NAMED)] : lines
+  }
+  const title = (cls: ImportClass) => `“${cls.name}” (${gradeLabel(cls.grade)})`
+  const renamed = pairs.filter(({ was, now }) => title(was) !== title(now)).map(({ was, now }) => `${title(was)} is now ${title(now)}`)
+  const moved = pairs.filter(({ was, now }) => was.teacher.email !== now.teacher.email).map(({ was, now }) => {
+    const [to, from] = was.teacher.name === now.teacher.name ? [now.teacher, was.teacher].map((t) => `${t.name} (${t.email})`) : [now.teacher.name, was.teacher.name]
+    return `“${now.name}” now goes to ${to}, was ${from}`
+  })
+  return [
+    ...firstFew(renamed, (more) => `${count(more, 'more class has', 'more classes have')} another grade or name now`),
+    ...firstFew(moved, (more) => `${count(more, 'more class goes', 'more classes go')} to someone else now`),
+  ]
 }
 
 /** What a new check says that the one before it didn't: never nothing, since something made the old one stop working. */
@@ -661,9 +670,9 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
   const [added, dropped] = [others(after.admins, before.admins), others(before.admins, after.admins)]
   if (added.length) changes.push(`Now an administrator: ${andList(added)}`)
   if (dropped.length) changes.push(`No longer an administrator: ${andList(dropped)}`)
-  changes.push(...teacherChanges(before, after))
+  changes.push(...classChanges(before, after))
   if (after.enrolSummary && after.enrolSummary !== before.enrolSummary) changes.push(after.enrolSummary)
-  return changes.length ? changes : ['The numbers are the same. One of the people or classes behind them changed.']
+  return changes.length ? changes : ['The numbers are the same. Something behind them changed, in these lists or at your school.']
 }
 
 // ── Afterwards ─────────────────────────────────────────────────────────────

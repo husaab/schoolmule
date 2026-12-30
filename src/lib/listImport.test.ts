@@ -663,9 +663,20 @@ describe('what changed since the last check', () => {
     expect(said[5]).toBe('3 more classes go to someone else now')
   })
 
+  it('says which classes have another grade or name now', () => {
+    const cls = (row: number, name: string, grade: string) => ({ sheetId: 's3', row, name, grade, section: null, teacher: { name: 'Test One', email: 'one@example.test' } })
+    const before = check({ classPlan: [cls(2, 'History', '7'), cls(3, 'Math A', '4')], classPlanTotal: 2 })
+    expect(checkChanges(before, check({ classPlan: [cls(2, 'History', '8'), cls(3, 'Math', '4')], classPlanTotal: 2 })))
+      .toEqual(['“History” (Grade 7) is now “History” (Grade 8)', '“Math A” (Grade 4) is now “Math” (Grade 4)'])
+    const many = (grade: string) => check({ classPlan: Array.from({ length: 8 }, (_, i) => cls(i + 2, 'Art', grade)), classPlanTotal: 8 })
+    const said = checkChanges(many('7'), many('8'))
+    expect(said).toHaveLength(6)
+    expect(said[5]).toBe('3 more classes have another grade or name now')
+  })
+
   it('repeats the line about classes when that changed, and never says nothing', () => {
     expect(checkChanges(check(), check({ enrolSummary: 'New students join 5 classes each in Term 2.' }))).toEqual(['New students join 5 classes each in Term 2.'])
-    expect(checkChanges(check(), check({ enrolSummary: null }))).toEqual(['The numbers are the same. One of the people or classes behind them changed.'])
-    expect(checkChanges(check(), check())).toEqual(['The numbers are the same. One of the people or classes behind them changed.'])
+    expect(checkChanges(check(), check({ enrolSummary: null }))).toEqual(['The numbers are the same. Something behind them changed, in these lists or at your school.'])
+    expect(checkChanges(check(), check())).toEqual(['The numbers are the same. Something behind them changed, in these lists or at your school.'])
   })
 })
