@@ -259,6 +259,22 @@ describe('timetableService', () => {
     }
   })
 
+  it('turns a 429 from the in-app reader and swap limits into rateLimited, with its plain words', async () => {
+    const limited = { error: 'RATE_LIMITED', message: 'You have read a lot of timetables today. Try again tomorrow.' }
+    const calls: (() => Promise<unknown>)[] = [
+      () => service.appRead({ text: 't', template: 'school' }),
+      () => service.appRevise(mapleSetup(), 'No PE on Monday'),
+      () => service.appCheckSwap({ sessions: [], a: 'x:0', b: 'y:0' }),
+    ]
+    for (const call of calls) {
+      reply(429, limited)
+      expect(await call()).toEqual({ rateLimited: true, message: limited.message })
+    }
+    // Anything else is still thrown, for the screen to word.
+    reply(400, { message: 'Paste up to 8,000 characters.' })
+    await expect(service.appRead({ text: 't', template: 'school' })).rejects.toMatchObject({ status: 400 })
+  })
+
   describe('applySetup answer', () => {
     it('reads the counts and the kept accounts', async () => {
       reply(200, { created: 2, updated: 1, removed: 0, keptByAccount: [{ id: 't1', name: 'Sr. Amina', was: 'Amina Test' }] })

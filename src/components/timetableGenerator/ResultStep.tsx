@@ -13,7 +13,7 @@ import type { FlowOption } from '@/lib/timetable/flow'
 import { scheduleGrid, viewChoices } from '@/lib/timetable/grid'
 import { movedPins } from '@/lib/timetable/result'
 import { createSaveQueue, type SaveState } from '@/lib/timetable/saveQueue'
-import { nextPick, replyApplies, toneStyle, type PickEvent, type SwapTicket, type SwapTone } from '@/lib/timetable/swapUi'
+import { nextPick, replyApplies, toneStyle, uncheckedSwapText, type PickEvent, type SwapTicket, type SwapTone } from '@/lib/timetable/swapUi'
 import type { TimetableSession } from '@/lib/timetable/types'
 import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import { trackTimetable } from './analytics'
@@ -185,7 +185,7 @@ export default function ResultStep({
     }
     if (!out.ok) {
       undo()
-      return setLine({ tone: 'error', text: out.rateLimited ? out.message : RESULT.swapFailed })
+      return setLine({ tone: 'error', text: uncheckedSwapText(out, RESULT.swapFailed) })
     }
     const { tone, message } = out.value
     if (tone !== 'ok' && tone !== 'warn') {

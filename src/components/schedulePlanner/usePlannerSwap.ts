@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { RESULT } from '@/components/timetableGenerator/copy'
 import { toOutcome } from '@/components/timetableGenerator/service'
 import { swapSessions } from '@/lib/timetable/sessions'
-import { nextPick, type SwapTone } from '@/lib/timetable/swapUi'
+import { nextPick, uncheckedSwapText, type SwapTone } from '@/lib/timetable/swapUi'
 import { appCheckSwap, type SwapCheck } from '@/services/timetableService'
 import type { ScheduleSession } from '@/services/types/schedulePlanner'
 import { useSchedulePlannerStore } from '@/store/useSchedulePlannerStore'
@@ -66,7 +66,7 @@ export function usePlannerSwap(on: boolean) {
       now.setDirty(wasDirty)
       setLine({ tone: 'error', text })
     }
-    if (!out.ok) return putBack(RESULT.swapFailed)
+    if (!out.ok) return putBack(uncheckedSwapText(out, RESULT.swapFailed))
     const { tone, message } = out.value
     if (tone !== 'ok' && tone !== 'warn') return putBack(message || RESULT.swapFailed)
     const theirs = Array.isArray(out.value.sessions) ? fromReply(after, out.value.sessions) : null

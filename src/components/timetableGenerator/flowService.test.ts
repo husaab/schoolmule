@@ -2,22 +2,31 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const tt = vi.hoisted(() => ({ share: vi.fn(), unshare: vi.fn(), saveSetup: vi.fn(), build: vi.fn(), getWorkspace: vi.fn() }))
+const tt = vi.hoisted(() => ({
+  share: vi.fn(), unshare: vi.fn(), saveSetup: vi.fn(), build: vi.fn(), getWorkspace: vi.fn(), applySetup: vi.fn(), appSetup: vi.fn(),
+}))
 vi.mock('@/services/timetableService', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/services/timetableService')>()
   return { ...real, ...tt }
 })
+const generateSchedules = vi.hoisted(() => vi.fn())
+vi.mock('@/services/schedulePlannerService', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/services/schedulePlannerService')>()
+  return { ...real, generateSchedules }
+})
 
-import { failureAfterBuild, runToKeep, stepAfterBuild, type BuildOutcome } from '@/lib/timetable/flow'
+import { ApiError } from '@/services/apiClient'
+import { failureAfterBuild, runToKeep, saysNotCounted, stepAfterBuild, type BuildOutcome } from '@/lib/timetable/flow'
 import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import ClosestTimetable, { closestSlot } from './ClosestTimetable'
-import { TEMPLATE_COPY } from './copy'
+import { ERRORS, TEMPLATE_COPY } from './copy'
 import { flowServiceFor } from './flowService'
 import NothingFits from './NothingFits'
 
 beforeEach(() => {
   for (const fn of Object.values(tt)) fn.mockReset()
+  generateSchedules.mockReset()
   useTimetableGeneratorStore.getState().reset()
 })
 
@@ -100,5 +109,59 @@ describe('the closest week, from the backend to Nothing fits', () => {
     // The failure keeps only the contract's fields.
     expect(Object.keys(failure!.closest!).sort()).toEqual(['best', 'placedCount', 'sessions', 'unplaced', 'unplacedCount'])
     expect(JSON.stringify({ ...failure!.closest!, sessions: [] })).not.toContain('sneaky')
+  })
+})
+
+describe('flowService: a build that threw on the free page', () => {
+  it('reads the workspace again for what is left, and never says the try did not count', async () => {
+    const svc = flowServiceFor('public')
+    tt.saveSetup.mockResolvedValue({ ok: true })
+    // A 504 from the proxy: the backend may have finished, and counted, the build.
+    tt.build.mockRejectedValue(new ApiError('Gateway Timeout', { status: 504 }))
+    tt.getWorkspace.mockResolvedValue({ workspace: { runsLeft: 1 } })
+    const out = await svc.build(mapleSetup(), {})
+    expect(tt.getWorkspace).toHaveBeenCalledTimes(1)
+    expect(out).toEqual({ ok: false, reason: 'error', message: ERRORS.generic, runsLeft: 1 })
+    expect(saysNotCounted(out, 'public')).toBe(false)
+  })
+
+  it('a dropped connection the same way, with nothing left to say when the workspace cannot be read either', async () => {
+    const svc = flowServiceFor('public')
+    tt.saveSetup.mockResolvedValue({ ok: true })
+    tt.build.mockRejectedValue(new TypeError('Failed to fetch'))
+    tt.getWorkspace.mockRejectedValue(new TypeError('Failed to fetch'))
+    const out = await svc.build(mapleSetup(), {})
+    expect(out).toEqual({ ok: false, reason: 'error', message: ERRORS.generic })
+    expect(saysNotCounted(out, 'public')).toBe(false)
+  })
+
+  it("says the try didn't count when the backend answered busy", async () => {
+    const svc = flowServiceFor('public')
+    tt.saveSetup.mockResolvedValue({ ok: true })
+    tt.build.mockResolvedValue({ ok: false, reason: 'busy', message: 'The timetable builder is busy. Try again in a minute.', runsLeft: 2 })
+    const out = await svc.build(mapleSetup(), {})
+    expect(saysNotCounted(out, 'public')).toBe(true)
+    expect(tt.getWorkspace).not.toHaveBeenCalled()
+  })
+})
+
+describe('flowService inside SchoolMule', () => {
+  it("is the planner's own service: options keep their names, and Undo my change saves to the planner", async () => {
+    tt.applySetup.mockResolvedValue({ created: 0, updated: 0, removed: 0, keptByAccount: [] })
+    tt.appSetup.mockResolvedValue({ status: 'success', data: { setup: mapleSetup() } })
+    generateSchedules.mockResolvedValue({
+      ok: true,
+      result: {
+        meta: { requested: 3, returned: 1, elapsedMs: 900, timedOut: false, seed: 1, warnings: [] },
+        candidates: [{ candidateIndex: 0, title: 'Fewest gaps', sessions: mapleSessions() }],
+      },
+    })
+    const svc = flowServiceFor('app')
+    const out = await svc.build(mapleSetup(), {})
+    expect(out.ok && out.run.options[0].title).toBe('Fewest gaps')
+
+    expect(svc.saveSetup).toBeDefined()
+    expect(await svc.saveSetup!(mapleSetup())).toMatchObject({ ok: true })
+    expect(tt.applySetup).toHaveBeenLastCalledWith(mapleSetup())
   })
 })

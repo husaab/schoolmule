@@ -300,9 +300,10 @@ export const exportBlob = async (scheduleId: string, options: ExportOptions): Pr
 
 // ─── In-app twins (school login, no workspace token) ──────────────────────
 
-export const appRead = (input: ReadInput) => apiUpload<ReadResult>(`${APP}/read`, readForm(input))
+// The reader and swap checks have limits of their own: a 429 is `{ rateLimited, message }`, as on the free page.
+export const appRead = (input: ReadInput) => guard(() => apiUpload<ReadResult>(`${APP}/read`, readForm(input)))
 export const appRevise = (setup: TimetableSetup, instruction: string) =>
-  apiClient<{ setup: TimetableSetup; patch: SetupPatch; summary: string }>(`${APP}/revise`, { method: 'POST', body: { setup, instruction } })
+  guard(() => apiClient<{ setup: TimetableSetup; patch: SetupPatch; summary: string }>(`${APP}/revise`, { method: 'POST', body: { setup, instruction } }))
 export const appSetup = () => apiClient<{ setup: TimetableSetup } | TimetableSetup>(`${APP}/setup`)
 /** What apply-setup did. `keptByAccount` is empty when the backend sends none (an older one). */
 export interface ApplySetupResult {
@@ -322,4 +323,4 @@ export const applySetup = async (setup: TimetableSetup): Promise<ApplySetupResul
   return { created: count(inner.created), updated: count(inner.updated), removed: count(inner.removed), keptByAccount: keptAccountsFrom(raw) }
 }
 export const appCheckSwap = (input: { sessions: TimetableSession[]; a: string; b: string }) =>
-  apiClient<SwapCheck>(`${APP}/check-swap`, { method: 'POST', body: input })
+  guard(() => apiClient<SwapCheck>(`${APP}/check-swap`, { method: 'POST', body: input }))

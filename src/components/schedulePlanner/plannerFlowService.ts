@@ -1,7 +1,8 @@
 // The describe page's build, inside SchoolMule: the setup on Check replaces the planner's teachers,
 // rooms, classes and rules (POST /schedule-planner/apply-setup), the planner's setup is read back
 // so every name matches the planner's ids, then the planner's own generate runs. Swaps are checked
-// by the planner too. Every call resolves; nothing throws into the screens.
+// by the planner too, and Undo my change saves the setup it brings back the same way. Every call
+// resolves; nothing throws into the screens.
 
 import { applySetup, appCheckSwap, appSetup, type SwapCheck } from '@/services/timetableService'
 import { generateSchedules, type GenerateOutcome } from '@/services/schedulePlannerService'
@@ -66,6 +67,8 @@ export function createPlannerFlowService(deps: PlannerFlowDeps): FlowService {
       }
     },
     checkSwap: ({ sessions, a, b }) => toOutcome<SwapCheck>(() => deps.checkSwap({ sessions, a, b })),
+    // Undo my change: the planner's tables go back with the screen (a build had already saved the change).
+    saveSetup: (setup) => toOutcome<unknown>(() => deps.applySetup(setup)),
   }
 }
 

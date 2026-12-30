@@ -5,13 +5,13 @@
 // Save, no counter, no After 3, and the in-app calls (pass `flowService` to change how it builds).
 //
 // A build that is busy, times out or fails stays on the same screen with the backend's words and
-// Try again, and never counts. Nothing fits never counts either.
+// Try again. It says the try didn't count only when the backend said so; after a call that threw,
+// the workspace is read again for what is left. Nothing fits never counts.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import HeaderBack from '@/components/shell/HeaderBack'
-import { patchFrom } from '@/lib/timetable/edits'
 import {
-  failureAfterBuild, fixedSetup, runToKeep, schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
+  failureAfterBuild, fixedSetup, runToKeep, saysNotCounted, schedulesFrom, scheduleFrom, stepAfterBuild, workspaceInfo,
   type BuildOutcome, type Fix, type FlowRun, type NothingFitsFailure, type SavedSchedule,
 } from '@/lib/timetable/flow'
 import { FREE_RUNS } from '@/lib/timetable/swapUi'
@@ -21,18 +21,19 @@ import AfterFree from './AfterFree'
 import { trackTimetable } from './analytics'
 import CheckStep from './CheckStep'
 import { closestSlot } from './ClosestTimetable'
-import { AFTER, BUILDING, ERRORS, HOME, NOTHING_FITS, RESULT, TEMPLATE_COPY, thingOf, type Template, type TemplateCopy } from './copy'
+import { AFTER, BUILDING, HOME, NOTHING_FITS, RESULT, TEMPLATE_COPY, thingOf, type Template, type TemplateCopy } from './copy'
 import DescribeStep from './DescribeStep'
 import { BTN_LINK, BTN_SECONDARY } from './FlowBar'
 import { flowServiceFor, type BuildRequest, type FlowService } from './flowService'
+import { adoptSetup, backFromSignIn, reviseHere, undoSetupChange, type FlowScreen } from './flowSteps'
 import NothingFits from './NothingFits'
 import ResultStep, { type ResultStepProps } from './ResultStep'
 import SaveStep from './SaveStep'
-import { serviceFor, type GeneratorService } from './service'
+import { serviceFor, type GeneratorService, type Outcome } from './service'
 import YourTimetables from './YourTimetables'
 import { BODY_FONT } from './check/ui'
 
-export type FlowScreen = 'home' | 'signIn' | 'describe' | 'check' | 'save' | 'result' | 'nothingFits' | 'after'
+export type { FlowScreen } from './flowSteps'
 
 export interface GeneratorFlowProps {
   mode: 'public' | 'app'
@@ -71,6 +72,8 @@ export default function GeneratorFlow({
   const stepRef = useRef<FlowScreen>(initialStep)
   const [focusChange, setFocusChange] = useState(false)
   const [returnTo, setReturnTo] = useState<FlowScreen>('check')
+  // Where Back on the sign-in screen goes: the step the session ran out on.
+  const [signInFrom, setSignInFrom] = useState<FlowScreen>('describe')
 
   // The free workspace.
   const [signedIn, setSignedIn] = useState(false)
@@ -90,7 +93,13 @@ export default function GeneratorFlow({
   // Builds.
   const [building, setBuilding] = useState(false)
   const buildingRef = useRef(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  // What went wrong with the last build, and whether the backend said it didn't count.
+  const [problem, setProblem] = useState<{ text: string; notCounted: boolean } | null>(null)
+  // Undo my change put the setup back here, but saving it (workspace or planner) didn't work.
+  const [undoNotSaved, setUndoNotSaved] = useState(false)
+  const [savingUndo, setSavingUndo] = useState(false)
+  // Bumped by each build and each save of an Undo: an older save's answer is about a setup since saved again.
+  const undoSaveSeq = useRef(0)
   const lastRequest = useRef<BuildRequest>({})
   const pendingRequest = useRef<BuildRequest | null>(null)
   const [failure, setFailure] = useState<NothingFitsFailure | null>(null)
@@ -117,6 +126,7 @@ export default function GeneratorFlow({
     setSignedIn(false)
     pendingRequest.current = request
     setSaveNote(note)
+    if (stepRef.current !== 'signIn') setSignInFrom(stepRef.current)
     go('signIn')
   }
 
@@ -173,17 +183,6 @@ export default function GeneratorFlow({
   const copy = templateCopy[template]
   const thing = thingOf(template)
 
-  /** Takes a setup the backend changed into the store as one patch, so Undo can put it back. */
-  const adopt = (next: TimetableSetup): boolean => {
-    const st = useTimetableGeneratorStore.getState()
-    if (!st.setup) {
-      st.setSetup(next)
-      return false
-    }
-    const patch = patchFrom(st.setup, next)
-    return patch.length > 0 && st.applyPatch(patch)
-  }
-
   const showLimit = () => {
     setRunsLeft(0)
     setAfterUsed(true)
@@ -204,7 +203,7 @@ export default function GeneratorFlow({
     // Only a timetable that worked becomes a run; a Nothing fits (and its closest week) never does.
     const run = runToKeep(out)
     if (out.ok) {
-      if (out.setup) adopt(out.setup)
+      if (out.setup) adoptSetup(out.setup, mode)
       const st = useTimetableGeneratorStore.getState()
       if (run) st.addRun(run)
       setBuiltIn((Date.now() - started) / 1000)
@@ -229,7 +228,7 @@ export default function GeneratorFlow({
       ...(out.runsLeft !== undefined ? { runsLeft: out.runsLeft } : {}),
     })
     if (next === 'nothingFits') {
-      const taken = out.setup ? adopt(out.setup) : false
+      const taken = out.setup ? adoptSetup(out.setup, mode) : false
       const base = useTimetableGeneratorStore.getState().setup ?? out.setup ?? null
       // A new Nothing fits: its own closest week (free page only), or none.
       setFailure((previous) => failureAfterBuild(previous, out, { mode, instruction: request.instruction, undoable: taken || changedHere, base }))
@@ -237,7 +236,7 @@ export default function GeneratorFlow({
     }
     // Busy, timeout or an error: say so where they are. After Save, that's back where they pressed build.
     if (stepRef.current === 'save') go(returnTo)
-    setProblem(out.message)
+    setProblem({ text: out.message, notCounted: saysNotCounted(out, mode) })
   }
 
   const runBuild = async (request: BuildRequest = {}) => {
@@ -246,6 +245,10 @@ export default function GeneratorFlow({
     if (!current) return
     setProblem(null)
     setFixError(null)
+    // A build saves the setup on screen first, so an Undo that wasn't saved is saved now.
+    undoSaveSeq.current += 1
+    setUndoNotSaved(false)
+    setSavingUndo(false)
     if (isPublic && !svc.signedIn?.()) return signedIn ? askToSignIn(BUILDING.expired, request) : askToSave(request, null)
     if (isPublic && runsLeft === 0) return showLimit()
     if (beforeBuild) {
@@ -263,12 +266,11 @@ export default function GeneratorFlow({
     // Inside SchoolMule a change in words is worked out here, then built. (The free page's backend
     // does both in one call.)
     if (!isPublic && request.instruction) {
-      const rev = await gen.revise(current, request.instruction)
-      const st = useTimetableGeneratorStore.getState()
-      if (!rev.ok || !st.applyPatch(rev.value.patch)) {
+      const rev = await reviseHere(gen, current, request.instruction)
+      if (!rev.ok) {
         buildingRef.current = false
         setBuilding(false)
-        return setProblem(rev.ok ? (useTimetableGeneratorStore.getState().error ?? ERRORS.generic) : rev.message)
+        return setProblem({ text: rev.message, notCounted: false })
       }
       changedHere = true
       req = { ...request, instruction: undefined }
@@ -293,13 +295,27 @@ export default function GeneratorFlow({
     setBusyFix(null)
   }
 
+  /** Waits for a save of the setup Undo brought back, and says so if it didn't work. */
+  const keepUndo = async (saving: Promise<Outcome<unknown> | null>) => {
+    const seq = ++undoSaveSeq.current
+    setSavingUndo(true)
+    const out = await saving
+    if (seq !== undoSaveSeq.current) return
+    setSavingUndo(false)
+    setUndoNotSaved(!!out && !out.ok)
+  }
+
   const undoChange = () => {
-    const st = useTimetableGeneratorStore.getState()
-    st.undo()
-    const back = useTimetableGeneratorStore.getState().setup
-    if (back && svc.saveSetup) void svc.saveSetup(back)
+    // The screen is back at once; the save (workspace or planner) answers after.
+    const saving = undoSetupChange(svc)
     setFailure(null)
     go(runCount > 0 ? 'result' : 'check')
+    void keepUndo(saving)
+  }
+
+  const saveUndoAgain = () => {
+    const now = useTimetableGeneratorStore.getState().setup
+    if (now && svc.saveSetup && !savingUndo) void keepUndo(svc.saveSetup(now))
   }
 
   const openSchedule = async (id: string) => {
@@ -409,7 +425,10 @@ export default function GeneratorFlow({
             purpose="signIn"
             note={saveNote}
             building={building}
-            onBack={() => go('describe')}
+            onBack={() => {
+              const st = useTimetableGeneratorStore.getState()
+              go(backFromSignIn(signInFrom, { setup: !!st.setup, run: st.runs.length > 0 }))
+            }}
             onSaved={async (workspace) => {
               takeWorkspace(workspace)
               setSaveNote(null)
@@ -429,7 +448,7 @@ export default function GeneratorFlow({
               <button type="button" onClick={() => askToSignIn(null)} className={`${BTN_LINK} self-end`}>{HOME.signInLink}</button>
             )}
             {flash && <p role="status" className="rounded-xl bg-cyan-50 px-4 py-3 text-[15px] text-cyan-800">{flash}</p>}
-            <DescribeStep mode={mode} service={gen} templateCopy={templateCopy} initialTemplate={initialTemplate} onRead={() => go('check')} />
+            <DescribeStep mode={mode} service={gen} templateCopy={templateCopy} initialTemplate={initialTemplate} intro={isPublic} onRead={() => go('check')} />
           </div>
         )
       case 'check':
@@ -542,10 +561,17 @@ export default function GeneratorFlow({
         ) : problem ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-[15px] text-amber-900">
-              {problem}
-              {isPublic && ` ${BUILDING.notCounted}`}
+              {problem.text}
+              {problem.notCounted && ` ${BUILDING.notCounted}`}
             </p>
             <button type="button" disabled={swapPending} onClick={() => void runBuild(lastRequest.current)} className={BTN_SECONDARY}>
+              {BUILDING.tryAgain}
+            </button>
+          </div>
+        ) : undoNotSaved ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-[15px] text-amber-900">{NOTHING_FITS.undoNotSaved(isPublic)}</p>
+            <button type="button" disabled={savingUndo} onClick={saveUndoAgain} className={BTN_SECONDARY}>
               {BUILDING.tryAgain}
             </button>
           </div>

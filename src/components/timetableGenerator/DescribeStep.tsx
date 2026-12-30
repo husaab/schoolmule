@@ -1,7 +1,8 @@
 'use client'
 // Describe: what are you scheduling, your week in your own words or in files, an example to start
 // from, then "Read my school" (or a blank form). Shared by the free page and the in-app planner: no
-// route-group providers, no toast; a refusal or rate limit shows next to the button.
+// route-group providers, no toast; a refusal or rate limit shows next to the button. Inside
+// SchoolMule there is no picker (a school timetable only) and the page has its own title.
 
 import { useId, useMemo, useState, type DragEvent } from 'react'
 import { ArrowRight, Check, Lock, Upload, X } from 'lucide-react'
@@ -12,7 +13,7 @@ import type { ReadResult } from '@/lib/timetable/types'
 import { useTimetableGeneratorStore } from '@/store/useTimetableGeneratorStore'
 import { setupCounts, trackTimetable } from './analytics'
 import {
-  DESCRIBE, MAX_FILES, MAX_FILE_MB, MAX_TEXT, PRIVACY_LINE, TEMPLATE_COPY, TEMPLATE_ORDER,
+  DESCRIBE, MAX_FILES, MAX_FILE_MB, MAX_TEXT, PRIVACY_LINE, TEMPLATE_COPY, templateChoices,
   type Template, type TemplateCopy,
 } from './copy'
 import { serviceFor, type GeneratorService } from './service'
@@ -52,8 +53,10 @@ export default function DescribeStep({
   const flow = mode ?? storeMode
   const svc = useMemo(() => service ?? serviceFor(flow), [service, flow])
   const textId = useId()
+  // Inside SchoolMule only a school timetable can go into the planner: no picker.
+  const choices = templateChoices(flow)
 
-  const [template, setTemplate] = useState<Template>(initialTemplate)
+  const [template, setTemplate] = useState<Template>(() => (choices.includes(initialTemplate) ? initialTemplate : choices[0]))
   const copy = templateCopy[template] ?? TEMPLATE_COPY[template]
   const [text, setText] = useState(() => copy.examples[0]?.text ?? '')
   const [picked, setPicked] = useState<string | null>(() => copy.examples[0]?.id ?? null)
@@ -122,14 +125,16 @@ export default function DescribeStep({
         </div>
       )}
 
-      <div role="group" aria-label={DESCRIBE.picker} className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-[15px] font-medium">{DESCRIBE.picker}</span>
-        {TEMPLATE_ORDER.map((t) => (
-          <button key={t} type="button" aria-pressed={template === t} onClick={() => pickTemplate(t)} className={chip(template === t)}>
-            {(templateCopy[t] ?? TEMPLATE_COPY[t]).title}
-          </button>
-        ))}
-      </div>
+      {choices.length > 1 && (
+        <div role="group" aria-label={DESCRIBE.picker} className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[15px] font-medium">{DESCRIBE.picker}</span>
+          {choices.map((t) => (
+            <button key={t} type="button" aria-pressed={template === t} onClick={() => pickTemplate(t)} className={chip(template === t)}>
+              {(templateCopy[t] ?? TEMPLATE_COPY[t]).title}
+            </button>
+          ))}
+        </div>
+      )}
 
       <section className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(15,42,51,0.04),0_8px_24px_rgba(15,42,51,0.05)] sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3">

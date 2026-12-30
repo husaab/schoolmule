@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import {
-  SCHEDULE_TITLE_MAX, closestFor, closestFrom, failureAfterBuild, fixedSetup, normalizeBuild, runToKeep, runsLeftOf, scheduleFrom, scheduleTitle,
+  SCHEDULE_TITLE_MAX, closestFor, closestFrom, failureAfterBuild, fixedSetup, normalizeBuild, runToKeep, runsLeftOf, saysNotCounted, scheduleFrom, scheduleTitle,
   schedulesFrom, sharedFrom, stepAfterBuild, workspaceInfo,
   type BuildMessages, type BuildOutcome, type Fix,
 } from './flow'
@@ -49,21 +49,31 @@ describe('normalizeBuild', () => {
     expect(out.ok === false && out.explanation).toEqual({ causes: [{ text: 'Real' }], fixes: [] })
   })
 
-  it("reads busy, timeout, limit and error, with the backend's message or a plain one", () => {
+  it("reads busy, timeout, limit and error, with the backend's message or a plain one, as tries it says didn't count", () => {
     expect(normalizeBuild({ ok: false, reason: 'busy', message: 'The builder is busy. Try again in a minute.', runsLeft: 3 }, MESSAGES)).toEqual({
-      ok: false, reason: 'busy', message: 'The builder is busy. Try again in a minute.', runsLeft: 3,
+      ok: false, reason: 'busy', message: 'The builder is busy. Try again in a minute.', runsLeft: 3, notCounted: true,
     })
-    expect(normalizeBuild({ ok: false, reason: 'timeout' }, MESSAGES)).toEqual({ ok: false, reason: 'timeout', message: 'That took too long.' })
-    expect(normalizeBuild({ ok: false, reason: 'limit', runsLeft: 0 }, MESSAGES)).toEqual({ ok: false, reason: 'limit', message: 'No free timetables left.', runsLeft: 0 })
-    expect(normalizeBuild({ ok: false, reason: 'error', message: '' }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'That did not work.' })
+    expect(normalizeBuild({ ok: false, reason: 'timeout' }, MESSAGES)).toEqual({ ok: false, reason: 'timeout', message: 'That took too long.', notCounted: true })
+    expect(normalizeBuild({ ok: false, reason: 'limit', runsLeft: 0 }, MESSAGES)).toEqual({ ok: false, reason: 'limit', message: 'No free timetables left.', runsLeft: 0, notCounted: true })
+    expect(normalizeBuild({ ok: false, reason: 'error', message: '' }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'That did not work.', notCounted: true })
   })
 
-  it('turns a rate limit, an ended session and anything else into an error that never counts', () => {
-    expect(normalizeBuild({ rateLimited: true, message: 'Wait 10 minutes.' }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'Wait 10 minutes.', rateLimited: true })
+  it('turns a rate limit into an error that never counted, and an ended session or anything unreadable into an error that says nothing about it', () => {
+    expect(normalizeBuild({ rateLimited: true, message: 'Wait 10 minutes.' }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'Wait 10 minutes.', rateLimited: true, notCounted: true })
     expect(normalizeBuild({ workspaceExpired: true, message: 'Sign in again.' }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'Sign in again.', expired: true })
     expect(normalizeBuild(null, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'That did not work.' })
     expect(normalizeBuild({ ok: false, reason: 'weird' }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'That did not work.' })
     expect(normalizeBuild({ ok: true, run: { id: 'r', options: [] } }, MESSAGES)).toEqual({ ok: false, reason: 'error', message: 'That did not work.' })
+  })
+
+  it("says a try didn't count only on the free page, and only when the backend said so", () => {
+    const busy = normalizeBuild({ ok: false, reason: 'busy', runsLeft: 2 }, MESSAGES)
+    expect(saysNotCounted(busy, 'public')).toBe(true)
+    expect(saysNotCounted(busy, 'app')).toBe(false)
+    // A thrown error (a 5xx, a 504 from the proxy, a dropped connection): the backend may have counted it.
+    expect(saysNotCounted({ ok: false, reason: 'error', message: 'That did not work.' }, 'public')).toBe(false)
+    expect(saysNotCounted(normalizeBuild(null, MESSAGES), 'public')).toBe(false)
+    expect(saysNotCounted(normalizeBuild({ ok: true, run: { id: 'run1', options: [option] } }, MESSAGES), 'public')).toBe(false)
   })
 
   it('unwraps { status, data }', () => {

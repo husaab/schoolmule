@@ -55,6 +55,12 @@ const weekdays = (from: number, to: number) => WEEKDAYS.slice(from - 1, to).map(
 
 export const TEMPLATE_ORDER: Template[] = ['school', 'camp', 'event', 'league']
 
+/**
+ * What Describe offers. Inside SchoolMule only a school timetable can go into the Schedule Planner
+ * (apply-setup refuses the rest), so there is nothing to pick.
+ */
+export const templateChoices = (mode: 'public' | 'app'): Template[] => (mode === 'app' ? ['school'] : TEMPLATE_ORDER)
+
 export const TEMPLATE_COPY: Record<Template, TemplateCopy> = {
   school: {
     id: 'school',
@@ -605,6 +611,11 @@ export const NOTHING_FITS = {
   differentText: 'Go back to the cards and type the change in your own words. Nothing is built until you say so.',
   different: 'Say it differently',
   undo: 'Undo my change',
+  /** Undo my change worked on screen, but saving it didn't. */
+  undoNotSaved: (freePage: boolean) =>
+    freePage
+      ? "Your change is undone here, but it isn't saved yet."
+      : 'Your change is undone here, but your Schedule Planner still has it.',
   fixFailed: 'This fix no longer fits your setup. Try Say it differently.',
   /** The link to the closest week (free page only). `best`: proved the closest possible, not only the best found. */
   closest: (n: number, best = true, words: Pick<TemplateCopy, 'thing' | 'lesson'> = TEMPLATE_COPY.school) => {

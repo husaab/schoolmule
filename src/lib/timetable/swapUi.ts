@@ -50,6 +50,14 @@ export function nextPick(selected: string | null, event: PickEvent, { busy = fal
   return { selected: null, swap: [selected, event.key] }
 }
 
+/**
+ * The swap line when a swap couldn't be checked (it was put back): a limit (a 429) in its own words,
+ * anything else in the screen's plain words.
+ */
+export function uncheckedSwapText(out: { message: string; rateLimited?: true }, plain: string): string {
+  return out.rateLimited && out.message ? out.message : plain
+}
+
 /** What was on screen when a swap was sent for checking. Compared by identity. */
 export interface SwapTicket {
   sessions: unknown

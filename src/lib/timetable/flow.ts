@@ -72,6 +72,12 @@ export type BuildOutcome =
       runsLeft?: number
       /** A 429: try again later. Never counts. */
       rateLimited?: true
+      /**
+       * The backend answered that this try didn't count: a refusal it named (busy, a timeout, an error,
+       * the limit) or a 429. Never set when the call threw (a 5xx, a 504 from a proxy, a dropped
+       * connection): the build may have run and counted.
+       */
+      notCounted?: true
       /** The free workspace's sign-in ended: ask for the email again. */
       expired?: true
       /** The setup the backend tried (after a change in words, it saved its own). */
@@ -181,7 +187,7 @@ export function normalizeBuild(raw: unknown, messages: BuildMessages): BuildOutc
   const v = unwrap(raw)
   const error = (): BuildOutcome => ({ ok: false, reason: 'error', message: messages.error })
   if (!isObject(v)) return error()
-  if (v.rateLimited === true) return { ok: false, reason: 'error', message: str(v.message) || messages.error, rateLimited: true }
+  if (v.rateLimited === true) return { ok: false, reason: 'error', message: str(v.message) || messages.error, rateLimited: true, notCounted: true }
   if (v.workspaceExpired === true) return { ok: false, reason: 'error', message: str(v.message) || messages.error, expired: true }
   const runsLeft = isNumber(v.runsLeft) ? { runsLeft: v.runsLeft } : {}
   if (v.ok === true) {
@@ -189,14 +195,25 @@ export function normalizeBuild(raw: unknown, messages: BuildMessages): BuildOutc
     if (!run || run.options.length === 0) return error()
     return { ok: true, run, ...runsLeft, ...(isSetup(v.setup) ? { setup: v.setup } : {}) }
   }
-  const reason = REASONS.includes(v.reason as BuildFailReason) ? (v.reason as BuildFailReason) : 'error'
+  const named = REASONS.includes(v.reason as BuildFailReason)
+  const reason = named ? (v.reason as BuildFailReason) : 'error'
   const message = str(v.message).trim() || messages[reason]
   const setup = isSetup(v.setup) ? { setup: v.setup } : {}
   if (reason === 'infeasible') {
     const closest = closestFrom(v.closest)
     return { ok: false, reason, message, explanation: explanationFrom(v.explanation), ...(closest ? { closest } : {}), ...runsLeft, ...setup }
   }
-  return { ok: false, reason, message, ...runsLeft, ...setup }
+  // The backend's own refusal: it says what happened, and it didn't count.
+  const answered = v.ok === false && named ? { notCounted: true as const } : {}
+  return { ok: false, reason, message, ...runsLeft, ...setup, ...answered }
+}
+
+/**
+ * Whether Try again may add "This try didn't count.": on the free page only, and only when the
+ * backend said so. After a call that threw, the build may have run and counted.
+ */
+export function saysNotCounted(outcome: BuildOutcome, mode: 'public' | 'app'): boolean {
+  return mode === 'public' && !outcome.ok && outcome.notCounted === true
 }
 
 /** The closest timetable Nothing fits may show: the free page's only. Inside SchoolMule there is none. */

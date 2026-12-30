@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FREE_RUNS, nextPick, replyApplies, runsLeftLabel, toneStyle } from './swapUi'
+import { FREE_RUNS, nextPick, replyApplies, runsLeftLabel, toneStyle, uncheckedSwapText } from './swapUi'
 
 describe('runsLeftLabel', () => {
   it('says how many of the 3 free timetables are left', () => {
@@ -88,5 +88,18 @@ describe('replyApplies', () => {
     expect(replyApplies(sent, { ...sent, run: { id: 'r1' }, live: true })).toBe(false)
     expect(replyApplies(sent, { ...sent, option: 1, live: true })).toBe(false)
     expect(replyApplies(sent, { ...sent, live: false })).toBe(false)
+  })
+})
+
+describe('uncheckedSwapText: a swap that could not be checked', () => {
+  const plain = "Couldn't check that swap, so it was put back. Try again."
+
+  it('says a limit in its own words', () => {
+    expect(uncheckedSwapText({ rateLimited: true, message: 'Too many swaps at once. Wait a minute.' }, plain)).toBe('Too many swaps at once. Wait a minute.')
+  })
+
+  it('says anything else plainly', () => {
+    expect(uncheckedSwapText({ message: "That didn't work. Check your connection and try again." }, plain)).toBe(plain)
+    expect(uncheckedSwapText({ rateLimited: true, message: '' }, plain)).toBe(plain)
   })
 })

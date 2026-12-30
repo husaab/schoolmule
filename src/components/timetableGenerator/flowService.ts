@@ -1,12 +1,12 @@
 // The calls the steps after Check make: build, swap checks, saving hand moves, files and share links,
 // and the free workspace. 'public' is the free page (workspace token); 'app' is inside SchoolMule,
-// where a build replaces the planner's setup and runs the planner's own generate (Task 17 can pass
-// its own service instead). Every call resolves; nothing throws into the screens.
+// the planner's own service (schedulePlanner/plannerFlowService): a build replaces the planner's
+// setup and runs the planner's own generate. Every call resolves; nothing throws into the screens.
 
 import * as tt from '@/services/timetableService'
 import type { ExportOptions, SwapCheck } from '@/services/timetableService'
-import { generateSchedules } from '@/services/schedulePlannerService'
-import { isSetup, normalizeBuild, workspaceInfo, type BuildOutcome } from '@/lib/timetable/flow'
+import { plannerFlowService } from '@/components/schedulePlanner/plannerFlowService'
+import { normalizeBuild, runsLeftOf, workspaceInfo, type BuildOutcome } from '@/lib/timetable/flow'
 import type { Pin } from '@/lib/timetable/result'
 import type { TimetableSession, TimetableSetup } from '@/lib/timetable/types'
 import { BUILD_MESSAGES, EXPORT } from './copy'
@@ -40,7 +40,10 @@ export interface FlowService {
   share?: (scheduleId: string) => Promise<Outcome<{ url: string }>>
   /** Public only: "Stop sharing" turns the link off; sharing again makes a new one. */
   unshare?: (scheduleId: string) => Promise<Outcome<unknown>>
-  /** Public only: keeps the setup in the workspace (Undo my change on Nothing fits). */
+  /**
+   * Undo my change on Nothing fits: keeps the setup it brings back where the setup lives (the free
+   * workspace; inside SchoolMule, the planner's tables).
+   */
   saveSetup?: (setup: TimetableSetup) => Promise<Outcome<unknown>>
   /** Public only: whether this browser holds a workspace token. Without one, a build asks for Save first. */
   signedIn?: () => boolean
@@ -57,6 +60,15 @@ export interface FlowService {
 }
 
 const failed = (err: unknown): BuildOutcome => ({ ok: false, reason: 'error', message: errorMessage(err) })
+
+/**
+ * A build call that threw (a 5xx, a 504 from a proxy, a dropped connection) may still have run and
+ * counted on the backend, so the workspace is read again for what is left. It never says it didn't count.
+ */
+const failedAfterAsking = async (err: unknown): Promise<BuildOutcome> => {
+  const left = runsLeftOf(await tt.getWorkspace().catch(() => null))
+  return { ...failed(err), ...(left !== undefined ? { runsLeft: left } : {}) }
+}
 
 const publicService: FlowService = {
   build: async (setup, { pins, baseScheduleId, instruction }) => {
@@ -79,7 +91,7 @@ const publicService: FlowService = {
       }
       return out
     } catch (err) {
-      return failed(err)
+      return failedAfterAsking(err)
     }
   },
   checkSwap: (input) => toOutcome<SwapCheck>(() => tt.checkSwap(input)),
@@ -107,36 +119,5 @@ const publicService: FlowService = {
   wantMore: () => toOutcome<unknown>(() => tt.wantMore()),
 }
 
-/** The planner's GET /setup answers { status, data: { setup } }, { setup } or the setup itself. */
-const setupFrom = (raw: unknown): TimetableSetup | null => {
-  let v = raw
-  if (v && typeof v === 'object' && 'data' in v) v = (v as { data: unknown }).data
-  if (v && typeof v === 'object' && 'setup' in v) v = (v as { setup: unknown }).setup
-  return isSetup(v) ? v : null
-}
-
-const appService: FlowService = {
-  build: async (setup, { pins }) => {
-    try {
-      // The planner's tables become this setup, then the planner's own generate runs on them. Its
-      // answer uses the planner's ids, so the setup is read back to name everything.
-      await tt.applySetup(setup)
-      const planner = setupFrom(await tt.appSetup())
-      const out = await generateSchedules({ numCandidates: 3, ...(pins?.length ? { pinnedSessions: pins } : {}) })
-      const named = planner ? { setup: planner } : {}
-      if (out.ok) {
-        const options = out.result.candidates.map((c, i) => ({ index: i, scheduleId: '', title: '', sessions: c.sessions, metrics: c.metrics }))
-        return normalizeBuild({ ok: true, run: { id: '', options }, ...named }, BUILD_MESSAGES)
-      }
-      if (out.kind === 'infeasible') {
-        return normalizeBuild({ ok: false, reason: 'infeasible', message: out.message, explanation: out.explanation, ...named }, BUILD_MESSAGES)
-      }
-      return { ok: false, reason: out.kind === 'busy' ? 'busy' : 'error', message: out.message || BUILD_MESSAGES.error, ...named }
-    } catch (err) {
-      return failed(err)
-    }
-  },
-  checkSwap: ({ sessions, a, b }) => toOutcome<SwapCheck>(() => tt.appCheckSwap({ sessions, a, b })),
-}
-
-export const flowServiceFor = (mode: 'public' | 'app'): FlowService => (mode === 'app' ? appService : publicService)
+/** Inside SchoolMule the default is the planner's own service (the describe page passes its own, with notes). */
+export const flowServiceFor = (mode: 'public' | 'app'): FlowService => (mode === 'app' ? plannerFlowService() : publicService)
