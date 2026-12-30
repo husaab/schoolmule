@@ -31,7 +31,7 @@ export default function PricingPlans({ from, headingLevel: Heading = 'h3' }: { f
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-[1.25rem] bg-white px-7 py-6 ring-1 ring-hairline">
         <div className="grid gap-1">
           <Heading className="text-xl font-semibold text-ink">{planRange(BIGGER)}</Heading>
-          <p className="text-slate-600">We agree a price with you, with the same features.</p>
+          <p className="text-slate-600">We agree on a price with you, with the same features.</p>
         </div>
         <TextLink href="/contact" className="min-h-11">Talk to us</TextLink>
       </div>

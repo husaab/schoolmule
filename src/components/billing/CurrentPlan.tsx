@@ -34,7 +34,7 @@ function MoveUp({ billing }: { billing: BillingDetails }) {
     ? `Please move up to the ${next.name} plan in Manage billing. Stripe shows the new price before you confirm.`
     : customMonthlyCents !== null
       ? `We have set a price for your school. Email ${CONTACT_EMAIL} and we will move you to it.`
-      : `Please email ${CONTACT_EMAIL} and we will agree a price.`
+      : `Please email ${CONTACT_EMAIL} and we will agree on a price.`
   return (
     <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
       <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />

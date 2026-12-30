@@ -83,7 +83,7 @@ describe('CurrentPlan', () => {
   it('asks a school that outgrew its plan to move up, and blocks nothing', () => {
     expect(text(current({ students: 163, overPlan: true, recommendedPlan: 'large' })))
       .toContain('Your school has 163 students, and the Medium plan is for 50 to 150 students. Please move up to the Large plan in Manage billing. Stripe shows the new price before you confirm. Everything keeps working meanwhile.')
-    expect(text(current({ plan: 'large', students: 340, overPlan: true, recommendedPlan: 'custom' }))).toContain('and we will agree a price.')
+    expect(text(current({ plan: 'large', students: 340, overPlan: true, recommendedPlan: 'custom' }))).toContain('and we will agree on a price.')
     expect(text(current({}))).not.toContain('move up')
   })
 

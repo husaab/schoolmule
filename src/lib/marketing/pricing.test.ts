@@ -26,7 +26,7 @@ describe('the prices on the website', () => {
       'Small Under 50 students $79 a month or $790 a year',
       'Medium 50 to 150 students $179 a month or $1,790 a year',
       'Large 151 to 300 students $275 a month or $2,750 a year',
-      'Over 300 students',
+      'Over 300 students We agree on a price with you, with the same features. Talk to us',
       'plus applicable taxes',
       'Free for 30 days. No card needed.',
     ]) expect(cards).toContain(said)

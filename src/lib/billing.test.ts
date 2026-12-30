@@ -362,7 +362,7 @@ describe('billingFailure', () => {
 
   it('says what to do about each refusal', () => {
     expect(billingFailure(refused('ALREADY_SUBSCRIBED'))).toEqual({ text: 'Your school already has a plan. To change it, open Manage billing.', manage: true })
-    expect(billingFailure(refused('CUSTOM_PRICE_NEEDED', 400)).text).toMatch(/^We need to agree a price for your school first\. Email /)
+    expect(billingFailure(refused('CUSTOM_PRICE_NEEDED', 400)).text).toMatch(/^We need to agree on a price for your school first\. Email /)
     expect(billingFailure(refused('BILLING_NOT_NEEDED')).text).toBe("Your school doesn't need a plan. There is nothing to pay.")
     expect(billingFailure(refused('CHECKOUT_BUSY')).text).toBe('A payment for your school is still being confirmed. Try again in a few minutes.')
     expect(billingFailure(refused('BILLING_NOT_READY', 503)).text).toMatch(/^Paying online isn't ready yet, and nothing was charged\. Email /)

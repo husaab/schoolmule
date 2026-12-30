@@ -372,7 +372,7 @@ export function billingFailure(err: unknown): BillingFailure {
   switch (err.code) {
     case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. To change it, open Manage billing.', true)
     case 'CHECKOUT_BUSY': return say('A payment for your school is still being confirmed. Try again in a few minutes.')
-    case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree a price for your school first. Email ${CONTACT_EMAIL}.`)
+    case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree on a price for your school first. Email ${CONTACT_EMAIL}.`)
     case 'BILLING_NOT_READY': return say(`Paying online isn't ready yet, and nothing was charged. Email ${CONTACT_EMAIL}.`)
     case 'BILLING_NOT_NEEDED': return say("Your school doesn't need a plan. There is nothing to pay.")
     case 'NO_CUSTOMER': return say('There is no billing to manage yet. Choose a plan first.')

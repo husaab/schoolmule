@@ -49,7 +49,7 @@ function OwnPrice({ billing, interval, busy, disabled, onChoose }: Omit<PlanPick
       <div className="rounded-2xl bg-side p-5">
         <h3 className="font-display text-lg font-semibold text-slate-900">{biggerRange(billing)}? Talk to us</h3>
         <p className="mt-1 max-w-[60ch] text-sm text-slate-600">
-          We agree a price with bigger schools. Email{' '}
+          We agree on a price with bigger schools. Email{' '}
           <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a>{' '}
           and you can pay for it here once it is set.
         </p>
@@ -61,7 +61,7 @@ function OwnPrice({ billing, interval, busy, disabled, onChoose }: Omit<PlanPick
       <div className="space-y-3">
         <div>
           <h3 className="font-display text-lg font-semibold text-slate-900">Your school’s price</h3>
-          <p className="text-sm text-slate-500">The price we agreed with your school</p>
+          <p className="text-sm text-slate-500">The price we agreed on with your school</p>
         </div>
         <Price plan={{ monthlyCents: monthly, annualCents: customAnnualCents(monthly) }} interval={interval} />
       </div>
@@ -126,7 +126,7 @@ export default function PlanPicker(props: PlanPickerProps) {
         <p>{billing.taxNote ?? 'Prices are in Canadian dollars, plus applicable taxes.'} You pay by card on Stripe’s secure page, and SchoolMule never sees the card number.</p>
         {!own && (
           <p>
-            {biggerRange(billing)}? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree a price.
+            {biggerRange(billing)}? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree on a price.
           </p>
         )}
       </div>
