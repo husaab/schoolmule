@@ -70,6 +70,14 @@ export const handleSessionFailure = async (status: number, body: ErrorBody, sent
   }
 };
 
+/**
+ * For a request made with plain fetch: when the school is read-only, say so as
+ * apiClient does. Any other answer is left alone, and the body stays unread.
+ */
+export const noteReadOnly = async (response: Response, sentToken: string | null): Promise<void> => {
+  if (response.status === 402) await handleSessionFailure(402, await response.clone().json().catch(() => null), sentToken);
+};
+
 interface ApiClientOptions<T = unknown> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: T;

@@ -1,6 +1,6 @@
 // src/services/studentViewService.ts
 
-import apiClient from './apiClient';
+import apiClient, { noteReadOnly } from './apiClient';
 import type {
   StudentViewListResponse,
   StudentViewResponse,
@@ -117,6 +117,7 @@ export const downloadStudentViewCertificates = async (
       body: JSON.stringify({ studentIds, ...print }),
     },
   );
+  await noteReadOnly(res, typeof window === 'undefined' ? null : localStorage.getItem('auth_token'));
   if (!res.ok) throw new Error('Certificate generation failed');
   const blob = await res.blob();
   triggerBlobDownload(blob, `${filename}.pdf`);

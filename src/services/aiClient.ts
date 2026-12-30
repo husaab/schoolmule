@@ -5,7 +5,7 @@
 // to the backend. Callers read the Response themselves (some stream it).
 
 import { getToken } from './authService'
-import { handleSessionFailure } from './apiClient'
+import { handleSessionFailure, noteReadOnly } from './apiClient'
 
 export const aiFetch = async (path: string, body: unknown, init: { signal?: AbortSignal } = {}): Promise<Response> => {
   const token = getToken()
@@ -21,6 +21,6 @@ export const aiFetch = async (path: string, body: unknown, init: { signal?: Abor
   // A dead session signs out exactly as an API call would.
   if (res.status === 401) await handleSessionFailure(401, null, token)
   // A read-only school: said once, as for any other save. The caller still reads the answer.
-  if (res.status === 402) await handleSessionFailure(402, await res.clone().json().catch(() => null), token)
+  await noteReadOnly(res, token)
   return res
 }

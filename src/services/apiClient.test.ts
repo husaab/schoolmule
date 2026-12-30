@@ -10,7 +10,7 @@ vi.mock('./sessionExpiry', () => ({ handleUnauthorized, handleAccountNotVerified
 vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly }))
 vi.mock('./clientErrors', () => ({ reportClientEvent }))
 
-import apiClient, { handleSessionFailure } from './apiClient'
+import apiClient, { handleSessionFailure, noteReadOnly } from './apiClient'
 
 describe('a suspended school', () => {
   beforeEach(() => {
@@ -57,6 +57,19 @@ describe('a read-only school', () => {
     expect(handleSchoolReadOnly).toHaveBeenCalledWith('session-token')
     for (const signsOut of [handleUnauthorized, handleAccountNotVerified, handleSchoolSuspended]) expect(signsOut).not.toHaveBeenCalled()
     expect(reportClientEvent).not.toHaveBeenCalled()
+  })
+
+  it('is noticed on a plain fetch too, which can still read its answer', async () => {
+    const refused = new Response(JSON.stringify({ code: 'SCHOOL_READ_ONLY', message: 'x' }), { status: 402 })
+    await noteReadOnly(refused, 'session-token')
+    expect(handleSchoolReadOnly).toHaveBeenCalledWith('session-token')
+    expect(await refused.json()).toMatchObject({ message: 'x' })
+
+    handleSchoolReadOnly.mockReset()
+    for (const status of [200, 401, 403, 500]) await noteReadOnly(new Response('{"code":"SCHOOL_READ_ONLY"}', { status }), 'session-token')
+    await noteReadOnly(new Response('not json', { status: 402 }), 'session-token')
+    expect(handleSchoolReadOnly).not.toHaveBeenCalled()
+    expect(handleUnauthorized).not.toHaveBeenCalled()
   })
 
   it('is not any other 402', async () => {

@@ -1,4 +1,4 @@
-import apiClient from './apiClient';
+import apiClient, { noteReadOnly } from './apiClient';
 import type {
   AnswerValue,
   FormsListResponse,
@@ -51,6 +51,7 @@ export const uploadBanner = async (formId: string, file: File): Promise<FormResp
   });
 
   if (!response.ok) {
+    await noteReadOnly(response, token);
     const errorBody = await response.json();
     throw new Error(errorBody.message || 'Upload failed');
   }
