@@ -8,6 +8,7 @@ import FeatureRows from '@/components/marketing/FeatureRows'
 import { OPERATIONS } from '@/lib/marketing/features'
 import FounderNote from '@/components/marketing/FounderNote'
 import JsonLd from '@/components/marketing/JsonLd'
+import PricingPlans from '@/components/marketing/PricingPlans'
 import QuizStory from '@/components/marketing/QuizStory'
 import ReportSamples from '@/components/marketing/ReportSamples'
 import StartLink from '@/components/marketing/StartLink'
@@ -17,7 +18,8 @@ import ViewTabs from '@/components/marketing/ViewTabs'
 import WatchFilmButton from '@/components/marketing/film/WatchFilmButton'
 import { PhoneFrame, SampleData, Tray } from '@/components/marketing/frames'
 import { Accent, Container, H1, H2, Lead, Pill, Section, TextLink } from '@/components/marketing/ui'
-import { filmSchema, pageMetadata, softwareSchema, websiteSchema } from '@/lib/marketing/seo'
+import { PRICE_ANSWER, PRICING_PATH, pricedSoftwareSchema } from '@/lib/marketing/pricing'
+import { filmSchema, pageMetadata, websiteSchema } from '@/lib/marketing/seo'
 import { USAGE_CLAIM } from '@/lib/marketing/site'
 
 // The homepage. Every section, and why it's here, is in
@@ -33,7 +35,7 @@ export const metadata: Metadata = pageMetadata({
 const FAQ: FaqItem[] = [
   {
     q: 'What does SchoolMule cost?',
-    a: 'You can start free for 30 days, with no card. After that, pricing depends on the size of your school. Book a demo for an exact number.',
+    a: PRICE_ANSWER,
   },
   {
     q: 'Do parents need to download an app?',
@@ -92,7 +94,7 @@ const FIT = [
 export default function HomePage() {
   return (
     <>
-      <JsonLd data={[websiteSchema, softwareSchema, filmSchema('/')]} />
+      <JsonLd data={[websiteSchema, pricedSoftwareSchema, filmSchema('/')]} />
 
       {/* Hero */}
       <section aria-labelledby="hero-title" className="relative overflow-hidden bg-gradient-to-b from-mist via-white to-white pt-28 sm:pt-36 lg:pt-40">
@@ -346,8 +348,22 @@ export default function HomePage() {
         </Container>
       </Section>
 
+      {/* Pricing */}
+      <Section tone="mist" labelledBy="price-title">
+        <Container>
+          <div className="mb-10 grid max-w-3xl gap-4">
+            <H2 id="price-title">One price for the whole school.</H2>
+            <Lead>By how many students you have. Parents, teachers and office staff don’t count.</Lead>
+          </div>
+          <PricingPlans from="home" />
+          <TextLink href={PRICING_PATH} className="mt-8">
+            What happens after 30 days, and other questions about paying
+          </TextLink>
+        </Container>
+      </Section>
+
       {/* FAQ */}
-      <Section tone="mist" labelledBy="faq-title">
+      <Section labelledBy="faq-title">
         <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
           <div className="grid content-start gap-4">
             <H2 id="faq-title">Questions principals ask.</H2>

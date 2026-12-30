@@ -7,6 +7,7 @@ import ReportSamples from '@/components/marketing/ReportSamples'
 import WatchFilmButton from '@/components/marketing/film/WatchFilmButton'
 import { SampleData, ScreenFrame } from '@/components/marketing/frames'
 import { Accent, Container, H1, H2, Lead, Pill, Section, TextLink } from '@/components/marketing/ui'
+import { PRICE_ANSWER } from '@/lib/marketing/pricing'
 import { breadcrumbSchema, pageMetadata } from '@/lib/marketing/seo'
 
 // The first segment page. Specific to how Ontario Islamic schools run (see
@@ -39,7 +40,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'What does SchoolMule cost?',
-    a: 'You can start free for 30 days, with no card. After that, pricing depends on the size of your school. Book a demo for an exact number.',
+    a: PRICE_ANSWER,
   },
 ]
 

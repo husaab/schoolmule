@@ -1,3 +1,4 @@
+import { FREE_THEN_LINE } from '@/lib/marketing/pricing'
 import type { SignupRole } from '@/services/types/adminApproval'
 
 // Words for each signup page. The directory, the chooser, the role pages, the
@@ -33,7 +34,7 @@ export const SIGNUP_COPY: Record<SignupVariant, SignupCopy> = {
     accent: 'in a few minutes',
     blurb: 'Create your school yourself and try it free for 30 days. No card, no call needed.',
     benefits: [
-      'Free for 30 days, no card',
+      FREE_THEN_LINE,
       'Add your students and staff when you’re ready',
       'Your own sign-up page for families and staff',
       'Book a call with the founder any time',

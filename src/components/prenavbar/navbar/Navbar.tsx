@@ -19,6 +19,7 @@ import { useSignedInHome } from '@/components/marketing/useSignedInHome'
 // Start your school and Book a demo.
 
 const NAV = [
+  { href: '/pricing', label: 'Pricing' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ]
