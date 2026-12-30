@@ -43,6 +43,7 @@ const post = (path: string, token: string, body: unknown) =>
     cache: 'no-store',
   })
 
+// AI_LIMIT_SCHOOL_PAUSED is a read-only school's: its AI is off (an older backend says 402).
 // Other 429s (the backend's general rate limiter) and 403s (a preview session) let the request go ahead.
 const stops = (status: number, code: string) =>
   (status === 429 && code.startsWith('AI_LIMIT_')) || (status === 403 && code === 'SCHOOL_SUSPENDED') || isReadOnlyRefusal(status, { code })
@@ -50,7 +51,7 @@ const stops = (status: number, code: string) =>
 /**
  * Call before spending the key. Null when the request may go ahead; otherwise
  * the response to send back, in the backend's words (429 at a limit, 403 for a
- * suspended school) or in ours (402 for a read-only one).
+ * suspended school) or in ours (402, an older backend's read-only school).
  */
 export async function startAiRequest(session: AiSession, feature: AiFeature): Promise<NextResponse | null> {
   if (!BACKEND_URL || !session.token) return null

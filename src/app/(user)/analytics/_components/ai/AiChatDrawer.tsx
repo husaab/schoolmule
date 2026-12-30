@@ -15,6 +15,7 @@ import {
 import { useAnalyticsStore } from '@/store/useAnalyticsStore'
 import { ChatMessage } from '@/services/types/analytics'
 import { aiFetch } from '@/services/aiClient'
+import { aiFailure, refusedBy } from '@/lib/aiFailure'
 
 interface AiChatDrawerProps {
   isOpen: boolean
@@ -57,10 +58,7 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ isOpen, onClose }) => {
         newMessage: trimmed,
       })
 
-      if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.error || 'Chat failed')
-      }
+      if (!res.ok || !res.body) throw await refusedBy(res, 'Chat failed')
 
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
@@ -78,12 +76,13 @@ const AiChatDrawer: React.FC<AiChatDrawerProps> = ({ isOpen, onClose }) => {
       }
       if (!assembled) throw new Error('Empty response')
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Chat failed'
+      const { text, retry, paused } = aiFailure(err, err instanceof Error ? err.message : 'Chat failed')
+      const content = paused || !retry ? text : `⚠️ ${text} — please try again.`
       setMessages((prev) => {
         const updated = [...prev]
         updated[updated.length - 1] = {
           role: 'assistant',
-          content: `⚠️ ${message} — please try again.`,
+          content,
         }
         return updated
       })

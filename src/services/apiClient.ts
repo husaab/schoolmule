@@ -1,5 +1,5 @@
 // services/apiClient.ts
-import { isReadOnlyRefusal, refusalText } from '@/lib/readOnly';
+import { isReadOnlyRefusal, refusalText, saysSchoolIsPaused } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
@@ -151,7 +151,7 @@ async function apiClient<T, B = unknown>(
         }
 
         // Session failures are expected flow, not errors worth a report.
-        if (response.status !== 401 && !expected.includes(response.status) && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && !isReadOnlyRefusal(response.status, errorBody) && typeof window !== 'undefined') {
+        if (response.status !== 401 && !expected.includes(response.status) && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && !saysSchoolIsPaused(errorBody.code) && typeof window !== 'undefined') {
             const { reportClientEvent } = await import('./clientErrors');
             reportClientEvent({
                 kind: 'api_failure',

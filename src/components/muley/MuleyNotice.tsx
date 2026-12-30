@@ -8,17 +8,18 @@ import { useState } from 'react'
 import MuleyAvatar from './MuleyAvatar'
 import type { MuleyTone } from './tone'
 import type { MuleyNotice as Notice } from '@/lib/muley/notice'
-import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 type Props = {
   notice: Notice
   problem: string | null
+  /** The school's AI is off: a plain notice. */
+  paused: boolean
   tone: MuleyTone
   onContinue: () => Promise<void>
   onNotNow: () => void
 }
 
-export default function MuleyNotice({ notice, problem, tone, onContinue, onNotNow }: Props) {
+export default function MuleyNotice({ notice, problem, paused, tone, onContinue, onNotNow }: Props) {
   const [busy, setBusy] = useState(false)
   const accept = async () => {
     setBusy(true)
@@ -45,7 +46,7 @@ export default function MuleyNotice({ notice, problem, tone, onContinue, onNotNo
       {problem && (
         <p
           role="alert"
-          className={`mt-4 w-full rounded-xl border px-3 py-2 text-left text-sm ${problem === READ_ONLY_MESSAGE ? 'border-line bg-fill text-slate-700' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+          className={`mt-4 w-full rounded-xl border px-3 py-2 text-left text-sm ${paused ? 'border-line bg-fill text-slate-700' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
         >
           {problem}
         </p>

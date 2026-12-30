@@ -67,6 +67,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
   const config = useMuleyStore((s) => s.config)
   const attachments = useMuleyStore((s) => s.attachments)
   const noticeProblem = useMuleyStore((s) => s.noticeProblem)
+  const noticePaused = useMuleyStore((s) => s.noticePaused)
   const user = useUserStore((s) => s.user)
   const { attach, removeAttachment, setDraft, send, stop, retry, newConversation, setView, openConversation, deleteConversation, applyAction, undoAction, dismissAction, acceptNotice } = useMuleyStore.getState()
   const writes = config.status === 'ready' && config.writes === true
@@ -283,7 +284,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
 
         {noticeWaiting ? (
           <div className="flex-1 overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] py-4">
-            <MuleyNotice notice={notice} problem={noticeProblem} tone={tone} onContinue={() => acceptNotice(notice.version)} onNotNow={onClose} />
+            <MuleyNotice notice={notice} problem={noticeProblem} paused={noticePaused} tone={tone} onContinue={() => acceptNotice(notice.version)} onNotNow={onClose} />
           </div>
         ) : view === 'history' ? (
           <div className="flex-1 overflow-y-auto px-3 py-3">

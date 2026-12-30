@@ -62,6 +62,16 @@ describe('startAiRequest', () => {
     })
   })
 
+  it('passes on that the school’s AI is off, in the backend\'s words', async () => {
+    const message = "AI features aren't available at your school right now."
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(429, { success: false, status: 'failed', code: 'AI_LIMIT_SCHOOL_PAUSED', message })))
+    const { startAiRequest } = await load()
+
+    const refused = await startAiRequest(session, 'generate_comment')
+    expect(refused?.status).toBe(429)
+    expect(await refused?.json()).toEqual({ error: message, code: 'AI_LIMIT_SCHOOL_PAUSED' })
+  })
+
   it('answers 402 when the school is read-only', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       json(402, { status: 'failed', code: 'SCHOOL_READ_ONLY', message: "Your school's plan has ended, so SchoolMule is read-only." }),

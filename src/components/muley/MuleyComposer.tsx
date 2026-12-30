@@ -10,7 +10,6 @@ import { useEffect, useRef } from 'react'
 import { ArrowUpIcon, StopIcon } from '@heroicons/react/24/solid'
 import { CheckIcon, ExclamationTriangleIcon, MicrophoneIcon, PaperClipIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { canRecord, useVoiceNote } from './useVoiceNote'
-import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 import type { DraftAttachment } from '@/store/useMuleyStore'
 import type { MuleyTone } from './tone'
 
@@ -97,8 +96,8 @@ export default function MuleyComposer({ value, onChange, onSend, onStop, streami
         </ul>
       )}
       {note.state.status === 'error' && (
-        <p role="alert" className={`mb-2 flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs ${note.state.message === READ_ONLY_MESSAGE ? 'bg-fill text-slate-700' : 'bg-amber-50 text-amber-900'}`}>
-          {note.state.message !== READ_ONLY_MESSAGE && <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />}
+        <p role="alert" className={`mb-2 flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs ${note.state.paused ? 'bg-fill text-slate-700' : 'bg-amber-50 text-amber-900'}`}>
+          {!note.state.paused && <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />}
           <span className="flex-1">{note.state.message}</span>
           <button type="button" onClick={note.dismiss} aria-label="Dismiss" className="cursor-pointer text-amber-700 hover:text-amber-900"><XMarkIcon className="h-4 w-4" /></button>
         </p>

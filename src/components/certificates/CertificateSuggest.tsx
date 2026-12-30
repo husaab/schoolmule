@@ -6,6 +6,7 @@
 // is saved until the person saves.
 
 import { useState } from 'react';
+import { aiFailure, type AiFailure } from '@/lib/aiFailure';
 import { SparklesIcon } from '@heroicons/react/24/outline';
 import CertificatePreview from './CertificatePreview';
 import { Button, inputClass } from '@/components/shared/modalKit';
@@ -22,19 +23,19 @@ interface Props {
 export default function CertificateSuggest({ design, onUse }: Props) {
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<AiFailure | null>(null);
   const [results, setResults] = useState<CertificateSuggestion[]>([]);
 
   const ask = async (text: string) => {
     const about = text.trim();
     if (about.length < 3 || busy) return;
     setBusy(true);
-    setError(null);
+    setFailure(null);
     try {
       const res = await suggestCertificateDesigns(about, design);
       setResults(res.designs);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The designs could not be made. Try again in a moment.');
+      setFailure(aiFailure(e, e instanceof Error ? e.message : 'The designs could not be made. Try again in a moment.'));
     } finally {
       setBusy(false);
     }
@@ -87,9 +88,9 @@ export default function CertificateSuggest({ design, onUse }: Props) {
         <p className="text-xs text-slate-400">
           Muley is told your school&apos;s name and what you type here, never a student. It writes the wording and picks a frame and lettering in your colours.
         </p>
-        {error && (
-          <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {error}
+        {failure && (
+          <p role="alert" className={`rounded-lg px-3 py-2 text-sm ${failure.paused ? 'bg-fill text-slate-700' : 'bg-rose-50 text-rose-700'}`}>
+            {failure.text}
           </p>
         )}
       </div>

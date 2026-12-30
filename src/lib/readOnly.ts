@@ -7,7 +7,7 @@
 
 export const READ_ONLY_MESSAGE = "SchoolMule is read-only for your school right now, so this wasn't saved."
 
-// The same school, asking Muley (402) or another AI feature (429).
+// The same school, saving something (402) or asking an AI (429; before that had a code of its own, 402).
 const PAUSED_CODES = ['SCHOOL_READ_ONLY', 'AI_LIMIT_SCHOOL_PAUSED']
 
 /** Nothing broke and trying again won't help: a plain notice, not an error. */

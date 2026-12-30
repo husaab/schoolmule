@@ -11,6 +11,7 @@ vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly }))
 vi.mock('./clientErrors', () => ({ reportClientEvent }))
 
 import apiClient, { handleSessionFailure, noteReadOnly } from './apiClient'
+import { aiFetch } from './aiClient'
 import { apiUpload } from './apiUpload'
 import { uploadBanner } from './registrationService'
 import { generateStudentSummaryReport } from './reportService'
@@ -78,6 +79,18 @@ describe('a read-only school', () => {
     await noteReadOnly(new Response('not json', { status: 402 }), 'session-token')
     expect(handleSchoolReadOnly).not.toHaveBeenCalled()
     expect(handleUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('asking an AI there is a limit, not a save: the server’s sentence, and none of the above', async () => {
+    const message = "AI features aren't available at your school right now."
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: 'AI_LIMIT_SCHOOL_PAUSED', message }), { status: 429 })))
+    await expect(apiClient('/certificate-templates/suggest', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 429, code: 'AI_LIMIT_SCHOOL_PAUSED', message })
+    const res = await aiFetch('/api/ai/generate-comment', {})
+    expect(await res.json()).toMatchObject({ message })
+    expect(handleSchoolReadOnly).not.toHaveBeenCalled()
+    for (const signsOut of [handleUnauthorized, handleAccountNotVerified, handleSchoolSuspended]) expect(signsOut).not.toHaveBeenCalled()
+    // Expected at such a school, so nothing to report.
+    expect(reportClientEvent).not.toHaveBeenCalled()
   })
 
   it('is not any other 402', async () => {
