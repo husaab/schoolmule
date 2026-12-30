@@ -1,5 +1,5 @@
 'use client'
-// Back from Stripe's payment page, and ten seconds went by without word of a
+// Stripe's payment form was done, and ten seconds went by without word of a
 // payment. The page goes on asking our server by itself; "Check again" has the
 // server ask Stripe, which it does once in ten seconds for a school. Asked too
 // soon, it says when it will ask and then does: "Nothing yet" is only said once

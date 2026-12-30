@@ -9,7 +9,6 @@
 // copies may import it. The website's pages are drawn on the server, so this
 // file can't import a store or the API client.
 
-import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import { isFullAdmin, matchRoute, type AccessUser } from '@/lib/permissions'
 import { torontoDateKey } from '@/lib/studentAccounts'
 import type {
@@ -164,14 +163,12 @@ const CANCELLED_BEFORE = 'Your plan was cancelled before it started.'
 /** A trial, or a plan that was cancelled, says nothing until it has this many days left. */
 const BANNER_FROM_DAYS_LEFT = 7
 
-/** A link, or one of the two ways out of a plan that was cancelled before it started (SchoolNotice, PlanAndBilling). */
-export type BannerAction = { label: string; href: string } | { label: string; does: 'undo' | 'start-over' }
-
 export interface Banner {
   /** info: worth knowing. warning: something to do. stopped: nothing can be saved. */
   tone: 'info' | 'warning' | 'stopped'
   text: string
-  actions: readonly BannerAction[]
+  /** Where it can be dealt with; null for everyone but a full admin. */
+  action: { label: string; href: string } | null
 }
 
 interface Viewer {
@@ -182,45 +179,44 @@ interface Viewer {
 }
 
 const ASK = "Questions? Ask your school's administrator."
-const CHOOSE: BannerAction = { href: BILLING_PATH, label: 'Choose a plan' }
-const OPEN: BannerAction = { href: BILLING_PATH, label: 'Open Plan and billing' }
-/** No other plan can be chosen while Stripe still has the cancelled one, so never "Choose a plan" here. */
-export const CANCELLED_ACTIONS = [{ does: 'undo', label: 'Undo in Manage billing' }, { does: 'start-over', label: 'Choose a different plan' }] as const
+const CHOOSE = { href: BILLING_PATH, label: 'Choose a plan' }
+const OPEN = { href: BILLING_PATH, label: 'Open Plan and billing' }
 
 const isSoon = (days: number | null): days is number => days !== null && days <= BANNER_FROM_DAYS_LEFT
 
+/** `cancelledBeforeStart`: no other plan can be chosen while Stripe still has the cancelled one, so the way on is the page, never "Choose a plan". */
 function trialBanner({ lastDay, cancelledBeforeStart }: SchoolBilling, { isFullAdmin: admin, now }: Viewer): Banner | null {
   const days = daysTo(lastDay, now)
   if (!isSoon(days)) return null
   // It ran out while the page was open; the next answer from the server says what now.
-  if (days < 0) return { tone: 'warning', text: admin ? choosePlan(null, now) : `Your school's free trial has ended. ${ASK}`, actions: admin ? [CHOOSE] : [] }
-  if (!admin) return { tone: 'info', text: `Your school's free trial ends ${inDays(days)}. ${ASK}`, actions: [] }
+  if (days < 0) return { tone: 'warning', text: admin ? choosePlan(null, now) : `Your school's free trial has ended. ${ASK}`, action: admin ? CHOOSE : null }
+  if (!admin) return { tone: 'info', text: `Your school's free trial ends ${inDays(days)}. ${ASK}`, action: null }
   const ends = `Your free trial ends ${inDays(days)}.`
   return cancelledBeforeStart
-    ? { tone: 'info', text: `${CANCELLED_BEFORE} ${ends}`, actions: CANCELLED_ACTIONS }
-    : { tone: 'info', text: ends, actions: [CHOOSE] }
+    ? { tone: 'info', text: `${CANCELLED_BEFORE} ${ends}`, action: OPEN }
+    : { tone: 'info', text: ends, action: CHOOSE }
 }
 
 function graceBanner({ lastDay, cancelledBeforeStart }: SchoolBilling, { isFullAdmin: admin, now }: Viewer): Banner {
   const through = worksThrough(lastDay, now)
   if (!admin) {
     const said = through ? `Your school's free trial has ended. ${through}` : "Your school's free trial has ended, and SchoolMule becomes read-only soon."
-    return { tone: 'warning', text: `${said} ${ASK}`, actions: [] }
+    return { tone: 'warning', text: `${said} ${ASK}`, action: null }
   }
   return cancelledBeforeStart
-    ? { tone: 'warning', text: `${CANCELLED_BEFORE} ${through ?? TRIAL_OVER}`, actions: CANCELLED_ACTIONS }
-    : { tone: 'warning', text: choosePlan(lastDay ?? null, now), actions: [CHOOSE] }
+    ? { tone: 'warning', text: `${CANCELLED_BEFORE} ${through ?? TRIAL_OVER}`, action: OPEN }
+    : { tone: 'warning', text: choosePlan(lastDay ?? null, now), action: CHOOSE }
 }
 
 function endingBanner({ lastDay, readOnlyFrom, cancelledBeforeStart }: SchoolBilling, now: Date): Banner | null {
   const days = daysTo(lastDay, now)
   if (!isSoon(days)) return null
-  if (days < 0) return { tone: 'warning', text: 'Your plan has ended. Choose a plan to keep working.', actions: [OPEN] }
-  if (cancelledBeforeStart) return { tone: 'info', text: `${CANCELLED_BEFORE} ${worksThrough(lastDay, now)}`, actions: CANCELLED_ACTIONS }
+  if (days < 0) return { tone: 'warning', text: 'Your plan has ended. Choose a plan to keep working.', action: OPEN }
+  if (cancelledBeforeStart) return { tone: 'info', text: `${CANCELLED_BEFORE} ${worksThrough(lastDay, now)}`, action: OPEN }
   const after = startsLater(readOnlyFrom, lastDay)
     ? `SchoolMule becomes read-only on ${dayText(dayOf(readOnlyFrom) as string, now)} unless you choose a plan.`
     : 'After that SchoolMule is read-only until you choose a plan.'
-  return { tone: 'info', text: `Your plan ends${when('on', lastDay, now)}. ${after}`, actions: [OPEN] }
+  return { tone: 'info', text: `Your plan ends${when('on', lastDay, now)}. ${after}`, action: OPEN }
 }
 
 /** What to say above every page about the school's plan, or null when there is nothing to say. */
@@ -228,20 +224,20 @@ export function bannerFor(billing: SchoolBilling | null | undefined, viewer: Vie
   if (!billing) return null
   const { isFullAdmin: admin, family, now } = viewer
   const { state, lastDay } = billing
-  if (family) return state === 'read_only' ? { tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", actions: [] } : null
+  if (family) return state === 'read_only' ? { tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", action: null } : null
 
   if (state === 'trial') return trialBanner(billing, viewer)
   if (state === 'grace') return graceBanner(billing, viewer)
   if (state === 'past_due') {
     return admin
-      ? { tone: 'warning', text: updateCard(lastDay ?? null, now), actions: [{ href: BILLING_PATH, label: 'Update your card' }] }
-      : { tone: 'warning', text: `Your school's plan needs attention${when('by', lastDay, now)}. Ask your school's administrator.`, actions: [] }
+      ? { tone: 'warning', text: updateCard(lastDay ?? null, now), action: { href: BILLING_PATH, label: 'Update your card' } }
+      : { tone: 'warning', text: `Your school's plan needs attention${when('by', lastDay, now)}. Ask your school's administrator.`, action: null }
   }
   if (state === 'active') return billing.ending && admin ? endingBanner(billing, now) : null
   if (state === 'read_only') {
     const text = 'SchoolMule is read-only for your school. You can still see everything, and nothing has been deleted.'
     // The trial or the plan ended, or a card failed. Only the page knows which.
-    return admin ? { tone: 'stopped', text, actions: [OPEN] } : { tone: 'stopped', text: `${text} ${ASK}`, actions: [] }
+    return admin ? { tone: 'stopped', text, action: OPEN } : { tone: 'stopped', text: `${text} ${ASK}`, action: null }
   }
   return null
 }
@@ -276,8 +272,8 @@ export const trialLinksToBilling = (user: BillingUser): boolean => billingPageSh
 // ── The page ───────────────────────────────────────────────────────────────
 
 /**
- * A plan that is running, or waiting for its payment: changed in Stripe's
- * portal, never bought again. The server names a plan for as long as Stripe
+ * A plan that is running, or waiting for its payment: changed on the page,
+ * never bought again. The server names a plan for as long as Stripe
  * has its subscription, so a cancelled one with paid days left has none.
  */
 export const hasSubscription = ({ state, plan: key, ending }: BillingDetails): boolean =>
@@ -315,7 +311,7 @@ function startingSummary({ charged }: BillingDetails, on: string, now: Date): Bi
   }
 }
 
-/** Cancelled before its first charge. The page has the two ways out under it (CANCELLED_ACTIONS). */
+/** Cancelled in Stripe before its first charge (our own Cancel ends such a plan at once). The page has the two ways out under it. */
 function cancelledSummary({ state, lastDay }: BillingDetails, now: Date): BillingSummary {
   const day = named(lastDay, now)
   if (state === 'trial') return { title: CANCELLED_BEFORE, text: day && `Your free trial runs through ${day}.` }
@@ -331,12 +327,12 @@ function activeSummary(b: BillingDetails, now: Date): BillingSummary {
     const title = `Your ${name ?? 'plan'} ends${when('on', lastDay, now) || ' soon'}.`
     const keeps = hasSubscription(b)
     if (startsLater(readOnlyFrom, lastDay)) {
-      return { title, text: `SchoolMule becomes read-only on ${dayText(dayOf(readOnlyFrom) as string, now)} unless you choose a plan.${keeps ? ' To keep this one, open Manage billing.' : ''}` }
+      return { title, text: `SchoolMule becomes read-only on ${dayText(dayOf(readOnlyFrom) as string, now)} unless you choose a plan.${keeps ? ' To keep this one, press Keep my plan.' : ''}` }
     }
     return {
       title,
       text: keeps
-        ? 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.'
+        ? 'After that SchoolMule is read-only until you choose a plan. To keep it, press Keep my plan.'
         : 'After that SchoolMule is read-only. Choose a plan to carry on without a break.',
     }
   }
@@ -350,13 +346,13 @@ function activeSummary(b: BillingDetails, now: Date): BillingSummary {
 /**
  * A plan chosen in the free trial is first charged when the trial ends, unless
  * Stripe is given too little notice (two days). Promised only well before that;
- * Stripe's own page always says what is charged and when.
+ * Stripe's form always says what is charged and when.
  */
 const CHARGED_LATER_FROM_DAYS = 3
 const whenCharged = (daysLeft: number | null): string =>
   daysLeft !== null && daysLeft >= CHARGED_LATER_FROM_DAYS
     ? "Choose a plan whenever you are ready. Your card isn't charged until your free trial ends."
-    : 'Choose a plan to carry on. Stripe shows when your card is charged before you pay.'
+    : 'Choose a plan to carry on. The payment form says when your card is charged before you pay.'
 
 /** The state of the school's plan, in a sentence and what follows from it. */
 export function billingSummary(b: BillingDetails, now: Date): BillingSummary {
@@ -383,53 +379,11 @@ export function billingSummary(b: BillingDetails, now: Date): BillingSummary {
   }
 }
 
-export interface BillingFailure {
-  text: string
-  /** Manage billing is the way out. */
-  manage: boolean
-  /** The plan isn't what the page shows: read it again. */
-  stale: boolean
-}
-
-/** What somebody pressed: Choose this plan, Manage billing (or Update your card), or Choose a different plan. */
-export type BillingPress = 'pay' | 'manage' | 'start-over'
-
-type Refusal = { status: number; code: string | null; message: string }
-const isRefusal = (err: unknown): err is Refusal => err instanceof Error && typeof (err as { status?: unknown }).status === 'number'
-
-const UNANSWERED: Record<BillingPress, string> = {
-  pay: "The payment page didn't open, and nothing was charged. Try again in a minute.",
-  manage: "Your billing page didn't open. Try again in a minute.",
-  'start-over': "We couldn't clear the cancelled plan. Try again in a minute.",
-}
-
-/** What to say when a press came to nothing. Nothing has been paid by then. `err` is what the API client threw. */
-export function billingFailure(err: unknown, press: BillingPress): BillingFailure {
-  const say = (text: string, more: Partial<BillingFailure> = {}): BillingFailure => ({ text, manage: false, stale: false, ...more })
-  const paying = press === 'pay'
-  if (!isRefusal(err)) return say(`We couldn't reach SchoolMule${paying ? ', and nothing was charged' : ''}. Check your connection and try again.`)
-  switch (err.code) {
-    case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. To change it, open Manage billing.', { manage: true, stale: true })
-    case 'NOT_CANCELLED': return say('That plan is no longer cancelled, so nothing was changed.', { stale: true })
-    case 'CHECKOUT_BUSY':
-      return say(paying ? 'A payment for your school is still being confirmed. Try again in a few minutes.' : 'Someone at your school is choosing a plan right now. Try again in a minute.')
-    case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree on a price for your school first. Email ${CONTACT_EMAIL}.`)
-    case 'BILLING_NOT_READY':
-      return say(`${paying ? "Paying online isn't ready yet, and nothing was charged." : "This isn't available right now."} Email ${CONTACT_EMAIL}.`)
-    case 'BILLING_NOT_NEEDED': return say("Your school doesn't need a plan. There is nothing to pay.")
-    case 'NO_CUSTOMER': return say('There is no billing to manage yet. Choose a plan first.')
-  }
-  return say(err.status < 500 && err.message ? err.message : UNANSWERED[press])
-}
-
-/** Whether what our server gave for one of Stripe's pages is an address a browser should open. */
-export const isWebAddress = (address: unknown): address is string => typeof address === 'string' && /^https?:\/\/[^/]/i.test(address)
-
 const CONFIRM_FOR_MS = 10_000
 const CONFIRM_EVERY_MS = 1_500
 
 /**
- * Back from paying: Stripe tells the server a moment later, so ask again for up
+ * The payment form is done: Stripe tells the server a moment later, so ask again for up
  * to ten seconds. Answers the last thing the server said (null: nothing).
  */
 export async function waitForPlan(
@@ -472,6 +426,7 @@ function observedPlan(b: ObserveSchoolBilling, now: Date): { label: string; tone
   // The end of the last period that was paid for. Stripe's own (currentPeriodEnd) moves on with an unpaid invoice too.
   const paidTo = dayOf(b.paidTo)
   const starts = dayOf(b.firstChargeOn)
+  const since = dayOf(b.pastDueSince)
   const facts = (...said: (string | null | false | undefined)[]): string[] => said.filter((fact): fact is string => Boolean(fact))
   const { label, tone } = OBSERVED[b.state]
 
@@ -481,7 +436,10 @@ function observedPlan(b: ObserveSchoolBilling, now: Date): { label: string; tone
     case 'grace':
       return { label, tone, facts: facts(last && `Works through ${last}`, b.plan && 'Cancelled its plan before it started') }
     case 'past_due':
-      return { label: `${label}${last ? `, card to be updated ${last === 'today' ? last : `by ${last}`}` : ''}`, tone, facts: facts(price && `Price: ${price}`) }
+      return {
+        label: `${label}${since ? when('on', since, now) || ` on ${dayText(since, now)}` : ''}${last ? `, card to be updated ${last === 'today' ? last : `by ${last}`}` : ''}`,
+        tone, facts: facts(price && `Price: ${price}`),
+      }
     case 'read_only': {
       const trialEnded = dayOf(b.trialEndsAt)
       return {

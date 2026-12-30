@@ -3,20 +3,29 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PLANS } from '@/lib/billing'
-import type { BillingDetails } from '@/services/types/billing'
+import { invoiceRow } from '@/lib/billingManage'
+import type { BillingDetails, BillingInvoice } from '@/services/types/billing'
+import { PreviewCost } from './ChangePlanModal'
+import ContactDetails from './ContactDetails'
 import CurrentPlan from './CurrentPlan'
+import { InvoiceList } from './Invoices'
+import PaymentCard from './PaymentCard'
+import PaymentDue from './PaymentDue'
 import PlanPicker from './PlanPicker'
 
 const billing = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   enabled: true, state: 'trial', plan: null, interval: null, charged: null, until: null, lastDay: null, daysLeft: null, trialEndsAt: null, graceEndsAt: null, readOnlyFrom: null,
   currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null, pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
-  plans: PLANS.map((p) => ({ ...p })), taxNote: null, ...over,
+  plans: PLANS.map((p) => ({ ...p })), taxNote: null, publishableKey: 'pk_test_x', taxOn: true, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true,
+  cancelEnds: null, can: { choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false }, ...over,
 })
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
 const pick = (over: Partial<BillingDetails> = {}, interval: 'month' | 'year' = 'month') =>
-  renderToStaticMarkup(createElement(PlanPicker, { billing: billing(over), interval, onInterval: () => {}, busy: null, disabled: false, onChoose: () => {} }))
-const current = (over: Partial<BillingDetails>) =>
-  renderToStaticMarkup(createElement(CurrentPlan, { billing: billing({ state: 'active', plan: 'medium', interval: 'month', ...over }), busy: false, onManage: () => {} }))
+  renderToStaticMarkup(createElement(PlanPicker, { billing: billing(over), interval, onInterval: () => {}, busy: null, onChoose: () => {} }))
+const HAS = { choosePlan: false, changePlan: true, cancel: true, resume: false, updateCard: true, payNow: false, editDetails: true }
+const plan = (over: Partial<BillingDetails> = {}) => billing({ state: 'active', plan: 'medium', interval: 'month', cancelEnds: 'period_end', can: HAS, ...over })
+const current = (over: Partial<BillingDetails>, busy: string | null = null) => renderToStaticMarkup(createElement(CurrentPlan, { billing: plan(over), busy, onPress: () => {} }))
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, inside]) => text(inside).trim())
 
 describe('PlanPicker', () => {
   it('shows each plan by the month or by the year', () => {
@@ -65,7 +74,7 @@ describe('PlanPicker', () => {
 describe('CurrentPlan', () => {
   it('says what it is, what is charged and when it renews', () => {
     const shown = text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
-    for (const said of ['Medium, 50 to 150 students', '$179 a month, plus applicable taxes', 'Renews February 20, 2099', 'Manage billing']) expect(shown).toContain(said)
+    for (const said of ['Medium, 50 to 150 students', '$179 a month, plus applicable taxes', 'Renews February 20, 2099']) expect(shown).toContain(said)
     // A cancelled one: the last day it works, whatever Stripe's period says.
     expect(text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', cancelAtPeriodEnd: true, ending: true, lastDay: '2099-02-10' }))).toContain('Ends February 10, 2099')
   })
@@ -84,8 +93,10 @@ describe('CurrentPlan', () => {
 
   it('asks a school that outgrew its plan to move up, and blocks nothing', () => {
     expect(text(current({ students: 163, overPlan: true, recommendedPlan: 'large' })))
-      .toContain('Your school has 163 students, and the Medium plan is for 50 to 150 students. Please move up to the Large plan in Manage billing. Stripe shows the new price before you confirm. Everything keeps working meanwhile.')
+      .toContain('Your school has 163 students, and the Medium plan is for 50 to 150 students. Please move up to the Large plan: press Change plan. You see what it costs before you confirm. Everything keeps working meanwhile.')
     expect(text(current({ plan: 'large', students: 340, overPlan: true, recommendedPlan: 'custom' }))).toContain('and we will agree on a price.')
+    // One that can't change it now (it is ending, or a payment is due) isn't asked to.
+    expect(text(current({ students: 163, overPlan: true, recommendedPlan: 'large', can: { ...HAS, changePlan: false } }))).not.toContain('move up')
     expect(text(current({}))).not.toContain('move up')
   })
 
@@ -93,11 +104,139 @@ describe('CurrentPlan', () => {
     const chosen = text(current({ currentPeriodEnd: '2099-03-14T15:00:00.000Z', firstChargeOn: '2099-03-14T15:00:00.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
     expect(chosen).toContain('First charge March 14, 2099')
     expect(chosen).not.toContain('Renews')
-    expect(chosen).toContain('Manage billing')
   })
 
-  it('a failed payment gets the button that fixes it', () => {
-    expect(text(current({ state: 'past_due' }))).toContain('Update your card')
-    expect(text(current({ state: 'read_only' }))).toContain('Update your card')
+  it('has the buttons the server says do something, and no others', () => {
+    expect(buttons(current({}))).toEqual(['Change plan', 'Cancel plan'])
+    expect(buttons(current({ ending: true, lastDay: '2099-02-10', can: { ...HAS, changePlan: false, cancel: false, resume: true } }))).toEqual(['Keep my plan'])
+    // Cancelled in Stripe before its first charge: the two ways out.
+    expect(buttons(current({ state: 'trial', cancelledBeforeStart: true, can: { ...HAS, changePlan: false, cancel: false, resume: true } }))).toEqual(['Keep my plan', 'Choose a different plan'])
+    expect(buttons(current({ state: 'past_due', can: { ...HAS, changePlan: false, payNow: true } }))).toEqual(['Cancel plan'])
+  })
+
+  it('while one works, none can be pressed', () => {
+    expect(current({}, 'cancel').match(/<button[^>]* disabled=""/g)).toHaveLength(2)
+    expect(current({}, 'card').match(/<button[^>]* disabled=""/g)).toHaveLength(2)
+  })
+
+  it('credit is said, and what it does', () => {
+    expect(text(current({ creditCents: 5_000 }))).toContain('Credit $50.00, comes off your next charges')
+    expect(text(current({}))).not.toContain('Credit')
+  })
+})
+
+const VISA = { brand: 'visa', last4: '4242', expMonth: 4, expYear: 2099 }
+
+describe('PaymentCard', () => {
+  const card = (over: Partial<BillingDetails>, formSecret: string | null = null) =>
+    renderToStaticMarkup(createElement(PaymentCard, { billing: plan(over), busy: null, formSecret, onUpdate: () => {}, onClose: () => {}, onDone: () => {} }))
+
+  it('is the card on file, or that there is none, or that it isn’t known', () => {
+    expect(text(card({ paymentMethod: VISA }))).toContain('Visa ending in 4242 Expires 04/2099')
+    expect(text(card({}))).toContain('No card on file.')
+    expect(buttons(card({}))).toEqual(['Add a card'])
+    const unknown = card({ stripeAnswered: false })
+    expect(text(unknown)).not.toContain('No card on file')
+    expect(buttons(unknown)).toEqual(['Update card'])
+  })
+
+  it('with Stripe’s form open there is a way back, and it says where the card goes', () => {
+    const open = card({ paymentMethod: VISA }, 'cs_test_1')
+    expect(buttons(open)).toEqual(['Don’t change it'])
+    expect(text(open)).toContain('Card details go straight to Stripe, our payment provider.')
+    // What opens the form is never written into the page.
+    expect(open).not.toContain('cs_test_1')
+  })
+
+  it('no form without Stripe’s key', () => {
+    expect(text(card({ publishableKey: null }, 'cs_test_1'))).toContain('Stripe’s form didn’t load, and nothing was charged.')
+  })
+})
+
+describe('PaymentDue', () => {
+  const due = (over: Partial<BillingDetails> = {}, failure: Parameters<typeof PaymentDue>[0]['failure'] = null) =>
+    renderToStaticMarkup(createElement(PaymentDue, { billing: plan({ state: 'past_due', openInvoice: { amountCents: 20_227, dueOn: null, hostedPayable: true }, paymentMethod: VISA, ...over }), busy: null, failure, onPay: () => {}, onUpdateCard: () => {} }))
+
+  it('says what is due, and tries the card', () => {
+    expect(text(due())).toContain('$202.27 is due Pay now tries your Visa ending in 4242.')
+    expect(buttons(due())).toEqual(['Pay now', 'Update card'])
+    expect(buttons(due({ paymentMethod: null }))).toEqual(['Add a card'])
+  })
+
+  it('a refusal is in the bank’s words, next to the button', () => {
+    const refused = due({}, { text: 'The card has expired. Use another card.', fix: 'card', stale: false })
+    expect(refused).toContain('role="alert"')
+    expect(text(refused)).toContain('The card has expired. Use another card.')
+    // The way past it is there already, and now it is the first thing to press.
+    expect(buttons(refused)).toEqual(['Update card', 'Pay now'])
+    expect(refused).toMatch(/bg-accent[^>]*>Update card/)
+    expect(due()).toMatch(/bg-accent[^>]*>Pay now/)
+  })
+})
+
+describe('ContactDetails', () => {
+  const details = { name: 'Maple Grove Academy', email: 'office@example.test', address: { line1: '1 Example St', line2: null, city: 'Toronto', province: 'ON', postalCode: 'M5V 2T6', country: 'CA' } }
+  const contact = (over: Partial<BillingDetails>, editing = false) =>
+    renderToStaticMarkup(createElement(ContactDetails, { billing: plan({ details, ...over }), busy: null, editing, failure: null, onEdit: () => {}, onClose: () => {}, onSave: () => {} }))
+
+  it('shows who the receipts go to and the address', () => {
+    expect(text(contact({}))).toContain('Name on receipts Maple Grove Academy Receipts go to office@example.test Billing address 1 Example St Toronto ON M5V 2T6')
+    expect(text(contact({ details: { name: null, email: null, address: null } }))).toContain('Billing address None yet')
+    expect(text(contact({ details: { name: null, email: null, address: null }, taxOn: false }))).not.toContain('Billing address')
+    expect(text(contact({ details: null, stripeAnswered: false }))).toContain('Your billing details didn’t load.')
+  })
+
+  it('a refusal is by the button that was pressed, not above a long form', () => {
+    const refused = renderToStaticMarkup(createElement(ContactDetails, {
+      billing: plan({ details }), busy: null, editing: true, failure: { text: "That address isn't recognized.", fix: null, stale: false }, onEdit: () => {}, onClose: () => {}, onSave: () => {},
+    }))
+    expect(refused.indexOf('role="alert"')).toBeGreaterThan(refused.indexOf('id="billing-country"'))
+    expect(refused.indexOf('role="alert"')).toBeLessThan(refused.indexOf('Save details'))
+  })
+
+  it('asks for the address only when tax goes by it', () => {
+    expect(contact({}, true)).toContain('id="billing-postal"')
+    expect(contact({}, true)).toContain('<option value="ON" selected="">Ontario</option>')
+    expect(contact({ taxOn: false }, true)).not.toContain('billing-postal')
+    // One in another country keeps it.
+    expect(contact({ details: { ...details, address: { ...details.address, country: 'FR', province: 'IDF' } } }, true)).toContain('<option value="FR" selected="">FR</option>')
+  })
+})
+
+describe('InvoiceList', () => {
+  const list = (rows: BillingInvoice[]) => renderToStaticMarkup(createElement(InvoiceList, { rows: rows.map(invoiceRow) }))
+  const invoice: BillingInvoice = { number: 'A1-0002', date: '2027-01-20T15:00:00.000Z', amountCents: 20_227, chargedCents: 20_227, status: 'paid', pdfUrl: 'https://pay.stripe.test/i.pdf', receiptUrl: 'https://pay.stripe.test/r' }
+
+  it('opens Stripe’s own files in a new tab', () => {
+    const html = list([invoice])
+    expect(text(html)).toContain('January 20, 2027 A1-0002 $202.27 Paid Download Receipt')
+    expect(html.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(2)
+    expect(html).toContain('aria-label="Download invoice A1-0002"')
+  })
+
+  it('one that isn’t paid has no receipt, and none at all says so', () => {
+    expect(text(list([{ ...invoice, status: 'unpaid', receiptUrl: null }]))).toContain('Unpaid Download')
+    expect(list([{ ...invoice, status: 'unpaid', receiptUrl: null }])).not.toContain('Receipt')
+    expect(text(list([]))).toContain('No invoices yet.')
+  })
+})
+
+describe('PreviewCost', () => {
+  it('says today and next before the button, and what it is made of', () => {
+    const shown = text(renderToStaticMarkup(createElement(PreviewCost, {
+      billing: plan(), preview: {
+        plan: 'large', interval: 'month', dueTodayCents: 10_453, taxTodayCents: 1_203, creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: '2099-02-20T15:00:00.000Z', prorationDate: 1,
+        lines: [{ description: 'Remaining time on Large plan', amountCents: 9_250 }],
+      },
+    })))
+    expect(shown).toContain('Today you pay $104.53, including $12.03 tax. From February 20, 2099, $310.75 a month, including any tax.')
+    expect(shown).toContain('Remaining time on Large plan $92.50 Tax $12.03 Due today $104.53')
+  })
+})
+
+describe('the words', () => {
+  it('nothing sends anybody away from SchoolMule', () => {
+    const everything = [pick(), current({}), current({ overPlan: true, recommendedPlan: 'large', students: 163 })].join()
+    expect(text(everything)).not.toMatch(/on Stripe’s|secure page|Manage billing|opens on Stripe/)
   })
 })

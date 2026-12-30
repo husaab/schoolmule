@@ -7,58 +7,19 @@
 
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { ArrowRightIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import { onboardingStep } from '@/lib/authRouting'
-import { BILLING_PATH, bannerFor, noticeShowsOn, type Banner, type BannerAction } from '@/lib/billing'
+import { BILLING_PATH, bannerFor, noticeShowsOn, type Banner } from '@/lib/billing'
 import { isFullAdmin } from '@/lib/permissions'
-import { openPortal, startOver } from '@/services/billingService'
-import { refreshSession } from '@/services/sessionSync'
 import { useUserStore } from '@/store/useUserStore'
-import { useStripePage } from './useStripePage'
 
 const ICONS = { info: ClockIcon, warning: ExclamationTriangleIcon, stopped: LockClosedIcon }
 
-const toneOf = ({ tone, actions }: Banner): string =>
+const toneOf = ({ tone, action }: Banner): string =>
   tone === 'stopped' ? 'bg-rose-100 text-rose-900'
     : tone === 'warning' ? 'bg-amber-100 text-amber-900'
-      : actions.length > 0 ? 'bg-accent-soft text-slate-900' : 'bg-fill text-slate-900'
-
-const ACTION = 'inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded font-semibold underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:no-underline disabled:opacity-60'
-
-/** What to do about it: a link to the page, or what the page's own buttons do, done from here. */
-function Actions({ actions }: { actions: readonly BannerAction[] }) {
-  const router = useRouter()
-  const { busy, failure, go, run } = useStripePage<'undo' | 'start-over'>()
-  const press = (does: 'undo' | 'start-over') =>
-    void (does === 'undo'
-      ? go('undo', 'manage', openPortal)
-      : run('start-over', 'start-over', async () => {
-        await startOver()
-        router.push(BILLING_PATH) // the plans to choose from
-        await refreshSession()
-      }))
-  const stale = failure?.stale === true
-  useEffect(() => { if (stale) void refreshSession() }, [stale])
-
-  return (
-    <>
-      <span className={`flex flex-wrap items-center gap-x-5 gap-y-1 ${actions.length > 1 ? 'max-sm:pl-8' : ''}`}>
-        {actions.map((action) => ('href' in action ? (
-          <Link key={action.label} href={action.href} className={ACTION}>
-            {action.label}
-            <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        ) : (
-          <button key={action.label} type="button" disabled={busy !== null} onClick={() => press(action.does)} className={ACTION}>
-            {busy === action.does ? 'One moment…' : action.label}
-          </button>
-        )))}
-      </span>
-      {failure && <span role="alert" className="basis-full pl-8 font-medium">{failure.text}</span>}
-    </>
-  )
-}
+      : action ? 'bg-accent-soft text-slate-900' : 'bg-fill text-slate-900'
 
 export default function SchoolNotice() {
   const user = useUserStore((s) => s.user)
@@ -91,12 +52,19 @@ export default function SchoolNotice() {
   const Icon = user.schoolBilling?.state === 'read_only' ? LockClosedIcon : ICONS[shown.tone]
   return (
     <div ref={ref} data-shell-notice="" role="status" className={`print:hidden ${toneOf(shown)}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm leading-5 lg:px-8">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm leading-5 lg:px-8">
         <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-        {/* Two things to press leave a phone no room beside the words: they go under them. */}
-        <span className={`min-w-0 flex-1 ${shown.actions.length > 1 ? 'max-sm:basis-[calc(100%-2rem)]' : ''}`}>{shown.text}</span>
-        {shown.actions.length > 0 && !onBilling && <Actions actions={shown.actions} />}
-      </div>
+        <span className="min-w-0 flex-1">{shown.text}</span>
+        {shown.action && !onBilling && (
+          <Link
+            href={shown.action.href}
+            className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded font-semibold underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {shown.action.label}
+            <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        )}
+      </p>
     </div>
   )
 }

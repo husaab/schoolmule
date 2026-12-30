@@ -14,9 +14,8 @@ interface PlanPickerProps {
   billing: BillingDetails
   interval: BillingInterval
   onInterval: (interval: BillingInterval) => void
-  /** The plan whose payment page is opening. */
-  busy: PlanKey | null
-  disabled: boolean
+  /** What is working: the plan whose form is opening, or anything else on the page. */
+  busy: string | null
   onChoose: (plan: PlanKey) => void
 }
 
@@ -42,7 +41,7 @@ function Price({ plan, interval }: { plan: Priced; interval: BillingInterval }) 
 /** "Over 300 students", from the server's numbers. */
 const biggerRange = ({ plans }: BillingDetails): string => planRange(plans.find((p) => p.key === 'custom') ?? BIGGER)
 
-function OwnPrice({ billing, interval, busy, disabled, onChoose }: Omit<PlanPickerProps, 'onInterval'>) {
+function OwnPrice({ billing, interval, busy, onChoose }: Omit<PlanPickerProps, 'onInterval'>) {
   const monthly = billing.customMonthlyCents
   if (monthly === null) {
     return (
@@ -65,13 +64,13 @@ function OwnPrice({ billing, interval, busy, disabled, onChoose }: Omit<PlanPick
         </div>
         <Price plan={{ monthlyCents: monthly, annualCents: customAnnualCents(monthly) }} interval={interval} />
       </div>
-      <Button type="button" loading={busy === 'custom'} disabled={disabled} onClick={() => onChoose('custom')} className="min-h-10 max-sm:w-full">Choose this plan</Button>
+      <Button type="button" loading={busy === 'custom'} disabled={busy !== null} onClick={() => onChoose('custom')} className="min-h-10 max-sm:w-full">Choose this plan</Button>
     </div>
   )
 }
 
 export default function PlanPicker(props: PlanPickerProps) {
-  const { billing, interval, onInterval, busy, disabled, onChoose } = props
+  const { billing, interval, onInterval, busy, onChoose } = props
   const { students } = billing
   const own = showsOwnPrice(billing)
   // Nobody is on the list yet, so nothing says which plan fits.
@@ -85,7 +84,7 @@ export default function PlanPicker(props: PlanPickerProps) {
           <h2 id="choose-a-plan" className="font-display text-lg font-semibold text-slate-900">Choose a plan</h2>
           <p className="text-sm text-slate-500">Every plan has every feature. Pay for a year and two months are free.</p>
         </div>
-        <Segmented label="How often to pay" options={INTERVALS} value={interval} onChange={onInterval} disabled={disabled} />
+        <Segmented label="How often to pay" options={INTERVALS} value={interval} onChange={onInterval} disabled={busy !== null} />
       </div>
 
       <div className="mt-5 space-y-4">
@@ -109,7 +108,7 @@ export default function PlanPicker(props: PlanPickerProps) {
                   type="button"
                   variant={isFit ? 'primary' : 'secondary'}
                   loading={busy === plan.key}
-                  disabled={disabled}
+                  disabled={busy !== null}
                   onClick={() => onChoose(plan.key)}
                   aria-label={`Choose the ${plan.name} plan, ${planPrice(plan, interval)}`}
                   className="mt-auto min-h-10 w-full"
@@ -123,7 +122,7 @@ export default function PlanPicker(props: PlanPickerProps) {
       </div>
 
       <div className="mt-4 space-y-1 text-sm text-slate-500">
-        <p>{billing.taxNote ?? 'Prices are in Canadian dollars, plus applicable taxes.'} You pay by card on Stripe’s secure page, and SchoolMule never sees the card number.</p>
+        <p>{billing.taxNote ?? 'Prices are in Canadian dollars, plus applicable taxes.'} You pay by card, here in SchoolMule. Card details go straight to Stripe, our payment provider.</p>
         {!own && (
           <p>
             {biggerRange(billing)}? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree on a price.

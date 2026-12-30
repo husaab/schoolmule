@@ -11,8 +11,10 @@ import PageHeader, { PAGE, PAGE_BODY } from '@/components/shell/PageHeader'
 import Sidebar from '@/components/sidebar/Sidebar'
 
 function BillingPage() {
-  // Stripe's payment page comes back here with ?done=1 (its Back link without it).
-  const justPaid = useSearchParams().get('done') === '1'
+  // Nobody leaves this page to pay. Only a bank that makes Stripe's form leave it
+  // ends here: with ?done=1 from paying, with ?card=1 from a new card.
+  const params = useSearchParams()
+  const cameBack = params.get('done') === '1' ? 'paid' : params.get('card') === '1' ? 'card' : null
   return (
     <>
       <Navbar />
@@ -20,7 +22,7 @@ function BillingPage() {
       <main className={PAGE}>
         <PageHeader title="Plan and billing" back={<AdminBackLink />} />
         <div className={`${PAGE_BODY} max-w-5xl`}>
-          <PlanAndBilling justPaid={justPaid} />
+          <PlanAndBilling cameBack={cameBack} />
         </div>
       </main>
     </>

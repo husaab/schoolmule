@@ -60,6 +60,67 @@ export interface BillingPlan {
 }
 
 /** GET /billing where plans are on. */
+/** The card that is charged. All SchoolMule ever has of it: the number is typed into Stripe's own frame. */
+export interface PaymentCard {
+  /** Stripe's word for it: visa, mastercard, amex... */
+  brand: string
+  last4: string
+  expMonth: number
+  expYear: number
+}
+
+export interface BillingAddress {
+  line1: string
+  line2: string | null
+  city: string | null
+  province: string | null
+  postalCode: string | null
+  country: string | null
+}
+
+/** Who the receipts go to, and the address the tax goes by. */
+export interface BillingContact {
+  name: string | null
+  email: string | null
+  address: BillingAddress | null
+}
+
+/** Which of the page's buttons do something now. */
+export type BillingCan = Record<'choosePlan' | 'changePlan' | 'cancel' | 'resume' | 'updateCard' | 'payNow' | 'editDetails', boolean>
+
+/** What changing to a plan would cost: every amount is Stripe's own. `POST /billing/change-plan/preview` */
+export interface PlanPreview {
+  plan: PlanKey
+  interval: BillingInterval
+  /** Charged when it is confirmed, tax and credit counted: 0 in the free trial, and when credit is left over. */
+  dueTodayCents: number
+  taxTodayCents: number
+  /** Empty in the free trial. */
+  lines: { description: string | null; amountCents: number }[]
+  /** Credit that pays part of today. */
+  creditUsedCents: number
+  /** Credit that is left after today. */
+  creditCents: number
+  /** Tax and credit counted. */
+  nextChargeCents: number
+  nextChargeOn: string | null
+  /** The second it was worked out for: sent back with the amounts. */
+  prorationDate: number
+}
+
+/** `GET /billing/invoices` */
+export interface BillingInvoice {
+  number: string | null
+  date: string | null
+  /** Below nothing: a cheaper plan left credit. */
+  amountCents: number
+  /** What went to the card, without what credit paid. */
+  chargedCents: number
+  status: 'paid' | 'unpaid' | 'void'
+  pdfUrl: string | null
+  receiptUrl: string | null
+}
+
 export interface BillingDetails {
   enabled: true
   state: BillingState
@@ -91,6 +152,21 @@ export interface BillingDetails {
   customMonthlyCents: number | null
   plans: BillingPlan[]
   taxNote: string | null
+  /** Stripe's key for the browser; null: the server isn't set up, so no form can be shown. */
+  publishableKey: string | null
+  /** Tax is worked out by the school's address, so its details need one. */
+  taxOn: boolean
+  paymentMethod: PaymentCard | null
+  /** What is due now: the sum, and the day of the oldest. */
+  openInvoice: { amountCents: number; dueOn: string | null; hostedPayable: boolean } | null
+  details: BillingContact | null
+  /** Left over from a dearer plan; comes off later charges. */
+  creditCents: number
+  /** False: Stripe couldn't be asked, so the card, what is due, the details and the credit aren't known. Not the same as none. */
+  stripeAnswered: boolean
+  /** Which way cancelling would go; null when there is nothing to cancel. */
+  cancelEnds: 'now' | 'period_end' | null
+  can: BillingCan
 }
 
 export type Billing = { enabled: false } | BillingDetails
@@ -112,6 +188,8 @@ export interface ObserveSchoolBilling {
   paidTo: string | null
   /** Stripe's own period, paid or not: never "paid to". */
   currentPeriodEnd: string | null
+  /** Its last payment didn't go through, since then (ISO). */
+  pastDueSince: string | null
   trialEndsAt: string | null
   /** For a new subscription: one it has keeps its price (`charged`). */
   customMonthlyCents: number | null

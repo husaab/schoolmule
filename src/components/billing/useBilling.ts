@@ -1,11 +1,11 @@
 'use client'
 // The school's plan for the billing page: read once, read again when someone
 // comes back to the tab, and watched while an answer may be on its way (they
-// just paid, or a payment failed and they may have changed the card).
+// just paid, or a payment failed).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BILLING_PATH, hasSubscription, planIsOn, waitForPlan } from '@/lib/billing'
-import { askStripeAgain, getBilling } from '@/services/billingService'
+import { askStripeAgain, getBilling, saveNewCard } from '@/services/billingService'
 import { refreshSession } from '@/services/sessionSync'
 import type { Billing } from '@/services/types/billing'
 import { useUserStore } from '@/store/useUserStore'
@@ -14,11 +14,12 @@ const WATCH_EVERY_MS = 10_000
 const WATCH_FOR_MS = 10 * 60_000
 
 /**
- * Back from Stripe's payment page. confirming: asking, for ten seconds.
+ * Stripe's payment form is done. confirming: asking, for ten seconds.
  * unconfirmed: nothing by then, so they see where the plan stands and can
- * choose one; the page goes on asking. paid: the plan is on.
+ * choose one; the page goes on asking. paid: the plan is on. card-saved and
+ * card-missed: back here from the bank, for a new card.
  */
-export type AfterPaying = 'confirming' | 'unconfirmed' | 'paid' | null
+export type AfterPaying = 'confirming' | 'unconfirmed' | 'paid' | 'card-saved' | 'card-missed' | null
 
 /** Whether Stripe was really asked, and if not, how long until it can be (null: we don't know, or we couldn't ask). */
 export type CheckedAgain = { asked: boolean; retryAfterSeconds: number | null }
@@ -33,20 +34,26 @@ export interface BillingView {
   /** Has the server ask Stripe now. Never fails: what is known stays. */
   checkAgain: () => Promise<CheckedAgain>
   /** Shows the plan as something done with it leaves it. Fails as `change` does. */
-  take: (change: () => Promise<Billing>) => Promise<void>
+  take: (change: () => Promise<Billing>) => Promise<Billing>
+  /** The payment form is done: wait for the plan to be on. */
+  confirmPaid: () => void
+  /** Something else was pressed: stop saying what came of the last form. */
+  settle: () => void
 }
 
-/** `justPaid`: Stripe sent them back here after a payment (?done=1). */
-export function useBilling(justPaid: boolean): BillingView {
+/** `cameBack`: a bank made Stripe's form leave the page, and it ended here (?done=1, ?card=1). */
+export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
   const [billing, setBilling] = useState<Billing | null>(null)
   const [failed, setFailed] = useState(false)
-  const [phase, setPhase] = useState<AfterPaying>(justPaid ? 'confirming' : null)
+  const [phase, setPhase] = useState<AfterPaying>(cameBack === 'paid' ? 'confirming' : null)
   const mounted = useRef(true)
   const answered = useRef(false)
+  const watched = useRef<AbortController | null>(null)
 
-  const read = useCallback(async (ask: () => Promise<Billing> = getBilling): Promise<Billing> => {
-    const answer = await ask()
-    if (!mounted.current) return answer
+  /** How many changes have been made from here. */
+  const changes = useRef(0)
+
+  const show = useCallback((answer: Billing) => {
     setBilling(answer)
     setFailed(false)
     // The line above the page and the menu go by the session, so the two are
@@ -58,15 +65,27 @@ export function useBilling(justPaid: boolean): BillingView {
       : known !== null && known.state === now.state && known.lastDay === now.lastDay && Boolean(known.cancelledBeforeStart) === now.cancelledBeforeStart
     if (!answered.current || !same) void refreshSession()
     answered.current = true
-    return answer
   }, [])
+
+  const read = useCallback(async (ask: () => Promise<Billing> = getBilling): Promise<Billing> => {
+    const before = changes.current
+    const answer = await ask()
+    // Asked before a change that has been answered since: it is older than what is shown.
+    if (mounted.current && before === changes.current) show(answer)
+    return answer
+  }, [show])
+
+  const take = useCallback(async (change: () => Promise<Billing>): Promise<Billing> => {
+    const answer = await change()
+    changes.current++
+    if (mounted.current) show(answer)
+    return answer
+  }, [show])
 
   const reload = useCallback(() => {
     setFailed(false)
     read().catch(() => { if (mounted.current) setFailed(true) })
   }, [read])
-
-  const take = useCallback(async (change: () => Promise<Billing>) => { await read(change) }, [read])
 
   const checkAgain = useCallback(async (): Promise<CheckedAgain> => {
     let checked: CheckedAgain = { asked: false, retryAfterSeconds: null }
@@ -78,27 +97,41 @@ export function useBilling(justPaid: boolean): BillingView {
     return checked
   }, [read])
 
+  const confirmPaid = useCallback(() => {
+    watched.current?.abort()
+    const left = new AbortController()
+    watched.current = left
+    setPhase('confirming')
+    // The first look has the server ask Stripe, whose own news may be late or lost.
+    let first = true
+    const look = async (): Promise<Billing> => {
+      if (!first) return read()
+      first = false
+      return read(async () => (await askStripeAgain()).billing)
+    }
+    void waitForPlan(look, { signal: left.signal }).then((answer) => {
+      if (left.signal.aborted) return
+      setPhase((p) => (p === 'confirming' ? 'unconfirmed' : p))
+      if (!answer) setFailed(true)
+    })
+  }, [read])
+
   useEffect(() => {
     mounted.current = true
-    const left = new AbortController()
-    if (justPaid) {
-      // Stripe's own news usually comes first; asking finds a payment whose news was lost.
-      void checkAgain()
-      void waitForPlan(() => read(), { signal: left.signal }).then((answer) => {
-        if (left.signal.aborted) return
-        setPhase((p) => (p === 'confirming' ? 'unconfirmed' : p))
-        if (!answer) setFailed(true)
-      })
-    } else {
-      reload()
-    }
+    // Said once: a refresh or a bookmark of this address must not say it again.
+    if (cameBack) window.history.replaceState(window.history.state, '', BILLING_PATH)
+    if (cameBack === 'paid') confirmPaid()
+    else if (cameBack === 'card') take(saveNewCard).then(() => setPhase('card-saved'), () => { setPhase('card-missed'); reload() })
+    else reload()
     return () => {
       mounted.current = false
-      left.abort()
+      watched.current?.abort()
     }
-    // Once: taking ?done=1 off the address must not start it again.
+    // Once, as the page was opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const settle = useCallback(() => setPhase((p) => (p === 'confirming' || p === 'unconfirmed' ? p : null)), [])
 
   const plan = billing?.enabled ? billing : null
   const active = plan !== null && planIsOn(plan)
@@ -110,13 +143,6 @@ export function useBilling(justPaid: boolean): BillingView {
   if (waiting && active) setPhase('paid')
   // A plan Stripe couldn't charge, or one that was cancelled: the page says that instead.
   else if (waiting && (unpaid || cancelled)) setPhase(null)
-  // The page was opened again from the menu, without ?done=1.
-  else if (waiting && !justPaid) setPhase(null)
-
-  // "Thanks" stays until they leave; a refresh or a bookmark shouldn't say it again.
-  useEffect(() => {
-    if (phase === 'paid') window.history.replaceState(window.history.state, '', BILLING_PATH)
-  }, [phase])
 
   // Stripe closes a plan that was cancelled in the trial when the trial ends, and the plans can be chosen again.
   const closing = cancelled && plan.state === 'grace'
@@ -134,19 +160,9 @@ export function useBilling(justPaid: boolean): BillingView {
 
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') read().catch(() => {}) }
-    // Back from Stripe with the Back button: they didn't pay, and the page is as they left it.
-    const onShow = (e: PageTransitionEvent) => {
-      if (!e.persisted) return
-      setPhase(null)
-      onVisible()
-    }
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('pageshow', onShow)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('pageshow', onShow)
-    }
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [read])
 
-  return { billing, failed, after: phase, reload, checkAgain, take }
+  return { billing, failed, after: phase, reload, checkAgain, take, confirmPaid, settle }
 }

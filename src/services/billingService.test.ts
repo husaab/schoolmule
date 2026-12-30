@@ -4,7 +4,9 @@ import { ApiError } from './apiClient'
 const apiClient = vi.fn()
 vi.mock('./apiClient', async (original) => ({ ...(await original<object>()), default: (...args: unknown[]) => apiClient(...args) }))
 
-import { askStripeAgain, getBilling, openPortal, startCheckout, startOver } from './billingService'
+import {
+  askStripeAgain, cancelPlan, changePlan, getBilling, getInvoices, keepPlan, openCardForm, payNow, previewPlan, saveDetails, startCheckout, startOver, saveNewCard,
+} from './billingService'
 
 const on = { enabled: true, state: 'trial', students: 12 }
 
@@ -52,22 +54,51 @@ describe('askStripeAgain', () => {
   })
 })
 
-describe('going to Stripe', () => {
-  beforeEach(() => { apiClient.mockReset().mockResolvedValue({ status: 'success', data: { url: 'https://pay.example.test/s1' } }) })
+describe('paying and managing, all of it here', () => {
+  beforeEach(() => { apiClient.mockReset() })
+  const REFUSED = [400, 402, 409, 429]
+  const secret = 'cs_test_1_secret_2'
+  const change = { plan: 'large', interval: 'month' } as const
 
-  it('asks for the page that takes the payment', async () => {
-    expect(await startCheckout({ plan: 'medium', interval: 'year' })).toBe('https://pay.example.test/s1')
-    expect(apiClient).toHaveBeenCalledWith('/billing/checkout', { method: 'POST', body: { plan: 'medium', interval: 'year' }, expected: [400, 409, 429] })
+  it('opening Stripe’s form, to pay or for a card, answers what the form needs and no address', async () => {
+    apiClient.mockResolvedValue({ clientSecret: secret })
+    expect(await startCheckout({ plan: 'medium', interval: 'year' })).toBe(secret)
+    expect(apiClient).toHaveBeenLastCalledWith('/billing/checkout', { method: 'POST', body: { plan: 'medium', interval: 'year' }, expected: REFUSED })
+    expect(await openCardForm()).toBe(secret)
+    expect(apiClient).toHaveBeenLastCalledWith('/billing/payment-method/session', { method: 'POST', expected: REFUSED })
   })
 
-  it('starting over answers the plan as it is afterwards', async () => {
-    apiClient.mockReset().mockResolvedValue(on)
-    expect(await startOver()).toEqual(on)
-    expect(apiClient).toHaveBeenCalledWith('/billing/start-over', { method: 'POST', expected: [409, 429] })
+  it('an answer without it is a failure, not an empty form', async () => {
+    apiClient.mockResolvedValue({ url: 'https://pay.example.test/s1' })
+    await expect(startCheckout({ plan: 'medium', interval: 'year' })).rejects.toMatchObject({ status: 502 })
+    await expect(openCardForm()).rejects.toMatchObject({ status: 502 })
   })
 
-  it('and for the one that manages it', async () => {
-    expect(await openPortal()).toBe('https://pay.example.test/s1')
-    expect(apiClient).toHaveBeenCalledWith('/billing/portal', { method: 'POST', expected: [409, 429] })
+  it('everything that changes something answers the plan as it is afterwards', async () => {
+    apiClient.mockResolvedValue(on)
+    const address = { line1: '1 Example St', line2: null, city: 'Toronto', province: 'ON', postalCode: 'M5V 2T6', country: 'CA' }
+    const calls: [() => Promise<unknown>, string, string, unknown?][] = [
+      [saveNewCard, 'POST', '/payment-method/confirm'], [payNow, 'POST', '/pay-now'], [cancelPlan, 'POST', '/cancel'], [keepPlan, 'POST', '/resume'], [startOver, 'POST', '/start-over'],
+      [() => saveDetails({ name: 'Maple Grove Academy', email: 'office@example.test', address }), 'PUT', '/details', { name: 'Maple Grove Academy', email: 'office@example.test', address }],
+    ]
+    for (const [call, method, path, body] of calls) {
+      expect(await call(), path).toEqual(on)
+      expect(apiClient).toHaveBeenLastCalledWith(`/billing${path}`, { method, ...(body ? { body } : {}), expected: REFUSED })
+    }
+  })
+
+  it('a change of plan is confirmed with exactly the amounts that were shown', async () => {
+    const preview = { ...change, dueTodayCents: 10_453, taxTodayCents: 1_203, lines: [], creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: null, prorationDate: 1_800_000_000 }
+    apiClient.mockResolvedValueOnce(preview).mockResolvedValueOnce(on)
+    expect(await previewPlan(change)).toEqual(preview)
+    expect(apiClient).toHaveBeenLastCalledWith('/billing/change-plan/preview', { method: 'POST', body: change, expected: REFUSED })
+    expect(await changePlan(preview)).toEqual(on)
+    expect(apiClient).toHaveBeenLastCalledWith('/billing/change-plan', { method: 'POST', body: { ...change, prorationDate: 1_800_000_000, dueTodayCents: 10_453, nextChargeCents: 31_075 }, expected: REFUSED })
+  })
+
+  it('lists the invoices', async () => {
+    apiClient.mockResolvedValue({ invoices: [{ number: 'A1' }] })
+    expect(await getInvoices()).toEqual([{ number: 'A1' }])
+    expect(apiClient).toHaveBeenCalledWith('/billing/invoices', { expected: REFUSED })
   })
 })

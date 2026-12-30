@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/services/apiClient'
 import type { BillingDetails, BillingState, ObserveSchoolBilling, SchoolBilling } from '@/services/types/billing'
 import { PERMISSIONS } from './permissions'
 import {
-  BILLING_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, bannerFor, billingFailure, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, dayText, formatPrice,
-  hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, isWebAddress, waitForPlan,
+  BILLING_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, bannerFor, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, dayText, formatPrice,
+  hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
 } from './billing'
 
 describe('the plans', () => {
@@ -107,24 +106,24 @@ describe('bannerFor', () => {
   })
 
   it('a full admin gets the way to fix it', () => {
-    const actions = (b: SchoolBilling) => bannerFor(b, admin)?.actions
-    expect(actions(at('trial', '2027-01-28'))).toEqual([{ href: BILLING_PATH, label: 'Choose a plan' }])
-    expect(actions(at('grace', '2027-02-06'))).toEqual([{ href: BILLING_PATH, label: 'Choose a plan' }])
-    expect(actions(at('past_due', '2027-02-06'))).toEqual([{ href: BILLING_PATH, label: 'Update your card' }])
+    const action = (b: SchoolBilling) => bannerFor(b, admin)?.action
+    expect(action(at('trial', '2027-01-28'))).toEqual({ href: BILLING_PATH, label: 'Choose a plan' })
+    expect(action(at('grace', '2027-02-06'))).toEqual({ href: BILLING_PATH, label: 'Choose a plan' })
+    expect(action(at('past_due', '2027-02-06'))).toEqual({ href: BILLING_PATH, label: 'Update your card' })
     // Its plan ended, or its card failed: the page says which.
-    expect(actions(at('read_only'))).toEqual([{ href: BILLING_PATH, label: 'Open Plan and billing' }])
+    expect(action(at('read_only'))).toEqual({ href: BILLING_PATH, label: 'Open Plan and billing' })
   })
 
-  it('a plan cancelled before it started: undo it or start over, and never "Choose a plan"', () => {
+  it('a plan cancelled before it started: to the page, and never "Choose a plan"', () => {
     const cancelled = { cancelledBeforeStart: true, chooseAgainFrom: '2027-01-29' }
-    const both = [{ does: 'undo', label: 'Undo in Manage billing' }, { does: 'start-over', label: 'Choose a different plan' }]
-    expect(bannerFor(at('trial', '2027-01-28', cancelled), admin)).toEqual({ tone: 'info', text: 'Your plan was cancelled before it started. Your free trial ends in 5 days.', actions: both })
-    expect(bannerFor(at('grace', '2027-02-04', cancelled), admin)).toEqual({ tone: 'warning', text: 'Your plan was cancelled before it started. SchoolMule works through February 4, then becomes read-only.', actions: both })
+    const open = { href: BILLING_PATH, label: 'Open Plan and billing' }
+    expect(bannerFor(at('trial', '2027-01-28', cancelled), admin)).toEqual({ tone: 'info', text: 'Your plan was cancelled before it started. Your free trial ends in 5 days.', action: open })
+    expect(bannerFor(at('grace', '2027-02-04', cancelled), admin)).toEqual({ tone: 'warning', text: 'Your plan was cancelled before it started. SchoolMule works through February 4, then becomes read-only.', action: open })
     // The owner moved the first charge past the trial.
-    expect(bannerFor(at('active', '2027-01-28', { ...cancelled, ending: true }), admin)).toMatchObject({ text: 'Your plan was cancelled before it started. SchoolMule works through January 28, then becomes read-only.', actions: both })
+    expect(bannerFor(at('active', '2027-01-28', { ...cancelled, ending: true }), admin)).toMatchObject({ text: 'Your plan was cancelled before it started. SchoolMule works through January 28, then becomes read-only.', action: open })
     expect(bannerFor(at('trial', '2027-02-20', cancelled), admin)).toBeNull()
     // Nobody else can do anything about it, or is told what was chosen.
-    expect(bannerFor(at('trial', '2027-01-28', cancelled), staff)).toEqual({ tone: 'info', text: "Your school's free trial ends in 5 days. Questions? Ask your school's administrator.", actions: [] })
+    expect(bannerFor(at('trial', '2027-01-28', cancelled), staff)).toEqual({ tone: 'info', text: "Your school's free trial ends in 5 days. Questions? Ask your school's administrator.", action: null })
     expect(bannerFor(at('trial', '2027-01-28', cancelled), family)).toBeNull()
   })
 
@@ -133,14 +132,14 @@ describe('bannerFor', () => {
       const banner = bannerFor(b, staff)
       expect(banner?.text, b.state).toMatch(/[Aa]sk your school's administrator\.$/)
       expect(banner?.text, b.state).not.toMatch(/card|payment|\$/)
-      expect(banner?.actions, b.state).toEqual([])
+      expect(banner?.action, b.state).toBeNull()
     }
     expect(say(at('trial', '2027-01-24'), staff)).toBe("Your school's free trial ends tomorrow. Questions? Ask your school's administrator.")
   })
 
   it('families hear only that it is read-only', () => {
     for (const b of [at('trial', '2027-01-24'), at('grace', '2027-02-06'), at('past_due', '2027-02-06'), at('active')]) expect(bannerFor(b, family), b.state).toBeNull()
-    expect(bannerFor(at('read_only'), family)).toEqual({ tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", actions: [] })
+    expect(bannerFor(at('read_only'), family)).toEqual({ tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", action: null })
   })
 
   it('a cancelled plan says when it ends, from seven days out, to full admins only', () => {
@@ -148,7 +147,7 @@ describe('bannerFor', () => {
     expect(say(ending('2027-02-20'))).toBeNull()
     expect(say(ending('2027-01-31'))).toBeNull()
     expect(bannerFor(ending('2027-01-30', '2027-01-31T05:00:00.000Z'), admin)).toEqual({
-      tone: 'info', text: 'Your plan ends on January 30. After that SchoolMule is read-only until you choose a plan.', actions: [{ href: BILLING_PATH, label: 'Open Plan and billing' }],
+      tone: 'info', text: 'Your plan ends on January 30. After that SchoolMule is read-only until you choose a plan.', action: { href: BILLING_PATH, label: 'Open Plan and billing' },
     })
     expect(say(ending('2027-01-23'))).toBe('Your plan ends today. After that SchoolMule is read-only until you choose a plan.')
     expect(say(ending('2027-01-22'))).toBe('Your plan has ended. Choose a plan to keep working.')
@@ -195,6 +194,8 @@ const details = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   trialEndsAt: '2027-02-07T04:59:59.999Z', graceEndsAt: '2027-02-14T04:59:59.999Z', readOnlyFrom: '2027-02-14T05:00:00.000Z',
   currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null,
   pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
+  publishableKey: 'pk_test_x', taxOn: false, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true, cancelEnds: null,
+  can: { choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false },
   plans: PLANS.map((p) => ({ ...p })), taxNote: 'Plus applicable taxes.', ...over,
 })
 
@@ -235,7 +236,7 @@ describe('billingSummary', () => {
     // The first charge waits for the trial's end, unless Stripe has too little time left to wait.
     expect(said({}).text).toBe("Choose a plan whenever you are ready. Your card isn't charged until your free trial ends.")
     for (const lastDay of ['2027-01-25', '2027-01-24', null]) {
-      expect(said({ lastDay }).text, String(lastDay)).toBe('Choose a plan to carry on. Stripe shows when your card is charged before you pay.')
+      expect(said({ lastDay }).text, String(lastDay)).toBe('Choose a plan to carry on. The payment form says when your card is charged before you pay.')
     }
   })
 
@@ -270,12 +271,12 @@ describe('billingSummary', () => {
     expect(said({ ...paying, currentPeriodEnd: null }).text).toBeNull()
 
     const ending = { ...paying, cancelAtPeriodEnd: true, ending: true, lastDay: '2027-02-20', readOnlyFrom: '2027-02-21T05:00:00.000Z' }
-    expect(said(ending)).toEqual({ title: 'Your Medium plan ends on February 20.', text: 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.' })
+    expect(said(ending)).toEqual({ title: 'Your Medium plan ends on February 20.', text: 'After that SchoolMule is read-only until you choose a plan. To keep it, press Keep my plan.' })
     expect(said({ ...ending, lastDay: '2027-01-23' }).title).toBe('Your Medium plan ends today.')
     // Cancelled in Stripe for a day sooner than the period's end: the day is the server's.
     expect(said({ ...ending, lastDay: '2027-02-10' }).title).toBe('Your Medium plan ends on February 10.')
     // Trial days that run past what was paid for still count.
-    expect(said({ ...ending, readOnlyFrom: '2027-03-02T05:00:00.000Z' }).text).toBe('SchoolMule becomes read-only on March 2 unless you choose a plan. To keep this one, open Manage billing.')
+    expect(said({ ...ending, readOnlyFrom: '2027-03-02T05:00:00.000Z' }).text).toBe('SchoolMule becomes read-only on March 2 unless you choose a plan. To keep this one, press Keep my plan.')
     // Already ended in Stripe, with days left: there is nothing to keep, so they choose again.
     expect(said({ ...ending, plan: null, interval: null })).toEqual({ title: 'Your plan ends on February 20.', text: 'After that SchoolMule is read-only. Choose a plan to carry on without a break.' })
   })
@@ -338,7 +339,7 @@ describe('chargedPrice', () => {
 })
 
 describe('what the page offers', () => {
-  it('Manage billing for a plan that is running or waiting for a payment, and plans for everyone else', () => {
+  it('something to manage for a plan that is running or waiting for a payment, and plans for everyone else', () => {
     expect(hasSubscription(details({ state: 'active', plan: 'small' }))).toBe(true)
     expect(hasSubscription(details({ state: 'past_due', plan: 'small', pastDueSince: iso('2027-01-20') }))).toBe(true)
     expect(hasSubscription(details({ state: 'read_only', plan: 'small', pastDueSince: iso('2027-01-10') }))).toBe(true)
@@ -355,44 +356,6 @@ describe('what the page offers', () => {
     expect(showsOwnPrice(details({ students: 340, recommendedPlan: 'custom' }))).toBe(true)
     expect(showsOwnPrice(details({ customMonthlyCents: 42_000 }))).toBe(true)
   })
-})
-
-describe('billingFailure', () => {
-  const refused = (code: string, status = 409) => new ApiError('server words', { status, code })
-
-  it('says what to do about each refusal', () => {
-    // Somebody just paid for it: the page reads again and shows it.
-    expect(billingFailure(refused('ALREADY_SUBSCRIBED'), 'pay')).toEqual({ text: 'Your school already has a plan. To change it, open Manage billing.', manage: true, stale: true })
-    expect(billingFailure(refused('CUSTOM_PRICE_NEEDED', 400), 'pay').text).toMatch(/^We need to agree on a price for your school first\. Email /)
-    expect(billingFailure(refused('BILLING_NOT_NEEDED'), 'pay').text).toBe("Your school doesn't need a plan. There is nothing to pay.")
-    expect(billingFailure(refused('CHECKOUT_BUSY'), 'pay').text).toBe('A payment for your school is still being confirmed. Try again in a few minutes.')
-    expect(billingFailure(refused('BILLING_NOT_READY', 503), 'pay').text).toMatch(/^Paying online isn't ready yet, and nothing was charged\. Email /)
-    expect(billingFailure(refused('NO_CUSTOMER'), 'manage').text).toBe('There is no billing to manage yet. Choose a plan first.')
-  })
-
-  it('says nothing of paying to somebody who wasn’t', () => {
-    const down = [new ApiError('x', { status: 502, code: 'STRIPE_UNAVAILABLE' }), new TypeError('Failed to fetch'), refused('BILLING_NOT_READY', 503)]
-    for (const err of down) for (const what of ['manage', 'start-over'] as const) expect(billingFailure(err, what).text, what).not.toMatch(/charged|payment|Paying/)
-    expect(billingFailure(down[0], 'manage').text).toBe("Your billing page didn't open. Try again in a minute.")
-    expect(billingFailure(down[1], 'manage').text).toBe("We couldn't reach SchoolMule. Check your connection and try again.")
-  })
-
-  it('starting over', () => {
-    expect(billingFailure(new ApiError('x', { status: 502 }), 'start-over').text).toBe("We couldn't clear the cancelled plan. Try again in a minute.")
-    expect(billingFailure(refused('NOT_CANCELLED'), 'start-over')).toEqual({ text: 'That plan is no longer cancelled, so nothing was changed.', manage: false, stale: true })
-    expect(billingFailure(refused('CHECKOUT_BUSY'), 'start-over').text).toBe('Someone at your school is choosing a plan right now. Try again in a minute.')
-  })
-
-  it('otherwise the server’s words, or that nothing was charged', () => {
-    expect(billingFailure(new ApiError('Choose a plan.', { status: 400, code: 'BAD_INPUT' }), 'pay').text).toBe('Choose a plan.')
-    expect(billingFailure(new ApiError('stack trace', { status: 502 }), 'pay').text).toBe("The payment page didn't open, and nothing was charged. Try again in a minute.")
-    expect(billingFailure(new TypeError('Failed to fetch'), 'pay').text).toBe("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
-  })
-})
-
-it('isWebAddress lets only a web address through', () => {
-  expect(isWebAddress('https://pay.example.test/s1')).toBe(true)
-  for (const bad of ['javascript:alert(1)', '/admin-panel', 'https://', '', undefined, null]) expect(isWebAddress(bad), String(bad)).toBe(false)
 })
 
 describe('waitForPlan', () => {
@@ -437,7 +400,7 @@ describe('waitForPlan', () => {
 describe('in Observe', () => {
   const school: ObserveSchoolBilling = {
     state: 'trial', lastDay: '2027-02-06', readOnlyFrom: '2027-02-14T05:00:00.000Z', firstChargeOn: null, plan: null, interval: null, charged: null, everPaid: false, paidTo: null,
-    currentPeriodEnd: null, trialEndsAt: '2027-02-07T04:59:59.999Z', customMonthlyCents: null, exempt: false, students: 132,
+    currentPeriodEnd: null, pastDueSince: null, trialEndsAt: '2027-02-07T04:59:59.999Z', customMonthlyCents: null, exempt: false, students: 132,
   }
   const monthly = (amountCents: number, discountNote: string | null = null) => ({ amountCents, interval: 'month', discountNote })
   const paying: ObserveSchoolBilling = { ...school, state: 'active', lastDay: null, readOnlyFrom: null, plan: 'medium', interval: 'month', charged: monthly(17_900), everPaid: true, paidTo: iso('2027-02-20'), currentPeriodEnd: iso('2027-02-20'), students: 60 }
@@ -465,7 +428,7 @@ describe('in Observe', () => {
   })
 
   it('never "Paying" or "Paid to" for one that has not paid, or whose payment failed', () => {
-    const failed = { state: 'past_due', lastDay: '2027-01-29', currentPeriodEnd: iso('2027-02-20') } as const
+    const failed = { state: 'past_due', lastDay: '2027-01-29', pastDueSince: iso('2027-01-22'), currentPeriodEnd: iso('2027-02-20') } as const
     const cases = {
       renewalFailed: seen(failed, paying),
       firstChargeFailed: seen({ ...failed, everPaid: false, paidTo: null }, paying),
@@ -475,7 +438,7 @@ describe('in Observe', () => {
       endedInStripe: seen({ state: 'read_only', lastDay: null, plan: null, charged: null }, paying),
     }
     for (const [name, answer] of Object.entries(cases)) expect(JSON.stringify(answer), name).not.toMatch(/Paying|[Pp]aid to/)
-    expect(cases.renewalFailed).toEqual({ label: 'Payment failed, card to be updated by January 29', tone: 'bad', facts: ['Medium', 'Price: $179 a month', '60 students'] })
+    expect(cases.renewalFailed).toEqual({ label: 'Payment failed on January 22, card to be updated by January 29', tone: 'bad', facts: ['Medium', 'Price: $179 a month', '60 students'] })
     expect(cases.firstChargeFailed).toEqual(cases.renewalFailed)
     expect(cases.readOnlyOverTheCard).toEqual({ label: 'Read-only', tone: 'bad', facts: ['Medium', 'Its payment failed', '60 students'] })
     expect(cases.chosenInTheTrial).toEqual({ label: 'Plan chosen, first charge on February 6', tone: 'neutral', facts: ['Medium', 'Will pay: $179 a month', '60 students'] })
