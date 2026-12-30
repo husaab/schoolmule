@@ -41,7 +41,7 @@ const AREAS: Record<string, Area> = {
   '/finance': at('green', BanknotesIcon),
   '/admin-panel': at('navy', ShieldCheckIcon),
   '/whats-new': at('amber', SparklesIcon),
-  '/help': at('sky', QuestionMarkCircleIcon),
+  '/support': at('sky', QuestionMarkCircleIcon),
   '/settings': at('slate', Cog6ToothIcon),
   '/student': at('indigo', HomeIcon),
   '/student/todo': at('green', ClipboardDocumentCheckIcon),

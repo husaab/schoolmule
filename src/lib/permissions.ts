@@ -102,7 +102,8 @@ const NO_ACCESS: AccessInfo = {
   legacy: false,
 }
 
-const isStaffView = (role: string | null | undefined) => role === 'ADMIN' || role === 'TEACHER'
+/** Whether this view is a teacher's or the office's. */
+export const isStaffView = (role: string | null | undefined) => role === 'ADMIN' || role === 'TEACHER'
 
 /** Everything the UI needs to know about what this user may do. */
 export const accessInfo = (user: AccessUser | null | undefined): AccessInfo => {
@@ -206,7 +207,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/media-library', rule: OPEN },
   { path: '/settings', rule: OPEN },
   { path: '/support', rule: OPEN },
-  { path: '/contact-us', rule: OPEN },
+  { path: '/contact-us', rule: OPEN }, // forwards to /support
   { path: '/whats-new', rule: OPEN },
   { path: '/my-attendance', rule: OPEN },
   { path: '/my-schedule', rule: OPEN },

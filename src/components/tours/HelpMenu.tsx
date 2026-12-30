@@ -1,12 +1,13 @@
 // src/components/tours/HelpMenu.tsx
-// Help: every tour for this person (start, resume, replay) plus Help &
-// Support and Contact. A row in the sidebar (variant "row"), and a ? button in
+// Help: every tour for this person (start, resume, replay) plus the Help and
+// contact page. A row in the sidebar (variant "row"), and a ? button in
 // the phone's bar and the student portal ("icon"). The welcome tour's last
 // step points here (data-tour="help.tours"). In a "View as" preview there are
-// no tours: the row keeps the links, the button goes.
+// no tours: the row keeps the link, the button goes.
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { QuestionMarkCircleIcon } from '@heroicons/react/24/outline'
 import { CheckIcon, PlayIcon } from '@heroicons/react/24/solid'
 import { allTours, isOfferable, listForMenu, type MenuEntry } from '@/lib/tours'
@@ -16,21 +17,26 @@ import { tourTone } from './tourTone'
 import { useTourCtx } from './useTourCtx'
 import SidebarPopover from '@/components/sidebar/SidebarPopover'
 import { rowClass, RowIconTile } from '@/components/sidebar/rows'
+import { areaOf } from '@/components/shell/areas'
+
+const PAGE = '/support'
 
 const statusLabel = (m: MenuEntry) =>
   m.status === 'done' ? 'Done' : m.status === 'in_progress' ? `Step ${m.stepIndex + 1} of ${m.stepCount}` : 'New'
 
 interface HelpMenuProps {
-  supportLinks?: boolean
+  /** Off where there is no Help and contact page (the student portal). */
+  supportLink?: boolean
   variant?: 'icon' | 'row'
 }
 
-export default function HelpMenu({ supportLinks = true, variant = 'icon' }: HelpMenuProps) {
+export default function HelpMenu({ supportLink = true, variant = 'icon' }: HelpMenuProps) {
   const ctx = useTourCtx()
   const progress = useTourStore((s) => s.progress)
   const dispatch = useTourStore((s) => s.dispatch)
   const role = useUserStore((s) => s.user.role)
   const tone = tourTone(role)
+  const onPage = usePathname() === PAGE
 
   const entries = ctx.impersonating ? null : listForMenu(ctx, progress, allTours())
   // A dot only for a tour they haven't seen yet (a paused one has its own Resume pill).
@@ -39,7 +45,7 @@ export default function HelpMenu({ supportLinks = true, variant = 'icon' }: Help
   const body = (close: () => void) => (
     <HelpBody
       entries={entries}
-      supportLinks={supportLinks}
+      supportLink={supportLink}
       tone={tone}
       onClose={close}
       onStart={(m) => {
@@ -55,9 +61,9 @@ export default function HelpMenu({ supportLinks = true, variant = 'icon' }: Help
         label="Help and tours"
         width={340}
         trigger={(props) => (
-          <button {...props} data-tour="help.tours" className={rowClass()}>
-            <RowIconTile path="/help" icon={QuestionMarkCircleIcon} />
-            <span className="min-w-0 flex-1 truncate">Help and contact</span>
+          <button {...props} data-tour="help.tours" data-tone={areaOf(PAGE)?.tone} className={rowClass(onPage)}>
+            <RowIconTile path={PAGE} icon={QuestionMarkCircleIcon} />
+            <span className="min-w-0 flex-1 truncate">Help</span>
             {waiting && <span className={`h-2 w-2 shrink-0 rounded-full bg-(--side-badge)`}><span className="sr-only">New tour</span></span>}
           </button>
         )}
@@ -116,25 +122,21 @@ function HelpButton({ waiting, dot, children }: { waiting: boolean; dot: string;
 }
 
 interface HelpBodyProps {
-  /** Null in a "View as" preview: links only. */
+  /** Null in a "View as" preview: the link only. */
   entries: MenuEntry[] | null
-  supportLinks: boolean
+  supportLink: boolean
   tone: ReturnType<typeof tourTone>
   onStart: (m: MenuEntry) => void
   onClose: () => void
 }
 
-function HelpBody({ entries, supportLinks, tone, onStart, onClose }: HelpBodyProps) {
-  const link = 'flex min-h-10 items-center rounded-lg px-2.5 text-sm text-slate-900 transition-colors hover:bg-fill'
+function HelpBody({ entries, supportLink, tone, onStart, onClose }: HelpBodyProps) {
   return (
     <div className="p-1.5">
-      {supportLinks && (
-        <>
-          <Link href="/support" onClick={onClose} className={link}>Help &amp; Support</Link>
-          <Link href="/contact-us" onClick={onClose} className={link}>Contact</Link>
-        </>
+      {supportLink && (
+        <Link href={PAGE} onClick={onClose} className="flex min-h-10 items-center rounded-lg px-2.5 text-sm text-slate-900 transition-colors hover:bg-fill">Help and contact</Link>
       )}
-      {supportLinks && entries && <div className="mx-2.5 my-1.5 border-t border-line" />}
+      {supportLink && entries && <div className="mx-2.5 my-1.5 border-t border-line" />}
       {entries && <p className="px-2.5 pb-1 pt-1.5 text-xs text-slate-500">{entries.length ? 'Tours' : 'No tours for you yet.'}</p>}
       {entries?.map((m) => (
         <button key={m.def.id} type="button" onClick={() => onStart(m)} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-fill">

@@ -1,124 +1,36 @@
-// File: src/app/(user)/support/page.tsx
 'use client'
-
-import React, { useState } from 'react'
+// Help and contact: how to reach SchoolMule, and one form that already knows
+// who is writing. For staff and parents; /contact-us forwards here.
+// Guided tours are in the Help menu.
+import Link from 'next/link'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
-import { sendSupportTicket, TicketPayload } from '@/services/emailService'
-import { useNotificationStore } from '@/store/useNotificationStore'
+import PageHeader, { PAGE, PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
+import ContactDetails from '@/components/support/ContactDetails'
+import SupportForm from '@/components/support/SupportForm'
+import { showsSupportPhone } from '@/lib/supportContact'
 import { useUserStore } from '@/store/useUserStore'
-import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
-
-const issueOptions = [
-  { label: 'Bug Report',      value: 'bug_report'     },
-  { label: 'Feature Request', value: 'feature_request'},
-  { label: 'Account Issue',   value: 'account_issue'  },
-  { label: 'Other',           value: 'other'          },
-]
 
 export default function SupportPage() {
-  const notify = useNotificationStore(s => s.showNotification)
-  const [issueType, setIssueType]     = useState(issueOptions[0].value)
-  const [description, setDescription] = useState('')
-  const [submitted, setSubmitted]     = useState(false)
-  const user = useUserStore(s => s.user)
-  const [contactEmail, setContactEmail] = useState('')
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const payload: TicketPayload = { username: user.username!, school: user.school!, issueType, description, contactEmail }
-    try {
-      const res = await sendSupportTicket(payload)
-      if (res.success) {
-        notify('Support ticket submitted!', 'success')
-        setSubmitted(true)
-      } else {
-        notify(res.message || 'Failed to submit ticket', 'error')
-      }
-    } catch {
-      notify('Error: ', 'error')
-    }
-  }
+  const role = useUserStore((s) => s.user.role)
 
   return (
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-sidebar pt-page-top bg-white min-h-screen">
-        <PageHeader title="Help & Support" />
+      <main className={PAGE}>
+        <PageHeader title="Help and contact" />
         <div className={`${PAGE_BODY} max-w-2xl`}>
-          {!submitted ? (
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label htmlFor="issueType" className="block text-sm font-medium text-gray-700">
-                  What can we help you with?
-                </label>
-                <select
-                  id="issueType"
-                  value={issueType}
-                  onChange={e => setIssueType(e.target.value)}
-                  className="mt-1 block w-full text-black rounded-md border-gray-300 shadow-sm p-2 focus:border-cyan-600 focus:ring focus:ring-cyan-200"
-                >
-                  {issueOptions.map(opt => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-                  {/* ← New email field */}
-             <div>
-               <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-700 text-black">
-                 Your Email (so we can reach you)
-               </label>
-               <input
-                 id="contactEmail"
-                 type="email"
-                required
-                 value={contactEmail}
-                 onChange={e => setContactEmail(e.target.value)}
-                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 focus:border-cyan-600 focus:ring text-black"
-                 placeholder='e.g. teacher@schoolmule.ca'
-               />
-             </div>
-              <div>
-                <label htmlFor="description" className="block text-sm font-medium text-gray-700">
-                  Description
-                </label>
-                <textarea
-                  id="description"
-                  rows={6}
-                  required
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  className="mt-1 xl:h-70 text-black block w-full rounded-md border-gray-300 shadow-sm p-2 focus:border-cyan-600 focus:ring focus:ring-cyan-200"
-                  placeholder='e.g. Mobile responsiveness issue'
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="inline-block w-full py-2 px-4 bg-accent cursor-pointer text-white font-semibold rounded-md transform transition duration-200 hover:bg-accent-strong hover:scale-105"
-              >
-                Submit Ticket
-              </button>
-
-              <div className="mt-4 text-sm text-gray-700">
-                <p>
-                  Need urgent support? Please contact{' '}
-                  <a href="https://wa.me/16475287842" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 underline transform transition duration-200 hover:scale-110">
-                    647‑528‑7842
-                  </a> via WhatsApp
-                </p>
-              </div>
-            </form>
-          ) : (
-            <div className="text-center py-12">
-              <p className="text-green-600 text-lg">
-                Thank you! Your support request has been received.
-              </p>
-            </div>
+          {role === 'PARENT' && (
+            <p className={PAGE_LEAD}>
+              This reaches SchoolMule, not your child’s school. For marks, absences or report cards,{' '}
+              <Link href="/parent/messages" className="font-medium text-accent underline underline-offset-2">message the school</Link>.
+            </p>
           )}
+          <div className="space-y-8">
+            <ContactDetails phone={showsSupportPhone(role)} />
+            <SupportForm />
+          </div>
         </div>
       </main>
     </>

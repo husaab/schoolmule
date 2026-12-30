@@ -16,8 +16,8 @@ export default function StudentTopBar({ title, actions }: { title?: ReactNode; a
       <h1 className="min-w-0 truncate font-display text-xl font-semibold text-slate-900 md:text-2xl">{title}</h1>
       <div className="flex shrink-0 items-center gap-4">
         {actions}
-        {/* Tours only: students have no Help & Support page. */}
-        <HelpMenu supportLinks={false} />
+        {/* Tours only: students have no Help and contact page. */}
+        <HelpMenu supportLink={false} />
         <p className="text-sm text-slate-500">
           Not you?{' '}
           <LogoutModal

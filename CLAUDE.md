@@ -126,6 +126,15 @@ An Absent or Late mark may carry a `reason_id` and a `note` (CHECK: on no other 
 - **Panel size** (2026-11-30, `lib/muley/panelSize.ts`): from `md` up the panel is a compact window at the top right or the full-height right panel, picked with the header's arrows button and remembered per person on the device (`hooks/useMuleyPanelSize`, localStorage `sm.muleySize:<userId>`; compact until they pick). On a phone it is a sheet whose header drags it between tall and half height (no dimming at half, so the page above is usable; typing brings it back up; pulled well below half it closes); the stops and let-go rules are the pure `sheetStops` / `dragSheetTop` / `settleSheet`. The app copies all of it (iPad: window or side panel; phone: the same drag with a PanResponder).
 - **The button** (2026-12-27): a named "Ask Muley" button in every page's title row (`components/muley/AskMuley.tsx`; `PageHeader` places it, full-screen bars use `AskMuleyInBar`) and Muley's face in the phone's top bar. Nothing floats over the page any more.
 
+## Help and contact (2026-12-30)
+
+One page for staff and parents, `/support` (`components/support/`); `/contact-us` redirects to it. Students have none.
+
+- **Who sees the phone number:** teachers and the office only (`lib/supportContact.ts` `showsSupportPhone`, by the view they are in), for texts and WhatsApp, not calls. Never parents, never the website: it is the founder's own phone (the owner's choice, 2026-12-30). Everyone gets info@schoolmule.ca and the form.
+- **The form** posts `POST /api/email/ticket { issueType, description, contactEmail }`. The server takes the name, role, school and account email from the session, and sends to info@schoolmule.ca with a blind copy to `SUPPORT_EMAIL`; Reply-To is the address typed. Older app builds also send `username` and `school`, which are ignored. A new topic goes in `SUPPORT_TOPICS` and in `TOPICS` in `schoolmule-backend/controllers/email.controller.js`.
+- **Guided tours** stay in the sidebar's Help menu (`components/tours/HelpMenu.tsx`), beside the link to this page.
+- The website's `/contact` and `POST /api/email/contact` are separate: signed-out visitors, limited to 5 an hour per network.
+
 ## Certificate Templates (2026-12-16)
 
 The certificates printed and emailed from a Student View, designed by each school in Admin Panel → School setup → Certificate Templates (`/admin-panel/certificate-templates`, needs `school_setup`).
