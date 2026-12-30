@@ -46,7 +46,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'How do we pay?',
-    a: 'By card, on a secure page run by Stripe. SchoolMule never sees your card number, and your invoices are kept there for you.',
+    a: 'By card, here in SchoolMule. Card details go straight to Stripe, our payment provider, and SchoolMule never sees them. Your invoices are on your school’s Plan and billing page.',
   },
   {
     q: 'Can we stop?',
