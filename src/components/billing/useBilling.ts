@@ -19,9 +19,10 @@ const WATCH_FOR_MS = 10 * 60_000
  * Stripe's payment form is done. confirming: asking, for ten seconds.
  * unconfirmed: nothing by then, so they see where the plan stands and can
  * choose one; the page goes on asking. paid: the plan is on. card-saved and
- * card-missed: back here from the bank, for a new card.
+ * card-missed: back here from the bank, for a new card. set-up: the same, for the
+ * first card of an agreed plan.
  */
-export type AfterPaying = 'confirming' | 'unconfirmed' | 'paid' | 'card-saved' | 'card-missed' | null
+export type AfterPaying = 'confirming' | 'unconfirmed' | 'paid' | 'card-saved' | 'set-up' | 'card-missed' | null
 
 /** Whether Stripe was really asked, and if not, how long until it can be (null: we don't know, or we couldn't ask). */
 export type CheckedAgain = { asked: boolean; retryAfterSeconds: number | null }
@@ -143,8 +144,15 @@ export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
     mounted.current = true
     // Said once: a refresh or a bookmark of this address must not say it again. The same address, which may be the one no app claims.
     if (cameBack) window.history.replaceState(window.history.state, '', window.location.pathname)
-    if (cameBack === 'paid') confirmPaid()
-    else if (cameBack === 'card') take(saveNewCard).then(() => setPhase('card-saved'), () => { setPhase('card-missed'); reload() })
+    const finishCard = (saved: 'card-saved' | 'set-up') => take(saveNewCard).then(() => setPhase(saved), () => { setPhase('card-missed'); reload() })
+    if (cameBack === 'paid') {
+      // For an agreed plan the form took a card and no more: what starts the plan is saving it.
+      void read().catch(() => null).then((now) => {
+        if (!mounted.current) return
+        if (now?.enabled && now.ownerSet) void finishCard('set-up')
+        else confirmPaid()
+      })
+    } else if (cameBack === 'card') void finishCard('card-saved')
     else reload()
     return () => {
       mounted.current = false

@@ -8,8 +8,10 @@
  * read_only: nothing can be changed until there is a plan. past_due: a payment
  * failed less than a week ago. exempt: a school that never pays here. active: it
  * has a plan, also one chosen in the free trial that isn't charged yet.
+ * Of an agreed plan (`ownerSet`), and restricting nothing: invited: no card yet.
+ * payment_failed: a payment didn't go through.
  */
-export type BillingState = 'exempt' | 'trial' | 'grace' | 'read_only' | 'active' | 'past_due'
+export type BillingState = 'exempt' | 'trial' | 'grace' | 'read_only' | 'active' | 'past_due' | 'invited' | 'payment_failed'
 export type PlanKey = 'small' | 'medium' | 'large' | 'custom'
 export type BillingInterval = 'month' | 'year'
 
@@ -36,6 +38,8 @@ export interface SchoolBilling {
   cancelledBeforeStart?: boolean
   /** The day another plan can be chosen without starting over. */
   chooseAgainFrom?: string | null
+  /** A plan the school didn't choose: its price was agreed with SchoolMule. Only sent to full administrators, and to everybody once it is `read_only`. */
+  ownerSet?: boolean
 }
 
 /** What Stripe charges for the plan a school has: its own figure, whatever our prices are now. */
@@ -85,7 +89,19 @@ export interface BillingContact {
 }
 
 /** Which of the page's buttons do something now. */
-export type BillingCan = Record<'choosePlan' | 'changePlan' | 'cancel' | 'resume' | 'updateCard' | 'payNow' | 'editDetails', boolean>
+/** One line of an agreed plan: this much a month from this month on ("2027-01"), before tax; null: not billed. */
+export interface AgreedTerm {
+  from: string
+  monthlyCents: number | null
+}
+
+/** The next 1st on which anything is charged ("2027-09-01"), before tax. */
+export interface NextCharge {
+  on: string
+  monthlyCents: number
+}
+
+export type BillingCan = Record<'setUpPayment' | 'choosePlan' | 'changePlan' | 'cancel' | 'resume' | 'updateCard' | 'payNow' | 'editDetails', boolean>
 
 /** What changing to a plan would cost: every amount is Stripe's own. `POST /billing/change-plan/preview` */
 export interface PlanPreview {
@@ -93,7 +109,10 @@ export interface PlanPreview {
   interval: BillingInterval
   /** Charged when it is confirmed, tax and credit counted: 0 in the free trial, and when credit is left over. */
   dueTodayCents: number
+  /** Below nothing when `leavesCredit`: tax given back. */
   taxTodayCents: number
+  /** To a cheaper plan: today's invoice is below nothing, and all of it is kept as credit. */
+  leavesCredit: boolean
   /** Empty in the free trial. */
   lines: { description: string | null; amountCents: number }[]
   /** Credit that pays part of today. */
@@ -145,7 +164,8 @@ export interface BillingDetails {
   cancelAtPeriodEnd: boolean
   pastDueSince: string | null
   students: number
-  recommendedPlan: PlanKey
+  /** Null for an agreed plan. */
+  recommendedPlan: PlanKey | null
   /** More students than the plan covers. Nothing is blocked for it. */
   overPlan: boolean
   /** The monthly price SchoolMule set for this school; null without one. For a new subscription: one it has keeps its price. */
@@ -171,6 +191,15 @@ export interface BillingDetails {
   /** A payment for the next period is being taken right now (the hour after a renewal). */
   chargePending?: boolean
   can: BillingCan
+  /** An agreed plan (lib/agreedPlan): no plans to choose, no list price, no discount, no cancelling. The rest is null for any other school. */
+  ownerSet: boolean
+  terms: AgreedTerm[] | null
+  /** Null too when nothing is ever charged again. */
+  nextCharge: NextCharge | null
+  /** While there is no card: what is charged as soon as one is added, before tax. Null: not known. */
+  dueAtSetupCents: number | null
+  /** Whether the ordinary rules for not paying hold it: seven days, then read-only. */
+  enforced: boolean | null
 }
 
 export type Billing = { enabled: false } | BillingDetails
@@ -199,4 +228,10 @@ export interface ObserveSchoolBilling {
   customMonthlyCents: number | null
   exempt: boolean
   students: number
+  /** A founder school that billing was started for; the rest is null for any other. */
+  ownerSet: boolean
+  startedAt: string | null
+  terms: AgreedTerm[] | null
+  nextCharge: NextCharge | null
+  enforced: boolean | null
 }

@@ -8,7 +8,7 @@
 import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowRightIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon, ClockIcon, CreditCardIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import { onboardingStep } from '@/lib/authRouting'
 import { bannerFor, isBillingPage, noticeShowsOn, type Banner } from '@/lib/billing'
 import { isFullAdmin } from '@/lib/permissions'
@@ -49,7 +49,8 @@ export default function SchoolNotice() {
   }, [shows])
 
   if (!shown) return null
-  const Icon = user.schoolBilling?.state === 'read_only' ? LockClosedIcon : ICONS[shown.tone]
+  const state = user.schoolBilling?.state
+  const Icon = state === 'read_only' ? LockClosedIcon : state === 'invited' || state === 'payment_failed' ? CreditCardIcon : ICONS[shown.tone]
   return (
     <div ref={ref} data-shell-notice="" role="status" className={`print:hidden ${toneOf(shown)}`}>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm leading-5 lg:px-8">

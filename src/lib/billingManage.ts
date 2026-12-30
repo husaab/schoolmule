@@ -14,18 +14,21 @@ import { PLAN_NAMES, chargedPrice, dayOf, dayText, hasSubscription, planIsOn, pl
 /** "$202.27", "$179.00", "-$50.00": an amount as it is on an invoice. */
 export const formatAmount = (cents: number): string => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100)
 
-export type BillingSection = 'choose' | 'due' | 'plan' | 'card' | 'details' | 'invoices'
+export type BillingSection = 'choose' | 'setUp' | 'due' | 'plan' | 'card' | 'details' | 'invoices'
 
 /** Which parts of the page a school sees. Invoices `if-any`: it may have paid once, and only the list itself says. */
 export function billingSections(b: BillingDetails): Record<Exclude<BillingSection, 'invoices'>, boolean> & { invoices: 'always' | 'if-any' | 'no' } {
-  const subscribed = hasSubscription(b)
+  // An agreed plan has no plans to choose from: it is set up with a card, and set up again if Stripe gave up on one.
+  const setUp = b.can.setUpPayment
+  const subscribed = b.ownerSet ? !setUp : hasSubscription(b)
   const onTrial = b.state === 'trial' || b.state === 'grace'
   return {
-    choose: !subscribed,
+    choose: !subscribed && !b.ownerSet,
+    setUp,
     due: b.can.payNow && b.openInvoice !== null,
     plan: subscribed,
     card: b.can.updateCard,
-    details: b.can.editDetails && (subscribed || (b.currentPeriodEnd !== null && !onTrial)),
+    details: b.can.editDetails && (subscribed || b.ownerSet || (b.currentPeriodEnd !== null && !onTrial)),
     // Stripe knows the school once it has opened the payment form.
     invoices: subscribed ? 'always' : b.can.editDetails ? 'if-any' : 'no',
   }
@@ -35,7 +38,7 @@ export function billingSections(b: BillingDetails): Record<Exclude<BillingSectio
 
 /** Something that was done on the page. `late`: its answer was lost, and it was looked up. */
 export type Done =
-  | { what: 'started' | 'cancelled' | 'kept' | 'card' | 'details' }
+  | { what: 'started' | 'set-up' | 'cancelled' | 'kept' | 'card' | 'details' }
   | { what: 'settled'; late?: boolean }
   | { what: 'changed'; plan: PlanKey; interval: BillingInterval; chargedCents: number }
 
@@ -52,6 +55,8 @@ export function doneWords(done: Done, b: BillingDetails): { at: 'top' | BillingS
   switch (done.what) {
     case 'started':
       return goesOn(b) ? { at: 'top', text: b.firstChargeOn ? 'Thanks. Your plan is set.' : 'Thanks. Your plan is active.', payNow: false } : null
+    case 'set-up':
+      return goesOn(b) ? { at: 'top', text: 'Thanks. Payment is set up.', payNow: false } : null
     case 'settled':
       return goesOn(b) && !b.openInvoice ? { at: 'top', text: done.late ? 'That payment went through.' : 'Thanks. Your payment went through.', payNow: false } : null
     case 'card':
@@ -142,8 +147,8 @@ export function previewWords(p: PlanPreview, { firstChargeOn, charged, taxOn }: 
   const today = p.dueTodayCents > 0
     ? `Today you pay ${formatAmount(p.dueTodayCents)}${p.taxTodayCents > 0 ? `, including ${formatAmount(p.taxTodayCents)} tax` : ''}.`
     : p.creditCents > 0
-      ? `You pay nothing today. You have ${formatAmount(p.creditCents)} of credit left, which comes off your next charges.`
-      : `You pay nothing today${p.creditUsedCents > 0 ? ': your credit covers it' : ''}.`
+      ? `Nothing is due today. You have ${formatAmount(p.creditCents)} of credit left, which comes off your next charges.`
+      : `Nothing is due today${p.creditUsedCents > 0 ? ': your credit covers it' : ''}.`
 
   if (firstChargeOn) return { today, next: `Your first charge is ${amount}${on}${tax}.` }
   if (p.creditCents > 0) return { today, next: p.nextChargeCents === 0 ? `It covers your next charge${day ? `, on ${dayText(day, now)}` : ''}.` : `Your next charge is ${amount}${on}, after that credit.` }
@@ -157,10 +162,10 @@ export function previewRows(p: PlanPreview): { label: string; amount: string; to
   if (p.lines.length === 0) return []
   return [
     ...p.lines.map((line) => ({ label: line.description ?? 'Change of plan', amount: formatAmount(line.amountCents) })),
-    ...(p.taxTodayCents !== 0 ? [{ label: 'Tax', amount: formatAmount(p.taxTodayCents) }] : []),
+    ...(p.taxTodayCents !== 0 ? [{ label: p.leavesCredit ? 'Tax given back' : 'Tax', amount: formatAmount(p.taxTodayCents) }] : []),
     ...(p.creditUsedCents > 0 ? [{ label: 'From your credit', amount: formatAmount(-p.creditUsedCents) }] : []),
     { label: 'Due today', amount: formatAmount(p.dueTodayCents), total: true },
-    ...(p.creditCents > 0 ? [{ label: 'Credit left after this', amount: formatAmount(p.creditCents) }] : []),
+    ...(p.creditCents > 0 ? [{ label: p.leavesCredit ? 'Kept as credit' : 'Credit left after this', amount: formatAmount(p.creditCents) }] : []),
   ]
 }
 
@@ -250,14 +255,14 @@ export interface BillingFailure {
 }
 
 /** What was pressed: opening Stripe's form to pay or for a card, saving that card, and the page's own buttons. */
-export type BillingPress = 'pay' | 'card' | 'save-card' | 'pay-now' | 'preview' | 'change' | 'cancel' | 'keep' | 'start-over' | 'details' | 'invoices'
+export type BillingPress = 'pay' | 'set-up' | 'card' | 'save-card' | 'pay-now' | 'preview' | 'change' | 'cancel' | 'keep' | 'start-over' | 'details' | 'invoices'
 
 type Refusal = { status: number; code: string | null; message: string; data?: unknown }
 // Not the API client's own test: this stays free of it, as lib/billing is.
 const isRefusal = (err: unknown): err is Refusal => err instanceof Error && typeof (err as { status?: unknown }).status === 'number'
 
 /** Presses whose answer matters: without it, the card may have been charged or the plan changed. */
-const LOOKED_UP = ['pay-now', 'change', 'cancel', 'keep', 'start-over'] as const
+const LOOKED_UP = ['set-up', 'pay-now', 'change', 'cancel', 'keep', 'start-over'] as const
 export type LookedUp = (typeof LOOKED_UP)[number]
 
 const UNANSWERED: Record<Exclude<BillingPress, LookedUp>, string> = {
@@ -299,9 +304,12 @@ export function billingFailure(err: unknown, press: BillingPress): BillingFailur
     }
   }
   if (wasDone(err)) return say(err.message, true)
+  if (code === 'OUTCOME_UNKNOWN') return say(err.message, true)
   // Billing was switched off under an open page (or this is an older server).
   if (err.status === 404 && (code === null || code === 'NOT_FOUND')) return say("Plans aren't available right now.", true)
-  if (err.status < 500 && err.message) return say(err.message)
+  // The server knows that nothing was changed, and says so.
+  const sure = code === 'SERVER_ERROR' || (unknown && code === 'STRIPE_UNAVAILABLE')
+  if ((err.status < 500 || sure) && err.message) return say(err.message)
   if (unknown) return say("We didn't hear back in time, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
   return say(UNANSWERED[press as Exclude<BillingPress, LookedUp>])
 }
@@ -309,12 +317,16 @@ export function billingFailure(err: unknown, press: BillingPress): BillingFailur
 /** It was done, and only the page couldn't be read after it. */
 export const wasDone = (err: unknown): boolean => isRefusal(err) && err.code === 'DONE_RELOAD'
 
+/** The server's own 5xx, said only when it knows that nothing was changed. Any other may come from something in between. */
+const SURE_OF_IT = new Set(['BILLING_NOT_READY', 'STRIPE_UNAVAILABLE', 'SERVER_ERROR'])
+
 /** No answer came, or one that doesn't say whether it was done: look it up. */
-export const answerWasLost = (err: unknown): boolean => !isRefusal(err) || (err.status >= 500 && err.code !== 'BILLING_NOT_READY')
+export const answerWasLost = (err: unknown): boolean => !isRefusal(err) || (err.status >= 500 && !SURE_OF_IT.has(err.code ?? ''))
 
 /** Whether it was done after all, by what the server says now. `change`: the plan that was asked for. */
 export function happened(press: LookedUp, b: BillingDetails, change?: { plan: PlanKey; interval: BillingInterval }): boolean {
   switch (press) {
+    case 'set-up': return b.state === 'active' && !b.can.setUpPayment
     case 'pay-now': return b.state === 'active' && b.openInvoice === null
     case 'change': return change !== undefined && isCurrentChoice(b, change.plan, change.interval)
     case 'cancel': return !hasSubscription(b) || b.ending
@@ -326,6 +338,7 @@ export function happened(press: LookedUp, b: BillingDetails, change?: { plan: Pl
 /** It wasn't: said in place of "we can't tell". */
 export function didNotHappen(press: LookedUp, { openInvoice }: BillingDetails): BillingFailure {
   const words: Record<LookedUp, string> = {
+    'set-up': "We couldn't finish setting up payment. Wait a minute, then add the card again if this page still asks for it.",
     'pay-now': `That payment didn't go through${openInvoice ? `: ${formatAmount(openInvoice.amountCents)} is still due` : ''}. Try again, or update your card.`,
     change: "Your plan wasn't changed. Try again in a minute.",
     cancel: "Your plan wasn't cancelled. Try again in a minute.",

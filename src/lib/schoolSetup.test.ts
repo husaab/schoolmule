@@ -121,6 +121,11 @@ describe('who sees what', () => {
     expect(trialLineFor(last, new Date('2027-01-29T05:00:00.000Z'))).toBe('Free trial ended')
   })
 
+  it('a school with an agreed plan never had a trial, whatever its first charge says', () => {
+    const agreed = { ...fullAdmin, schoolTrialEndsAt: null, schoolBilling: { state: 'active' as const, daysLeft: null, until: null, ownerSet: true, firstChargeOn: '2027-01-28T14:00:00.000Z' } }
+    expect(trialLineFor(agreed, new Date('2027-01-10T15:00:00.000Z'))).toBeNull()
+  })
+
   it('the trial line stays for a plan chosen in the free trial, until the card is charged', () => {
     // The server sends no trial once there is a plan: the first charge is the trial's end.
     const chosen = { ...fullAdmin, schoolTrialEndsAt: null, schoolBilling: { state: 'active' as const, daysLeft: null, until: null, firstChargeOn: '2027-01-28T15:00:00.000Z' } }

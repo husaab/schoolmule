@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type { BillingDetails, BillingState, ObserveSchoolBilling, SchoolBilling } from '@/services/types/billing'
+import { adminPanelNavFor } from './adminPanelNav'
+import { adminToolsFor } from './adminTools'
 import { PERMISSIONS } from './permissions'
+import { trialLineFor } from './schoolSetup'
 import {
   BILLING_PATH, BILLING_WEB_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, bannerFor, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, dayText, formatPrice,
   hasSubscription, isBillingPage, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
@@ -164,6 +167,19 @@ describe('bannerFor', () => {
       .toEqual(['info', 'warning', 'warning', 'stopped'])
   })
 
+  it('a school with an agreed plan: to its full administrators only, calm, and no word of read-only', () => {
+    const agreed = (state: BillingState, lastDay: string | null = null) => at(state, lastDay, { ownerSet: true })
+    expect(bannerFor(agreed('invited'), admin)).toEqual({ tone: 'info', text: "Set up payment for your school's plan.", action: { href: BILLING_PATH, label: 'Set up payment' } })
+    expect(bannerFor(agreed('payment_failed'), admin)).toEqual({ tone: 'info', text: "We couldn't take your school's payment. Update your card.", action: { href: BILLING_PATH, label: 'Update your card' } })
+    expect(bannerFor(agreed('active'), admin)).toBeNull()
+    for (const state of ['invited', 'payment_failed', 'past_due', 'active'] as const) for (const viewer of [staff, family]) expect(bannerFor(agreed(state, '2027-02-06'), viewer), state).toBeNull()
+    // Only one that is held to paying has a day, and then the ordinary words once it is read-only.
+    expect(bannerFor(agreed('invited', '2027-02-06'), admin)).toMatchObject({ tone: 'warning', text: "Set up payment for your school's plan by February 6 to keep working." })
+    expect(say(agreed('past_due', '2027-02-06'))).toBe("We couldn't take your payment. Update your card and pay by February 6 to keep working.")
+    expect(bannerFor(agreed('read_only'), staff)?.tone).toBe('stopped')
+    expect(bannerFor(agreed('read_only'), family)).not.toBeNull()
+  })
+
   it('is nothing for a plan chosen in the free trial, however close its first charge is', () => {
     for (const viewer of [admin, staff, family]) expect(bannerFor(at('active', null, { firstChargeOn: iso('2027-01-24') }), viewer)).toBeNull()
   })
@@ -196,7 +212,8 @@ const details = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null,
   pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
   publishableKey: 'pk_test_x', taxOn: false, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true, cancelEnds: null,
-  can: { choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false },
+  ownerSet: false, terms: null, nextCharge: null, dueAtSetupCents: null, enforced: null,
+  can: { setUpPayment: false, choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false },
   plans: PLANS.map((p) => ({ ...p })), taxNote: 'Plus applicable taxes.', ...over,
 })
 
@@ -205,6 +222,8 @@ describe('billingPageShows', () => {
     expect(billingPageShows({ ...fullAdmin, schoolBilling: at('trial', '2027-02-06') })).toBe(true)
     expect(billingPageShows({ ...fullAdmin, schoolBilling: at('active') })).toBe(true)
     // A school from before plans, plans switched off, an older server: nothing.
+    // A school the owner agreed a price with has the page; one he has not started billing for has no session of its bill, and no page.
+    for (const state of ['invited', 'payment_failed', 'active'] as const) expect(billingPageShows({ ...fullAdmin, schoolBilling: at(state, null, { ownerSet: true }) }), state).toBe(true)
     for (const schoolBilling of [null, undefined, at('exempt')]) expect(billingPageShows({ ...fullAdmin, schoolBilling })).toBe(false)
   })
 
@@ -359,6 +378,21 @@ describe('what the page offers', () => {
   })
 })
 
+it('a school from before plans that nobody has started billing for: no line, no page, no way in from a menu', () => {
+  // The session says nothing (null), and the page's own answer says that it pays nothing.
+  const principal = { ...fullAdmin, schoolBilling: null, schoolTrialEndsAt: null }
+  for (const viewer of [admin, staff, family]) expect(bannerFor(principal.schoolBilling, viewer)).toBeNull()
+  expect(billingPageShows(principal)).toBe(false)
+  expect(billingPageShows(principal, details({ state: 'exempt', ownerSet: false }))).toBe(false)
+  const menu = JSON.stringify([adminPanelNavFor(principal, { billing: billingPageShows(principal) }), adminToolsFor(principal, { billing: billingPageShows(principal) })])
+  expect(menu).not.toContain(BILLING_PATH)
+  expect(trialLineFor(principal, NOW)).toBeNull()
+  // The same person, once billing is started.
+  const started = { ...principal, schoolBilling: at('invited', null, { ownerSet: true }) }
+  expect(JSON.stringify(adminPanelNavFor(started, { billing: billingPageShows(started) }))).toContain(BILLING_PATH)
+  expect(trialLineFor(started, NOW)).toBeNull()
+})
+
 it('the billing page has a second address, which no app claims', () => {
   // A bank or an email that opens /admin-panel/billing on a phone opens the SchoolMule app instead.
   expect([isBillingPage('/admin-panel/billing'), isBillingPage(BILLING_WEB_PATH), isBillingPage('/admin-panel'), isBillingPage('/billing/x')]).toEqual([true, true, false, false])
@@ -410,7 +444,7 @@ describe('waitForPlan', () => {
 describe('in Observe', () => {
   const school: ObserveSchoolBilling = {
     state: 'trial', lastDay: '2027-02-06', readOnlyFrom: '2027-02-14T05:00:00.000Z', firstChargeOn: null, plan: null, interval: null, charged: null, everPaid: false, paidTo: null,
-    currentPeriodEnd: null, pastDueSince: null, trialEndsAt: '2027-02-07T04:59:59.999Z', customMonthlyCents: null, exempt: false, students: 132,
+    currentPeriodEnd: null, pastDueSince: null, trialEndsAt: '2027-02-07T04:59:59.999Z', customMonthlyCents: null, exempt: false, students: 132, ownerSet: false, startedAt: null, terms: null, nextCharge: null, enforced: null,
   }
   const monthly = (amountCents: number, discountNote: string | null = null) => ({ amountCents, interval: 'month', discountNote })
   const paying: ObserveSchoolBilling = { ...school, state: 'active', lastDay: null, readOnlyFrom: null, plan: 'medium', interval: 'month', charged: monthly(17_900), everPaid: true, paidTo: iso('2027-02-20'), currentPeriodEnd: iso('2027-02-20'), students: 60 }
@@ -421,7 +455,9 @@ describe('in Observe', () => {
     expect(seen({ plan: 'medium' }).facts).toEqual(['Ends February 6', 'Cancelled its plan before it started', '132 students, Medium'])
     expect(seen({ state: 'grace', lastDay: '2027-01-29' })).toEqual({ label: 'Trial ended', tone: 'warn', facts: ['Works through January 29', '132 students, Medium'] })
     expect(seen({ state: 'read_only', lastDay: null, trialEndsAt: '2027-01-10T04:59:59.999Z' })).toEqual({ label: 'Read-only', tone: 'bad', facts: ['Trial ended January 9', '132 students, Medium'] })
-    expect(seen({ state: 'exempt', exempt: true, lastDay: null })).toEqual({ label: 'Never pays', tone: 'neutral', facts: ['132 students'] })
+    expect(seen({ state: 'exempt', exempt: true, lastDay: null })).toEqual({ label: 'Never billed', tone: 'neutral', facts: ['132 students'] })
+    // A founder school whose billing nobody has started, or decided against.
+    expect(seen({ state: 'exempt', lastDay: null, trialEndsAt: null })).toEqual({ label: 'Not billed', tone: 'neutral', facts: ['132 students'] })
     expect(seen({ students: 340 }).facts).toContain('340 students')
     expect(seen({ students: 1 }).facts).toContain('1 student, Small')
   })

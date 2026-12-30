@@ -188,6 +188,8 @@ interface Viewer {
 }
 
 const ASK = "Questions? Ask your school's administrator."
+const SET_UP = "Set up payment for your school's plan."
+const MISSED = "We couldn't take your school's payment. Update your card."
 const CHOOSE = { href: BILLING_PATH, label: 'Choose a plan' }
 const OPEN = { href: BILLING_PATH, label: 'Open Plan and billing' }
 
@@ -235,6 +237,14 @@ export function bannerFor(billing: SchoolBilling | null | undefined, viewer: Vie
   const { state, lastDay } = billing
   if (family) return state === 'read_only' ? { tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", action: null } : null
 
+  // An agreed plan is between SchoolMule and the school's full administrators. Without a day it holds up nothing.
+  if (billing.ownerSet && state !== 'read_only' && !admin) return null
+  if (state === 'invited') {
+    return lastDay
+      ? { tone: 'warning', text: `${SET_UP.slice(0, -1)}${when('by', lastDay, now)} to keep working.`, action: { href: BILLING_PATH, label: 'Set up payment' } }
+      : { tone: 'info', text: SET_UP, action: { href: BILLING_PATH, label: 'Set up payment' } }
+  }
+  if (state === 'payment_failed') return { tone: 'info', text: MISSED, action: { href: BILLING_PATH, label: 'Update your card' } }
   if (state === 'trial') return trialBanner(billing, viewer)
   if (state === 'grace') return graceBanner(billing, viewer)
   if (state === 'past_due') {
@@ -385,6 +395,11 @@ export function billingSummary(b: BillingDetails, now: Date): BillingSummary {
       return activeSummary(b, now)
     case 'exempt':
       return { title: "Your school doesn't need a plan.", text: null }
+    // An agreed plan has words of its own (lib/agreedPlan agreedSummary).
+    case 'invited':
+      return { title: SET_UP, text: null }
+    case 'payment_failed':
+      return { title: MISSED, text: null }
   }
 }
 
@@ -425,12 +440,15 @@ const CUSTOM_CENTS_MAX = 8_000_000
 export const CUSTOM_PRICE_RANGE = `From ${formatPrice(CUSTOM_CENTS_MIN)} to ${formatPrice(CUSTOM_CENTS_MAX)}`
 
 const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' }> = {
-  exempt: { label: 'Never pays', tone: 'neutral' },
+  exempt: { label: 'Never billed', tone: 'neutral' },
   trial: { label: 'Free trial', tone: 'neutral' },
   grace: { label: 'Trial ended', tone: 'warn' },
   read_only: { label: 'Read-only', tone: 'bad' },
   active: { label: 'Has a plan', tone: 'good' },
   past_due: { label: 'Payment failed', tone: 'bad' },
+  // Only of an agreed plan (lib/agreedPlan observeAgreed).
+  invited: { label: 'Card not added yet', tone: 'warn' },
+  payment_failed: { label: 'Payment failed', tone: 'bad' },
 }
 
 type Tone = 'neutral' | 'good' | 'warn' | 'bad'
@@ -469,6 +487,10 @@ function observedPlan(b: ObserveSchoolBilling, now: Date): { label: string; tone
       if (!b.everPaid) return { label: 'Plan chosen, not paid yet', tone: 'neutral', facts: facts(price && `Will pay: ${price}`) }
       return { label, tone, facts: facts(price ? `Paying: ${price}${paidTo ? `, paid to ${dayText(paidTo, now)}` : ''}` : paidTo && `Paid to ${dayText(paidTo, now)}`) }
     case 'exempt':
+      // A founder school that nobody has decided about yet pays nothing either.
+      return { label: b.exempt ? label : 'Not billed', tone, facts: [] }
+    case 'invited':
+    case 'payment_failed':
       return { label, tone, facts: [] }
   }
 }

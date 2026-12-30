@@ -9,11 +9,13 @@ import { ArrowLeftIcon, CreditCardIcon, ExclamationTriangleIcon } from '@heroico
 import { headerButton } from '@/components/shell/PageHeader'
 import { Button } from '@/components/shared/modalKit'
 import EmptyState from '@/components/ui/EmptyState'
+import { agreedSummary } from '@/lib/agreedPlan'
 import { PLAN_NAMES, billingPageShows, billingSummary, planPrice, type BillingSummary } from '@/lib/billing'
-import { billingSections, confirmingWords, doneWords, happened, type BillingFailure, type BillingSection, type Done, type LookedUp } from '@/lib/billingManage'
-import { cancelPlan, changePlan, keepPlan, openCardForm, payNow, saveDetails, saveNewCard, startCheckout, startOver } from '@/services/billingService'
+import { billingFailure, billingSections, confirmingWords, doneWords, happened, type BillingFailure, type BillingSection, type Done, type LookedUp } from '@/lib/billingManage'
+import { cancelPlan, changePlan, keepPlan, openCardForm, openSetUpForm, payNow, saveDetails, saveNewCard, startCheckout, startOver } from '@/services/billingService'
 import type { Billing, BillingDetails, BillingInterval, PlanKey, PlanPreview } from '@/services/types/billing'
 import { useUserStore } from '@/store/useUserStore'
+import AgreedPlan, { TalkToUs } from './AgreedPlan'
 import BillingSectionPart, { Problem, Said } from './BillingSection'
 import CancelPlanModal from './CancelPlanModal'
 import ChangePlanModal from './ChangePlanModal'
@@ -23,6 +25,7 @@ import Invoices from './Invoices'
 import PaymentCard from './PaymentCard'
 import PaymentDue from './PaymentDue'
 import PlanPicker from './PlanPicker'
+import SetUpPayment from './SetUpPayment'
 import StripeForm, { type FormSecret } from './StripeForm'
 import Unconfirmed from './Unconfirmed'
 import { useBilling, type BillingView } from './useBilling'
@@ -107,11 +110,11 @@ function PayHere({ billing, paying, busy, failure, onBack, onDone, onAgain }: Pa
   )
 }
 
-type PageButton = PlanKey | PlanButton | 'card' | 'pay-now' | 'details'
+type PageButton = PlanKey | PlanButton | 'set-up' | 'card' | 'pay-now' | 'details'
 type Place = BillingSection | 'top'
 /** The part of the page a button is in, for what came of pressing it. */
 const PART: Record<PageButton, BillingSection> = {
-  small: 'choose', medium: 'choose', large: 'choose', custom: 'choose', change: 'plan', cancel: 'plan', keep: 'plan', 'start-over': 'plan', card: 'card', 'pay-now': 'due', details: 'details',
+  small: 'choose', medium: 'choose', large: 'choose', custom: 'choose', change: 'plan', cancel: 'plan', keep: 'plan', 'start-over': 'plan', 'set-up': 'setUp', card: 'card', 'pay-now': 'due', details: 'details',
 }
 
 export function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }) {
@@ -119,6 +122,7 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
   const { busy, failure, run, clear } = usePress<PageButton>()
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const [paying, setPaying] = useState<Paying | null>(null)
+  // For another card, or for the first one of an agreed plan.
   const [cardForm, setCardForm] = useState<FormSecret | null>(null)
   const forms = useRef(0)
   // The form to pay was closed: the page is back in its place.
@@ -146,15 +150,16 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
       setPaying({ plan, interval: often, form: { secret, n: ++forms.current } })
     })
   }
-  const updateCard = async () => {
+  const openForm = async (button: 'card' | 'set-up') => {
     begin()
     setDialog(null)
-    const opened = await run('card', 'card', async () => {
-      const secret = await openCardForm()
+    const opened = await run(button, 'card', async () => {
+      const secret = await (button === 'card' ? openCardForm() : openSetUpForm())
       setCardForm({ secret, n: ++forms.current })
     })
-    if (opened) goTo('card')
+    if (opened) goTo(button)
   }
+  const updateCard = () => openForm(show.setUp ? 'set-up' : 'card')
   const saveCard = async () => {
     setCardForm(null)
     if (await run('card', 'save-card', () => take(saveNewCard))) setDone({ what: 'card' })
@@ -165,6 +170,19 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
     const was = await run(press, press, async () => { late = (await takeSurely(press, change)).late })
     if (was) setDone(what(late))
     return was
+  }
+  /** The first card of an agreed plan is in: that starts the plan. */
+  const startPlan = async () => {
+    setCardForm(null)
+    await surely('set-up', async () => {
+      try {
+        return await saveNewCard()
+      } catch (err) {
+        // Tax can't be worked out without an address. Saving one starts the plan.
+        if (billingFailure(err, 'set-up').fix === 'details') setEditing(true)
+        throw err
+      }
+    }, () => ({ what: 'set-up' }))
   }
   const pay = () => {
     begin()
@@ -195,7 +213,7 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
 
   // Somebody else at the school paid, or ended the plan, while a form was open here: that form is done for.
   if (paying && !show.choose) setPaying(null)
-  if (cardForm && !show.card) setCardForm(null)
+  if (cardForm && !show.card && !show.setUp) setCardForm(null)
 
   if (paying && show.choose) {
     return (
@@ -209,7 +227,7 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
   }
 
   // What was done, for as long as it is so: the page is read again and again.
-  const said = done ? doneWords(done, billing) : after === 'paid' ? doneWords({ what: 'started' }, billing) : after === 'card-saved' ? doneWords({ what: 'card' }, billing) : null
+  const said = done ? doneWords(done, billing) : after === 'paid' ? doneWords({ what: 'started' }, billing) : after === 'card-saved' ? doneWords({ what: 'card' }, billing) : after === 'set-up' ? doneWords({ what: 'set-up' }, billing) : null
   // Why a press came to nothing, in its own part of the page, or at the top once that is gone. A payment that has gone through since has no failure.
   const part = failure && PART[failure.at]
   const wrong = failure && !(failure.at === 'pay-now' && happened('pay-now', billing)) ? failure : null
@@ -222,13 +240,15 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
       {wrong && wrongAt === place && <Problem failure={wrong} />}
     </>
   )
+  const missed = after === 'card-missed' && !said && !wrong && <Problem failure={{ text: 'We didn’t get a new card. Try again.', fix: null, stale: false }} />
   const invoicesOf = [billing.state, billing.plan, billing.interval, billing.ending, billing.openInvoice?.amountCents, billing.creditCents, billing.currentPeriodEnd].join()
 
   return (
     <div className="space-y-8">
+      {!show.card && missed}
       {after === 'unconfirmed' && <Unconfirmed words={confirmingWords(billing).unconfirmed} checkAgain={checkAgain} />}
       {(said?.at === 'top' || wrongAt === 'top') && <div className="max-w-3xl space-y-4">{at('top')}</div>}
-      <Summary summary={billingSummary(billing, new Date())} focus={cameOut || after === 'paid' || after === 'unconfirmed'}>
+      <Summary summary={billing.ownerSet ? agreedSummary(billing, new Date()) : billingSummary(billing, new Date())} focus={cameOut || after === 'paid' || after === 'unconfirmed'}>
         {show.choose && <p className="text-sm text-slate-600">{studentsLine(billing)}</p>}
       </Summary>
 
@@ -239,6 +259,13 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
         </div>
       )}
       {show.due && <PaymentDue billing={billing} busy={busy} failure={wrongAt === 'due' ? wrong : null} onPay={pay} onUpdateCard={() => void updateCard()} />}
+      {show.setUp && (
+        <SetUpPayment
+          billing={billing} busy={busy} form={cardForm} failure={wrongAt === 'setUp' ? wrong : null}
+          onOpen={() => void openForm('set-up')} onClose={() => setCardForm(null)} onDone={() => void startPlan()} onFix={fix}
+        />
+      )}
+      {show.setUp && <TalkToUs />}
       {show.choose && (
         <>
           {wrongAt === 'choose' && <div className="max-w-3xl">{at('choose')}</div>}
@@ -247,7 +274,7 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
       )}
       {show.plan && (
         <BillingSectionPart id="plan" title="Your plan">
-          <CurrentPlan billing={billing} busy={busy} onPress={press} />
+          {billing.ownerSet ? <AgreedPlan billing={billing} /> : <CurrentPlan billing={billing} busy={busy} onPress={press} />}
           {at('plan')}
         </BillingSectionPart>
       )}
@@ -255,7 +282,7 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
         <BillingSectionPart id="card" title="Payment method">
           <PaymentCard billing={billing} busy={busy} form={cardForm} onUpdate={() => void updateCard()} onClose={() => setCardForm(null)} onDone={() => void saveCard()} />
           {at('card')}
-          {after === 'card-missed' && !said && !wrong && <Problem failure={{ text: 'We didn’t get a new card. Try again.', fix: null, stale: false }} />}
+          {missed}
         </BillingSectionPart>
       )}
       {show.invoices !== 'no' && <Invoices of={invoicesOf} ifAny={show.invoices === 'if-any'} />}
@@ -270,9 +297,15 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
             onClose={() => { clear(); setEditing(false) }}
             onSave={async (details) => {
               begin()
-              if (!(await run('details', 'details', () => take(() => saveDetails(details))))) return
+              const waited = show.setUp
+              let started = false
+              const saved = await run('details', 'details', async () => {
+                const now = await take(() => saveDetails(details))
+                started = waited && now.enabled && happened('set-up', now)
+              })
+              if (!saved) return
               setEditing(false)
-              setDone({ what: 'details' })
+              setDone({ what: started ? 'set-up' : 'details' })
             }}
           />
           {(said?.at === 'details' || !editing) && at('details')}

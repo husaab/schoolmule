@@ -19,12 +19,13 @@ const billing = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   enabled: true, state: 'trial', plan: null, interval: null, charged: null, until: null, lastDay: null, daysLeft: null, trialEndsAt: null, graceEndsAt: null, readOnlyFrom: null,
   currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null, pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
   plans: PLANS.map((p) => ({ ...p })), taxNote: 'Prices are in Canadian dollars, plus applicable taxes.', publishableKey: 'pk_test_x', taxOn: true, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true,
-  cancelEnds: null, can: { choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false }, ...over,
+  cancelEnds: null, can: { setUpPayment: false, choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false },
+  ownerSet: false, terms: null, nextCharge: null, dueAtSetupCents: null, enforced: null, ...over,
 })
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
 const pick = (over: Partial<BillingDetails> = {}, interval: 'month' | 'year' = 'month') =>
   renderToStaticMarkup(createElement(PlanPicker, { billing: billing(over), interval, onInterval: () => {}, busy: null, onChoose: () => {} }))
-const HAS = { choosePlan: false, changePlan: true, cancel: true, resume: false, updateCard: true, payNow: false, editDetails: true }
+const HAS = { setUpPayment: false, choosePlan: false, changePlan: true, cancel: true, resume: false, updateCard: true, payNow: false, editDetails: true }
 const plan = (over: Partial<BillingDetails> = {}) => billing({ state: 'active', plan: 'medium', interval: 'month', cancelEnds: 'period_end', can: HAS, ...over })
 const current = (over: Partial<BillingDetails>, busy: string | null = null) => renderToStaticMarkup(createElement(CurrentPlan, { billing: plan(over), busy, onPress: () => {} }))
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, inside]) => text(inside).trim())
@@ -229,7 +230,7 @@ describe('PreviewCost', () => {
   it('says today and next before the button, and what it is made of', () => {
     const shown = text(renderToStaticMarkup(createElement(PreviewCost, {
       billing: plan(), preview: {
-        plan: 'large', interval: 'month', dueTodayCents: 10_453, taxTodayCents: 1_203, creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: '2099-02-20T15:00:00.000Z', prorationDate: 1,
+        plan: 'large', interval: 'month', dueTodayCents: 10_453, taxTodayCents: 1_203, leavesCredit: false, creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: '2099-02-20T15:00:00.000Z', prorationDate: 1,
         lines: [{ description: 'Remaining time on Large plan', amountCents: 9_250 }],
       },
     })))
@@ -265,6 +266,49 @@ describe('the page, read again and again', () => {
   it('invoices of a school that may never have paid aren’t announced before there are any', () => {
     expect(page({ state: 'trial', plan: null, interval: null, currentPeriodEnd: '2099-02-10T15:00:00.000Z' })).not.toContain('Invoices')
     expect(page({})).toContain('Invoices Loading your invoices…')
+  })
+})
+
+describe('a plan agreed with SchoolMule', () => {
+  const TERMS = [{ from: '2020-01', monthlyCents: 7_500 }, { from: '2098-07', monthlyCents: null }, { from: '2098-09', monthlyCents: 15_000 }]
+  const AGREED = { ...HAS, changePlan: false, cancel: false }
+  const agreed = (over: Partial<BillingDetails> = {}): Partial<BillingDetails> => ({
+    ownerSet: true, plan: 'custom', plans: [], recommendedPlan: null, cancelEnds: null, terms: TERMS, nextCharge: { on: '2098-01-01', monthlyCents: 7_500 }, enforced: false, can: AGREED, paymentMethod: VISA, ...over,
+  })
+  const invited = (over: Partial<BillingDetails> = {}) => agreed({ state: 'invited', plan: null, interval: null, charged: null, paymentMethod: null, dueAtSetupCents: 0, can: { ...AGREED, setUpPayment: true, updateCard: false, editDetails: false }, ...over })
+  const view = (after: AfterPaying): BillingView => ({
+    billing: null, failed: false, after, reload: () => {}, checkAgain: async () => ({ asked: true, retryAfterSeconds: null }), take: async (change) => change(), takeSurely: async () => ({ late: false }), confirmPaid: () => {}, settle: () => {},
+  })
+  const html = (over: Partial<BillingDetails>, after: AfterPaying = null) => renderToStaticMarkup(createElement(Ready, { billing: plan(over), view: view(after) }))
+  const WORDS = '$75 a month plus HST until June 2098. Not billed in July and August 2098. $150 a month from September 2098.'
+
+  it('before there is a card: the terms, when it is charged, and one thing to press', () => {
+    const shown = text(html(invited()))
+    expect(shown).toContain(`Set up payment for your school's plan. ${WORDS} Nothing is charged today. Your card will be charged $75 plus HST on January 1, 2098.`)
+    expect(buttons(html(invited()))).toEqual(['Add a card'])
+    expect(shown).toContain('To change or stop your plan, talk to us .')
+  })
+
+  it('with a card: the same parts as for others, and nothing to change or cancel', () => {
+    const shown = text(html(agreed()))
+    for (const said of ["Your school's plan is set up.", WORDS, 'Next charge $75 plus HST on January 1, 2098', 'Visa ending in 4242', 'Invoices', 'Billing details', 'talk to us']) expect(shown).toContain(said)
+    expect(buttons(html(agreed()))).toEqual(['Update card', 'Edit details'])
+  })
+
+  it('never our own prices, a plan to choose, a discount, or read-only, in any state that isn’t held to paying', () => {
+    const failed = { state: 'payment_failed', openInvoice: { amountCents: 8_475, dueOn: null, hostedPayable: true } } as const
+    for (const over of [invited(), agreed(), agreed({ ...failed, can: { ...AGREED, payNow: true } }), agreed({ ...failed, plan: null, charged: null, can: { ...AGREED, setUpPayment: true, updateCard: false } })]) {
+      const shown = text(html(over))
+      expect(shown, over.state).not.toMatch(/\$79|\$179|\$275|Small|Medium|Large|Choose|Change plan|Cancel plan|Keep my plan|[Dd]iscount|code|read-only|free trial|students/)
+    }
+    expect(buttons(html(agreed({ ...failed, can: { ...AGREED, payNow: true } })))).toEqual(['Pay now', 'Update card', 'Update card', 'Edit details'])
+    expect(text(html(agreed(failed)))).toContain("We couldn't take your school's payment. Update your card, then pay what is due.")
+  })
+
+  it('after the form: said once it is so', () => {
+    expect(text(html(agreed(), 'set-up'))).toContain('Thanks. Payment is set up.')
+    expect(text(html(invited(), 'set-up'))).not.toContain('Thanks')
+    expect(text(html(invited(), 'card-missed'))).toContain('We didn’t get a new card. Try again.')
   })
 })
 

@@ -67,10 +67,13 @@ const formSecret = async (path: string, body?: object): Promise<string> => {
 /** Stripe's form to pay for this plan. The same press again gives the same form while it is open. */
 export const startCheckout = (choice: Choice): Promise<string> => formSecret('/checkout', choice)
 
+/** Stripe's form for the first card of an agreed plan: it takes the card and charges nothing. `saveNewCard` then starts the plan. */
+export const openSetUpForm = (): Promise<string> => formSecret('/checkout')
+
 /** Stripe's form for a new card. */
 export const openCardForm = (): Promise<string> => formSecret('/payment-method/session')
 
-/** That form is done: charge the new card from now on. */
+/** That form is done: charge the new card from now on. Starts an agreed plan that was waiting for one. */
 export const saveNewCard = (): Promise<Billing> => send('/payment-method/confirm')
 
 /** Tries the card on file for everything that is due. */

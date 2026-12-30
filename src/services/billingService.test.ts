@@ -5,7 +5,7 @@ const apiClient = vi.fn()
 vi.mock('./apiClient', async (original) => ({ ...(await original<object>()), default: (...args: unknown[]) => apiClient(...args) }))
 
 import {
-  askStripeAgain, cancelPlan, changePlan, getBilling, getInvoices, keepPlan, openCardForm, payNow, previewPlan, saveDetails, startCheckout, startOver, saveNewCard,
+  askStripeAgain, cancelPlan, changePlan, getBilling, getInvoices, keepPlan, openCardForm, openSetUpForm, payNow, previewPlan, saveDetails, startCheckout, startOver, saveNewCard,
 } from './billingService'
 
 const on = { enabled: true, state: 'trial', students: 12 }
@@ -70,6 +70,12 @@ describe('paying and managing, all of it here', () => {
     expect(apiClient).toHaveBeenLastCalledWith('/billing/payment-method/session', { method: 'POST', expected: REFUSED })
   })
 
+  it('for an agreed plan there is nothing to choose, so nothing is sent', async () => {
+    apiClient.mockResolvedValue({ clientSecret: secret })
+    expect(await openSetUpForm()).toBe(secret)
+    expect(apiClient).toHaveBeenLastCalledWith('/billing/checkout', { method: 'POST', expected: REFUSED })
+  })
+
   it('an answer without it is a failure, not an empty form', async () => {
     apiClient.mockResolvedValue({ url: 'https://pay.example.test/s1' })
     await expect(startCheckout({ plan: 'medium', interval: 'year' })).rejects.toMatchObject({ status: 502 })
@@ -90,7 +96,7 @@ describe('paying and managing, all of it here', () => {
   })
 
   it('a change of plan is confirmed with exactly the amounts that were shown', async () => {
-    const preview = { ...change, dueTodayCents: 10_453, taxTodayCents: 1_203, lines: [], creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: null, prorationDate: 1_800_000_000 }
+    const preview = { ...change, dueTodayCents: 10_453, taxTodayCents: 1_203, leavesCredit: false, lines: [], creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: null, prorationDate: 1_800_000_000 }
     apiClient.mockResolvedValueOnce(preview).mockResolvedValueOnce(on)
     expect(await previewPlan(change)).toEqual(preview)
     expect(apiClient).toHaveBeenLastCalledWith('/billing/change-plan/preview', { method: 'POST', body: change, expected: REFUSED })

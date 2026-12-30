@@ -93,7 +93,8 @@ type TrialUser = AccessUser & { schoolTrialEndsAt?: string | null; schoolBilling
  * paid for: one chosen in the free trial keeps the line until its first charge.
  */
 export function trialLineFor(user: TrialUser, now: Date): string | null {
-  if (!isFullAdmin(user)) return null
+  // A plan agreed with SchoolMule never came with a trial.
+  if (!isFullAdmin(user) || user.schoolBilling?.ownerSet) return null
   const state = user.schoolBilling?.state
   const firstChargeOn = user.schoolBilling?.firstChargeOn
   if (state === 'active' && firstChargeOn) return now < new Date(firstChargeOn) ? trialLabel(firstChargeOn, now) : null

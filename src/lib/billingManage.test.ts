@@ -9,8 +9,8 @@ import {
 
 const NOW = new Date('2027-01-23T15:00:00.000Z')
 const iso = (day: string) => `${day}T15:00:00.000Z`
-const CAN = { choosePlan: false, changePlan: true, cancel: true, resume: false, updateCard: true, payNow: false, editDetails: true }
-const NOTHING_CAN = { choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false }
+const CAN = { setUpPayment: false, choosePlan: false, changePlan: true, cancel: true, resume: false, updateCard: true, payNow: false, editDetails: true }
+const NOTHING_CAN = { setUpPayment: false, choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false }
 
 /** A school that pays for Medium by the month. */
 const paying = (over: Partial<BillingDetails> = {}): BillingDetails => ({
@@ -20,7 +20,8 @@ const paying = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
   plans: [...PLANS.map((p) => ({ ...p })), { key: 'custom', name: 'Custom', minStudents: 301, maxStudents: null, monthlyCents: null, annualCents: null }], taxNote: 'Prices are in Canadian dollars, plus applicable taxes.',
   publishableKey: 'pk_test_x', taxOn: true, paymentMethod: { brand: 'visa', last4: '4242', expMonth: 4, expYear: 2030 }, openInvoice: null,
-  details: { name: 'Maple Grove Academy', email: 'office@example.test', address: null }, creditCents: 0, stripeAnswered: true, cancelEnds: 'period_end', can: CAN, ...over,
+  details: { name: 'Maple Grove Academy', email: 'office@example.test', address: null }, creditCents: 0, stripeAnswered: true, cancelEnds: 'period_end', can: CAN,
+  ownerSet: false, terms: null, nextCharge: null, dueAtSetupCents: null, enforced: null, ...over,
 })
 const trial = (over: Partial<BillingDetails> = {}): BillingDetails => paying({
   state: 'trial', plan: null, interval: null, charged: null, lastDay: '2027-02-06', trialEndsAt: '2027-02-07T04:59:59.999Z', currentPeriodEnd: null,
@@ -85,7 +86,7 @@ describe('the card', () => {
 
 describe('changing the plan', () => {
   const up: PlanPreview = {
-    plan: 'large', interval: 'month', dueTodayCents: 10_453, taxTodayCents: 1_203, creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: iso('2027-02-20'), prorationDate: 1_800_000_000,
+    plan: 'large', interval: 'month', dueTodayCents: 10_453, taxTodayCents: 1_203, leavesCredit: false, creditUsedCents: 0, creditCents: 0, nextChargeCents: 31_075, nextChargeOn: iso('2027-02-20'), prorationDate: 1_800_000_000,
     lines: [{ description: 'Unused time on Medium plan after 23 Jan 2027', amountCents: -17_300 }, { description: 'Remaining time on Large plan after 23 Jan 2027', amountCents: 26_550 }],
   }
   const said = (preview: Partial<PlanPreview>, b = paying()) => previewWords({ ...up, ...preview }, b, NOW)
@@ -98,17 +99,17 @@ describe('changing the plan', () => {
   })
 
   it('a cheaper plan leaves credit, and it is never called a refund', () => {
-    expect(said({ plan: 'small', dueTodayCents: 0, creditCents: 10_000, nextChargeCents: 0 })).toEqual({
-      today: 'You pay nothing today. You have $100.00 of credit left, which comes off your next charges.', next: 'It covers your next charge, on February 20.',
+    expect(said({ plan: 'small', dueTodayCents: 0, leavesCredit: true, taxTodayCents: -2_548, creditCents: 10_000, nextChargeCents: 0 })).toEqual({
+      today: 'Nothing is due today. You have $100.00 of credit left, which comes off your next charges.', next: 'It covers your next charge, on February 20.',
     })
     expect(said({ plan: 'small', dueTodayCents: 0, creditCents: 5_000, nextChargeCents: 3_927 }).next).toBe('Your next charge is $39.27 on February 20, after that credit.')
     // Credit from before pays for today.
-    expect(said({ dueTodayCents: 0, creditUsedCents: 10_453, creditCents: 0 }).today).toBe('You pay nothing today: your credit covers it.')
+    expect(said({ dueTodayCents: 0, creditUsedCents: 10_453, creditCents: 0 }).today).toBe('Nothing is due today: your credit covers it.')
   })
 
   it('in the free trial nothing is due today', () => {
     expect(said({ dueTodayCents: 0, taxTodayCents: 0, lines: [], nextChargeOn: '2027-02-07T04:59:59.000Z' }, chosen())).toEqual({
-      today: 'You pay nothing today.', next: 'Your first charge is $310.75 on February 6, including any tax.',
+      today: 'Nothing is due today.', next: 'Your first charge is $310.75 on February 6, including any tax.',
     })
   })
 
@@ -131,8 +132,8 @@ describe('changing the plan', () => {
     ])
     expect(previewRows({ ...up, creditUsedCents: 1_000, dueTodayCents: 9_453 }).slice(-2)).toEqual([{ label: 'From your credit', amount: '-$10.00' }, { label: 'Due today', amount: '$94.53', total: true }])
     // A cheaper plan: where the rest went, so that the list adds up.
-    expect(previewRows({ ...up, taxTodayCents: -2_548, dueTodayCents: 0, creditCents: 22_148 }).slice(-3)).toEqual([
-      { label: 'Tax', amount: '-$25.48' }, { label: 'Due today', amount: '$0.00', total: true }, { label: 'Credit left after this', amount: '$221.48' },
+    expect(previewRows({ ...up, leavesCredit: true, taxTodayCents: -2_548, dueTodayCents: 0, creditCents: 22_148 }).slice(-3)).toEqual([
+      { label: 'Tax given back', amount: '-$25.48' }, { label: 'Due today', amount: '$0.00', total: true }, { label: 'Kept as credit', amount: '$221.48' },
     ])
     expect(previewRows({ ...up, lines: [], taxTodayCents: 0, dueTodayCents: 0 })).toEqual([])
     expect(previewRows({ ...up, lines: [{ description: null, amountCents: 500 }] })[0].label).toBe('Change of plan')
@@ -257,11 +258,11 @@ describe('an invoice', () => {
 
 describe('when a press comes to nothing', () => {
   const refused = (code: string, status = 409, message = 'The server’s words.', data: unknown = null) => new ApiError(message, { status, code, data })
-  const ALL: BillingPress[] = ['pay', 'card', 'save-card', 'pay-now', 'preview', 'change', 'cancel', 'keep', 'start-over', 'details', 'invoices']
+  const ALL: BillingPress[] = ['pay', 'set-up', 'card', 'save-card', 'pay-now', 'preview', 'change', 'cancel', 'keep', 'start-over', 'details', 'invoices']
   const CODES = [
     ['BAD_INPUT', 400], ['ADDRESS_NOT_FOUND', 400], ['CUSTOM_PRICE_NEEDED', 400], ['CARD_DECLINED', 402], ['SCHOOL_NOT_FOUND', 404], ['BILLING_NOT_NEEDED', 409], ['ALREADY_SUBSCRIBED', 409], ['CHECKOUT_BUSY', 409],
     ['NO_SUBSCRIPTION', 409], ['CHANGED', 409], ['NO_NEW_CARD', 409], ['NO_CARD', 409], ['SAME_PLAN', 409], ['PLAN_ENDING', 409], ['PAYMENT_DUE', 409], ['ADDRESS_NEEDED', 409], ['PRICE_CHANGED', 409], ['NOT_CANCELLED', 409],
-    ['PAYMENT_PROCESSING', 409], ['OUTCOME_UNKNOWN', 502], ['DONE_RELOAD', 500], ['NO_CUSTOMER', 409], ['TOO_MANY_TRIES', 429], ['STRIPE_UNAVAILABLE', 502], ['BILLING_NOT_READY', 503], ['SERVER_ERROR', 500],
+    ['PAYMENT_PROCESSING', 409], ['OUTCOME_UNKNOWN', 502], ['DONE_RELOAD', 500], ['SET_BY_SCHOOLMULE', 409], ['NO_CUSTOMER', 409], ['TOO_MANY_TRIES', 429], ['STRIPE_UNAVAILABLE', 502], ['BILLING_NOT_READY', 503], ['SERVER_ERROR', 500],
   ] as const
 
   it('every refusal has words for every button', () => {
@@ -290,7 +291,7 @@ describe('when a press comes to nothing', () => {
   })
 
   it('says it can’t tell when it can’t: nothing about what was charged, or cancelled', () => {
-    for (const press of ['pay-now', 'change', 'cancel', 'keep', 'start-over'] as const) for (const err of [new TypeError('Failed to fetch'), refused('STRIPE_UNAVAILABLE', 502, 'nothing was changed'), refused('SERVER_ERROR', 500)]) {
+    for (const press of ['set-up', 'pay-now', 'change', 'cancel', 'keep', 'start-over'] as const) for (const err of [new TypeError('Failed to fetch'), new ApiError('', { status: 504 })]) {
       const { text, stale } = billingFailure(err, press)
       expect(text, press).not.toMatch(/nothing was/)
       expect(text, press).toMatch(/before you try again\.$/)
@@ -302,8 +303,18 @@ describe('when a press comes to nothing', () => {
     expect(billingFailure(new TypeError('Failed to fetch'), 'details').text).toBe("We couldn't reach SchoolMule. Check your connection and try again.")
   })
 
+  it('the server says when nothing was changed, and when it isn’t sure: its words, and the page is read again', () => {
+    // Said only when it is known.
+    for (const [code, status] of [['STRIPE_UNAVAILABLE', 502], ['SERVER_ERROR', 500]] as const) {
+      expect(billingFailure(refused(code, status, 'Nothing was changed.'), 'pay-now'), code).toEqual({ text: 'Nothing was changed.', fix: null, stale: false })
+      expect(answerWasLost(refused(code, status)), code).toBe(false)
+    }
+    for (const press of ALL) expect(billingFailure(refused('OUTCOME_UNKNOWN', 502, "We're not sure that went through. Reload this page before trying again."), press), press)
+      .toEqual({ text: "We're not sure that went through. Reload this page before trying again.", fix: null, stale: true })
+  })
+
   it('which answers are lost ones, to be looked up', () => {
-    for (const err of [new TypeError('Failed to fetch'), refused('STRIPE_UNAVAILABLE', 502), refused('SERVER_ERROR', 500), new ApiError('', { status: 504 })]) expect(answerWasLost(err)).toBe(true)
+    for (const err of [new TypeError('Failed to fetch'), refused('OUTCOME_UNKNOWN', 502), new ApiError('', { status: 504 }), new ApiError('', { status: 500 })]) expect(answerWasLost(err)).toBe(true)
     // The server said no: that is an answer.
     for (const err of [refused('CARD_DECLINED', 402), refused('CHANGED'), refused('BILLING_NOT_READY', 503), refused('TOO_MANY_TRIES', 429)]) expect(answerWasLost(err)).toBe(false)
   })
@@ -398,3 +409,33 @@ it('waiting for a plan speaks of a payment only when one is taken today', () => 
   expect(confirmingWords(ended()).unconfirmed).toContain('If you paid')
 })
 function ended() { return paying({ state: 'read_only', plan: null, interval: null, charged: null, can: NOTHING_CAN }) }
+
+describe('an agreed plan', () => {
+  const AGREED = { ...CAN, changePlan: false, cancel: false }
+  const agreed = (over: Partial<BillingDetails> = {}) => paying({
+    ownerSet: true, plan: 'custom', plans: [], recommendedPlan: null, cancelEnds: null, terms: [{ from: '2027-01', monthlyCents: 7_500 }], nextCharge: { on: '2027-02-01', monthlyCents: 7_500 }, enforced: false, can: AGREED, ...over,
+  })
+  const invited = (over: Partial<BillingDetails> = {}) => agreed({ state: 'invited', plan: null, interval: null, charged: null, currentPeriodEnd: null, can: { ...AGREED, setUpPayment: true, updateCard: false, editDetails: false }, ...over })
+  const shown = (b: BillingDetails) => Object.entries(billingSections(b)).filter(([, on]) => on && on !== 'no').map(([name, on]) => (on === 'if-any' ? `${name} if any` : name)).sort()
+
+  it('has no plans to choose from, in any state', () => {
+    for (const b of [invited(), agreed(), agreed({ state: 'payment_failed' }), agreed({ state: 'read_only', plan: null, charged: null, can: { ...AGREED, setUpPayment: true, updateCard: false } })]) expect(billingSections(b).choose, b.state).toBe(false)
+  })
+
+  it('asks for a card first, then shows the same parts as for anybody', () => {
+    expect(shown(invited())).toEqual(['setUp'])
+    // Stripe knows it once the form was opened; an earlier plan may have left invoices.
+    expect(shown(invited({ can: { ...AGREED, setUpPayment: true, updateCard: false } }))).toEqual(['details', 'invoices if any', 'setUp'])
+    expect(shown(agreed())).toEqual(['card', 'details', 'invoices', 'plan'])
+    expect(shown(agreed({ state: 'payment_failed', openInvoice: { amountCents: 8_475, dueOn: null, hostedPayable: true }, can: { ...AGREED, payNow: true } }))).toEqual(['card', 'details', 'due', 'invoices', 'plan'])
+    // A month an earlier plan left unpaid is due, though this one is well.
+    expect(shown(agreed({ openInvoice: { amountCents: 8_475, dueOn: null, hostedPayable: true }, can: { ...AGREED, payNow: true } }))).toContain('due')
+  })
+
+  it('set up: said while it is, and looked up when the answer is lost', () => {
+    expect(doneWords({ what: 'set-up' }, agreed())).toEqual({ at: 'top', text: 'Thanks. Payment is set up.', payNow: false })
+    for (const b of [invited(), agreed({ state: 'payment_failed' })]) expect(doneWords({ what: 'set-up' }, b), b.state).toBeNull()
+    expect([happened('set-up', invited()), happened('set-up', agreed())]).toEqual([false, true])
+    expect(didNotHappen('set-up', invited()).text).toBe("We couldn't finish setting up payment. Wait a minute, then add the card again if this page still asks for it.")
+  })
+})
