@@ -75,6 +75,17 @@ export interface ImportAdmin {
   email: string
 }
 
+/** A class that will be made, and who gets it. */
+export interface ImportClass {
+  sheetId: string
+  row: number
+  /** With its section, when the lists say one. */
+  name: string
+  grade: string
+  section: string | null
+  teacher: { name: string; email: string }
+}
+
 export interface ImportListItem {
   batchId: string
   status: ImportStatus
@@ -140,6 +151,9 @@ export interface ImportCheck {
   /** Nothing blocks. */
   ready: boolean
   admins: ImportAdmin[]
+  /** The first 200 of the classes that will be made. */
+  classPlan: ImportClass[]
+  classPlanTotal: number
   /** Who joins which classes, in one or more sentences: the new students, and the ones here already whom a new class takes. */
   enrolSummary: string | null
   /** Stands for everything this check said. Bringing the lists in needs it, and it stops working when any of that changes. */

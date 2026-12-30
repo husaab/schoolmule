@@ -1,7 +1,7 @@
 'use client'
 
-// Step 2, Check: what would come in, who would open the whole school, what is
-// here already (nothing about it changes), the rows that are left out, and the
+// Step 2, Check: what would come in, who would open the whole school, who gets
+// which class, what is here already (nothing about it changes), the rows that are left out, and the
 // ones that come in without a value. The lists come in only as they were checked: once something changed,
 // at the school or in the lists, they are checked again, in one press.
 
@@ -10,6 +10,7 @@ import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
 import { IMPORT_KINDS, importBlocker, kindLabel, problemAdvice, problemTotals, splitProblems } from '@/lib/listImport'
 import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
+import ClassPlan from './ClassPlan'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 import UnreadRows from './UnreadRows'
@@ -33,10 +34,10 @@ interface Props {
 }
 
 export default function CheckStep({ sheets, check, changes, outdated, busy, error, onBack, onCheck, onApply }: Props) {
-  const { counts, problems, admins, enrolSummary } = check
+  const { counts, problems, admins, classPlan, classPlanTotal, enrolSummary } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
   const blocker = outdated ? null : importBlocker(check, sheets)
-  const { blocking, unread, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(problems)
+  const { blocking, unread, leftOut, unsure, whoIsWho, people, withoutValue } = splitProblems(problems)
   const totals = problemTotals(check)
 
   const wayBack = (
@@ -52,13 +53,6 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
     <>
       <StepTitle take>Check</StepTitle>
       <p className={`${PAGE_LEAD} mt-1`}>This is what comes in. Nothing is saved to your school yet.</p>
-
-      {changes && !outdated && (
-        <div role="status" className="mb-6 max-w-2xl rounded-lg bg-side px-4 py-3 text-sm text-slate-700">
-          <p className="font-medium text-slate-900">What changed since you last checked</p>
-          <ul className="mt-1 space-y-0.5">{changes.map((change) => <li key={change}>{change}</li>)}</ul>
-        </div>
-      )}
 
       <table className="w-full max-w-2xl text-sm">
         <thead className="border-b border-line text-xs text-slate-500">
@@ -102,6 +96,15 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         </section>
       )}
 
+      {classPlan.length > 0 && <ClassPlan classes={classPlan} total={classPlanTotal} />}
+
+      {/* Beside the button that was just pressed: the top of the page can be far up. */}
+      {changes && !outdated && (
+        <div role="status" className="mt-6 max-w-2xl rounded-lg bg-side px-4 py-3 text-sm text-slate-700">
+          <p className="font-medium text-slate-900">What changed since you last checked</p>
+          <ul className="mt-1 space-y-0.5">{changes.map((change) => <li key={change}>{change}</li>)}</ul>
+        </div>
+      )}
       {outdated && (
         <p role="alert" className="mt-6 flex max-w-2xl gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -146,6 +149,11 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       {whoIsWho.length > 0 && (
         <ProblemList title="Make sure of these students" count={totals.whoIsWho} problems={whoIsWho} sheets={sheets}>
           <p>If the OEN or birth date on your school’s record is wrong, correct it in Students and check again. If your file is wrong, fix it there and bring it in again.</p>
+        </ProblemList>
+      )}
+      {people.length > 0 && (
+        <ProblemList title="Make sure of these people" count={totals.people} problems={people} sheets={sheets}>
+          <p>These rows come in, each with a new account.</p>
         </ProblemList>
       )}
       {withoutValue.length > 0 && (

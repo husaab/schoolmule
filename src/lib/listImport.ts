@@ -432,8 +432,10 @@ export const PROBLEM_CODES = [
   'TEACHER_NOT_FOUND',
   'HOMEROOM_NOT_FOUND',
   'TEACHER_DOES_NOT_TEACH',
+  'CLASS_EXISTS_OTHER_TEACHER',
   'DUPLICATE_IN_FILE',
   'POSSIBLE_DUPLICATE',
+  'POSSIBLE_DUPLICATE_STAFF',
   'OEN_OF_ANOTHER',
   'OEN_SHARED',
   'OEN_UNUSUAL',
@@ -482,10 +484,13 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   TEACHER_DOES_NOT_TEACH: (_f, v, m) => m || `${v || 'This person'} is at your school, but their account isn't marked as teaching.`,
   DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This row is in your file more than once. It comes in once.`,
   POSSIBLE_DUPLICATE: (_f, v, m) => about(v, m || 'This may be a student you already have. The row comes in as a new student.'),
+  POSSIBLE_DUPLICATE_STAFF: (_f, v, m) => about(v, m || 'This person may have an account here already, with another email. This row makes a second one.'),
   OEN_OF_ANOTHER: (_f, v, m) => about(v, m || 'This OEN is on another student. Check both.'),
   OEN_UNUSUAL: (_f, v) => about(v, "This doesn't look like an OEN. It was kept as written."),
   ALREADY_HERE_UNSURE: (_f, v) => about(v, 'A student with a similar name is already here, so this row was not brought in. If this is a different child, add them by hand.'),
   OEN_SHARED: (_f, v, m) => about(v, m || 'More than one student has this OEN. Check them all.'),
+  // Its value is the teacher in the file, not the one who has the class.
+  CLASS_EXISTS_OTHER_TEACHER: (_f, _v, m) => m || 'Your school has this class already, with another teacher. It was left as it is.',
   // Its value is the number of rows.
   ROWS_WITHOUT_MAPPED_DATA: (_f, v) => unreadLine(Number(v.replace(/\D/g, ''))),
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
@@ -509,8 +514,10 @@ const isUnsure = ({ code }: ImportProblem): boolean => code === 'ALREADY_HERE_UN
 /** A note about a whole sheet: rows with nothing in a column that is brought in. In no count, and holds nothing up. */
 const isUnread = ({ code }: ImportProblem): boolean => code === 'ROWS_WITHOUT_MAPPED_DATA'
 const isWhoIsWho = ({ code }: ImportProblem): boolean => WHO_IS_WHO.includes(code)
+/** Staff who come in and may have an account here already. */
+const isPeople = ({ code }: ImportProblem): boolean => code === 'POSSIBLE_DUPLICATE_STAFF'
 
-/** What stops everything, the rows left out, the ones that may be a student who is here, the students to make sure of, and the rows that come in without the value that is wrong. */
+/** What stops everything, the rows left out, the ones that may be a student who is here, the students and the staff to make sure of, and the rows that come in without the value that is wrong. */
 export function splitProblems(problems: readonly ImportProblem[]) {
   const rows = problems.filter((p) => !isBlocking(p) && !isUnread(p))
   return {
@@ -519,7 +526,8 @@ export function splitProblems(problems: readonly ImportProblem[]) {
     leftOut: rows.filter((p) => !p.rowComesIn && !isUnsure(p)),
     unsure: rows.filter(isUnsure),
     whoIsWho: rows.filter((p) => p.rowComesIn && isWhoIsWho(p)),
-    withoutValue: rows.filter((p) => p.rowComesIn && !isWhoIsWho(p)),
+    people: rows.filter(isPeople),
+    withoutValue: rows.filter((p) => p.rowComesIn && !isWhoIsWho(p) && !isPeople(p)),
   }
 }
 
@@ -540,9 +548,9 @@ export const unreadBySheet = (problems: readonly ImportProblem[]): Record<string
 export function problemTotals(check: ImportCheck) {
   const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (check.problemCounts[code] ?? 0), 0)
   const all = of(Object.keys(check.problemCounts))
-  const [unsure, whoIsWho] = [of(['ALREADY_HERE_UNSURE']), of(WHO_IS_WHO)]
-  const others = all - unsure - whoIsWho - of(BLOCKING_CODES) - of(['ROWS_WITHOUT_MAPPED_DATA'])
-  return { all, leftOut: leftOutCount(check), unsure, whoIsWho, withoutValue: others - splitProblems(check.problems).leftOut.length }
+  const [unsure, whoIsWho, people] = [of(['ALREADY_HERE_UNSURE']), of(WHO_IS_WHO), of(['POSSIBLE_DUPLICATE_STAFF'])]
+  const others = all - unsure - whoIsWho - people - of(BLOCKING_CODES) - of(['ROWS_WITHOUT_MAPPED_DATA'])
+  return { all, leftOut: leftOutCount(check), unsure, whoIsWho, people, withoutValue: others - splitProblems(check.problems).leftOut.length }
 }
 
 /** The server lists this many problems at most. */
@@ -599,6 +607,7 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
   for (const [key, text] of Object.entries(GO_BACK)) if (keys.has(key)) advice.push({ text, goBack: true })
   if (has(NOT_HERE_YET)) advice.push({ text: 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users.', goBack: false })
   if (has(['TEACHER_DOES_NOT_TEACH'])) advice.push({ text: 'Turn on “Also teaches” for them in Users. Then check again.', goBack: false })
+  if (has(['CLASS_EXISTS_OTHER_TEACHER'])) advice.push({ text: 'A class that is here already is given another teacher in Classes.', goBack: false })
   if (has(['ALREADY_AS_OTHER_ROLE'])) advice.push({ text: 'Change their account in Users. Then check again.', goBack: false })
   if (has(IN_THE_FILE)) {
     advice.push({
@@ -625,6 +634,19 @@ export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]
   return check.ready ? null : 'Something in these lists still needs fixing.'
 }
 
+/** Classes that go to someone else than the last check said: the first few by name. No number moves with these. */
+function teacherChanges(before: ImportCheck, after: ImportCheck): string[] {
+  const NAMED = 5
+  const moved = after.classPlan.flatMap((cls) => {
+    const was = before.classPlan.find((c) => c.sheetId === cls.sheetId && c.row === cls.row)?.teacher
+    if (!was || was.email === cls.teacher.email) return []
+    const [now, then] = was.name === cls.teacher.name ? [cls.teacher, was].map((t) => `${t.name} (${t.email})`) : [cls.teacher.name, was.name]
+    return [`“${cls.name}” now goes to ${now}, was ${then}`]
+  })
+  const more = moved.length - NAMED
+  return more > 0 ? [...moved.slice(0, NAMED), `${count(more, 'more class goes', 'more classes go')} to someone else now`] : moved
+}
+
 /** What a new check says that the one before it didn't: never nothing, since something made the old one stop working. */
 export function checkChanges(before: ImportCheck, after: ImportCheck): string[] {
   const changes: string[] = []
@@ -639,6 +661,7 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
   const [added, dropped] = [others(after.admins, before.admins), others(before.admins, after.admins)]
   if (added.length) changes.push(`Now an administrator: ${andList(added)}`)
   if (dropped.length) changes.push(`No longer an administrator: ${andList(dropped)}`)
+  changes.push(...teacherChanges(before, after))
   if (after.enrolSummary && after.enrolSummary !== before.enrolSummary) changes.push(after.enrolSummary)
   return changes.length ? changes : ['The numbers are the same. One of the people or classes behind them changed.']
 }
