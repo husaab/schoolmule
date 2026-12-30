@@ -64,6 +64,7 @@ const STUDENT_GROUPS: readonly FieldGroup[] = [
       { key: 'lastName', label: 'Last name' },
       { key: 'name', label: 'Full name' },
       { key: 'grade', label: 'Grade' },
+      { key: 'section', label: 'Class section' },
       { key: 'gender', label: 'Gender' },
       { key: 'dateOfBirth', label: 'Date of birth' },
       { key: 'oen', label: 'OEN' },
@@ -439,6 +440,8 @@ export const PROBLEM_CODES = [
   'OEN_OF_ANOTHER',
   'OEN_SHARED',
   'OEN_UNUSUAL',
+  'SECTION_CONFLICT',
+  'SECTION_NOT_READ',
   'ALREADY_HERE_UNSURE',
   'ROWS_WITHOUT_MAPPED_DATA',
   'NO_MAPPING_FOR_REQUIRED',
@@ -487,6 +490,8 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   POSSIBLE_DUPLICATE_STAFF: (_f, v, m) => about(v, m || 'This person may have an account here already, with another email. This row makes a second one.'),
   OEN_OF_ANOTHER: (_f, v, m) => about(v, m || 'This OEN is on another student. Check both.'),
   OEN_UNUSUAL: (_f, v) => about(v, "This doesn't look like an OEN. It was kept as written."),
+  SECTION_CONFLICT: (_f, v, m) => about(v, m || "The grade and the section column don't say the same section. The section column was used."),
+  SECTION_NOT_READ: (_f, v, m) => about(v, m || "We couldn't read this as a section."),
   ALREADY_HERE_UNSURE: (_f, v) => about(v, 'A student with a similar name is already here, so this row was not brought in. If this is a different child, add them by hand.'),
   OEN_SHARED: (_f, v, m) => about(v, m || 'More than one student has this OEN. Check them all.'),
   // Its value is the teacher in the file, not the one who has the class.
@@ -499,16 +504,17 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
 
 const isProblemCode = (code: string): code is ProblemCode => (PROBLEM_CODES as readonly string[]).includes(code)
 
-export function problemText({ code, field, value, message }: ImportProblem, kind: SheetKind): string {
+/** What is wrong, after the row's own name on the page (`name`), which is not said again. */
+export function problemText({ code, field, value, message, name }: ImportProblem, kind: SheetKind): string {
   if (!isProblemCode(code)) return message || "This row can't come in as it is."
   const label = field && isImportKind(kind) ? inSentence(fieldLabel(kind, field)) : ''
-  return SENTENCES[code](label, value ? `“${value}”` : '', message)
+  return SENTENCES[code](label, value && value !== name ? `“${value}”` : '', message)
 }
 
 const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
 
-/** These are about who a student is. The row comes in, and its sentence says what became of the value. */
-const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL'] satisfies ProblemCode[]
+/** These are about who a student is, or which section is theirs. The row comes in, and its sentence says what became of the value. */
+const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ'] satisfies ProblemCode[]
 /** Not brought in, but counted as already here and not as left out. */
 const isUnsure = ({ code }: ImportProblem): boolean => code === 'ALREADY_HERE_UNSURE'
 /** A note about a whole sheet: rows with nothing in a column that is brought in. In no count, and holds nothing up. */
@@ -582,7 +588,7 @@ const IN_THE_FILE: readonly string[] = [
   'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED', 'EMAIL_HELD_BY_OTHER', 'STUDENT_EMAIL_NOT_ALLOWED',
 ] satisfies ProblemCode[]
 /** The codes that a column sent to the wrong field gives, row after row. */
-const WRONG_COLUMN: readonly string[] = ['BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'GRADE_NOT_READ', 'GENDER_NOT_READ', 'ROLE_NOT_READ']
+const WRONG_COLUMN: readonly string[] = ['BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'GRADE_NOT_READ', 'GENDER_NOT_READ', 'ROLE_NOT_READ', 'SECTION_NOT_READ']
 
 /** Columns where so many rows are wrong that the column is likelier than the typing. */
 function wrongColumns(problems: readonly ImportProblem[], sheets: readonly ImportSheet[]) {
@@ -629,10 +635,19 @@ export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]
     const [here, out] = [total('already'), total('problems')]
     if (!here) return out ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
     const doubts = (check.problemCounts.ALREADY_HERE_UNSURE ?? 0) + (check.problemCounts.ROWS_WITHOUT_MAPPED_DATA ?? 0)
-    return out || doubts ? 'Nothing new can come in yet. Look at the rows listed below.' : 'Everyone and everything in these lists is already here.'
+    return out || doubts ? 'Nothing new can come in yet. Look at the rows listed on this page.' : 'Everyone and everything in these lists is already here.'
   }
   return check.ready ? null : 'Something in these lists still needs fixing.'
 }
+
+/** The first few lines, and how many more there are. */
+function firstFew(lines: string[], rest: (more: number) => string): string[] {
+  const NAMED = 5
+  return lines.length > NAMED ? [...lines.slice(0, NAMED), rest(lines.length - NAMED)] : lines
+}
+
+const columnChanges = ({ changedColumns }: ImportCheck): string[] =>
+  firstFew(changedColumns.map((c) => `${c.heading ? `The “${columnName(c)}” column` : columnName(c)} changed.`), (more) => `${count(more, 'more column', 'more columns')} changed.`)
 
 /** Classes that go to someone else, or have another grade or name, than the last check said. No number moves with these. */
 function classChanges(before: ImportCheck, after: ImportCheck): string[] {
@@ -640,10 +655,6 @@ function classChanges(before: ImportCheck, after: ImportCheck): string[] {
     const was = before.classPlan.find((c) => c.sheetId === now.sheetId && c.row === now.row)
     return was ? [{ was, now }] : []
   })
-  const firstFew = (lines: string[], rest: (more: number) => string) => {
-    const NAMED = 5
-    return lines.length > NAMED ? [...lines.slice(0, NAMED), rest(lines.length - NAMED)] : lines
-  }
   const title = (cls: ImportClass) => `“${cls.name}” (${gradeLabel(cls.grade)})`
   const renamed = pairs.filter(({ was, now }) => title(was) !== title(now)).map(({ was, now }) => `${title(was)} is now ${title(now)}`)
   const moved = pairs.filter(({ was, now }) => was.teacher.email !== now.teacher.email).map(({ was, now }) => {
@@ -658,7 +669,7 @@ function classChanges(before: ImportCheck, after: ImportCheck): string[] {
 
 /** What a new check says that the one before it didn't: never nothing, since something made the old one stop working. */
 export function checkChanges(before: ImportCheck, after: ImportCheck): string[] {
-  const changes: string[] = []
+  const changes = columnChanges(after)
   const number = (label: string, was: number, now: number) => { if (was !== now) changes.push(`${label}: ${now.toLocaleString('en-CA')}, was ${was.toLocaleString('en-CA')}`) }
   for (const kind of IMPORT_KINDS) {
     const [many, was, now] = [KIND_WORDS[kind][1], before.counts[kind], after.counts[kind]]
@@ -718,6 +729,11 @@ const KEPT: Record<string, string> = {
   HAS_STUDENTS: 'Has students',
   CHANGED: 'Changed since',
 }
+const ENTITIES = ['student', 'user', 'class']
+/** By kind, then by name. */
+export const keptInOrder = (kept: readonly KeptRecord[]): KeptRecord[] =>
+  [...kept].sort((a, b) => ENTITIES.indexOf(a.entity) - ENTITIES.indexOf(b.entity) || a.name.localeCompare(b.name, 'en-CA', { numeric: true }))
+
 // The same code means something else on these.
 const KEPT_ON: Record<string, string> = { 'user CHANGED': 'Invited or changed since', 'class ENROLMENT_CHANGED': 'Students joined or left' }
 export const keptReason = ({ entity, reason }: KeptRecord): string => KEPT_ON[`${entity} ${reason}`] ?? KEPT[reason] ?? KEPT.CHANGED

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
   FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, dropFailure, failureText,
-  fieldGroups, fieldLabel, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText, problemTotals,
+  fieldGroups, fieldLabel, importBlocker, importState, invitesLine, invitingLine, keptInOrder, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText, problemTotals,
   readings, rowCounts, sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, unlistedRows, unreadBySheet, valueChoices, withPatch, yearNote,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
@@ -31,7 +31,7 @@ describe('kinds and fields', () => {
 
   it('has the fields the server takes for each kind', () => {
     expect(FIELDS.students.map((f) => f.key)).toEqual([
-      'firstName', 'lastName', 'name', 'grade', 'gender', 'dateOfBirth', 'oen', 'studentEmail', 'homeroomTeacher',
+      'firstName', 'lastName', 'name', 'grade', 'section', 'gender', 'dateOfBirth', 'oen', 'studentEmail', 'homeroomTeacher',
       'address', 'healthCardNumber', 'medicalNotes', 'emergencyContact',
       'motherName', 'motherEmail', 'motherPhone', 'fatherName', 'fatherEmail', 'fatherPhone',
     ])
@@ -46,6 +46,7 @@ describe('kinds and fields', () => {
     }
     expect(fieldLabel('students', 'motherEmail')).toBe("Mother's email")
     expect(fieldLabel('staff', 'email')).toBe('Email')
+    expect(fieldLabel('students', 'section')).toBe('Class section')
   })
 
   it('shows a field it has never heard of by its key, rather than hiding it', () => {
@@ -299,7 +300,7 @@ describe('problems', () => {
       'DUPLICATE_IN_FILE', 'TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND', 'MISSING_SUBJECT', 'NO_MAPPING_FOR_REQUIRED',
       'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
       'ALREADY_HERE_UNSURE', 'EMAIL_HELD_BY_OTHER', 'TEACHER_DOES_NOT_TEACH', 'ROWS_WITHOUT_MAPPED_DATA',
-      'POSSIBLE_DUPLICATE_STAFF', 'CLASS_EXISTS_OTHER_TEACHER',
+      'POSSIBLE_DUPLICATE_STAFF', 'CLASS_EXISTS_OTHER_TEACHER', 'SECTION_CONFLICT', 'SECTION_NOT_READ',
     ]))
   })
 
@@ -346,6 +347,21 @@ describe('problems', () => {
     expect(problemText(problem('TEACHER_DOES_NOT_TEACH', { value: 'Test Admin', message: office }), 'classes')).toBe(office)
   })
 
+  it('doesn’t say a name twice when the row already names who it is about', () => {
+    const named = { value: 'Test Amina', name: 'Test Amina' }
+    expect(problemText(problem('DUPLICATE_IN_FILE', named), 'students')).toBe('This row is in your file more than once. It comes in once.')
+    expect(problemText(problem('ALREADY_HERE_UNSURE', named), 'students')).toMatch(/^A student with a similar name/)
+    // The value is something else about them.
+    expect(problemText(problem('DUPLICATE_IN_FILE', { value: 'a@example.test', name: 'Test Khan' }), 'staff')).toMatch(/^“a@example.test”: /)
+  })
+
+  it('gives the server’s words for a section', () => {
+    const morning = 'We couldn\'t read “Morning” as a section, so this student joins only classes without one.'
+    expect(problemText(problem('SECTION_NOT_READ', { value: 'Morning', message: morning }), 'students')).toBe(morning)
+    const both = 'The grade and the section column don\'t say the same section. The section column was used.'
+    expect(problemText(problem('SECTION_CONFLICT', { value: '4A, B', message: both }), 'students')).toBe(`“4A, B”: ${both}`)
+  })
+
   it('gives the server’s words for someone who may have two accounts, and a class that has a teacher', () => {
     const twice = '“Test Khan” has a staff account at your school with another email. This row makes a second one.'
     expect(problemText(problem('POSSIBLE_DUPLICATE_STAFF', { value: 'Test Khan', message: twice }), 'staff')).toBe(twice)
@@ -375,6 +391,7 @@ describe('problems', () => {
       problem('HOMEROOM_NOT_FOUND', { rowComesIn: true }), problem('GRADE_NOT_READ'),
       // Nothing is left blank on these: they are about who the student is.
       problem('POSSIBLE_DUPLICATE', { rowComesIn: true }), problem('OEN_OF_ANOTHER', { rowComesIn: true }), problem('OEN_SHARED', { rowComesIn: true }), problem('OEN_UNUSUAL', { rowComesIn: true }),
+      problem('SECTION_CONFLICT', { rowComesIn: true }), problem('SECTION_NOT_READ', { rowComesIn: true }),
       problem('POSSIBLE_DUPLICATE_STAFF', { sheetId: 's2', rowComesIn: true }),
       // Not brought in, and counted as already here, so not among the rows left out.
       problem('ALREADY_HERE_UNSURE'),
@@ -385,7 +402,7 @@ describe('problems', () => {
     expect(splitProblems(all).people.map((p) => p.code)).toEqual(['POSSIBLE_DUPLICATE_STAFF'])
     const { blocking, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(all)
     expect([blocking, leftOut, unsure, whoIsWho, withoutValue].map((list) => list.map((p) => p.code))).toEqual([
-      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['ALREADY_HERE_UNSURE'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
+      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['ALREADY_HERE_UNSURE'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
     ])
   })
 
@@ -393,7 +410,7 @@ describe('problems', () => {
     const many = (code: string, n: number, over: Partial<ImportProblem> = {}) => Array.from({ length: n }, (_, i) => problem(code, { row: i + 2, ...over }))
     const none = { create: 0, already: 0, problems: 0 }
     const check = (problems: ImportProblem[], problemCounts: Record<string, number>, out: number): ImportCheck => ({
-      counts: { students: { ...none, problems: out }, staff: none, classes: none }, problems, problemCounts, ready: true, admins: [], classPlan: [], classPlanTotal: 0, enrolSummary: null, checkToken: 't1',
+      counts: { students: { ...none, problems: out }, staff: none, classes: none }, problems, problemCounts, ready: true, admins: [], classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
     })
     // Two of the rows left out have two problems each: the number is rows, as in the table.
     const small = [...many('MISSING_NAME', 3), ...many('MISSING_GRADE', 2), ...many('OEN_SHARED', 2, { rowComesIn: true }), ...many('BAD_EMAIL', 4, { rowComesIn: true })]
@@ -436,6 +453,13 @@ describe('what to do about a problem', () => {
     expect(advice(wrong, true)).toEqual([{ text: "Much of “Notes” doesn't fit the mother's phone. Check that it is the right column.", goBack: true, sheetId: 's1' }])
     // One or two are typing mistakes.
     expect(advice(wrong.slice(0, 2), true)).toEqual([{ text: 'Fix a mistake in your file first, or add the value by hand afterwards.', goBack: false }])
+  })
+
+  it('also a column of shifts sent to the class section', () => {
+    const shifts = sheet({ rowCount: 10, columns: [column(0, 'name'), column(1, 'grade'), column(2, 'section', { heading: 'Shift' })] })
+    const wrong = [2, 3, 4, 5, 6].map((row) => at('SECTION_NOT_READ', row, { field: 'section', rowComesIn: true }))
+    expect(problemAdvice(wrong, [shifts], true)).toEqual([{ text: "Much of “Shift” doesn't fit the class section. Check that it is the right column.", goBack: true, sheetId: 's1' }])
+    expect(problemAdvice(wrong.slice(0, 1), [shifts], true)).toEqual([])
   })
 
   it('two lists with the same mistake are told apart', () => {
@@ -498,7 +522,7 @@ describe('whether the lists can come in', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck['counts']> = {}, rest: Partial<ImportCheck> = {}): ImportCheck => ({
     counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, classes: none, ...over }, problems: [], problemCounts: {}, ready: true,
-    admins: [], classPlan: [], classPlanTotal: 0, enrolSummary: null, checkToken: 't1', ...rest,
+    admins: [], classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1', ...rest,
   })
   const blocking: ImportProblem = { sheetId: 's1', row: null, field: 'grade', code: 'NO_MAPPING_FOR_REQUIRED', message: '', rowComesIn: false }
 
@@ -527,11 +551,11 @@ describe('whether the lists can come in', () => {
     const noted = { problems: [note], problemCounts: { ROWS_WITHOUT_MAPPED_DATA: 1 } }
     expect(importBlocker(check({}, noted), [sheet()])).toBeNull()
     expect(importBlocker(check({}, { ...noted, ready: false }), [sheet()])).toBe('Something in these lists still needs fixing.')
-    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, noted), [sheet()])).toBe('Nothing new can come in yet. Look at the rows listed below.')
+    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, noted), [sheet()])).toBe('Nothing new can come in yet. Look at the rows listed on this page.')
   })
 
   it('and never calls everyone here when some rows are left out or in doubt', () => {
-    const mixed = 'Nothing new can come in yet. Look at the rows listed below.'
+    const mixed = 'Nothing new can come in yet. Look at the rows listed on this page.'
     expect(importBlocker(check({ students: { create: 0, already: 10, problems: 2 } }), [sheet()])).toBe(mixed)
     expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, { problemCounts: { ALREADY_HERE_UNSURE: 1 } }), [sheet()])).toBe(mixed)
   })
@@ -568,6 +592,13 @@ describe('imports so far', () => {
     expect(invitingLine(40)).toBe('Sending 40 invites. This takes about half a minute.')
     expect(invitingLine(100)).toBe('Sending 100 invites. This takes about a minute.')
     expect(invitingLine(300)).toBe('Sending 300 invites. This takes about 3 minutes.')
+  })
+
+  it('lists what undo kept by kind, then by name', () => {
+    const kept = (entity: 'student' | 'user' | 'class', name: string) => ({ entity, name, reason: 'CHANGED' })
+    const mixed = [kept('class', 'Grade 10 Art'), kept('student', 'Test Élise'), kept('user', 'Test Khan'), kept('class', 'Grade 4 Math'), kept('student', 'Test Zed'), kept('student', 'Test Amina')]
+    expect(keptInOrder(mixed).map((k) => k.name)).toEqual(['Test Amina', 'Test Élise', 'Test Zed', 'Test Khan', 'Grade 4 Math', 'Grade 10 Art'])
+    expect(mixed[0].name).toBe('Grade 10 Art')
   })
 
   it('says why undo kept something', () => {
@@ -635,7 +666,7 @@ describe('what changed since the last check', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck> = {}): ImportCheck => ({
     counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, classes: none }, problems: [], problemCounts: {}, ready: true,
-    admins: [], classPlan: [], classPlanTotal: 0, enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
+    admins: [], classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
   })
   const admin = (name: string) => ({ sheetId: 's2', row: 2, name, email: `${name}@example.test` })
 
@@ -661,6 +692,14 @@ describe('what changed since the last check', () => {
     const said = checkChanges(many('One'), many('Two'))
     expect(said).toHaveLength(6)
     expect(said[5]).toBe('3 more classes go to someone else now')
+  })
+
+  it('names the columns that go somewhere else or are read otherwise', () => {
+    const col = (index: number, heading: string | null) => ({ sheetId: 's1', index, heading })
+    expect(checkChanges(check(), check({ changedColumns: [col(4, 'Allergies'), col(2, null)] }))).toEqual(['The “Allergies” column changed.', 'Column C changed.'])
+    const said = checkChanges(check(), check({ changedColumns: Array.from({ length: 7 }, (_, i) => col(i, `H${i}`)) }))
+    expect(said).toHaveLength(6)
+    expect(said[5]).toBe('2 more columns changed.')
   })
 
   it('says which classes have another grade or name now', () => {

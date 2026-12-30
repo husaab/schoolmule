@@ -6,21 +6,21 @@ import { useState, type ReactNode } from 'react'
 import { problemText, sheetTitle } from '@/lib/listImport'
 import type { ImportProblem, ImportSheet } from '@/services/types/listImport'
 
-const FEW = 25
-
 interface Props {
   title: string
   /** How many there are in all: more than are listed, when the server sent only the first ones. */
   count: number
   problems: ImportProblem[]
   sheets: ImportSheet[]
+  /** How many to draw before "Show more". */
+  few?: number
   /** What it means and what to do about it. */
   children?: ReactNode
 }
 
-export default function ProblemList({ title, count, problems, sheets, children }: Props) {
+export default function ProblemList({ title, count, problems, sheets, few = 25, children }: Props) {
   const [all, setAll] = useState(false)
-  const shown = all ? problems : problems.slice(0, FEW)
+  const shown = all ? problems : problems.slice(0, few)
 
   return (
     <section aria-label={title} className="mt-10">
@@ -32,7 +32,10 @@ export default function ProblemList({ title, count, problems, sheets, children }
           return (
             <li key={`${problem.sheetId}-${problem.row}-${problem.code}-${i}`} className="flex flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-2.5 text-sm">
               <span className="w-20 shrink-0 font-medium tabular-nums text-slate-900">{problem.row === null ? 'All rows' : `Row ${problem.row}`}</span>
-              <span className="min-w-0 flex-1 basis-72 break-words text-slate-700">{problemText(problem, sheet?.kind ?? 'unknown')}</span>
+              <span className="min-w-0 flex-1 basis-72 break-words text-slate-700">
+                {problem.name && <><span className="font-medium text-slate-900">{problem.name}</span> · </>}
+                {problemText(problem, sheet?.kind ?? 'unknown')}
+              </span>
               {sheet && <span className="min-w-0 break-words text-slate-500">{sheetTitle(sheet, sheets)}</span>}
             </li>
           )

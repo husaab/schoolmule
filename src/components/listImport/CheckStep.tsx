@@ -39,6 +39,7 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
   const blocker = outdated ? null : importBlocker(check, sheets)
   const { blocking, unread, leftOut, unsure, whoIsWho, people, withoutValue } = splitProblems(problems)
   const totals = problemTotals(check)
+  const somethingNew = !blocking.length && kinds.some((k) => counts[k].create > 0)
 
   const wayBack = (
     <button type="button" disabled={busy !== null} onClick={onBack} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60">
@@ -98,11 +99,25 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
 
       {classPlan.length > 0 && <ClassPlan classes={classPlan} total={classPlanTotal} />}
 
+      {/* Before the button, so nobody brings the rest in without seeing these. */}
+      {blocking.length > 0 && (
+        <ProblemList title="What needs fixing first" count={blocking.length} problems={blocking} sheets={sheets}>
+          <p>Nothing can come in until this is fixed.</p>
+          {advice(blocking)}
+        </ProblemList>
+      )}
+      {leftOut.length > 0 && (
+        <ProblemList title="Left out" count={totals.leftOut} problems={leftOut} sheets={sheets} few={10}>
+          <p>These rows don’t come in.{somethingNew && ' The rest still do.'}</p>
+          {advice(leftOut)}
+        </ProblemList>
+      )}
+
       {/* Beside the button that was just pressed: the top of the page can be far up. */}
       {changes && !outdated && (
         <div role="status" className="mt-6 max-w-2xl rounded-lg bg-side px-4 py-3 text-sm text-slate-700">
           <p className="font-medium text-slate-900">What changed since you last checked</p>
-          <ul className="mt-1 space-y-0.5">{changes.map((change) => <li key={change}>{change}</li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{changes.map((change, i) => <li key={i}>{change}</li>)}</ul>
         </div>
       )}
       {outdated && (
@@ -126,18 +141,6 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
           : blocker && <p id="import-blocker" className="min-w-0 text-sm text-slate-600">{blocker}</p>}
       </div>
 
-      {blocking.length > 0 && (
-        <ProblemList title="What needs fixing first" count={blocking.length} problems={blocking} sheets={sheets}>
-          <p>Nothing can come in until this is fixed.</p>
-          {advice(blocking)}
-        </ProblemList>
-      )}
-      {leftOut.length > 0 && (
-        <ProblemList title="Left out" count={totals.leftOut} problems={leftOut} sheets={sheets}>
-          <p>These rows don’t come in. The rest still do.</p>
-          {advice(leftOut)}
-        </ProblemList>
-      )}
       {unsure.length > 0 && (
         <ProblemList title="Already here, but we weren’t sure" count={totals.unsure} problems={unsure} sheets={sheets}>
           <p>
@@ -148,7 +151,8 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       )}
       {whoIsWho.length > 0 && (
         <ProblemList title="Make sure of these students" count={totals.whoIsWho} problems={whoIsWho} sheets={sheets}>
-          <p>If the OEN or birth date on your school’s record is wrong, correct it in Students and check again. If your file is wrong, fix it there and bring it in again.</p>
+          <p>Each line says what happens. If your file is wrong, fix it there and drop it in again. If your school’s record is wrong, correct it in Students and check again.</p>
+          {advice(whoIsWho, true)}
         </ProblemList>
       )}
       {people.length > 0 && (

@@ -138,6 +138,8 @@ export interface ImportProblem {
   message: string
   /** What is in the cell, when that helps to say it. */
   value?: string | null
+  /** Whom or what the row is about: a student, a member of staff, a subject. Absent when it doesn't say. */
+  name?: string
   /** The record comes in and only this value is left out; false: the row is left out. */
   rowComesIn: boolean
 }
@@ -154,6 +156,8 @@ export interface ImportCheck {
   /** The first 200 of the classes that will be made. */
   classPlan: ImportClass[]
   classPlanTotal: number
+  /** Columns that go somewhere else, or are read otherwise, than at the check before this one. Told once. */
+  changedColumns: { sheetId: string; index: number; heading: string | null }[]
   /** Who joins which classes, in one or more sentences: the new students, and the ones here already whom a new class takes. */
   enrolSummary: string | null
   /** Stands for everything this check said. Bringing the lists in needs it, and it stops working when any of that changes. */

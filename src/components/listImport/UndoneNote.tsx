@@ -1,7 +1,7 @@
 // What undoing an import took out, and what it left and why. Or that there was
 // nothing it could take back, and the import is as it was.
 
-import { keptReason, summaryLine } from '@/lib/listImport'
+import { keptInOrder, keptReason, summaryLine } from '@/lib/listImport'
 import type { UndoneResult } from '@/services/types/listImport'
 
 const WHAT = { student: 'Student', user: 'Staff', class: 'Class' }
@@ -28,7 +28,7 @@ export default function UndoneNote({ undone, nothing = false }: Props) {
         <>
           <h3 className="mt-4 text-sm font-semibold text-slate-900">Kept, because of what happened since</h3>
           <ul className="mt-1 border-t border-line">
-            {kept.slice(0, SHOWN).map((record, i) => (
+            {keptInOrder(kept).slice(0, SHOWN).map((record, i) => (
               <li key={`${record.entity}-${record.name}-${i}`} className="flex flex-wrap gap-x-2 border-b border-line py-2 text-sm">
                 <span className="font-medium text-slate-900">{record.name}</span>
                 <span className="text-slate-600">{WHAT[record.entity]} · {keptReason(record)}</span>

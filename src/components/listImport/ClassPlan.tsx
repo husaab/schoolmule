@@ -11,6 +11,12 @@ const FEW = 10
 const head = 'py-2 pr-4 text-left font-medium'
 const cell = 'break-words py-2.5 pr-4 align-top'
 
+/** An email that may go on to a new line before the @, rather than in the middle of a word. */
+function Email({ children }: { children: string }) {
+  const at = children.lastIndexOf('@')
+  return at < 0 ? children : <>{children.slice(0, at)}<wbr />{children.slice(at)}</>
+}
+
 export default function ClassPlan({ classes, total }: { /** The first 200. */ classes: ImportClass[]; total: number }) {
   const [all, setAll] = useState(false)
   const shown = all ? classes : classes.slice(0, FEW)
@@ -23,19 +29,23 @@ export default function ClassPlan({ classes, total }: { /** The first 200. */ cl
       <table className="mt-3 w-full table-fixed text-sm">
         <thead className="border-b border-line text-xs text-slate-500">
           <tr>
-            <th scope="col" className={`w-[36%] ${head}`}>Class</th>
-            <th scope="col" className={`w-[18%] ${head}`}>Grade</th>
+            <th scope="col" className={`w-[38%] sm:w-[36%] ${head}`}>Class</th>
+            <th scope="col" className={`w-[18%] max-sm:hidden ${head}`}>Grade</th>
             <th scope="col" className={head}>Teacher</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line border-b border-line">
           {shown.map(({ sheetId, row, name, grade, teacher }) => (
             <tr key={`${sheetId}-${row}`}>
-              <th scope="row" className={`${cell} text-left font-medium text-slate-900`}>{name}</th>
-              <td className={`${cell} text-slate-600`}>{gradeLabel(grade)}</td>
+              <th scope="row" className={`${cell} text-left font-medium text-slate-900`}>
+                {name}
+                {/* A phone gives the room to the teacher's email. */}
+                <span className="block font-normal text-slate-600 sm:hidden">{gradeLabel(grade)}</span>
+              </th>
+              <td className={`${cell} text-slate-600 max-sm:hidden`}>{gradeLabel(grade)}</td>
               <td className={cell}>
-                <span className="mr-2 font-medium text-slate-900">{teacher.name || teacher.email}</span>
-                {teacher.name && <span className="inline-block max-w-full break-words text-slate-500">{teacher.email}</span>}
+                <span className="mr-2 font-medium text-slate-900">{teacher.name || <Email>{teacher.email}</Email>}</span>
+                {teacher.name && <span className="inline-block max-w-full break-words text-slate-500"><Email>{teacher.email}</Email></span>}
               </td>
             </tr>
           ))}
