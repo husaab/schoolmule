@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 // The AI routes report to the backend before and after they spend the key.
 // A limit stops the request; nothing else does.
@@ -69,7 +70,8 @@ describe('startAiRequest', () => {
 
     const refused = await startAiRequest(session, 'generate_comment')
     expect(refused?.status).toBe(402)
-    expect(await refused?.json()).toEqual({ error: "Your school's plan has ended, so SchoolMule is read-only.", code: 'SCHOOL_READ_ONLY' })
+    // Teachers read this one, so not the server's words about a plan.
+    expect(await refused?.json()).toEqual({ error: READ_ONLY_MESSAGE, code: 'SCHOOL_READ_ONLY' })
   })
 
   it.each([

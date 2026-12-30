@@ -11,6 +11,10 @@ vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly }))
 vi.mock('./clientErrors', () => ({ reportClientEvent }))
 
 import apiClient, { handleSessionFailure, noteReadOnly } from './apiClient'
+import { apiUpload } from './apiUpload'
+import { uploadBanner } from './registrationService'
+import { generateStudentSummaryReport } from './reportService'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 describe('a suspended school', () => {
   beforeEach(() => {
@@ -51,9 +55,13 @@ describe('a read-only school', () => {
   })
 
   it('refuses the save, keeps the session, and is nothing to report', async () => {
-    const message = "Your school's plan has ended, so SchoolMule is read-only."
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 402, statusText: '', headers: new Headers(), json: async () => ({ code: 'SCHOOL_READ_ONLY', message }) }))
-    await expect(apiClient('/students', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 402, code: 'SCHOOL_READ_ONLY', message })
+    const message = "Your school's plan has ended, so SchoolMule is read-only. An administrator can choose a plan to carry on."
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: 'SCHOOL_READ_ONLY', message }), { status: 402 })))
+    await expect(apiClient('/students', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 402, code: 'SCHOOL_READ_ONLY', message: READ_ONLY_MESSAGE })
+    // An upload says the same, and so do the requests made with a plain fetch.
+    await expect(apiUpload('/school-setup/logo', new FormData())).rejects.toMatchObject({ status: 402, code: 'SCHOOL_READ_ONLY', message: READ_ONLY_MESSAGE })
+    await expect(generateStudentSummaryReport('s1', 'c1')).rejects.toThrow(READ_ONLY_MESSAGE)
+    await expect(uploadBanner('f1', new File(['x'], 'x.png'))).rejects.toThrow(READ_ONLY_MESSAGE)
     expect(handleSchoolReadOnly).toHaveBeenCalledWith('session-token')
     for (const signsOut of [handleUnauthorized, handleAccountNotVerified, handleSchoolSuspended]) expect(signsOut).not.toHaveBeenCalled()
     expect(reportClientEvent).not.toHaveBeenCalled()

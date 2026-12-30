@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly';
 
 interface User {
   id: string;
@@ -19,6 +20,11 @@ interface NotificationState {
   setUser: (user: User) => void;
 }
 
+// Every save of a read-only school fails with the same words, and most pages
+// pass a failure's message here: they are shown once in ten seconds, not once a click.
+const READ_ONLY_QUIET_MS = 10_000;
+let readOnlySaidAt = 0;
+
 export const useNotificationStore = create<NotificationState>((set) => ({
   message: '',
   type: 'success',
@@ -32,6 +38,12 @@ export const useNotificationStore = create<NotificationState>((set) => ({
   },
 
   showNotification: (message, type, duration = 4000) => {
+    if (message.includes(READ_ONLY_MESSAGE)) {
+      if (Date.now() - readOnlySaidAt < READ_ONLY_QUIET_MS) return;
+      readOnlySaidAt = Date.now();
+      // Something to know, not something they did wrong.
+      type = 'info';
+    }
     set({ message, type, isOpen: true, duration });
     setTimeout(() => {
       set({ isOpen: false });

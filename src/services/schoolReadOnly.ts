@@ -2,18 +2,17 @@
 // What a 402 SCHOOL_READ_ONLY means for the signed-in person: their school may
 // look but not change anything for now. They stay signed in. The session is
 // read again so the line above every page says so (components/billing/
-// SchoolNotice); until that line is up, one notice does. After that the page
-// that tried to save says what it always says when a save fails.
+// SchoolNotice); until that line is up, one notice does. The page that tried to
+// save usually shows the failure's message as well: it is the same sentence
+// (lib/readOnly), and the notification store shows it once.
 //
 // Several requests usually fail together, and pages save things nobody pressed
 // (a message marked read), so this runs at most once per window.
-// The app copies this file: name no price and no way to pay here.
 
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 import { refreshSession } from './sessionSync'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
-
-export const READ_ONLY_MESSAGE = "SchoolMule is read-only for your school right now. Changes aren't saved."
 
 const WINDOW_MS = 10_000
 let lastHandledAt: number | null = null

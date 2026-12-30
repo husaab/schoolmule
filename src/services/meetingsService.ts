@@ -4,6 +4,7 @@
 // against the parent's own children.
 
 import apiClient, { noteReadOnly } from './apiClient'
+import { refusalText } from '@/lib/readOnly'
 import type {
   BookingChange,
   BookingItem,
@@ -75,7 +76,7 @@ const postForPdf = async (path: string): Promise<Blob> => {
   if (!res.ok) {
     await noteReadOnly(res, token)
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.message || 'Could not make the PDF')
+    throw new Error(refusalText(res.status, body) || 'Could not make the PDF')
   }
   return res.blob()
 }

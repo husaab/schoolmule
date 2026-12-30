@@ -6,6 +6,7 @@
 // and the browser sets Content-Type (with the boundary) itself.
 
 import { ApiError, handleSessionFailure } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
@@ -41,7 +42,7 @@ export async function apiUpload<T>(
       // A proxy or multer failure may answer with no JSON body at all.
     }
     await handleSessionFailure(response.status, errorBody, token);
-    throw new ApiError(errorBody.message || 'Something went wrong', {
+    throw new ApiError(refusalText(response.status, errorBody) || 'Something went wrong', {
       status: response.status,
       code: errorBody.code ?? null,
       // `file`: which of the files sent it is about, from 0 (list import).

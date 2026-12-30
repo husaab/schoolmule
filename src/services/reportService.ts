@@ -1,5 +1,6 @@
 // src/services/reportService.ts
 import { noteReadOnly } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 
 // Get token function (avoid circular import)
 const getToken = (): string | null => {
@@ -23,7 +24,8 @@ const postForPdf = async (path: string, fallbackError: string): Promise<Blob> =>
   if (!response.ok) {
     await noteReadOnly(response, token);
     const body = await response.json().catch(() => null);
-    throw new Error(typeof body?.message === 'string' ? body.message : `${fallbackError}: ${response.status}`);
+    const said = refusalText(response.status, body);
+    throw new Error(typeof said === 'string' ? said : `${fallbackError}: ${response.status}`);
   }
 
   return response.blob();

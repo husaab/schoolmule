@@ -1,4 +1,5 @@
 // services/apiClient.ts
+import { isReadOnlyRefusal, refusalText } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
@@ -43,9 +44,6 @@ const isAccountNotVerified = (status: number, body: ErrorBody): boolean =>
 // The school's account is paused: every signed-in request is refused.
 const isSchoolSuspended = (status: number, body: ErrorBody): boolean => status === 403 && body?.code === 'SCHOOL_SUSPENDED';
 
-// The school can look but not change anything for now: every write is refused.
-const isSchoolReadOnly = (status: number, body: ErrorBody): boolean => status === 402 && body?.code === 'SCHOOL_READ_ONLY';
-
 /**
  * Shared by every fetch wrapper: signs the user out when the response says
  * the session is dead (401) or stale (403 ACCOUNT_NOT_VERIFIED), or the school
@@ -64,7 +62,7 @@ export const handleSessionFailure = async (status: number, body: ErrorBody, sent
   } else if (isSchoolSuspended(status, body)) {
     const { handleSchoolSuspended } = await import('./sessionExpiry');
     await handleSchoolSuspended(sentToken);
-  } else if (isSchoolReadOnly(status, body)) {
+  } else if (isReadOnlyRefusal(status, body)) {
     const { handleSchoolReadOnly } = await import('./schoolReadOnly');
     void handleSchoolReadOnly(sentToken);
   }
@@ -153,7 +151,7 @@ async function apiClient<T, B = unknown>(
         }
 
         // Session failures are expected flow, not errors worth a report.
-        if (response.status !== 401 && !expected.includes(response.status) && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && !isSchoolReadOnly(response.status, errorBody) && typeof window !== 'undefined') {
+        if (response.status !== 401 && !expected.includes(response.status) && errorBody.code !== 'ACCOUNT_NOT_VERIFIED' && errorBody.code !== 'SCHOOL_SUSPENDED' && !isReadOnlyRefusal(response.status, errorBody) && typeof window !== 'undefined') {
             const { reportClientEvent } = await import('./clientErrors');
             reportClientEvent({
                 kind: 'api_failure',
@@ -163,7 +161,7 @@ async function apiClient<T, B = unknown>(
             });
         }
 
-        throw new ApiError(errorBody.message || 'Something went wrong', {
+        throw new ApiError(refusalText(response.status, errorBody) || 'Something went wrong', {
             status: response.status,
             code: errorBody.code ?? null,
             data: errorBody.data ?? null,

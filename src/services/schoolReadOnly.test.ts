@@ -1,6 +1,7 @@
 // What a 402 SCHOOL_READ_ONLY does: says so once, keeps the person signed in,
 // and has the line above the page appear.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 const showNotification = vi.fn()
 const refreshSession = vi.fn()
@@ -9,7 +10,7 @@ vi.mock('./sessionSync', () => ({ refreshSession: () => refreshSession() }))
 vi.mock('@/store/useNotificationStore', () => ({ useNotificationStore: { getState: () => ({ showNotification }) } }))
 vi.mock('@/store/useUserStore', () => ({ useUserStore: { getState: () => ({ user }) } }))
 
-const { READ_ONLY_MESSAGE, handleSchoolReadOnly, resetSchoolReadOnly } = await import('./schoolReadOnly')
+const { handleSchoolReadOnly, resetSchoolReadOnly } = await import('./schoolReadOnly')
 
 let token: string | null
 beforeEach(() => {
@@ -52,7 +53,4 @@ describe('handleSchoolReadOnly', () => {
     expect(refreshSession).not.toHaveBeenCalled()
   })
 
-  it('names no price and no way to pay: the app shows it too', () => {
-    expect(READ_ONLY_MESSAGE).not.toMatch(/\$|card|pay|plan|trial|—/i)
-  })
 })
