@@ -10,7 +10,7 @@ import { gradeLabel, GRADE_CODES } from '@/lib/studentAccounts'
 import { isApiError } from '@/services/apiClient'
 import type {
   ImportAdmin, ImportCheck, ImportClass, ImportColumn, ImportCounts, ImportInvites, ImportKind, ImportListItem, ImportProblem,
-  ImportSheet, ImportStatus, KeptRecord, NameOrder, ReadField, SheetKind, SheetPatch, ValueMaps,
+  ImportSheet, ImportStatus, ImportSummary, KeptRecord, NameOrder, NewPerson, ReadField, SheetKind, SheetPatch, ValueMaps,
 } from '@/services/types/listImport'
 import type { SchoolYear } from '@/services/types/schoolYear'
 
@@ -453,6 +453,8 @@ export function dropFailure<F extends { name: string }>(err: unknown, files: rea
     return { text: `You have ${MAX_OPEN_DRAFTS} imports in progress. Finish or remove one first.`, others: [], retry: true, tooMany: true }
   }
   if (answer?.code === 'BUSY') return { text: "We're reading other lists right now. Try again in a moment.", others: [], retry: true, tooMany: false }
+  // Another admin's files: these are fine in a minute.
+  if (answer?.code === 'DROP_IN_PROGRESS') return { text: failureText(err, 'Your school is already reading a drop. Wait for it to finish.'), others: [], retry: true, tooMany: false }
   const text = failureText(err, "We couldn't read that. Try again in a minute.")
   const at = (answer?.data as { file?: unknown } | null)?.file
   const file = typeof at === 'number' ? files[at] : undefined
@@ -494,15 +496,19 @@ export const PROBLEM_CODES = [
   'OEN_UNUSUAL',
   'SECTION_CONFLICT',
   'SECTION_NOT_READ',
+  'SAME_NAME_OTHER_GRADE',
   'ALREADY_HERE_UNSURE',
   'ROWS_WITHOUT_MAPPED_DATA',
+  'ENCODING_UNSURE',
   'NO_MAPPING_FOR_REQUIRED',
   'NO_ACTIVE_TERM',
+  'STAFF_LIMIT',
+  'TOO_MANY_PLACES',
 ] as const
 export type ProblemCode = (typeof PROBLEM_CODES)[number]
 
 /** These are about a whole sheet or the school, so nothing can come in until they are dealt with. */
-export const BLOCKING_CODES: readonly ProblemCode[] = ['NO_MAPPING_FOR_REQUIRED', 'NO_ACTIVE_TERM']
+export const BLOCKING_CODES: readonly ProblemCode[] = ['NO_MAPPING_FOR_REQUIRED', 'NO_ACTIVE_TERM', 'STAFF_LIMIT', 'TOO_MANY_PLACES']
 
 /** "14 rows had text only in columns that aren't brought in." */
 const unreadLine = (n: number): string => `${n ? count(n, 'row', 'rows') : 'Some rows'} had text only in columns that aren't brought in.`
@@ -546,12 +552,17 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   SECTION_NOT_READ: (_f, v, m) => about(v, m || "We couldn't read this as a section."),
   ALREADY_HERE_UNSURE: (_f, v) => about(v, 'A student with a similar name is already here, so this row was not brought in. If this is a different child, add them by hand.'),
   OEN_SHARED: (_f, v, m) => about(v, m || 'More than one student has this OEN. Check them all.'),
+  SAME_NAME_OTHER_GRADE: (_f, v, m) => about(v, m || 'A student with this name is already here in another grade. If this is the same child, change their grade there instead.'),
   // Its value is the teacher in the file, not the one who has the class.
   CLASS_EXISTS_OTHER_TEACHER: (_f, _v, m) => m || 'Your school has this class already, with another teacher. It was left as it is.',
   // Its value is the number of rows.
   ROWS_WITHOUT_MAPPED_DATA: (_f, v) => unreadLine(Number(v.replace(/\D/g, ''))),
+  ENCODING_UNSURE: (_f, _v, m) => m || 'Some names may not have been read correctly. Save the file as .xlsx or UTF-8 and bring it in again.',
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
   NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings, or skip the class list for now.",
+  // Their values are numbers, which the server's words have already.
+  STAFF_LIMIT: (_f, _v, m) => m || "Your school can't add this many staff today. Bring in fewer now, and the others tomorrow.",
+  TOO_MANY_PLACES: (_f, _v, m) => m || 'These lists put too many students in too many classes at one time. Bring in fewer at a time.',
 }
 
 const isProblemCode = (code: string): code is ProblemCode => (PROBLEM_CODES as readonly string[]).includes(code)
@@ -563,89 +574,152 @@ export function problemText({ code, field, value, message, name }: ImportProblem
   return SENTENCES[code](label, value && value !== name ? `“${value}”` : '', message)
 }
 
+/** About a whole sheet, and hold nothing up: rows with nothing in a column that is brought in, or text that may have been read wrongly. In no list. */
+const NOTES: readonly string[] = ['ROWS_WITHOUT_MAPPED_DATA', 'ENCODING_UNSURE'] satisfies ProblemCode[]
+/** Not brought in, but counted as already here and not as left out. */
+const UNSURE: readonly string[] = ['ALREADY_HERE_UNSURE'] satisfies ProblemCode[]
+/** These are about who a student is, or which section is theirs. The row comes in, and its sentence says what became of the value. */
+const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'SAME_NAME_OTHER_GRADE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ'] satisfies ProblemCode[]
+/** Staff who come in and may have an account here already. */
+const PEOPLE: readonly string[] = ['POSSIBLE_DUPLICATE_STAFF'] satisfies ProblemCode[]
+/** These only ever leave a value blank. */
+const ONLY_A_VALUE: readonly string[] = ['BAD_PHONE', 'BAD_DATE', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'HOMEROOM_NOT_FOUND'] satisfies ProblemCode[]
+/** These leave out a row of this kind, and only a value of a student. */
+const ROW_OR_VALUE: readonly { code: ProblemCode; kind: ImportKind }[] = [{ code: 'BAD_EMAIL', kind: 'staff' }, { code: 'TEACHER_DOES_NOT_TEACH', kind: 'classes' }]
+
 const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
 
-/** These are about who a student is, or which section is theirs. The row comes in, and its sentence says what became of the value. */
-const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ'] satisfies ProblemCode[]
-/** Not brought in, but counted as already here and not as left out. */
-const isUnsure = ({ code }: ImportProblem): boolean => code === 'ALREADY_HERE_UNSURE'
-/** A note about a whole sheet: rows with nothing in a column that is brought in. In no count, and holds nothing up. */
-const isUnread = ({ code }: ImportProblem): boolean => code === 'ROWS_WITHOUT_MAPPED_DATA'
-const isWhoIsWho = ({ code }: ImportProblem): boolean => WHO_IS_WHO.includes(code)
-/** Staff who come in and may have an account here already. */
-const isPeople = ({ code }: ImportProblem): boolean => code === 'POSSIBLE_DUPLICATE_STAFF'
+const LISTS = ['blocking', 'notes', 'leftOut', 'unsure', 'whoIsWho', 'people', 'withoutValue', 'others'] as const
+type ProblemListName = (typeof LISTS)[number]
 
-/** What stops everything, the rows left out, the ones that may be a student who is here, the students and the staff to make sure of, and the rows that come in without the value that is wrong. */
-export function splitProblems(problems: readonly ImportProblem[]) {
-  const rows = problems.filter((p) => !isBlocking(p) && !isUnread(p))
-  return {
-    blocking: problems.filter(isBlocking),
-    unread: problems.filter(isUnread),
-    leftOut: rows.filter((p) => !p.rowComesIn && !isUnsure(p)),
-    unsure: rows.filter(isUnsure),
-    whoIsWho: rows.filter((p) => p.rowComesIn && isWhoIsWho(p)),
-    people: rows.filter(isPeople),
-    withoutValue: rows.filter((p) => p.rowComesIn && !isWhoIsWho(p) && !isPeople(p)),
-  }
+function listOf(problem: ImportProblem): ProblemListName {
+  const { code, row, rowComesIn } = problem
+  if (isBlocking(problem)) return 'blocking'
+  if (NOTES.includes(code)) return 'notes'
+  if (UNSURE.includes(code)) return 'unsure'
+  if (!rowComesIn && row !== null) return 'leftOut'
+  if (WHO_IS_WHO.includes(code)) return 'whoIsWho'
+  if (PEOPLE.includes(code)) return 'people'
+  return ONLY_A_VALUE.includes(code) || ROW_OR_VALUE.some((r) => r.code === code) ? 'withoutValue' : 'others'
+}
+
+/**
+ * What stops everything, the notes about a sheet, the rows left out, the ones
+ * that may be a student who is here, the students and the staff to make sure
+ * of, the rows that come in without the value that is wrong, and what a newer
+ * server says that this page has no list for.
+ */
+export const splitProblems = (problems: readonly ImportProblem[]): Record<ProblemListName, ImportProblem[]> => {
+  const lists = Object.fromEntries(LISTS.map((name) => [name, [] as ImportProblem[]])) as Record<ProblemListName, ImportProblem[]>
+  for (const problem of problems) lists[listOf(problem)].push(problem)
+  return lists
 }
 
 /** Rows left out, counted by the server. */
 export const leftOutCount = ({ counts }: Pick<ImportCheck, 'counts'>): number => IMPORT_KINDS.reduce((n, k) => n + counts[k].problems, 0)
 
+/** A note about a whole sheet. Once the lists are in, bringing a file in again would add the names it corrects a second time. */
+export const noteText = (note: ImportProblem, isIn: boolean): string =>
+  (isIn && note.code === 'ENCODING_UNSURE'
+    ? 'Some names may not have been read correctly. If they look wrong, undo this import, save the file as .xlsx or UTF-8 and bring it in again.'
+    : problemText(note, 'unknown'))
+
+export const isUnread = ({ code }: { code: string }): boolean => code === 'ROWS_WITHOUT_MAPPED_DATA'
+
 /** What each sheet's rows that weren't read come to, by sheet, for its card. */
 export const unreadBySheet = (problems: readonly ImportProblem[]): Record<string, string> =>
-  Object.fromEntries(splitProblems(problems).unread.map((p) => [p.sheetId, problemText(p, 'unknown')]))
+  Object.fromEntries(problems.filter(isUnread).map((p) => [p.sheetId, problemText(p, 'unknown')]))
 
-/** These only ever leave a value blank. */
-const ONLY_A_VALUE: readonly string[] = ['BAD_PHONE', 'BAD_DATE', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'HOMEROOM_NOT_FOUND'] satisfies ProblemCode[]
-/** These leave out a row of this kind, and only a value of a student. */
-const ROW_OR_VALUE: Partial<Record<ProblemCode, ImportKind>> = { BAD_EMAIL: 'staff', TEACHER_DOES_NOT_TEACH: 'classes' }
+/** What a sheet's card says about the whole sheet: the server's notes, and what the last check said about its rows. */
+export function sheetNotes({ kind, notes = [] }: Pick<ImportSheet, 'kind' | 'notes'>, unread = ''): { text: string; warn: boolean }[] {
+  if (kind === 'skip') return []
+  const hint = 'If they matter, choose where those columns go.'
+  const told = notes.filter((n) => !(unread && isUnread(n))).map((n) => ({ text: isUnread(n) ? `${n.message} ${hint}` : n.message, warn: n.code === 'ENCODING_UNSURE' }))
+  return unread ? [...told, { text: `${unread} ${hint}`, warn: false }] : told
+}
 
 /** Different rows: one with two problems is one row. */
 export const rowsIn = (problems: readonly ImportProblem[]): number => new Set(problems.map((p) => `${p.sheetId} ${p.row}`)).size
 
-/**
- * How many there are in each list on Check, past the 200 that are sent too.
- * `leftOut` is rows, as in the table, and a student with two notes is one
- * (`whoIsWho`) as far as the notes were sent.
- *
- * The server sends rows left out before values left blank. So where a value is
- * listed, every row left out is, and the values are what is left of the total.
- * Where none is, the codes say it, and `atLeast` is that two of them can't be
- * told apart.
- */
-export function problemTotals(check: ImportCheck) {
-  const { problems, problemCounts, counts } = check
-  const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (problemCounts[code] ?? 0), 0)
-  const all = of(Object.keys(problemCounts))
-  const listed = splitProblems(problems)
-  const [unsure, notes, people] = [of(['ALREADY_HERE_UNSURE']), of(WHO_IS_WHO), of(['POSSIBLE_DUPLICATE_STAFF'])]
-  const either = Object.entries(ROW_OR_VALUE)
-  const cutShort = all > problems.length && problems.every((p) => !p.rowComesIn)
-  const withoutValue = cutShort
-    ? of(ONLY_A_VALUE) + either.reduce((n, [code, kind]) => n + Math.max(0, of([code]) - counts[kind].problems), 0)
-    : all - unsure - notes - people - of(BLOCKING_CODES) - of(['ROWS_WITHOUT_MAPPED_DATA']) - listed.leftOut.length
-  return {
-    all,
-    leftOut: leftOutCount(check),
-    unsure,
-    whoIsWho: notes - listed.whoIsWho.length + rowsIn(listed.whoIsWho),
-    people,
-    withoutValue,
-    atLeast: cutShort && either.some(([code, kind]) => of([code]) > 0 && counts[kind].problems > 0),
-  }
+/** The server lists this many problems at most. */
+export const PROBLEMS_LISTED = 200
+
+interface Listed {
+  lists: ReturnType<typeof splitProblems>
+  problemCounts: Record<string, number>
+  /** Rows left out, as in the table. */
+  leftOut: number
+  /** Every problem that left a row out is listed; every value left blank is. */
+  whole: { leftOut: boolean; withoutValue: boolean }
+  /** Rows of a kind left out, or all of them where only that is known. */
+  leftOutOf: (kind: ImportKind) => number
 }
 
-export type LookList = 'unsure' | 'whoIsWho' | 'people' | 'withoutValue'
+/**
+ * How many there are in each list, past the ones that are sent too. A student
+ * with two notes is one (`whoIsWho`), as far as the notes were sent. Two codes
+ * can leave a row out or only a value: `atLeast` is that some of them are in
+ * neither list, so they can't be told apart.
+ */
+function totalsOf({ lists, problemCounts, leftOut, whole, leftOutOf }: Listed) {
+  const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (problemCounts[code] ?? 0), 0)
+  const among = (list: ImportProblem[], codes: readonly string[]) => list.filter((p) => codes.includes(p.code)).length
+  let [withoutValue, atLeast] = [of(ONLY_A_VALUE), false]
+  for (const { code, kind } of ROW_OR_VALUE) {
+    const listed = among(lists.withoutValue, [code])
+    const most = of([code]) - among(lists.leftOut, [code])
+    const least = whole.leftOut ? most : Math.max(listed, of([code]) - leftOutOf(kind))
+    withoutValue += whole.withoutValue ? listed : least
+    atLeast ||= !whole.withoutValue && least < most
+  }
+  const unknown = Object.keys(problemCounts).filter((code) => !isProblemCode(code))
+  return {
+    all: of(Object.keys(problemCounts)),
+    leftOut,
+    unsure: of(UNSURE),
+    whoIsWho: of(WHO_IS_WHO) - lists.whoIsWho.length + rowsIn(lists.whoIsWho),
+    people: of(PEOPLE),
+    withoutValue,
+    others: Math.max(lists.others.length, of(unknown) - among(lists.leftOut, unknown)),
+    atLeast,
+  }
+}
+export type ProblemTotals = ReturnType<typeof totalsOf>
+
+/** On Check, where the server lists the first 200 of everything, rows left out before what comes in. */
+export function problemTotals(check: ImportCheck): ProblemTotals {
+  const { problems, problemCounts, counts } = check
+  const allListed = Object.values(problemCounts).reduce((n, m) => n + m, 0) <= problems.length
+  return totalsOf({
+    lists: splitProblems(problems),
+    problemCounts,
+    leftOut: leftOutCount(check),
+    whole: { leftOut: allListed || problems.some((p) => p.rowComesIn), withoutValue: allListed },
+    leftOutOf: (kind) => counts[kind].problems,
+  })
+}
+
+/** On Done: what the import keeps of its check, the first 200 of each of three lists, for 30 days. How many there were stays. */
+export function doneProblems(summary: ImportSummary | null) {
+  const { leftOut, makeSure = [], withoutValue = [], problemCounts = {} } = summary ?? {}
+  const left = leftOut?.problems ?? []
+  const lists = splitProblems([...left, ...makeSure, ...withoutValue])
+  const rows = leftOut?.rows ?? 0
+  const whole = { leftOut: left.length < PROBLEMS_LISTED, withoutValue: withoutValue.length < PROBLEMS_LISTED }
+  return { lists, totals: totalsOf({ lists, problemCounts, leftOut: rows, whole, leftOutOf: () => rows }) }
+}
+
+export type LookList = 'unsure' | 'whoIsWho' | 'people' | 'withoutValue' | 'others'
 
 /** What to look at before the lists come in though it holds nothing up, a part for each list further down the page. */
-export function lookToo(totals: Pick<ReturnType<typeof problemTotals>, LookList | 'atLeast'>): { list: LookList; text: string }[] {
-  const { unsure, whoIsWho, people, withoutValue, atLeast } = totals
+export function lookToo(totals: Pick<ProblemTotals, LookList | 'atLeast'>): { list: LookList; text: string }[] {
+  const { unsure, whoIsWho, people, withoutValue, others, atLeast } = totals
   const parts: { list: LookList; n: number; text: string }[] = [
     { list: 'unsure', n: unsure, text: `${unsure.toLocaleString('en-CA')} already here but we weren't sure` },
     { list: 'whoIsWho', n: whoIsWho, text: `${kindCount('students', whoIsWho)} to make sure of` },
     { list: 'people', n: people, text: `${kindCount('staff', people)} to make sure of` },
     { list: 'withoutValue', n: withoutValue, text: `${atLeast ? 'at least ' : ''}${count(withoutValue, 'value', 'values')} left blank` },
+    { list: 'others', n: others, text: count(others, 'other note', 'other notes') },
   ]
   return parts.filter((p) => p.n > 0).map(({ list, text }) => ({ list, text }))
 }
@@ -655,13 +729,6 @@ export function alreadyHere({ counts, problemCounts }: Pick<ImportCheck, 'counts
   const unsure = kind === 'students' ? problemCounts.ALREADY_HERE_UNSURE ?? 0 : 0
   return { sure: counts[kind].already - unsure, unsure }
 }
-
-/** The server lists this many problems at most. */
-export const PROBLEMS_LISTED = 200
-
-/** Of `count` rows left out, how many aren't among these problems. */
-export const unlistedRows = (count: number, leftOut: readonly ImportProblem[]): number =>
-  Math.max(0, count - rowsIn(leftOut))
 
 export interface Advice {
   text: string
@@ -674,6 +741,7 @@ export interface Advice {
 /** By code; "ROLE_NOT_READ title" is that code on a job title. */
 const GO_BACK: Record<string, string> = {
   NO_MAPPING_FOR_REQUIRED: 'Choose the missing column.',
+  STAFF_LIMIT: 'You can skip the staff list for now, and bring it in later.',
   GRADE_NOT_READ: 'Say which grade each one is.',
   ROLE_NOT_READ: 'Say who is a teacher and who is an administrator.',
   'ROLE_NOT_READ title': 'We read these from the job title. Send that column to Role instead, and you can say who is a teacher and who is an administrator.',
@@ -725,7 +793,9 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
 
 /** Why the lists can't come in, or null when they can. A row with a problem is left out; it doesn't hold up the others. */
 export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]): string | null {
-  const blocking = check.problems.find(isBlocking)
+  // What blocks comes first, so where it isn't one of ours the first problem is it.
+  const [newest] = check.ready ? [] : check.problems.filter((p) => p.row === null && !p.rowComesIn && !isProblemCode(p.code))
+  const blocking = check.problems.find(isBlocking) ?? newest
   if (blocking) return problemText(blocking, sheets.find((s) => s.sheetId === blocking.sheetId)?.kind ?? 'unknown')
   const total = (what: 'create' | 'already' | 'problems') => IMPORT_KINDS.reduce((n, k) => n + check.counts[k][what], 0)
   if (!total('create')) {
@@ -745,6 +815,25 @@ function firstFew(lines: string[], rest: (more: number) => string): string[] {
 
 const columnChanges = ({ changedColumns }: ImportCheck): string[] =>
   firstFew(changedColumns.map((c) => `${c.heading ? `The “${columnName(c)}” column` : columnName(c)} changed.`), (more) => `${count(more, 'more column', 'more columns')} changed.`)
+
+/** Who is new now and wasn't, who no longer is, and whose name, grade or email reads otherwise. Only where all of them were sent. */
+function newPeopleChanges(before: NewPerson[], after: NewPerson[], whole: boolean, [one, many]: [string, string]): string[] {
+  if (!whole) return []
+  const at = ({ sheetId, row }: NewPerson) => `${sheetId} ${row}`
+  const title = ({ name, grade, email }: NewPerson) => `“${name}” (${grade ? gradeLabel(grade) : email})`
+  const was = new Map(before.map((p) => [at(p), p]))
+  const is = new Set(after.map(at))
+  const others = after.flatMap((now) => {
+    const old = was.get(at(now))
+    return old && title(old) !== title(now) ? [`${title(old)} is now ${title(now)}`] : []
+  })
+  const named = (label: string, people: NewPerson[]) => (people.length ? [`${label}: ${andList(firstFew(people.map((p) => p.name), (more) => `${more} more`))}`] : [])
+  return [
+    ...named(`Now a new ${one}`, after.filter((p) => !was.has(at(p)))),
+    ...named(`No longer a new ${one}`, before.filter((p) => !is.has(at(p)))),
+    ...firstFew(others, (more) => `${more.toLocaleString('en-CA')} more new ${more === 1 ? one : many} read otherwise now`),
+  ]
+}
 
 /** Classes that go to someone else, or have another grade or name, than the last check said. No number moves with these. */
 function classChanges(before: ImportCheck, after: ImportCheck): string[] {
@@ -780,7 +869,12 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
   const [added, dropped] = [others(after.admins, before.admins), others(before.admins, after.admins)]
   if (added.length) changes.push(`Now an administrator: ${andList(added)}`)
   if (dropped.length) changes.push(`No longer an administrator: ${andList(dropped)}`)
-  changes.push(...classChanges(before, after))
+  const whole = (total: 'newStudentsTotal' | 'newStaffTotal', list: 'newStudents' | 'newStaff') => [before, after].every((c) => c[total] <= c[list].length)
+  changes.push(
+    ...newPeopleChanges(before.newStudents, after.newStudents, whole('newStudentsTotal', 'newStudents'), KIND_WORDS.students),
+    ...newPeopleChanges(before.newStaff, after.newStaff, whole('newStaffTotal', 'newStaff'), KIND_WORDS.staff),
+    ...classChanges(before, after),
+  )
   if (after.enrolSummary && after.enrolSummary !== before.enrolSummary) changes.push(after.enrolSummary)
   return changes.length ? changes : ['The numbers are the same. Something behind them changed, in these lists or at your school.']
 }

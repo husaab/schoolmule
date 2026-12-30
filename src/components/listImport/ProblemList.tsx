@@ -17,13 +17,15 @@ interface Props {
   atLeast?: boolean
   problems: ImportProblem[]
   sheets: ImportSheet[]
+  /** From an import that is in, which kept the first ones only: how many of `count` these are. */
+  kept?: number
   /** How many to draw before "Show more". */
   few?: number
   /** What it means and what to do about it. */
   children?: ReactNode
 }
 
-export default function ProblemList({ id, title, count, atLeast = false, problems, sheets, few = 25, children }: Props) {
+export default function ProblemList({ id, title, count, atLeast = false, problems, sheets, kept, few = 25, children }: Props) {
   const [all, setAll] = useState(false)
   const shown = all ? problems : problems.slice(0, few)
 
@@ -32,7 +34,14 @@ export default function ProblemList({ id, title, count, atLeast = false, problem
       <h3 className="font-display text-lg font-semibold text-slate-900">{title} ({count.toLocaleString('en-CA')}{atLeast && '+'})</h3>
       <div className="max-w-[68ch] space-y-1 break-words text-sm text-slate-600">
         {children}
-        {!problems.length && <p>Only the first {PROBLEMS_LISTED} lines are shown on this page, and none of these are among them. Fix some of the others and check again to see them.</p>}
+        {kept !== undefined && problems.length > 0 && count > kept && <p>We kept the first {kept.toLocaleString('en-CA')} of these.</p>}
+        {!problems.length && (
+          <p>
+            {kept === undefined
+              ? `Only the first ${PROBLEMS_LISTED} lines are shown on this page, and none of these are among them. Fix some of the others and check again to see them.`
+              : `We kept the first ${PROBLEMS_LISTED} lines of this import, and none of these are among them.`}
+          </p>
+        )}
       </div>
       {problems.length > 0 && <ul className="mt-3 border-t border-line">
         {shown.map((problem, i) => {

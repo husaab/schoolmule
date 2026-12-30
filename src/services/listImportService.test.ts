@@ -33,6 +33,7 @@ describe('list import', () => {
     expect(await listImports()).toEqual({ enabled: false, batches: [] })
     vi.stubGlobal('fetch', answer(200, { status: 'success', data: { enabled: true, batches: [{ batchId: 'b1' }] } }))
     expect(await listImports()).toEqual({ enabled: true, batches: [{ batchId: 'b1' }] })
+    expect(reportClientEvent).not.toHaveBeenCalled()
   })
 
   it('any other failure is one', async () => {

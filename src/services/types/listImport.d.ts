@@ -51,6 +51,8 @@ export interface ImportSheet {
   nameOrder?: NameOrder | null
   /** The first rows, as they are in the file, a cell for each column. */
   sampleRows: (string | null)[][]
+  /** About the whole sheet, to show on its card: text that may have been read wrongly. */
+  notes?: { code: string; message: string }[]
   /** The fields this kind takes. The page has its own list (lib/listImport), with the same keys. */
   fields: { field: string; label: string; required: boolean }[]
 }
@@ -63,8 +65,15 @@ export interface ImportSummary {
   rows?: ImportCounts
   /** Records it made, once it has come in. */
   created?: ImportCounts
-  /** Rows that didn't come in, and the check's problems. The problems go after 30 days, and aren't in the list of imports. */
+  // What the check said, once it has come in: the first 200 of each. The three lists go after 30 days, and aren't in the list of imports.
+  /** Rows that didn't come in. */
   leftOut?: { rows: number; problems?: ImportProblem[] }
+  /** Came in, with someone or something to look at. */
+  makeSure?: ImportProblem[]
+  /** Came in without this value. */
+  withoutValue?: ImportProblem[]
+  /** How many there were of each code, in all. */
+  problemCounts?: Record<string, number>
 }
 
 /** Someone whose new account can open the whole school. */
@@ -73,6 +82,15 @@ export interface ImportAdmin {
   row: number
   name: string
   email: string
+}
+
+/** A student (with a grade) or a member of staff (with an email) who isn't here yet. */
+export interface NewPerson {
+  sheetId: string
+  row: number
+  name: string
+  grade?: string
+  email?: string
 }
 
 /** A class that will be made, and who gets it. */
@@ -153,8 +171,14 @@ export interface ImportCheck {
   problemCounts: Record<string, number>
   /** Nothing blocks. */
   ready: boolean
+  /** The first 200 of each of these lists, and how many there are. */
+  newStudents: NewPerson[]
+  newStudentsTotal: number
+  newStaff: NewPerson[]
+  newStaffTotal: number
   admins: ImportAdmin[]
-  /** The first 200 of the classes that will be made. */
+  adminsTotal: number
+  /** The classes that will be made. */
   classPlan: ImportClass[]
   classPlanTotal: number
   /** Columns that go somewhere else, or are read otherwise, than at the check before this one. Told once. */

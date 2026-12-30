@@ -8,7 +8,7 @@ import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/ou
 import Segmented from '@/components/shared/Segmented'
 import {
   DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, columnTitle, fieldGroups, fieldLabel, FIELDS, headingRows, keepPlaces, lookTwice,
-  namesAreWritten, readings, sampleOf, sectionKept, sendTo, sheetDoubts, sheetSays, skippedLine, valueChoices, type Reading,
+  namesAreWritten, readings, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, valueChoices, type Reading,
 } from '@/lib/listImport'
 import type { ImportColumn, ImportKind, ImportSheet, NameOrder, SheetPatch } from '@/services/types/listImport'
 import Said from './Said'
@@ -250,7 +250,12 @@ export default function SheetCard({ sheet, title, headingsFoundIn, startingOver,
           {says}
         </p>
       )}
-      {unread && <p className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{unread} If they matter, choose where those columns go.</p>}
+      {sheetNotes(sheet, unread).map(({ text, warn }) => (
+        <p key={text} className={`flex items-start gap-2 border-t border-line px-4 py-2.5 text-sm ${warn ? 'bg-amber-50 text-amber-900' : 'bg-side text-slate-700'}`}>
+          {warn && <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />}
+          {text}
+        </p>
+      ))}
       {moved && <p role="status" className="break-words border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700"><Said>{moved}</Said></p>}
       {startingOver && (
         <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-600">

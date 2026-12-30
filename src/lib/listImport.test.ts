@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
-  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, alreadyHere, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, columnTitle, dropFailure, failureText,
-  fieldGroups, fieldLabel, headingRows, importBlocker, importState, importWhen, invitesLine, invitingLine, keepPlaces, keptInOrder, keptReason, leftOutCount, listCounts, lookToo, lookTwice, namesAreWritten,
-  problemAdvice, problemText, problemTotals, readings, rowCounts, sampleOf, sectionKept, sendTo, sheetDoubts, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, undoFailure,
-  unlistedRows, unreadBySheet, valueChoices, withPatch, yearNote,
+  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, alreadyHere, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, columnTitle, doneProblems, dropFailure, failureText,
+  fieldGroups, fieldLabel, headingRows, importBlocker, importState, importWhen, invitesLine, invitingLine, keepPlaces, keptInOrder, keptReason, leftOutCount, listCounts, lookToo, lookTwice, namesAreWritten, noteText,
+  problemAdvice, problemText, problemTotals, readings, rowCounts, rowsIn, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, undoFailure,
+  unreadBySheet, valueChoices, withPatch, yearNote,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
 
@@ -322,6 +322,8 @@ describe('a call that failed', () => {
     expect(undoFailure(new TypeError('Failed to fetch'))).toBe(waiting)
     for (const status of [408, 502, 503, 504]) expect(undoFailure(new ApiError('x', { status }))).toBe(waiting)
     expect(undoFailure(new ApiError('This is older than 30 days.', { status: 409 }))).toBe('This is older than 30 days.')
+    const busy = 'Invitations for this import are going out right now. Undo it once they are sent.'
+    expect(undoFailure(new ApiError(busy, { status: 409, code: 'BUSY_WITH_BATCH' }))).toBe(busy)
     expect(undoFailure(new ApiError('x', { status: 500 }))).toBe("The import couldn't be undone. Nothing was changed. Try again in a minute.")
   })
 })
@@ -342,6 +344,7 @@ describe('problems', () => {
       'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
       'ALREADY_HERE_UNSURE', 'EMAIL_HELD_BY_OTHER', 'TEACHER_DOES_NOT_TEACH', 'ROWS_WITHOUT_MAPPED_DATA',
       'POSSIBLE_DUPLICATE_STAFF', 'CLASS_EXISTS_OTHER_TEACHER', 'SECTION_CONFLICT', 'SECTION_NOT_READ',
+      'STAFF_LIMIT', 'TOO_MANY_PLACES', 'SAME_NAME_OTHER_GRADE', 'ENCODING_UNSURE',
     ]))
   })
 
@@ -419,6 +422,16 @@ describe('problems', () => {
     expect(problemText(problem('CLASS_EXISTS_OTHER_TEACHER', { value: 'Ms. Khan', message: taken }), 'classes')).toBe(taken)
   })
 
+  it('gives the server’s words for a limit, a name in another grade and text that may be read wrongly', () => {
+    const says = (code: string, message: string, over: Partial<ImportProblem> = {}) => problemText(problem(code, { row: null, message, ...over }), 'staff')
+    const limit = 'Your school can add 5 more staff today, and these lists have 9 new ones. Bring in 5 now, and the others tomorrow.'
+    expect(says('STAFF_LIMIT', limit, { value: '5' })).toBe(limit)
+    expect(says('TOO_MANY_PLACES', 'Too many places.', { value: '200000' })).toBe('Too many places.')
+    const grade = 'A student with this name is already here in Grade 3. If this is the same child, change their grade there instead.'
+    expect(says('SAME_NAME_OTHER_GRADE', grade, { row: 4, value: 'Test Amina', name: 'Test Amina' })).toBe(grade)
+    expect(says('ENCODING_UNSURE', 'Some names may be wrong.')).toBe('Some names may be wrong.')
+  })
+
   it('counts the rows of a sheet that had nothing in a column that is brought in', () => {
     expect(problemText(problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '14' }), 'students')).toBe("14 rows had text only in columns that aren't brought in.")
     expect(problemText(problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '1' }), 'students')).toBe("1 row had text only in columns that aren't brought in.")
@@ -444,21 +457,35 @@ describe('problems', () => {
       problem('POSSIBLE_DUPLICATE_STAFF', { sheetId: 's2', rowComesIn: true }),
       // Not brought in, and counted as already here, so not among the rows left out.
       problem('ALREADY_HERE_UNSURE'),
-      // About a whole sheet, and holds nothing up.
-      problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '14' }),
+      // About a whole sheet, and hold nothing up.
+      problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '14' }), problem('ENCODING_UNSURE', { row: null, rowComesIn: true }),
+      problem('SAME_NAME_OTHER_GRADE', { rowComesIn: true }), problem('STAFF_LIMIT', { row: null, value: '5' }), problem('TOO_MANY_PLACES', { row: null }),
     ]
-    expect(splitProblems(all).unread.map((p) => p.value)).toEqual(['14'])
+    expect(splitProblems(all).notes.map((p) => p.code)).toEqual(['ROWS_WITHOUT_MAPPED_DATA', 'ENCODING_UNSURE'])
+    expect(splitProblems(all).others).toEqual([])
     expect(splitProblems(all).people.map((p) => p.code)).toEqual(['POSSIBLE_DUPLICATE_STAFF'])
     const { blocking, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(all)
     expect([blocking, leftOut, unsure, whoIsWho, withoutValue].map((list) => list.map((p) => p.code))).toEqual([
-      ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['ALREADY_HERE_UNSURE'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
+      ['NO_MAPPING_FOR_REQUIRED', 'STAFF_LIMIT', 'TOO_MANY_PLACES'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['ALREADY_HERE_UNSURE'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ', 'SAME_NAME_OTHER_GRADE'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
     ])
+  })
+
+  it('never calls a code it doesn’t know a value left blank', () => {
+    const newer = [problem('SOMETHING_NEW', { rowComesIn: true }), problem('ANOTHER_NEW', { row: null }), problem('LEFT_OUT_NEW')]
+    const { others, leftOut, withoutValue, blocking } = splitProblems(newer)
+    expect(others.map((p) => p.code)).toEqual(['SOMETHING_NEW', 'ANOTHER_NEW'])
+    // A row that stays out is one of the rows the table counts as left out.
+    expect(leftOut.map((p) => p.code)).toEqual(['LEFT_OUT_NEW'])
+    expect([withoutValue, blocking]).toEqual([[], []])
+    const totals = problemTotals(checked(newer, { SOMETHING_NEW: 1, ANOTHER_NEW: 1, LEFT_OUT_NEW: 1 }, { students: out(1) }))
+    expect(totals).toMatchObject({ leftOut: 1, others: 2, withoutValue: 0 })
+    expect(lookToo(totals)).toEqual([{ list: 'others', text: '2 other notes' }])
   })
 
   const many = (code: string, n: number, over: Partial<ImportProblem> = {}) => Array.from({ length: n }, (_, i) => problem(code, { row: i + 2, ...over }))
   const none = { create: 0, already: 0, problems: 0 }
   const checked = (problems: ImportProblem[], problemCounts: Record<string, number>, counts: Partial<ImportCheck['counts']>): ImportCheck => ({
-    counts: { students: none, staff: none, classes: none, ...counts }, problems, problemCounts, ready: true, admins: [], classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
+    counts: { students: none, staff: none, classes: none, ...counts }, problems, problemCounts, ready: true, newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
   })
   const out = (n: number) => ({ ...none, problems: n })
 
@@ -466,11 +493,11 @@ describe('problems', () => {
     // Two of the rows left out have two problems each: the number is rows, as in the table.
     const small = [...many('MISSING_NAME', 3), ...many('MISSING_GRADE', 2), ...many('OEN_SHARED', 2, { rowComesIn: true }), ...many('BAD_EMAIL', 4, { rowComesIn: true })]
     expect(problemTotals(checked(small, { MISSING_NAME: 3, MISSING_GRADE: 2, OEN_SHARED: 2, BAD_EMAIL: 4 }, { students: out(3) })))
-      .toEqual({ all: 11, leftOut: 3, unsure: 0, whoIsWho: 2, people: 0, withoutValue: 4, atLeast: false })
+      .toEqual({ all: 11, leftOut: 3, unsure: 0, whoIsWho: 2, people: 0, withoutValue: 4, others: 0, atLeast: false })
     // The same code leaves a row of staff out and only a value of a student: 10 and 300 here, of which 180 were sent.
     const cut = [...many('BAD_EMAIL', 10), ...many('ALREADY_HERE_UNSURE', 5), ...many('POSSIBLE_DUPLICATE', 5, { rowComesIn: true }), ...many('BAD_EMAIL', 180, { rowComesIn: true })]
     expect(problemTotals(checked(cut, { BAD_EMAIL: 310, ALREADY_HERE_UNSURE: 5, POSSIBLE_DUPLICATE: 5, OEN_UNUSUAL: 7, POSSIBLE_DUPLICATE_STAFF: 3 }, { staff: out(10) })))
-      .toEqual({ all: 330, leftOut: 10, unsure: 5, whoIsWho: 12, people: 3, withoutValue: 300, atLeast: false })
+      .toEqual({ all: 330, leftOut: 10, unsure: 5, whoIsWho: 12, people: 3, withoutValue: 300, others: 0, atLeast: false })
   })
 
   it('counts a student with two notes once', () => {
@@ -481,22 +508,49 @@ describe('problems', () => {
   it('counts the values left blank when the rows left out take up all 200', () => {
     const full = many('MISSING_GRADE', 200)
     expect(problemTotals(checked(full, { MISSING_GRADE: 240, BAD_PHONE: 6, HOMEROOM_NOT_FOUND: 1, BAD_EMAIL: 3, ALREADY_HERE_UNSURE: 2 }, { students: out(240) })))
-      .toEqual({ all: 252, leftOut: 240, unsure: 2, whoIsWho: 0, people: 0, withoutValue: 10, atLeast: false })
+      .toEqual({ all: 252, leftOut: 240, unsure: 2, whoIsWho: 0, people: 0, withoutValue: 10, others: 0, atLeast: false })
     // An email that isn't one leaves staff out, and is a blank for a student's parent: no more than 4 of these 9 can be staff.
     const mixed = checked(full, { MISSING_GRADE: 240, BAD_PHONE: 6, BAD_EMAIL: 9 }, { students: out(240), staff: out(4) })
     expect(problemTotals(mixed)).toMatchObject({ withoutValue: 11, atLeast: true })
     expect(lookToo(problemTotals(mixed)).map((l) => l.text)).toEqual(['at least 11 values left blank'])
   })
 
+  it('reads what an import kept from its three places, and counts it all', () => {
+    const summary = {
+      leftOut: { rows: 3, problems: [...many('BAD_EMAIL', 2), problem('MISSING_NAME', { row: 9 }), problem('ALREADY_HERE_UNSURE', { row: 12 }), problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '4' })] },
+      makeSure: [problem('ENCODING_UNSURE', { row: null, rowComesIn: true }), problem('SAME_NAME_OTHER_GRADE', { rowComesIn: true }), problem('POSSIBLE_DUPLICATE_STAFF', { rowComesIn: true })],
+      withoutValue: [...many('BAD_PHONE', 199, { rowComesIn: true }), problem('BAD_EMAIL', { rowComesIn: true })],
+      problemCounts: { BAD_EMAIL: 32, MISSING_NAME: 1, ALREADY_HERE_UNSURE: 1, ROWS_WITHOUT_MAPPED_DATA: 1, ENCODING_UNSURE: 1, SAME_NAME_OTHER_GRADE: 1, POSSIBLE_DUPLICATE_STAFF: 1, BAD_PHONE: 250 },
+    }
+    const { lists, totals } = doneProblems(summary)
+    expect([lists.leftOut, lists.unsure, lists.notes, lists.whoIsWho, lists.people, lists.withoutValue, lists.others].map((l) => l.length)).toEqual([3, 1, 2, 1, 1, 200, 0])
+    // 2 of the 32 emails left a row out, so 30 were left blank.
+    expect(totals).toEqual({ all: 288, leftOut: 3, unsure: 1, whoIsWho: 1, people: 1, withoutValue: 280, others: 0, atLeast: false })
+  })
+
+  it('counts exactly wherever every line of a code is in one list or the other', () => {
+    const full = { leftOut: { rows: 240, problems: [...many('MISSING_GRADE', 198), ...many('BAD_EMAIL', 2)] }, withoutValue: [...many('BAD_PHONE', 197, { rowComesIn: true }), ...many('BAD_EMAIL', 3, { rowComesIn: true })] }
+    expect(doneProblems({ ...full, problemCounts: { MISSING_GRADE: 250, BAD_PHONE: 260, BAD_EMAIL: 5 } }).totals).toMatchObject({ withoutValue: 263, atLeast: false })
+    expect(doneProblems({ ...full, problemCounts: { MISSING_GRADE: 250, BAD_PHONE: 260, BAD_EMAIL: 9 } }).totals).toMatchObject({ withoutValue: 263, atLeast: true })
+  })
+
+  it('has nothing to list once the lists are gone', () => {
+    const { lists, totals } = doneProblems({ leftOut: { rows: 3 }, problemCounts: { MISSING_NAME: 3, BAD_PHONE: 5 } })
+    expect(Object.values(lists).flat()).toEqual([])
+    expect(totals.leftOut).toBe(3)
+    expect(doneProblems(null).totals.all).toBe(0)
+  })
+
   it('names what is worth a look before the lists come in, each with its list', () => {
-    expect(lookToo({ unsure: 1, whoIsWho: 2, people: 1, withoutValue: 3, atLeast: false })).toEqual([
+    expect(lookToo({ unsure: 1, whoIsWho: 2, people: 1, withoutValue: 3, others: 1, atLeast: false })).toEqual([
       { list: 'unsure', text: "1 already here but we weren't sure" },
       { list: 'whoIsWho', text: '2 students to make sure of' },
       { list: 'people', text: '1 staff member to make sure of' },
       { list: 'withoutValue', text: '3 values left blank' },
+      { list: 'others', text: '1 other note' },
     ])
-    expect(lookToo({ unsure: 0, whoIsWho: 1, people: 2, withoutValue: 1, atLeast: false }).map((l) => l.text)).toEqual(['1 student to make sure of', '2 staff to make sure of', '1 value left blank'])
-    expect(lookToo({ unsure: 0, whoIsWho: 0, people: 0, withoutValue: 0, atLeast: false })).toEqual([])
+    expect(lookToo({ unsure: 0, whoIsWho: 1, people: 2, withoutValue: 1, others: 0, atLeast: false }).map((l) => l.text)).toEqual(['1 student to make sure of', '2 staff to make sure of', '1 value left blank'])
+    expect(lookToo({ unsure: 0, whoIsWho: 0, people: 0, withoutValue: 0, others: 0, atLeast: false })).toEqual([])
   })
 
   it('keeps the students we weren’t sure of apart from the ones who are here', () => {
@@ -509,8 +563,7 @@ describe('problems', () => {
     const counts = { students: { create: 0, already: 0, problems: 260 }, staff: { create: 0, already: 0, problems: 5 }, classes: { create: 0, already: 0, problems: 0 } }
     const listed = [...Array.from({ length: 150 }, (_, i) => problem('MISSING_NAME', { row: i + 2 })), problem('MISSING_GRADE', { row: 2 })]
     expect(leftOutCount({ counts })).toBe(265)
-    expect(unlistedRows(265, listed)).toBe(115)
-    expect(unlistedRows(0, listed)).toBe(0)
+    expect(rowsIn(listed)).toBe(150)
   })
 })
 
@@ -561,6 +614,10 @@ describe('what to do about a problem', () => {
     expect(advice([at('EMAIL_HELD_BY_OTHER', 2)])).toEqual([{ text: FILE, goBack: false }])
   })
 
+  it('a staff list over the day’s limit can wait', () => {
+    expect(advice([at('STAFF_LIMIT', 0, { row: null })])).toEqual([{ text: 'You can skip the staff list for now, and bring it in later.', goBack: true }])
+  })
+
   it('a teacher who isn’t here yet can be brought in or added', () => {
     const text = 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users. Then check again.'
     expect(advice([at('TEACHER_NOT_FOUND', 2)])).toEqual([{ text, goBack: false }])
@@ -605,7 +662,7 @@ describe('whether the lists can come in', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck['counts']> = {}, rest: Partial<ImportCheck> = {}): ImportCheck => ({
     counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, classes: none, ...over }, problems: [], problemCounts: {}, ready: true,
-    admins: [], classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1', ...rest,
+    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1', ...rest,
   })
   const blocking: ImportProblem = { sheetId: 's1', row: null, field: 'grade', code: 'NO_MAPPING_FOR_REQUIRED', message: '', rowComesIn: false }
 
@@ -617,6 +674,9 @@ describe('whether the lists can come in', () => {
   it('not while a whole sheet is missing something', () => {
     expect(importBlocker(check({}, { ready: false, problems: [blocking] }), [sheet()])).toBe('No column is chosen for the grade.')
     expect(importBlocker(check({}, { ready: false }), [sheet()])).toBe('Something in these lists still needs fixing.')
+    // One we don't know yet: the server's words, rather than nothing.
+    const newer = { ...blocking, field: null, code: 'SOMETHING_NEW', message: 'Try fewer lists.' }
+    expect(importBlocker(check({}, { ready: false, problems: [newer] }), [sheet()])).toBe('Try fewer lists.')
     // What blocks is said even when the server calls it ready.
     expect(importBlocker(check({}, { problems: [blocking] }), [sheet()])).toBe('No column is chosen for the grade.')
   })
@@ -712,6 +772,26 @@ describe('what a sheet says about its rows and names', () => {
     expect(unreadBySheet([name])).toEqual({})
   })
 
+  it('gives its notes, the server’s and the last check’s, each once', () => {
+    const unsure = { code: 'ENCODING_UNSURE', message: 'Some names may not have been read correctly.' }
+    const unread = "14 rows had text only in columns that aren't brought in."
+    const hint = 'If they matter, choose where those columns go.'
+    expect(sheetNotes(sheet())).toEqual([])
+    expect(sheetNotes(sheet({ notes: [unsure] }), unread)).toEqual([{ text: unsure.message, warn: true }, { text: `${unread} ${hint}`, warn: false }])
+    // Both say it.
+    const told = { code: 'ROWS_WITHOUT_MAPPED_DATA', message: '14 rows have nothing in the columns you chose.' }
+    expect(sheetNotes(sheet({ notes: [told] }), unread)).toEqual([{ text: `${unread} ${hint}`, warn: false }])
+    expect(sheetNotes(sheet({ notes: [told] }), '')).toEqual([{ text: `${told.message} ${hint}`, warn: false }])
+    expect(sheetNotes(sheet({ kind: 'skip', notes: [unsure] }), unread)).toEqual([])
+  })
+
+  it('says to undo first where the names came in wrong', () => {
+    const note: ImportProblem = { sheetId: 's1', row: null, field: null, code: 'ENCODING_UNSURE', message: 'Save it as .xlsx and bring it in again.', rowComesIn: true }
+    expect(noteText(note, false)).toBe(note.message)
+    expect(noteText(note, true)).toMatch(/undo this import, save the file/)
+    expect(noteText({ ...note, code: 'ROWS_WITHOUT_MAPPED_DATA', value: '2' }, true)).toMatch(/^2 rows had text only/)
+  })
+
   it('counts the rows above the headings', () => {
     expect(skippedLine(0)).toBeNull()
     expect(skippedLine(undefined)).toBeNull()
@@ -754,6 +834,17 @@ describe('a drop the server turned down', () => {
     expect(dropFailure(refused(503, 'BUSY', 'x', { file: 0 }), files)).toEqual({ text: "We're reading other lists right now. Try again in a moment.", others: [], retry: true, tooMany: false })
   })
 
+  it('says what is too much, or that another drop is being read', () => {
+    const many = 'These lists have 2,400 rows of students. Bring in up to 2,000 at a time.'
+    expect(dropFailure(refused(400, 'TOO_MANY_ROWS', many), files)).toEqual({ text: many, others: [], retry: false, tooMany: false })
+    const big = 'These files hold more than we can read together. Bring in fewer at a time.'
+    expect(dropFailure(refused(400, 'FILES_TOO_BIG', big), files)).toEqual({ text: big, others: [], retry: false, tooMany: false })
+    // The same files are fine in a minute.
+    const reading = 'Your school is bringing in other files right now. Wait a minute until they are read, then try again.'
+    expect(dropFailure(refused(409, 'DROP_IN_PROGRESS', reading), files)).toEqual({ text: reading, others: [], retry: true, tooMany: false })
+    expect(dropFailure(refused(409, 'DROP_IN_PROGRESS', ''), files).text).toBe('Your school is already reading a drop. Wait for it to finish.')
+  })
+
   it('lets anything else be tried again', () => {
     expect(dropFailure(refused(500, 'SERVER_ERROR', 'boom'), files)).toEqual({ text: "We couldn't read that. Try again in a minute.", others: [], retry: true, tooMany: false })
     expect(dropFailure(new TypeError('Failed to fetch'), files)).toMatchObject({ text: expect.stringMatching(/couldn't reach/), retry: true })
@@ -764,7 +855,7 @@ describe('what changed since the last check', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck> = {}): ImportCheck => ({
     counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, classes: none }, problems: [], problemCounts: {}, ready: true,
-    admins: [], classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
+    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
   })
   const admin = (name: string) => ({ sheetId: 's2', row: 2, name, email: `${name}@example.test` })
 
@@ -781,6 +872,23 @@ describe('what changed since the last check', () => {
 
   it('names who becomes an administrator, or no longer does', () => {
     expect(checkChanges(check({ admins: [admin('Test One')] }), check({ admins: [admin('Test Two')] }))).toEqual(['Now an administrator: Test Two', 'No longer an administrator: Test One'])
+  })
+
+  it('names who is new now, who no longer is, and who reads otherwise', () => {
+    const child = (row: number, name: string, grade = '4') => ({ sheetId: 's1', row, name, grade })
+    const students = (...list: ReturnType<typeof child>[]) => check({ newStudents: list, newStudentsTotal: list.length })
+    expect(checkChanges(students(child(2, 'Test Amina'), child(3, 'Test Bilal')), students(child(2, 'Test Amina'), child(4, 'Test Clara'))))
+      .toEqual(['Now a new student: Test Clara', 'No longer a new student: Test Bilal'])
+    expect(checkChanges(students(child(2, 'Test Amina')), students(child(2, 'Test Amina', '5')))).toEqual(['“Test Amina” (Grade 4) is now “Test Amina” (Grade 5)'])
+    const many = (first: number) => students(...Array.from({ length: 8 }, (_, i) => child(first + i, `Test ${first + i}`)))
+    expect(checkChanges(many(2), many(20))[0]).toBe('Now a new student: Test 20, Test 21, Test 22, Test 23, Test 24 and 3 more')
+    // Staff go by their email.
+    const person = (row: number, email: string) => ({ sheetId: 's2', row, name: 'Test Khan', email })
+    const staffOf = (...list: ReturnType<typeof person>[]) => check({ newStaff: list, newStaffTotal: list.length })
+    expect(checkChanges(staffOf(person(2, 'a@example.test')), staffOf(person(2, 'b@example.test')))).toEqual(['“Test Khan” (a@example.test) is now “Test Khan” (b@example.test)'])
+    // Only the first 200 are sent, so who is missing from them says nothing.
+    const cut = { ...students(child(2, 'Test Amina')), newStudentsTotal: 300 }
+    expect(checkChanges(cut, { ...students(child(4, 'Test Clara')), newStudentsTotal: 300 })).toEqual(['The numbers are the same. Something behind them changed, in these lists or at your school.'])
   })
 
   it('says which classes go to someone else now, though no number moved', () => {

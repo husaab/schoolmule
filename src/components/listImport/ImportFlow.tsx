@@ -162,14 +162,17 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     try {
       const { counts, invitesPending } = await applyBatch(batchId, check.checkToken)
       const created = { students: counts.students.created, staff: counts.staff.created, classes: counts.classes.created }
+      // It keeps more of what the check said than the check itself listed.
+      const now = await getBatch(batchId).catch(() => null)
       setMoved(true)
-      // As GET answers it from now on.
+      if (now && now.status !== 'draft') return openBatch(now)
+      const [stayedOut, cameIn] = [false, true].map((comesIn) => check.problems.filter((p) => p.rowComesIn === comesIn))
       showBatch((b) => ({
         ...b,
         status: 'applied',
         appliedAt: new Date().toISOString(),
         invitesPending,
-        summary: { ...b.summary, created, leftOut: { rows: leftOutCount(check), problems: check.problems } },
+        summary: { ...b.summary, created, leftOut: { rows: leftOutCount(check), problems: stayedOut }, makeSure: cameIn, problemCounts: check.problemCounts },
       }))
     } catch (err) {
       if (isApiError(err) && (err.code === 'CHECK_AGAIN' || err.code === 'NOT_READY')) setOutdated(true)

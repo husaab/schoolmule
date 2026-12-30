@@ -1,21 +1,23 @@
 'use client'
 
-// Step 2, Check: what would come in, who would open the whole school, who gets
-// which class, what is here already (nothing about it changes), the rows that are left out, and the
-// ones that come in without a value. The lists come in only as they were checked: once something changed,
+// Step 2, Check: what would come in and who is new, who would open the whole
+// school, who gets which class, what is here already (nothing about it changes),
+// the rows that are left out, and the ones that come in without a value. The lists come in only as they were checked: once something changed,
 // at the school or in the lists, they are checked again, in one press.
 
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { IMPORT_KINDS, alreadyHere, importBlocker, kindLabel, lookToo, problemAdvice, problemTotals, splitProblems, type LookList } from '@/lib/listImport'
+import { IMPORT_KINDS, alreadyHere, importBlocker, isUnread, kindLabel, lookToo, problemAdvice, problemTotals, splitProblems, type LookList } from '@/lib/listImport'
 import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
 import ClassPlan from './ClassPlan'
+import NewPeople from './NewPeople'
 import ProblemList from './ProblemList'
 import Said from './Said'
+import SheetNotes from './SheetNotes'
 import StepTitle from './StepTitle'
-import UnreadRows from './UnreadRows'
+import { useFirst } from './useFirst'
 
 const number = (n: number) => n.toLocaleString('en-CA')
 const cell = 'px-3 py-2.5 text-right tabular-nums'
@@ -40,13 +42,13 @@ interface Props {
 }
 
 export default function CheckStep({ sheets, check, changes, outdated, busy, error, onBack, onCheck, onApply }: Props) {
-  const { counts, problems, admins, classPlan, classPlanTotal, enrolSummary } = check
+  const { counts, problems, newStudents, newStudentsTotal, newStaff, newStaffTotal, admins, adminsTotal, classPlan, classPlanTotal, enrolSummary } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
   const blocker = outdated ? null : importBlocker(check, sheets)
-  const { blocking, unread, leftOut, unsure, whoIsWho, people, withoutValue } = splitProblems(problems)
+  const { blocking, notes, leftOut, unsure, whoIsWho, people, withoutValue, others } = splitProblems(problems)
   const totals = problemTotals(check)
   const alsoLook = outdated ? [] : lookToo(totals)
-  const [allAdmins, setAllAdmins] = useState(false)
+  const firstAdmins = useFirst(admins, adminsTotal, ADMINS_SHOWN)
   const somethingNew = !blocking.length && kinds.some((k) => counts[k].create > 0)
 
   const wayBack = (
@@ -93,25 +95,26 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       <div className="mt-2 max-w-[68ch] space-y-1 text-sm text-slate-600">
         {counts.students.already > 0 && <p>Students who are already here keep their details as they are.</p>}
         {enrolSummary && <p>{enrolSummary}</p>}
-        <UnreadRows notes={unread} sheets={sheets} />
-        {unread.length > 0 && <p>If those rows matter, choose where their columns go. {wayBack}</p>}
+        <SheetNotes notes={notes.filter(isUnread)} sheets={sheets} />
+        {notes.some(isUnread) && <p>If those rows matter, choose where their columns go. {wayBack}</p>}
+        <SheetNotes notes={notes.filter((n) => !isUnread(n))} sheets={sheets} />
       </div>
 
       {admins.length > 0 && (
         <section aria-labelledby="import-admins" className="mt-6 max-w-2xl rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <h3 id="import-admins" className="font-semibold">{admins.length === 1 ? 'This person will be an administrator' : 'These people will be administrators'}</h3>
+          <h3 id="import-admins" className="font-semibold">{adminsTotal === 1 ? 'This person will be an administrator' : 'These people will be administrators'}</h3>
           <p>Administrators can see and change everything at your school. If that isn’t right, change how their role is read. {wayBack}</p>
           <ul className="mt-2 space-y-0.5">
-            {(allAdmins ? admins : admins.slice(0, ADMINS_SHOWN)).map(({ sheetId, row, name, email }) => (
+            {firstAdmins.shown.map(({ sheetId, row, name, email }) => (
               <li key={`${sheetId}-${row}`} className="break-words"><bdi className="font-medium">{name}</bdi>, {email}</li>
             ))}
           </ul>
-          {admins.length > ADMINS_SHOWN && !allAdmins && (
-            <button type="button" onClick={() => setAllAdmins(true)} className={`${quietLink} mt-2`}>Show all {number(admins.length)}</button>
-          )}
+          {firstAdmins.more}
         </section>
       )}
 
+      {newStudents.length > 0 && <NewPeople kind="students" people={newStudents} total={newStudentsTotal} />}
+      {newStaff.length > 0 && <NewPeople kind="staff" people={newStaff} total={newStaffTotal} />}
       {classPlan.length > 0 && <ClassPlan classes={classPlan} total={classPlanTotal} />}
 
       {/* Before the button, so nobody brings the rest in without seeing these. */}
@@ -188,6 +191,9 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
           <p>These rows come in. Only what is listed here is left blank.</p>
           {advice(withoutValue, true)}
         </ProblemList>
+      )}
+      {totals.others > 0 && (
+        <ProblemList id={listId('others')} title="Other notes" count={totals.others} problems={others} sheets={sheets} />
       )}
       {totals.all > problems.length && (
         <p className="mt-4 text-sm text-slate-600">Showing the first {problems.length} of {number(totals.all)}. Fix some of them and check again to see the rest.</p>
