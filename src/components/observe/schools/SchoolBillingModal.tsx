@@ -8,7 +8,8 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { CreditCardIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
-import { TRIAL_DAYS_MAX, billingDay, centsFromDollars, chargedLine, customAnnualCents, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
+import { CUSTOM_PRICE_RANGE, TRIAL_DAYS_MAX, billingDay, centsFromDollars, chargedLine, customAnnualCents, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
+import { isApiError } from '@/services/apiClient'
 import { extendTrial, setBillingExempt, setCustomPrice } from '@/services/observeSchoolsService'
 import type { ObserveSchoolBilling } from '@/services/types/billing'
 import type { ObserveSchool } from '@/services/types/observeSchools'
@@ -26,6 +27,12 @@ interface BodyProps {
 /** Stripe has a subscription for it, and goes on charging its card. */
 const pays = ({ plan }: ObserveSchoolBilling) => plan !== null
 
+const failureOf = (err: unknown): string => {
+  // It chose a plan since this list was read.
+  if (isApiError(err) && err.code === 'HAS_SUBSCRIPTION') return "This school has a plan, so its trial can't be extended here."
+  return err instanceof Error && err.message ? err.message : "It couldn't be saved. Try again."
+}
+
 /** Runs one change: busy while it does, a toast either way, and the dialog closes only when it worked. */
 function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChanged'>) {
   const notify = useNotificationStore((s) => s.showNotification)
@@ -38,7 +45,7 @@ function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChange
       onChanged()
       onClose()
     } catch (err) {
-      notify(err instanceof Error && err.message ? err.message : "It couldn't be saved. Try again.", 'error')
+      notify(failureOf(err), 'error')
       setSaving(false)
     }
   }
@@ -137,10 +144,10 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
     <Form onSubmit={() => { if (cents !== null && cents !== current) void run(() => setCustomPrice(school.code, cents), `${school.name}'s price is ${price}`) }}>
       <ModalHeader title="Monthly price" subtitle={school.name} />
       <ModalBody>
-        <Field label="Dollars a month (CAD)" htmlFor="custom-price" hint="From $1 to $100,000, before taxes.">
+        <Field label="Dollars a month (CAD)" htmlFor="custom-price" hint={`${CUSTOM_PRICE_RANGE}, before taxes.`}>
           <input id="custom-price" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} aria-invalid={typed !== '' && cents === null} />
         </Field>
-        {typed !== '' && cents === null && <p role="alert" className="text-sm text-rose-600">Enter an amount like 420 or 420.50.</p>}
+        {typed !== '' && cents === null && <p role="alert" className="text-sm text-rose-600">{CUSTOM_PRICE_RANGE}, like 420 or 420.50.</p>}
         {pays(billing) ? (
           <ConfirmBody
             tone="warning"

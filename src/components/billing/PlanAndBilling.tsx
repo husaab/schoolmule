@@ -34,7 +34,31 @@ function Summary({ summary, children }: { summary: BillingSummary; children?: Re
   )
 }
 
-function Ready({ billing, after, reload }: { billing: BillingDetails; after: AfterPaying; reload: () => void }) {
+/** Ten seconds went by without word of a payment. */
+function Unconfirmed({ checkAgain }: { checkAgain: () => Promise<void> }) {
+  const [asked, setAsked] = useState<'no' | 'asking' | 'nothing'>('no')
+  const check = async () => {
+    setAsked('asking')
+    await checkAgain()
+    setAsked('nothing')
+  }
+  return (
+    <div role="status" className="max-w-[68ch] rounded-xl bg-fill px-4 py-3 text-sm text-slate-900">
+      We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.{' '}
+      <button
+        type="button"
+        onClick={() => void check()}
+        disabled={asked === 'asking'}
+        className="cursor-pointer rounded font-medium text-accent-strong underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:no-underline"
+      >
+        {asked === 'asking' ? 'Checking…' : 'Check again'}
+      </button>
+      {asked === 'nothing' && <span className="ml-2 text-slate-600">Nothing yet.</span>}
+    </div>
+  )
+}
+
+function Ready({ billing, after, reload, checkAgain }: { billing: BillingDetails; after: AfterPaying; reload: () => void; checkAgain: () => Promise<void> }) {
   const { busy, failure, go } = useStripePage<PlanKey | 'manage'>()
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const subscribed = hasSubscription(billing)
@@ -48,15 +72,11 @@ function Ready({ billing, after, reload }: { billing: BillingDetails; after: Aft
 
   return (
     <div className="space-y-8">
-      {after === 'unconfirmed' && (
-        <p role="status" className="max-w-[68ch] rounded-xl bg-fill px-4 py-3 text-sm text-slate-900">
-          We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.
-        </p>
-      )}
+      {after === 'unconfirmed' && <Unconfirmed checkAgain={checkAgain} />}
       {after === 'paid' && (
         <p role="status" className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
           <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          Thanks. Your plan is active.
+          {billing.firstChargeOn ? 'Thanks. Your plan is set.' : 'Thanks. Your plan is active.'}
         </p>
       )}
       <Summary summary={billingSummary(billing, new Date())}>
@@ -95,7 +115,7 @@ function Ready({ billing, after, reload }: { billing: BillingDetails; after: Aft
 /** `justPaid`: back from Stripe after a payment. */
 export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
   const user = useUserStore((s) => s.user)
-  const { billing, failed, after, reload } = useBilling(justPaid)
+  const { billing, failed, after, reload, checkAgain } = useBilling(justPaid)
 
   if (billing && !billingPageShows(user, billing)) {
     return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Plans aren’t switched on for your school." />
@@ -111,7 +131,7 @@ export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
       </div>
     )
   }
-  if (billing?.enabled) return <Ready billing={billing} after={after} reload={reload} />
+  if (billing?.enabled) return <Ready billing={billing} after={after} reload={reload} checkAgain={checkAgain} />
   if (failed) {
     return (
       <EmptyState

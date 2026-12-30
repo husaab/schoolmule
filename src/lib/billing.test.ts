@@ -3,7 +3,7 @@ import { ApiError } from '@/services/apiClient'
 import type { BillingDetails, BillingState, SchoolBilling } from '@/services/types/billing'
 import { PERMISSIONS } from './permissions'
 import {
-  BILLING_PATH, PLANS, annualSaving, bannerFor, billingDay, billingFailure, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
+  BILLING_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, cancelledBeforeStart, bannerFor, billingDay, billingFailure, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
   hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, isWebAddress, waitForPlan,
 } from './billing'
 
@@ -142,6 +142,11 @@ describe('bannerFor', () => {
     expect(bannerFor(ending('2027-01-23', '20:00'), admin)?.text).toBe('Your plan ends today. After that SchoolMule is read-only until you choose a plan.')
     expect(bannerFor(ending('2027-01-23', '14:00'), admin)?.text).toBe('Your plan has ended. Choose a plan to keep working.')
     for (const viewer of [staff, family]) expect(bannerFor(ending('2027-01-24'), viewer)).toBeNull()
+    // Trial days that outlast what was paid for: read-only comes later than the plan's end.
+    expect(bannerFor({ ...ending('2027-01-30'), readOnlyFrom: iso('2027-02-07') }, admin)?.text)
+      .toBe('Your plan ends on January 30. SchoolMule becomes read-only on February 7 unless you choose a plan.')
+    expect(bannerFor({ ...ending('2027-01-30'), readOnlyFrom: iso('2027-01-30') }, admin)?.text)
+      .toBe('Your plan ends on January 30. After that SchoolMule is read-only until you choose a plan.')
     // Without a date there is only the server's count; without either, nothing to say.
     expect(bannerFor({ ...at('active', null, 3), ending: true }, admin)?.text).toBe('Your plan ends in 3 days. After that SchoolMule is read-only until you choose a plan.')
     expect(bannerFor({ ...at('active'), ending: true }, admin)).toBeNull()
@@ -151,6 +156,10 @@ describe('bannerFor', () => {
   it('gets stronger as it matters more', () => {
     expect([at('trial', iso('2027-01-28')), at('grace', iso('2027-02-06')), at('past_due', iso('2027-02-06')), at('read_only')].map((b) => bannerFor(b, admin)?.tone))
       .toEqual(['info', 'warning', 'warning', 'stopped'])
+  })
+
+  it('is nothing for a plan chosen in the free trial, however close its first charge is', () => {
+    for (const viewer of [admin, staff, family]) expect(bannerFor({ ...at('active'), firstChargeOn: iso('2027-01-24') }, viewer)).toBeNull()
   })
 
   it('is nothing for a school that pays, never pays, or whose server doesn’t say', () => {
@@ -217,7 +226,11 @@ describe('billingSummary', () => {
     expect(say({}).title).toBe('Your free trial ends in 14 days, on February 6.')
     expect(say({ trialEndsAt: iso('2027-01-24') }).title).toBe('Your free trial ends tomorrow, January 24.')
     expect(say({ trialEndsAt: iso('2027-01-23', '20:00') }).title).toBe('Your free trial ends today.')
-    expect(say({}).text).toBe('Choose a plan whenever you are ready. It starts the day you pay.')
+    // The first charge waits for the trial's end, unless Stripe has too little time left to wait.
+    expect(say({}).text).toBe("Choose a plan whenever you are ready. Your card isn't charged until your free trial ends.")
+    for (const trialEndsAt of [iso('2027-01-25'), iso('2027-01-24'), null]) {
+      expect(say({ trialEndsAt }).text, String(trialEndsAt)).toBe('Choose a plan to carry on. Stripe shows when your card is charged before you pay.')
+    }
   })
 
   it('the week after', () => {
@@ -229,14 +242,18 @@ describe('billingSummary', () => {
   it('read-only, for the reason it is', () => {
     expect(say({ state: 'read_only' }).title).toBe('Your free trial has ended, so SchoolMule is read-only. Choose a plan to carry on.')
     // The server takes the plan away once its subscription has ended; what was paid for stays.
-    expect(say({ state: 'read_only', plan: null, currentPeriodEnd: iso('2027-01-01') }).title)
+    expect(say({ state: 'read_only', plan: null, currentPeriodEnd: iso('2027-01-01'), readOnlyFrom: iso('2027-01-01') }).title)
       .toBe('Your plan has ended, so SchoolMule is read-only. Choose a plan to carry on.')
     // Stripe gave up on the card: the subscription is still there.
     expect(say({ state: 'read_only', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-01-01') }).title)
       .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on.")
     expect(say({ state: 'read_only', plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-10') }).title)
       .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on.")
-    expect(say({ state: 'read_only' }).text).toBe('Everyone can still see everything. Nothing has been deleted.')
+    // Cancelled before the first charge: it was the trial that ran out, not a plan.
+    expect(say({ state: 'read_only', plan: null, currentPeriodEnd: iso('2027-01-13'), graceEndsAt: iso('2027-01-20'), readOnlyFrom: iso('2027-01-20') }).title)
+      .toBe('Your free trial has ended, so SchoolMule is read-only. Choose a plan to carry on.')
+    expect(say({ state: 'read_only' }).text)
+      .toBe("Everyone can still see everything. Nothing has been deleted. While read-only, your school's sign-up page, forms and shop are closed and Muley is off.")
   })
 
   it('a plan, and when it renews or ends', () => {
@@ -257,6 +274,31 @@ describe('billingSummary', () => {
     })
     expect(say({ ...paying, plan: 'custom' }).title).toBe("You're on your school's own plan.")
     expect(say({ ...paying, currentPeriodEnd: null }).text).toBeNull()
+  })
+
+  it('a plan chosen in the free trial: when it starts, and what is charged then', () => {
+    const chosen = { state: 'active', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-03-14'), firstChargeOn: iso('2027-03-14'), readOnlyFrom: null, charged: { amountCents: 17_900, interval: 'month', discountNote: null } } as const
+    expect(say(chosen)).toEqual({ title: 'Your plan starts on March 14.', text: 'Your card will be charged $179 then, plus applicable taxes.' })
+    expect(say({ ...chosen, firstChargeOn: iso('2027-01-23', '20:00') }).title).toBe('Your plan starts today.')
+    // Stripe takes about an hour to charge the card.
+    expect(say({ ...chosen, firstChargeOn: iso('2027-01-23', '14:30') }).title).toBe('Your plan starts today.')
+    expect(say({ ...chosen, charged: { ...chosen.charged, discountNote: '20% off for 3 months' } }).text)
+      .toBe('Your card will be charged $179 then, less your discount (20% off for 3 months), plus applicable taxes.')
+    // Not known: never a price of ours.
+    for (const charged of [null, undefined]) expect(say({ ...chosen, charged }).text).toBe('Your card will be charged then.')
+  })
+
+  it('a plan cancelled before it started: the trial goes on', () => {
+    const cancelled = { state: 'trial', plan: 'medium', interval: 'month', cancelAtPeriodEnd: true, currentPeriodEnd: iso('2027-02-06'), trialEndsAt: iso('2027-02-06') } as const
+    expect(cancelledBeforeStart(details(cancelled))).toBe(true)
+    expect(say(cancelled)).toEqual({ title: 'You cancelled your plan before it started. Your free trial runs to February 6.', text: 'To keep the plan after all, open Manage billing.' })
+    expect(say({ ...cancelled, state: 'grace', trialEndsAt: iso('2027-01-22'), graceEndsAt: iso('2027-01-29') })).toEqual({
+      title: 'You cancelled your plan before it started, and your free trial has ended.',
+      text: 'You can choose a plan here as soon as Stripe has closed the old one. Everything keeps working until January 29.',
+    })
+    // Stripe has closed it: an ordinary trial again.
+    expect(cancelledBeforeStart(details({ ...cancelled, plan: null }))).toBe(false)
+    expect(cancelledBeforeStart(details({ state: 'active', plan: 'medium', cancelAtPeriodEnd: true }))).toBe(false)
   })
 
   it('a date says its year only when it is most of a year away', () => {
@@ -322,6 +364,7 @@ describe('billingFailure', () => {
     expect(billingFailure(refused('ALREADY_SUBSCRIBED'))).toEqual({ text: 'Your school already has a plan. To change it, open Manage billing.', manage: true })
     expect(billingFailure(refused('CUSTOM_PRICE_NEEDED', 400)).text).toMatch(/^We need to agree a price for your school first\. Email /)
     expect(billingFailure(refused('BILLING_NOT_NEEDED')).text).toBe("Your school doesn't need a plan. There is nothing to pay.")
+    expect(billingFailure(refused('CHECKOUT_BUSY')).text).toBe('A payment for your school is still being confirmed. Try again in a few minutes.')
     expect(billingFailure(refused('BILLING_NOT_READY', 503)).text).toMatch(/^Paying online isn't ready yet, and nothing was charged\. Email /)
     expect(billingFailure(refused('NO_CUSTOMER')).text).toBe('There is no billing to manage yet. Choose a plan first.')
   })
@@ -385,7 +428,7 @@ describe('in Observe', () => {
     expect(observeBilling({ ...school, state: 'active', plan: 'small', interval: 'year', currentPeriodEnd: iso('2027-09-01'), students: 1 }, NOW))
       .toEqual({ label: 'Has a plan', tone: 'good', facts: ['Small', 'Paid to September 1', '1 student'] })
     expect(observeBilling({ ...school, state: 'past_due', plan: 'custom', interval: 'month', customMonthlyCents: 42_000, students: 340 }, NOW))
-      .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price', '340 students', 'Price set for this school: $420 a month'] })
+      .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price', '340 students', 'Price set for this school: $420 a month, for a new subscription'] })
     expect(observeBilling({ ...school, state: 'grace', trialEndsAt: iso('2027-01-20') }, NOW)).toMatchObject({ label: 'Trial ended', tone: 'warn', facts: ['Trial ended January 20', '132 students, Medium'] })
     expect(observeBilling({ ...school, state: 'read_only' }, NOW)).toMatchObject({ label: 'Read-only', tone: 'bad' })
     // Cancelled: no plan, and what was paid for.
@@ -393,19 +436,27 @@ describe('in Observe', () => {
     expect(observeBilling({ ...school, state: 'read_only', currentPeriodEnd: iso('2027-01-10') }, NOW).facts).toContain('Paid to January 10')
     expect(observeBilling({ ...school, state: 'exempt', exempt: true }, NOW)).toEqual({ label: 'Never pays', tone: 'neutral', facts: ['132 students'] })
     expect(observeBilling({ ...school, students: 340 }, NOW).facts).toContain('340 students')
-    expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set for this school: $420 a month')
+    expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set for this school: $420 a month, for a new subscription')
   })
 
   it('what is charged is what Stripe charges, beside the price set for the school', () => {
     const custom = { ...school, state: 'active', plan: 'custom', interval: 'month', students: 340, currentPeriodEnd: iso('2027-02-20') } as const
     // The owner raised the price since: the subscription keeps its own.
     expect(observeBilling({ ...custom, customMonthlyCents: 50_000, charged: { amountCents: 42_000, interval: 'month', discountNote: null } }, NOW).facts)
-      .toEqual(['Own price', 'Paying: $420 a month', 'Paid to February 20', '340 students', 'Price set for this school: $500 a month'])
+      .toEqual(['Own price', 'Paying: $420 a month', 'Paid to February 20', '340 students', 'Price set for this school: $500 a month, for a new subscription'])
     // The amount is before the discount: never said as what they pay.
     expect(observeBilling({ ...custom, plan: 'medium', students: 60, charged: { amountCents: 17_900, interval: 'month', discountNote: '20% off for 3 months' } }, NOW).facts)
       .toContain('Paying: $179 a month, less a discount (20% off for 3 months)')
     // Not known: no guess from the list.
     for (const charged of [null, undefined]) expect(observeBilling({ ...custom, plan: 'medium', students: 60, charged }, NOW).facts.join()).not.toContain('$')
+  })
+
+  it('a plan chosen in the free trial has paid nothing yet', () => {
+    const chosen = { ...school, state: 'active', plan: 'medium', interval: 'month', trialEndsAt: '2027-02-07T04:59:59.999Z', currentPeriodEnd: '2027-02-07T04:59:59.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } } as const
+    expect(observeBilling(chosen, NOW).facts).toEqual(['Medium', 'Will pay: $179 a month', 'First charge February 6', '132 students'])
+    // Paid in the trial's last days: charged at once, for a month from then.
+    expect(observeBilling({ ...chosen, trialEndsAt: iso('2027-01-24'), currentPeriodEnd: iso('2027-02-23') }, NOW).facts).toContain('Paid to February 23')
+    expect(observeBilling({ ...school, plan: 'medium' }, NOW).facts).toContain('Cancelled its plan before it started')
   })
 
   it('a longer trial runs from its end, or from now once it is over', () => {
@@ -426,7 +477,8 @@ describe('in Observe', () => {
   })
 
   it('reads a price typed in dollars', () => {
-    expect(['420', '$420', '1,250.50', ' 420.5 ', '1', '100000'].map(centsFromDollars)).toEqual([42_000, 42_000, 125_050, 42_050, 100, 10_000_000])
-    for (const typed of ['', 'free', '0', '0.99', '-5', '100000.01', '4.205', '4 20', '1e3']) expect(centsFromDollars(typed), typed).toBeNull()
+    expect(['420', '$420', '1,250.50', ' 420.5 ', '1', '80000'].map(centsFromDollars)).toEqual([42_000, 42_000, 125_050, 42_050, 100, 8_000_000])
+    expect(CUSTOM_PRICE_RANGE).toBe('From $1 to $80,000')
+    for (const typed of ['', 'free', '0', '0.99', '-5', '80000.01', '100000', '4.205', '4 20', '1e3']) expect(centsFromDollars(typed), typed).toBeNull()
   })
 })

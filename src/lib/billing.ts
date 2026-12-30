@@ -162,14 +162,19 @@ function trialBanner({ until, daysLeft }: SchoolBilling, { isFullAdmin: admin, n
     : { tone: 'info', text: `Your school's free trial ends ${inDays(days)}. ${ASK}`, action: null }
 }
 
-function endingBanner({ until, daysLeft }: SchoolBilling, now: Date): Banner | null {
+function endingBanner({ until, daysLeft, readOnlyFrom }: SchoolBilling, now: Date): Banner | null {
   const action = { href: BILLING_PATH, label: 'Open Plan and billing' }
   const ends = dateOf(until)
   if (ends && ends <= now) return { tone: 'warning', text: 'Your plan has ended. Choose a plan to keep working.', action }
   const days = ends ? daysUntil(ends, now) : daysLeft
   if (days === null || days > BANNER_FROM_DAYS_LEFT) return null
   const when = ends ? onDay(until, now) : ` ${inDays(days)}`
-  return { tone: 'info', text: `Your plan ends${when}. After that SchoolMule is read-only until you choose a plan.`, action }
+  // Trial days can outlast what was paid for.
+  const stops = dateOf(readOnlyFrom)
+  const after = stops && ends && daysUntil(stops, ends) > 0
+    ? `SchoolMule becomes read-only on ${dayText(stops, now)} unless you choose a plan.`
+    : 'After that SchoolMule is read-only until you choose a plan.'
+  return { tone: 'info', text: `Your plan ends${when}. ${after}`, action }
 }
 
 /** What to say above every page about the school's plan, or null when there is nothing to say. */
@@ -241,6 +246,13 @@ export const hasSubscription = ({ state, plan: key, cancelAtPeriodEnd }: Billing
 /** The plan is on and paid for. */
 export const planIsOn = (b: BillingDetails): boolean => b.state === 'active' && hasSubscription(b)
 
+/**
+ * A plan chosen in the free trial and cancelled before its first charge. The
+ * trial goes on; the server refuses a new plan until Stripe has closed this one.
+ */
+export const cancelledBeforeStart = ({ state, plan: key, cancelAtPeriodEnd }: BillingDetails): boolean =>
+  key !== null && cancelAtPeriodEnd && (state === 'trial' || state === 'grace')
+
 /** A school with a price of its own, or big enough to need one. */
 export const showsOwnPrice = ({ customMonthlyCents, recommendedPlan }: BillingDetails): boolean => customMonthlyCents !== null || recommendedPlan === 'custom'
 
@@ -249,16 +261,42 @@ export interface BillingSummary {
   text: string | null
 }
 
-const KEPT = 'Everyone can still see everything. Nothing has been deleted.'
+const KEPT = "Everyone can still see everything. Nothing has been deleted. While read-only, your school's sign-up page, forms and shop are closed and Muley is off."
 
 function readOnlyTitle(b: BillingDetails): string {
   if (hasSubscription(b)) return "We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on."
-  const ended = b.currentPeriodEnd ? 'Your plan has ended' : 'Your free trial has ended'
-  return `${ended}, so SchoolMule is read-only. Choose a plan to carry on.`
+  // Read-only from the end of the week after the trial: it was the trial that ran out, whatever was chosen in it.
+  const trialRanOut = !b.currentPeriodEnd || (b.readOnlyFrom !== null && b.readOnlyFrom === b.graceEndsAt)
+  return `${trialRanOut ? 'Your free trial has ended' : 'Your plan has ended'}, so SchoolMule is read-only. Choose a plan to carry on.`
+}
+
+function startingSummary({ charged }: BillingDetails, on: Date, now: Date): BillingSummary {
+  const when = daysUntil(on, now) <= 0 ? 'today' : `on ${dayText(on, now)}`
+  const less = charged?.discountNote ? ` less your discount (${charged.discountNote}),` : ''
+  return {
+    title: `Your plan starts ${when}.`,
+    text: charged ? `Your card will be charged ${formatPrice(charged.amountCents)} then,${less} plus applicable taxes.` : 'Your card will be charged then.',
+  }
+}
+
+/** Cancelled before the first charge, while Stripe still has the subscription. */
+function cancelledSummary(b: BillingDetails, now: Date): BillingSummary {
+  const said = 'You cancelled your plan before it started'
+  const ends = dateOf(b.trialEndsAt)
+  if (b.state === 'trial' && ends && ends > now) {
+    return { title: `${said}. Your free trial runs to ${dayText(ends, now)}.`, text: 'To keep the plan after all, open Manage billing.' }
+  }
+  const stops = dateOf(b.graceEndsAt)
+  return {
+    title: `${said}, and your free trial has ended.`,
+    text: `You can choose a plan here as soon as Stripe has closed the old one.${stops ? ` Everything keeps working until ${dayText(stops, now)}.` : ''}`,
+  }
 }
 
 function activeSummary(b: BillingDetails, now: Date): BillingSummary {
   const { plan: key, currentPeriodEnd, cancelAtPeriodEnd, readOnlyFrom } = b
+  const starts = dateOf(b.firstChargeOn)
+  if (starts) return startingSummary(b, starts, now)
   const end = dateOf(currentPeriodEnd)
   const name = key && key !== 'custom' ? `${PLAN_NAMES[key]} plan` : null
   if (cancelAtPeriodEnd) {
@@ -282,16 +320,28 @@ function activeSummary(b: BillingDetails, now: Date): BillingSummary {
   }
 }
 
+/**
+ * A plan chosen in the free trial is first charged when the trial ends, unless
+ * Stripe is given too little notice (two days). Promised only well before that;
+ * Stripe's own page always says what is charged and when.
+ */
+const CHARGED_LATER_FROM_DAYS = 3
+const whenCharged = (daysLeft: number | null): string =>
+  daysLeft !== null && daysLeft >= CHARGED_LATER_FROM_DAYS
+    ? "Choose a plan whenever you are ready. Your card isn't charged until your free trial ends."
+    : 'Choose a plan to carry on. Stripe shows when your card is charged before you pay.'
+
 /** The state of the school's plan, in a sentence and what follows from it. */
 export function billingSummary(b: BillingDetails, now: Date): BillingSummary {
+  if (cancelledBeforeStart(b)) return cancelledSummary(b, now)
   switch (b.state) {
     case 'trial': {
       const ends = dateOf(b.trialEndsAt)
-      if (!ends) return { title: "You're on a free trial.", text: 'Choose a plan whenever you are ready. It starts the day you pay.' }
+      if (!ends) return { title: "You're on a free trial.", text: whenCharged(null) }
       if (ends <= now) return { title: choosePlan(b.graceEndsAt, now), text: null }
       const days = daysUntil(ends, now)
       const on = days <= 0 ? '' : days === 1 ? `, ${dayText(ends, now)}` : `, on ${dayText(ends, now)}`
-      return { title: `Your free trial ends ${inDays(days)}${on}.`, text: 'Choose a plan whenever you are ready. It starts the day you pay.' }
+      return { title: `Your free trial ends ${inDays(days)}${on}.`, text: whenCharged(days) }
     }
     case 'grace':
       return { title: choosePlan(b.graceEndsAt ?? b.readOnlyFrom, now), text: 'After that SchoolMule is read-only until you do. Nothing is deleted.' }
@@ -321,6 +371,7 @@ export function billingFailure(err: unknown): BillingFailure {
   if (!isRefusal(err)) return say("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
   switch (err.code) {
     case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. To change it, open Manage billing.', true)
+    case 'CHECKOUT_BUSY': return say('A payment for your school is still being confirmed. Try again in a few minutes.')
     case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree a price for your school first. Email ${CONTACT_EMAIL}.`)
     case 'BILLING_NOT_READY': return say(`Paying online isn't ready yet, and nothing was charged. Email ${CONTACT_EMAIL}.`)
     case 'BILLING_NOT_NEEDED': return say("Your school doesn't need a plan. There is nothing to pay.")
@@ -355,8 +406,11 @@ export async function waitForPlan(
 // ── Observe → Schools (the platform owner) ─────────────────────────────────
 
 export const TRIAL_DAYS_MAX = 90
+// The server's bounds (schoolmule-backend/services/billing/rules.js).
 const CUSTOM_CENTS_MIN = 100
-const CUSTOM_CENTS_MAX = 10_000_000
+const CUSTOM_CENTS_MAX = 8_000_000
+/** "From $1 to $80,000" */
+export const CUSTOM_PRICE_RANGE = `From ${formatPrice(CUSTOM_CENTS_MIN)} to ${formatPrice(CUSTOM_CENTS_MAX)}`
 
 const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' }> = {
   exempt: { label: 'Never pays', tone: 'neutral' },
@@ -367,10 +421,22 @@ const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' |
   past_due: { label: 'Payment failed', tone: 'bad' },
 }
 
+/**
+ * When a plan chosen in the free trial is first charged, for the owner's list,
+ * which isn't told: the subscription's first period ends with the trial. One
+ * that is paid for already runs a month or more past it.
+ */
+function firstChargeOf({ state, plan: key, currentPeriodEnd, trialEndsAt }: ObserveSchoolBilling, now: Date): Date | null {
+  const [ends, trial] = [dateOf(currentPeriodEnd), dateOf(trialEndsAt)]
+  if (state !== 'active' || key === null || !ends || !trial || trial <= now) return null
+  return Math.abs(ends.getTime() - trial.getTime()) < 86_400_000 ? ends : null
+}
+
 /** One school's plan for the owner's list: a label, and the facts under it. */
 export function observeBilling(b: ObserveSchoolBilling, now: Date) {
   const onTrial = b.state === 'trial' || b.state === 'grace'
   const paid = b.plan !== null && !onTrial && b.state !== 'exempt'
+  const starts = firstChargeOf(b, now)
   // Cancelled, with or without paid days left: no plan any more, but it did pay.
   const didPay = !paid && !onTrial && b.state !== 'exempt' && b.currentPeriodEnd !== null
   const own = b.customMonthlyCents === null ? null : { monthlyCents: b.customMonthlyCents, annualCents: customAnnualCents(b.customMonthlyCents) }
@@ -379,15 +445,18 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
   if (paid && b.plan) {
     facts.push(PLAN_NAMES[b.plan])
     const price = chargedLine(b.charged)
-    if (price) facts.push(`Paying: ${price}`)
+    if (price) facts.push(`${starts ? 'Will pay' : 'Paying'}: ${price}`)
   }
-  const until = dateOf(paid || didPay ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
+  if (starts) facts.push(`First charge ${dayText(starts, now)}`)
+  // Its trial can't be extended until Stripe has closed the subscription.
+  if (onTrial && b.plan !== null) facts.push('Cancelled its plan before it started')
+  const until = starts ? null : dateOf(paid || didPay ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
   if (until) facts.push(`${paid || didPay ? 'Paid to' : until > now ? 'Trial ends' : 'Trial ended'} ${dayText(until, now)}`)
 
   const count = `${b.students} ${b.students === 1 ? 'student' : 'students'}`
   const fits = planForStudents(b.students)
   facts.push(paid || b.state === 'exempt' || fits === 'custom' ? count : `${count}, ${PLAN_NAMES[fits]}`)
-  if (own) facts.push(`Price set for this school: ${planPrice(own, 'month')}`)
+  if (own) facts.push(`Price set for this school: ${planPrice(own, 'month')}, for a new subscription`)
   const seen = didPay && b.state === 'active' ? { label: 'Cancelled', tone: 'warn' as const } : OBSERVED[b.state]
   return { ...seen, facts }
 }
@@ -405,7 +474,7 @@ export function trialEndAfter(trialEndsAt: string | null, days: number, now: Dat
   return new Date((dayNumber(from) + days) * 86_400_000 + 17 * 3_600_000)
 }
 
-/** Cents from "420", "$1,250.50"; null for anything that isn't a price from $1 to $100,000. */
+/** Cents from "420", "$1,250.50"; null for anything outside CUSTOM_PRICE_RANGE. */
 export function centsFromDollars(typed: string): number | null {
   const text = typed.trim().replace(/^\$/, '').replace(/,/g, '')
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return null

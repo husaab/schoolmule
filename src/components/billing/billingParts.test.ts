@@ -87,7 +87,21 @@ describe('CurrentPlan', () => {
     expect(text(current({}))).not.toContain('move up')
   })
 
+  it('a plan chosen in the free trial starts; it doesn’t renew yet', () => {
+    const chosen = text(current({ currentPeriodEnd: '2099-03-14T15:00:00.000Z', firstChargeOn: '2099-03-14T15:00:00.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
+    expect(chosen).toContain('First charge March 14, 2099')
+    expect(chosen).not.toContain('Renews')
+    expect(chosen).toContain('Manage billing')
+  })
+
+  it('one cancelled before it started has only the way to Stripe: no price, nothing to choose', () => {
+    const cancelled = text(current({ state: 'trial', cancelAtPeriodEnd: true, charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
+    expect(cancelled).toContain('Manage billing')
+    expect(cancelled).not.toMatch(/\$|Update your card|Medium|move up/)
+  })
+
   it('a failed payment gets the button that fixes it', () => {
     expect(text(current({ state: 'past_due' }))).toContain('Update your card')
+    expect(text(current({ state: 'read_only' }))).toContain('Update your card')
   })
 })
