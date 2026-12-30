@@ -170,7 +170,7 @@ describe('setupOf', () => {
 describe('checkSaved', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const answer: ImportCheck = {
-    counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, classes: none }, problems: [], ready: true,
+    counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, classes: none }, problems: [], problemCounts: {}, ready: true,
     admins: [], enrolSummary: null, checkToken: 't1',
   }
   const flow = (over: Partial<Parameters<typeof checkSaved>[0]> = {}) => {

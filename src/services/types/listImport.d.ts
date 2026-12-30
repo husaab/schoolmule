@@ -119,7 +119,7 @@ export interface CheckCounts {
 
 export interface ImportProblem {
   sheetId: string
-  /** The row in the file, as the spreadsheet numbers it. Null for a problem with the whole sheet. */
+  /** The row in the file, as the spreadsheet numbers it. Null for something about the whole sheet, which doesn't have to stop it (BLOCKING_CODES do). */
   row: number | null
   field: string | null
   /** One of PROBLEM_CODES (lib/listImport). */
@@ -133,11 +133,14 @@ export interface ImportProblem {
 
 export interface ImportCheck {
   counts: Record<ImportKind, CheckCounts>
-  /** The first 200. */
+  /** The first 200: what blocks, rows left out, who may be who, then values left out. */
   problems: ImportProblem[]
+  /** How many there are of each code, past the first 200 too. A row can have several. */
+  problemCounts: Record<string, number>
+  /** Nothing blocks. */
   ready: boolean
   admins: ImportAdmin[]
-  /** "New students join 4 classes each in Term 2." Null when nobody is new. */
+  /** Who joins which classes, in one or more sentences: the new students, and the ones here already whom a new class takes. */
   enrolSummary: string | null
   /** Stands for everything this check said. Bringing the lists in needs it, and it stops working when any of that changes. */
   checkToken: string

@@ -14,7 +14,7 @@ import Stepper from '@/components/shared/Stepper'
 import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import Spinner from '@/components/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
-import { IMPORT_PATH, checkChanges, failureText, leftOutCount, rowCounts, summaryLine } from '@/lib/listImport'
+import { IMPORT_PATH, checkChanges, failureText, leftOutCount, rowCounts, summaryLine, unreadBySheet } from '@/lib/listImport'
 import { checkSaved, endedBy, type Ended } from '@/lib/listImportSaves'
 import { isApiError } from '@/services/apiClient'
 import { applyBatch, checkBatch, getBatch } from '@/services/listImportService'
@@ -66,6 +66,8 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
   const [touched, setTouched] = useState(false)
   // Moved between steps on this visit, so the new step's heading takes the keyboard.
   const [moved, setMoved] = useState(false)
+  // What the last check said about each sheet's unread rows, for its card, until the sheet is changed.
+  const [unread, setUnread] = useState<Record<string, string>>({})
   const [nothingUndone, setNothingUndone] = useState<UndoneResult | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
 
@@ -85,6 +87,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     change: (sheetId, patch) => {
       setTouched(true)
       setError(null)
+      setUnread((notes) => ({ ...notes, [sheetId]: '' }))
       saved.change(sheetId, patch)
     },
   }
@@ -135,6 +138,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
       if (result.outcome === 'checked') {
         setChanges(check && checkChanges(check, result.check))
         setCheck(result.check)
+        setUnread(unreadBySheet(result.check.problems))
         setOutdated(false)
         setMoved(true)
       } else if (result.outcome === 'unsaved') setError('Your last change didn’t save. Press Retry at the top, then check again.')
@@ -271,7 +275,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
             onApply={() => void apply()}
           />
         ) : (
-          <FoundStep sheets={batch.sheets} edits={edits} movedHere={moved} checking={busy === 'check'} error={error} onCheck={() => void runCheck()} />
+          <FoundStep sheets={batch.sheets} unread={unread} edits={edits} movedHere={moved} checking={busy === 'check'} error={error} onCheck={() => void runCheck()} />
         )}
       </div>
       <ConfirmActionModal request={asking} onClose={() => setAsking(null)} />

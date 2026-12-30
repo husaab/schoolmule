@@ -431,12 +431,14 @@ export const PROBLEM_CODES = [
   'MISSING_TEACHER',
   'TEACHER_NOT_FOUND',
   'HOMEROOM_NOT_FOUND',
+  'TEACHER_DOES_NOT_TEACH',
   'DUPLICATE_IN_FILE',
   'POSSIBLE_DUPLICATE',
   'OEN_OF_ANOTHER',
   'OEN_SHARED',
   'OEN_UNUSUAL',
   'ALREADY_HERE_UNSURE',
+  'ROWS_WITHOUT_MAPPED_DATA',
   'NO_MAPPING_FOR_REQUIRED',
   'NO_ACTIVE_TERM',
 ] as const
@@ -444,6 +446,9 @@ export type ProblemCode = (typeof PROBLEM_CODES)[number]
 
 /** These are about a whole sheet or the school, so nothing can come in until they are dealt with. */
 export const BLOCKING_CODES: readonly ProblemCode[] = ['NO_MAPPING_FOR_REQUIRED', 'NO_ACTIVE_TERM']
+
+/** "14 rows had text only in columns that aren't brought in." */
+const unreadLine = (n: number): string => `${n ? count(n, 'row', 'rows') : 'Some rows'} had text only in columns that aren't brought in.`
 
 /** The server's sentence, after what it is about unless it says so itself. */
 const about = (value: string, message: string): string => (value && !message.includes(value) ? `${value}: ${message}` : message)
@@ -472,14 +477,17 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   ROLE_NOT_READ: (_f, v) => `We couldn't tell if ${v || 'this person'} is a teacher or an administrator.`,
   MISSING_SUBJECT: () => 'There is no subject in this row.',
   MISSING_TEACHER: () => 'There is no teacher in this row. Every class needs one.',
-  TEACHER_NOT_FOUND: (_f, v) => `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
-  HOMEROOM_NOT_FOUND: (_f, v) => `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
+  TEACHER_NOT_FOUND: (_f, v, m) => m || `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
+  HOMEROOM_NOT_FOUND: (_f, v, m) => m || `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
+  TEACHER_DOES_NOT_TEACH: (_f, v, m) => m || `${v || 'This person'} is at your school, but their account isn't marked as teaching.`,
   DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This row is in your file more than once. It comes in once.`,
   POSSIBLE_DUPLICATE: (_f, v, m) => about(v, m || 'This may be a student you already have. The row comes in as a new student.'),
   OEN_OF_ANOTHER: (_f, v, m) => about(v, m || 'This OEN is on another student. Check both.'),
   OEN_UNUSUAL: (_f, v) => about(v, "This doesn't look like an OEN. It was kept as written."),
   ALREADY_HERE_UNSURE: (_f, v) => about(v, 'A student with a similar name is already here, so this row was not brought in. If this is a different child, add them by hand.'),
   OEN_SHARED: (_f, v, m) => about(v, m || 'More than one student has this OEN. Check them all.'),
+  // Its value is the number of rows.
+  ROWS_WITHOUT_MAPPED_DATA: (_f, v) => unreadLine(Number(v.replace(/\D/g, ''))),
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
   NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings.",
 }
@@ -498,13 +506,16 @@ const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as read
 const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL'] satisfies ProblemCode[]
 /** Not brought in, but counted as already here and not as left out. */
 const isUnsure = ({ code }: ImportProblem): boolean => code === 'ALREADY_HERE_UNSURE'
+/** A note about a whole sheet: rows with nothing in a column that is brought in. In no count, and holds nothing up. */
+const isUnread = ({ code }: ImportProblem): boolean => code === 'ROWS_WITHOUT_MAPPED_DATA'
 const isWhoIsWho = ({ code }: ImportProblem): boolean => WHO_IS_WHO.includes(code)
 
 /** What stops everything, the rows left out, the ones that may be a student who is here, the students to make sure of, and the rows that come in without the value that is wrong. */
 export function splitProblems(problems: readonly ImportProblem[]) {
-  const rows = problems.filter((p) => !isBlocking(p))
+  const rows = problems.filter((p) => !isBlocking(p) && !isUnread(p))
   return {
     blocking: problems.filter(isBlocking),
+    unread: problems.filter(isUnread),
     leftOut: rows.filter((p) => !p.rowComesIn && !isUnsure(p)),
     unsure: rows.filter(isUnsure),
     whoIsWho: rows.filter((p) => p.rowComesIn && isWhoIsWho(p)),
@@ -514,6 +525,25 @@ export function splitProblems(problems: readonly ImportProblem[]) {
 
 /** Rows left out, counted by the server. */
 export const leftOutCount = ({ counts }: Pick<ImportCheck, 'counts'>): number => IMPORT_KINDS.reduce((n, k) => n + counts[k].problems, 0)
+
+/** What each sheet's rows that weren't read come to, by sheet, for its card. */
+export const unreadBySheet = (problems: readonly ImportProblem[]): Record<string, string> =>
+  Object.fromEntries(splitProblems(problems).unread.map((p) => [p.sheetId, problemText(p, 'unknown')]))
+
+/**
+ * How many there are in each list on Check, past the 200 that are sent too.
+ * `leftOut` is rows, as in the table. A code can leave a row out on one sheet
+ * and only a value on another, so the values are what is left of the total; the
+ * server sends rows left out before them, so where values are listed at all,
+ * every row left out is.
+ */
+export function problemTotals(check: ImportCheck) {
+  const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (check.problemCounts[code] ?? 0), 0)
+  const all = of(Object.keys(check.problemCounts))
+  const [unsure, whoIsWho] = [of(['ALREADY_HERE_UNSURE']), of(WHO_IS_WHO)]
+  const others = all - unsure - whoIsWho - of(BLOCKING_CODES) - of(['ROWS_WITHOUT_MAPPED_DATA'])
+  return { all, leftOut: leftOutCount(check), unsure, whoIsWho, withoutValue: others - splitProblems(check.problems).leftOut.length }
+}
 
 /** The server lists this many problems at most. */
 export const PROBLEMS_LISTED = 200
@@ -567,7 +597,8 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
   const advice: Advice[] = columns.map(({ text, sheetId }) => ({ text, goBack: true, sheetId }))
   const keys = new Set(rest.map((p) => (p.code === 'ROLE_NOT_READ' && p.field === 'title' ? `${p.code} title` : p.code)))
   for (const [key, text] of Object.entries(GO_BACK)) if (keys.has(key)) advice.push({ text, goBack: true })
-  if (has(NOT_HERE_YET)) advice.push({ text: 'Bring in your staff list with these files, or add the teacher in Users. Then check again.', goBack: false })
+  if (has(NOT_HERE_YET)) advice.push({ text: 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users.', goBack: false })
+  if (has(['TEACHER_DOES_NOT_TEACH'])) advice.push({ text: 'Turn on “Also teaches” for them in Users. Then check again.', goBack: false })
   if (has(['ALREADY_AS_OTHER_ROLE'])) advice.push({ text: 'Change their account in Users. Then check again.', goBack: false })
   if (has(IN_THE_FILE)) {
     advice.push({
@@ -588,7 +619,8 @@ export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]
   if (!total('create')) {
     const [here, out] = [total('already'), total('problems')]
     if (!here) return out ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
-    return out || check.problems.some(isUnsure) ? 'Nothing new can come in yet. Look at the rows listed below.' : 'Everyone and everything in these lists is already here.'
+    const doubts = (check.problemCounts.ALREADY_HERE_UNSURE ?? 0) + (check.problemCounts.ROWS_WITHOUT_MAPPED_DATA ?? 0)
+    return out || doubts ? 'Nothing new can come in yet. Look at the rows listed below.' : 'Everyone and everything in these lists is already here.'
   }
   return check.ready ? null : 'Something in these lists still needs fixing.'
 }

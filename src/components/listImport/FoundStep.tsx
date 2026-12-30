@@ -11,6 +11,8 @@ import type { SheetEdits } from './useSheetEdits'
 
 interface Props {
   sheets: ImportSheet[]
+  /** By sheet, what the last check said about rows that had nothing to bring in. */
+  unread: Record<string, string>
   edits: SheetEdits
   movedHere: boolean
   checking: boolean
@@ -18,7 +20,7 @@ interface Props {
   onCheck: () => void
 }
 
-export default function FoundStep({ sheets, edits, movedHere, checking, error, onCheck }: Props) {
+export default function FoundStep({ sheets, unread, edits, movedHere, checking, error, onCheck }: Props) {
   const nothing = sheets.length > 0 && sheets.every((s) => s.kind === 'unknown')
   const settling = sheets.some((s) => edits.startingOver(s.sheetId))
   const blocker = !settling ? checkBlocker(sheets) : edits.status === 'error' ? 'Your last change didn’t save. Press Retry at the top.' : 'One moment.'
@@ -42,6 +44,7 @@ export default function FoundStep({ sheets, edits, movedHere, checking, error, o
             startingOver={edits.startingOver(sheet.sheetId)}
             failed={edits.status === 'error'}
             locked={checking}
+            unread={unread[sheet.sheetId]}
             onChange={(patch) => edits.change(sheet.sheetId, patch)}
           />
         ))}

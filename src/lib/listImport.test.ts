@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
   FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, dropFailure, failureText,
-  fieldGroups, fieldLabel, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText,
-  readings, rowCounts, sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, unlistedRows, valueChoices, withPatch, yearNote,
+  fieldGroups, fieldLabel, importBlocker, importState, invitesLine, invitingLine, keptReason, leftOutCount, listCounts, lookTwice, namesAreWritten, problemAdvice, problemText, problemTotals,
+  readings, rowCounts, sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, unlistedRows, unreadBySheet, valueChoices, withPatch, yearNote,
 } from './listImport'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
 
@@ -298,7 +298,7 @@ describe('problems', () => {
       'MISSING_NAME', 'MISSING_GRADE', 'GRADE_OUTSIDE_RANGE', 'BAD_EMAIL', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
       'DUPLICATE_IN_FILE', 'TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND', 'MISSING_SUBJECT', 'NO_MAPPING_FOR_REQUIRED',
       'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
-      'ALREADY_HERE_UNSURE', 'EMAIL_HELD_BY_OTHER',
+      'ALREADY_HERE_UNSURE', 'EMAIL_HELD_BY_OTHER', 'TEACHER_DOES_NOT_TEACH', 'ROWS_WITHOUT_MAPPED_DATA',
     ]))
   })
 
@@ -337,6 +337,19 @@ describe('problems', () => {
     expect(problemText(problem('OEN_UNUSUAL', { value: '1234' }), 'students')).toBe("“1234”: This doesn't look like an OEN. It was kept as written.")
   })
 
+  it('gives the server’s reason a teacher wasn’t found, of the several there are', () => {
+    const several = '“Ms. Khan” could be more than one person at your school or in your lists. Write their email or full name.'
+    expect(problemText(problem('TEACHER_NOT_FOUND', { value: 'Ms. Khan', message: several }), 'classes')).toBe(several)
+    expect(problemText(problem('HOMEROOM_NOT_FOUND', { value: 'Ms. Khan', message: several }), 'students')).toBe(several)
+    const office = '“Test Admin” is at your school, but their account isn\'t marked as teaching. Turn on Also teaches on the Users page first.'
+    expect(problemText(problem('TEACHER_DOES_NOT_TEACH', { value: 'Test Admin', message: office }), 'classes')).toBe(office)
+  })
+
+  it('counts the rows of a sheet that had nothing in a column that is brought in', () => {
+    expect(problemText(problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '14' }), 'students')).toBe("14 rows had text only in columns that aren't brought in.")
+    expect(problemText(problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '1' }), 'students')).toBe("1 row had text only in columns that aren't brought in.")
+  })
+
   it('names the column a sheet has none for', () => {
     expect(problemText(problem('NO_MAPPING_FOR_REQUIRED', { row: null, field: 'oen' }), 'students')).toBe('No column is chosen for the OEN.')
     expect(problemText(problem('NO_MAPPING_FOR_REQUIRED', { row: null, field: 'grade' }), 'students')).toBe('No column is chosen for the grade.')
@@ -355,11 +368,30 @@ describe('problems', () => {
       problem('POSSIBLE_DUPLICATE', { rowComesIn: true }), problem('OEN_OF_ANOTHER', { rowComesIn: true }), problem('OEN_SHARED', { rowComesIn: true }), problem('OEN_UNUSUAL', { rowComesIn: true }),
       // Not brought in, and counted as already here, so not among the rows left out.
       problem('ALREADY_HERE_UNSURE'),
+      // About a whole sheet, and holds nothing up.
+      problem('ROWS_WITHOUT_MAPPED_DATA', { row: null, value: '14' }),
     ]
+    expect(splitProblems(all).unread.map((p) => p.value)).toEqual(['14'])
     const { blocking, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(all)
     expect([blocking, leftOut, unsure, whoIsWho, withoutValue].map((list) => list.map((p) => p.code))).toEqual([
       ['NO_MAPPING_FOR_REQUIRED'], ['MISSING_NAME', 'GRADE_NOT_READ'], ['ALREADY_HERE_UNSURE'], ['POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL'], ['BAD_PHONE', 'HOMEROOM_NOT_FOUND'],
     ])
+  })
+
+  it('counts each list, also past the 200 that are sent', () => {
+    const many = (code: string, n: number, over: Partial<ImportProblem> = {}) => Array.from({ length: n }, (_, i) => problem(code, { row: i + 2, ...over }))
+    const none = { create: 0, already: 0, problems: 0 }
+    const check = (problems: ImportProblem[], problemCounts: Record<string, number>, out: number): ImportCheck => ({
+      counts: { students: { ...none, problems: out }, staff: none, classes: none }, problems, problemCounts, ready: true, admins: [], enrolSummary: null, checkToken: 't1',
+    })
+    // Two of the rows left out have two problems each: the number is rows, as in the table.
+    const small = [...many('MISSING_NAME', 3), ...many('MISSING_GRADE', 2), ...many('OEN_SHARED', 2, { rowComesIn: true }), ...many('BAD_EMAIL', 4, { rowComesIn: true })]
+    expect(problemTotals(check(small, { MISSING_NAME: 3, MISSING_GRADE: 2, OEN_SHARED: 2, BAD_EMAIL: 4 }, 3)))
+      .toEqual({ all: 11, leftOut: 3, unsure: 0, whoIsWho: 2, withoutValue: 4 })
+    // The same code leaves a row of staff out and only a value of a student: 10 and 300 here, of which 180 were sent.
+    const cut = [...many('BAD_EMAIL', 10), ...many('ALREADY_HERE_UNSURE', 5), ...many('POSSIBLE_DUPLICATE', 5, { rowComesIn: true }), ...many('BAD_EMAIL', 180, { rowComesIn: true })]
+    expect(problemTotals(check(cut, { BAD_EMAIL: 310, ALREADY_HERE_UNSURE: 5, POSSIBLE_DUPLICATE: 5, OEN_UNUSUAL: 7, ROWS_WITHOUT_MAPPED_DATA: 0 }, 10)))
+      .toEqual({ all: 327, leftOut: 10, unsure: 5, whoIsWho: 12, withoutValue: 300 })
   })
 
   it('counts the rows left out, and those that aren’t listed: a row with two problems is one row', () => {
@@ -412,9 +444,15 @@ describe('what to do about a problem', () => {
   })
 
   it('a teacher who isn’t here yet can be brought in or added', () => {
-    const text = 'Bring in your staff list with these files, or add the teacher in Users. Then check again.'
+    const text = 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users.'
     expect(advice([at('TEACHER_NOT_FOUND', 2)])).toEqual([{ text, goBack: false }])
     expect(advice([at('HOMEROOM_NOT_FOUND', 2, { rowComesIn: true })], true)).toEqual([{ text, goBack: false }])
+  })
+
+  it('someone who doesn’t teach yet is marked in Users', () => {
+    const text = 'Turn on “Also teaches” for them in Users. Then check again.'
+    expect(advice([at('TEACHER_DOES_NOT_TEACH', 2)])).toEqual([{ text, goBack: false }])
+    expect(advice([at('TEACHER_DOES_NOT_TEACH', 2, { rowComesIn: true })], true)).toEqual([{ text, goBack: false }])
   })
 
   it('someone who is here under another role is changed in Users', () => {
@@ -444,7 +482,7 @@ describe('the school year', () => {
 describe('whether the lists can come in', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck['counts']> = {}, rest: Partial<ImportCheck> = {}): ImportCheck => ({
-    counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, classes: none, ...over }, problems: [], ready: true,
+    counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, classes: none, ...over }, problems: [], problemCounts: {}, ready: true,
     admins: [], enrolSummary: null, checkToken: 't1', ...rest,
   })
   const blocking: ImportProblem = { sheetId: 's1', row: null, field: 'grade', code: 'NO_MAPPING_FOR_REQUIRED', message: '', rowComesIn: false }
@@ -469,11 +507,18 @@ describe('whether the lists can come in', () => {
     expect(says({ students: none })).toBe('There are no rows to bring in.')
   })
 
+  it('a note about a whole sheet doesn’t hold it up; `ready` does', () => {
+    const note: ImportProblem = { sheetId: 's1', row: null, field: null, code: 'ROWS_WITHOUT_MAPPED_DATA', message: '', value: '14', rowComesIn: false }
+    const noted = { problems: [note], problemCounts: { ROWS_WITHOUT_MAPPED_DATA: 1 } }
+    expect(importBlocker(check({}, noted), [sheet()])).toBeNull()
+    expect(importBlocker(check({}, { ...noted, ready: false }), [sheet()])).toBe('Something in these lists still needs fixing.')
+    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, noted), [sheet()])).toBe('Nothing new can come in yet. Look at the rows listed below.')
+  })
+
   it('and never calls everyone here when some rows are left out or in doubt', () => {
     const mixed = 'Nothing new can come in yet. Look at the rows listed below.'
     expect(importBlocker(check({ students: { create: 0, already: 10, problems: 2 } }), [sheet()])).toBe(mixed)
-    const unsure: ImportProblem = { sheetId: 's1', row: 4, field: 'name', code: 'ALREADY_HERE_UNSURE', message: '', rowComesIn: false }
-    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, { problems: [unsure] }), [sheet()])).toBe(mixed)
+    expect(importBlocker(check({ students: { create: 0, already: 10, problems: 0 } }, { problemCounts: { ALREADY_HERE_UNSURE: 1 } }), [sheet()])).toBe(mixed)
   })
 })
 
@@ -523,6 +568,13 @@ describe('imports so far', () => {
 })
 
 describe('what a sheet says about its rows and names', () => {
+  it('remembers from the last check which rows had nothing to bring in', () => {
+    const note = (sheetId: string, value: string): ImportProblem => ({ sheetId, row: null, field: null, code: 'ROWS_WITHOUT_MAPPED_DATA', message: '', value, rowComesIn: false })
+    const name: ImportProblem = { sheetId: 's1', row: 2, field: 'name', code: 'MISSING_NAME', message: '', rowComesIn: false }
+    expect(unreadBySheet([note('s1', '14'), name, note('s2', '1')])).toEqual({ s1: "14 rows had text only in columns that aren't brought in.", s2: "1 row had text only in columns that aren't brought in." })
+    expect(unreadBySheet([name])).toEqual({})
+  })
+
   it('counts the rows above the headings', () => {
     expect(skippedLine(0)).toBeNull()
     expect(skippedLine(undefined)).toBeNull()
@@ -567,7 +619,7 @@ describe('a drop the server turned down', () => {
 describe('what changed since the last check', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck> = {}): ImportCheck => ({
-    counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, classes: none }, problems: [], ready: true,
+    counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, classes: none }, problems: [], problemCounts: {}, ready: true,
     admins: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
   })
   const admin = (name: string) => ({ sheetId: 's2', row: 2, name, email: `${name}@example.test` })

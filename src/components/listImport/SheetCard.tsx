@@ -172,10 +172,12 @@ interface Props {
   failed: boolean
   /** The lists are being checked as they are. */
   locked: boolean
+  /** "14 rows had text only in columns that aren't brought in." */
+  unread?: string
   onChange: (patch: SheetPatch) => void
 }
 
-export default function SheetCard({ sheet, title, startingOver, failed, locked, onChange }: Props) {
+export default function SheetCard({ sheet, title, startingOver, failed, locked, unread, onChange }: Props) {
   const id = useId()
   const { kind } = sheet
   const says = startingOver ? null : sheetSays(sheet) ?? sheetDoubts(sheet)
@@ -241,6 +243,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
           {says}
         </p>
       )}
+      {unread && <p className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{unread} If they matter, choose where those columns go.</p>}
       {moved && <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{moved}</p>}
       {startingOver && (
         <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-600">

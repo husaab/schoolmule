@@ -8,10 +8,11 @@
 import Link from 'next/link'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { IMPORT_KINDS, PROBLEMS_LISTED, importBlocker, kindLabel, leftOutCount, problemAdvice, splitProblems, unlistedRows } from '@/lib/listImport'
+import { IMPORT_KINDS, importBlocker, kindLabel, problemAdvice, problemTotals, splitProblems } from '@/lib/listImport'
 import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
+import UnreadRows from './UnreadRows'
 
 const number = (n: number) => n.toLocaleString('en-CA')
 const cell = 'px-3 py-2.5 text-right tabular-nums'
@@ -35,8 +36,8 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
   const { counts, problems, admins, enrolSummary } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
   const blocker = outdated ? null : importBlocker(check, sheets)
-  const { blocking, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(problems)
-  const unlisted = unlistedRows(leftOutCount(check), leftOut)
+  const { blocking, unread, leftOut, unsure, whoIsWho, withoutValue } = splitProblems(problems)
+  const totals = problemTotals(check)
 
   const wayBack = (
     <button type="button" disabled={busy !== null} onClick={onBack} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60">
@@ -83,8 +84,10 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         </tbody>
       </table>
       <div className="mt-2 max-w-[68ch] space-y-1 text-sm text-slate-600">
-        <p>Students who are already here are left as they are.</p>
+        <p>Students who are already here keep their details as they are.</p>
         {enrolSummary && <p>{enrolSummary}</p>}
+        <UnreadRows notes={unread} sheets={sheets} />
+        {unread.length > 0 && <p>If those rows matter, choose where their columns go. {wayBack}</p>}
       </div>
 
       {admins.length > 0 && (
@@ -121,19 +124,19 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       </div>
 
       {blocking.length > 0 && (
-        <ProblemList title="What needs fixing first" problems={blocking} sheets={sheets}>
+        <ProblemList title="What needs fixing first" count={blocking.length} problems={blocking} sheets={sheets}>
           <p>Nothing can come in until this is fixed.</p>
           {advice(blocking)}
         </ProblemList>
       )}
-      {(leftOut.length > 0 || unlisted > 0) && (
-        <ProblemList title="Left out" problems={leftOut} unlisted={unlisted} sheets={sheets}>
+      {leftOut.length > 0 && (
+        <ProblemList title="Left out" count={totals.leftOut} problems={leftOut} sheets={sheets}>
           <p>These rows don’t come in. The rest still do.</p>
           {advice(leftOut)}
         </ProblemList>
       )}
       {unsure.length > 0 && (
-        <ProblemList title="Already here, but we weren’t sure" problems={unsure} sheets={sheets}>
+        <ProblemList title="Already here, but we weren’t sure" count={totals.unsure} problems={unsure} sheets={sheets}>
           <p>
             These rows count as already here, so they don’t come in. If one of them is a different child, add them by hand in{' '}
             <Link href="/students" className="font-medium text-accent hover:text-accent-strong">Students</Link>.
@@ -141,18 +144,18 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         </ProblemList>
       )}
       {whoIsWho.length > 0 && (
-        <ProblemList title="Make sure of these students" problems={whoIsWho} sheets={sheets}>
+        <ProblemList title="Make sure of these students" count={totals.whoIsWho} problems={whoIsWho} sheets={sheets}>
           <p>If the OEN or birth date on your school’s record is wrong, correct it in Students and check again. If your file is wrong, fix it there and bring it in again.</p>
         </ProblemList>
       )}
       {withoutValue.length > 0 && (
-        <ProblemList title="Comes in without this value" problems={withoutValue} sheets={sheets}>
+        <ProblemList title="Comes in without this value" count={totals.withoutValue} problems={withoutValue} sheets={sheets}>
           <p>These rows come in. Only what is listed here is left blank.</p>
           {advice(withoutValue, true)}
         </ProblemList>
       )}
-      {problems.length >= PROBLEMS_LISTED && (
-        <p className="mt-4 text-sm text-slate-600">We list the first {PROBLEMS_LISTED}. Fix some of them and check again to see the rest.</p>
+      {totals.all > problems.length && (
+        <p className="mt-4 text-sm text-slate-600">Showing the first {problems.length} of {number(totals.all)}. Fix some of them and check again to see the rest.</p>
       )}
     </>
   )

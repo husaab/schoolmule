@@ -12,6 +12,7 @@ import type { ImportBatch, UndoneResult } from '@/services/types/listImport'
 import ProblemList from './ProblemList'
 import StepTitle from './StepTitle'
 import UndoneNote from './UndoneNote'
+import UnreadRows from './UnreadRows'
 
 export const SEE_THEM = [
   { href: '/students', label: 'Students' },
@@ -36,7 +37,7 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
   const made = summaryLine(created)
   const toInvite = batch.invitesPending ?? 0
   const { leftOut } = batch.summary ?? {}
-  const { leftOut: leftOutRows, unsure } = splitProblems(leftOut?.problems ?? [])
+  const { leftOut: leftOutRows, unsure, unread } = splitProblems(leftOut?.problems ?? [])
 
   const invite = async () => {
     setSending(true)
@@ -62,9 +63,10 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
         <StepTitle take={justNow}>{made || !created ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
       </div>
       <p className="mt-2 text-[15px] text-slate-700">
-        {made ? `We added ${made}.` : created && !leftOut?.rows && !unsure.length && 'Everyone in your lists was already here.'}
+        {made ? `We added ${made}.` : created && !leftOut?.rows && !unsure.length && !unread.length && 'Everyone in your lists was already here.'}
         {Boolean(leftOut?.rows) && ` ${leftOut?.rows.toLocaleString('en-CA')} ${leftOut?.rows === 1 ? 'row was' : 'rows were'} left out.`}
       </p>
+      {unread.length > 0 && <div className="mt-2 text-sm text-slate-600"><UnreadRows notes={unread} sheets={batch.sheets} /></div>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-slate-600">See them in</span>
         {SEE_THEM.map(({ href, label }) => <Link key={href} href={href} className={headerButton}>{label}</Link>)}
@@ -89,14 +91,15 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
       )}
 
       {/* What was wrong with them is kept for 30 days; how many there were, for good. */}
-      {leftOut?.problems && leftOut.rows > 0 && (
-        <ProblemList title="Left out" problems={leftOutRows} unlisted={unlistedRows(leftOut.rows, leftOutRows)} sheets={batch.sheets}>
+      {leftOut && leftOutRows.length > 0 && (
+        <ProblemList title="Left out" count={leftOut.rows} problems={leftOutRows} sheets={batch.sheets}>
           <p>To add these, bring the file in again and put right what is listed here, or add them by hand. Whoever is already here isn’t added twice.</p>
+          {unlistedRows(leftOut.rows, leftOutRows) > 0 && <p>Showing the first {leftOutRows.length}.</p>}
         </ProblemList>
       )}
 
       {unsure.length > 0 && (
-        <ProblemList title="Already here, but we weren’t sure" problems={unsure} sheets={batch.sheets}>
+        <ProblemList title="Already here, but we weren’t sure" count={unsure.length} problems={unsure} sheets={batch.sheets}>
           <p>These rows didn’t come in. If one of them is a different child, add them by hand in Students.</p>
         </ProblemList>
       )}
