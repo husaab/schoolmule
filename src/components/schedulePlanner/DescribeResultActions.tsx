@@ -24,11 +24,13 @@ interface Props {
   option: FlowOption
   sessions: TimetableSession[]
   onOpenInPlanner: (option: FlowOption, sessions: TimetableSession[]) => void
+  /** A swap is being checked (or a build is running): a swap about to be refused can't be saved or handed on. */
+  busy?: boolean
   teachers?: PlannerTeacher[]
   classGroups?: ClassGroup[]
 }
 
-export default function DescribeResultActions({ option, sessions, onOpenInPlanner, teachers, classGroups }: Props) {
+export default function DescribeResultActions({ option, sessions, onOpenInPlanner, busy = false, teachers, classGroups }: Props) {
   const [saved, setSaved] = useState<Record<number, Saved>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,7 +38,7 @@ export default function DescribeResultActions({ option, sessions, onOpenInPlanne
   const current = mine && mine.sessions === sessions ? mine : null
 
   const save = async () => {
-    if (saving) return
+    if (saving || busy) return
     setSaving(true)
     setError(null)
     try {
@@ -60,11 +62,11 @@ export default function DescribeResultActions({ option, sessions, onOpenInPlanne
           </Link>
         </>
       ) : (
-        <button type="button" onClick={() => void save()} disabled={saving} className={BTN_SECONDARY}>
+        <button type="button" onClick={() => void save()} disabled={saving || busy} className={BTN_SECONDARY}>
           {saving ? 'Saving…' : 'Save as a draft'}
         </button>
       )}
-      <button type="button" onClick={() => onOpenInPlanner(option, sessions)} className={BTN_OUTLINE}>
+      <button type="button" onClick={() => onOpenInPlanner(option, sessions)} disabled={busy} className={BTN_OUTLINE}>
         Open in Schedule Planner
       </button>
       {error && <span role="alert" className="text-sm text-rose-700">{error}</span>}

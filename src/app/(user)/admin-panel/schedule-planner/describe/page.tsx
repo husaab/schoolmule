@@ -163,10 +163,11 @@ export default function DescribeSchoolPage() {
   )
 
   const resultActions = useCallback(
-    (option: FlowOption, sessions: TimetableSession[]) => (
+    (option: FlowOption, sessions: TimetableSession[], busy: boolean) => (
       <DescribeResultActions
         option={option}
         sessions={sessions}
+        busy={busy}
         onOpenInPlanner={openInPlanner}
         teachers={config?.teachers}
         classGroups={config?.classGroups}

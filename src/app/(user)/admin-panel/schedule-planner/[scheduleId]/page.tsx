@@ -33,6 +33,7 @@ import GenerateFailurePanel, { type GenerateFailure } from '@/components/schedul
 import { setupFrom } from '@/components/schedulePlanner/plannerFlowService'
 import { usePlannerSwap } from '@/components/schedulePlanner/usePlannerSwap'
 import { errorMessage } from '@/components/timetableGenerator/service'
+import { RESULT } from '@/components/timetableGenerator/copy'
 import { missedLines, optionHeading, planFix, preferencesLine } from '@/lib/plannerResults'
 import { toneStyle } from '@/lib/timetable/swapUi'
 import PrintMenu from '@/components/schedulePlanner/PrintMenu'
@@ -426,7 +427,7 @@ const ScheduleWorkspacePage = () => {
   // can't be used again: a second press would apply the same change twice.
   const handleUseFix = async (fix: GenerateExplanation['fixes'][number]) => {
     const explained = failure
-    if (!explained || busyFix || generating || fixUsedFor === explained) return
+    if (!explained || busyFix || generating || swapper.checking || fixUsedFor === explained) return
     setBusyFix(fix.id)
     setFixError(null)
     try {
@@ -739,7 +740,9 @@ const ScheduleWorkspacePage = () => {
                   failure={failure}
                   onTryAgain={() => handleGenerate()}
                   onUseFix={(fix) => void handleUseFix(fix)}
-                  busy={generating || !!busyFix}
+                  // A swap waiting for its check too: Try again forgets the swap list, which would keep a
+                  // swap that was never checked.
+                  busy={generating || swapper.checking || !!busyFix}
                   busyFix={busyFix}
                   fixError={fixError}
                   used={fixUsedFor === failure}
@@ -754,6 +757,7 @@ const ScheduleWorkspacePage = () => {
                     className={`flex min-h-10 flex-1 items-center rounded-[10px] px-3 text-sm font-medium ${toneStyle(swapper.line?.tone ?? 'info')}`}
                   >
                     {swapper.line?.text ?? 'Click a lesson, then the one to swap it with. Each swap is checked against your rules.'}
+                    {!swapper.line && <span className="sr-only"> {RESULT.keys}</span>}
                   </div>
                   {swapper.canUndo && (
                     <button

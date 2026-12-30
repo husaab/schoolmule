@@ -46,8 +46,11 @@ export interface ResultStepProps {
   onRebuild: (request: BuildRequest) => void | Promise<void>
   /** Free page, schools: "See what's included". */
   onSeeIncluded?: () => void
-  /** More buttons for the top row (in the planner: keep this option as a draft). */
-  actions?: (option: FlowOption, sessions: TimetableSession[]) => ReactNode
+  /**
+   * More buttons for the top row (in the planner: keep this option as a draft). `busy` while a swap
+   * is being checked or a build runs: they wait, so a swap about to be refused is never kept.
+   */
+  actions?: (option: FlowOption, sessions: TimetableSession[], busy: boolean) => ReactNode
   /** A swap is being checked: the page holds back Try again until it's answered. */
   onCheckingChange?: (checking: boolean) => void
   /** Free page: the workspace's session ended (a share link couldn't be made or turned off). */
@@ -265,7 +268,7 @@ export default function ResultStep({
         {service.share && scheduleId && (
           <SharePanel scheduleId={scheduleId} template={setup.template} lessons={sessions.length} share={service.share} unshare={service.unshare} onExpired={onExpired} />
         )}
-        {actions?.(option, sessions)}
+        {actions?.(option, sessions, busy)}
       </FlowBar>
 
       <div className="flex flex-col gap-1.5 print:hidden">

@@ -89,6 +89,9 @@ interface DragState {
   endMin: number
 }
 
+/** Enter or Space presses a lesson box, as they press a button. */
+export const pressesSession = (key: string): boolean => key === 'Enter' || key === ' '
+
 /** Assigns overlapping sessions of one column to side-by-side lanes. Shared
  * with TimetableGrid, so both grids resolve double-bookings the same way. */
 export function packLanes(
@@ -149,6 +152,8 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
 }) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
+  // The slot ("column:start") of the last lesson pressed with the keyboard; null after a click.
+  const keySlot = useRef<string | null>(null)
   const span = Math.max(rangeEndMin - rangeStartMin, 1)
   const topPct = (min: number) => ((min - rangeStartMin) / span) * 100
   const heightPct = (from: number, to: number) => ((to - from) / span) * 100
@@ -268,6 +273,17 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
       window.removeEventListener('pointerup', onUp)
     }
   }, [drag, minutesPerPixel, snap, snapMinutes, rangeStartMin, rangeEndMin, onSessionMove, onSessionResize])
+
+  // After a keyboard press moved lessons (a swap, or its rollback), the lesson now in the slot the
+  // person pressed gets the focus back, so the keyboard never drops to the top of the page. Only
+  // when the focused lesson went away with the change, never away from something else.
+  useEffect(() => {
+    const slot = keySlot.current
+    if (!slot || !rootRef.current) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    rootRef.current.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus()
+  }, [sessions, columns])
 
   /** Minute the pointer landed on inside a column body. */
   const handleSlotClick = (e: React.MouseEvent<HTMLDivElement>, columnKey: string) => {
@@ -390,12 +406,35 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                 const interactive = Boolean(onSessionClick || onTogglePin)
                 const conflicted = conflictIds?.has(s.id)
                 const selected = selectedIds?.has(s.id)
+                const slot = `${col.key}:${s.startMin}`
+                const press = () => {
+                  if (onSessionClick) onSessionClick(s.id)
+                  else onTogglePin?.(s.id)
+                }
+                // Swapping: pressed is the lesson picked. Pinning: pressed is pinned. Editing opens it.
+                const pressed = !interactive ? undefined : selectedIds ? Boolean(selected) : onSessionClick ? undefined : Boolean(s.pinned)
                 return (
                   <div
                     key={s.id}
+                    // A div, not a <button>: Firefox won't drag a button. Keyboard as in ScheduleGrid.
+                    role={interactive ? 'button' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    aria-pressed={pressed}
+                    data-slot={interactive ? slot : undefined}
+                    onKeyDown={
+                      interactive
+                        ? (e) => {
+                            if (!pressesSession(e.key)) return
+                            e.preventDefault()
+                            e.stopPropagation()
+                            keySlot.current = slot
+                            press()
+                          }
+                        : undefined
+                    }
                     className={`absolute rounded-md border border-black/10 overflow-hidden group ${
                       compact ? 'px-1 py-0.5' : 'px-2 py-1'
-                    } ${interactive ? 'cursor-pointer hover:ring-2 hover:ring-cyan-400' : ''} ${
+                    } ${interactive ? 'cursor-pointer hover:ring-2 hover:ring-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600' : ''} ${
                       editable ? 'touch-none' : ''
                     } ${dragging ? 'z-20 opacity-90 shadow-lg ring-2 ring-cyan-500' : ''} ${
                       conflicted ? 'ring-2 ring-red-500' : ''
@@ -411,11 +450,11 @@ const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                       onSessionMove ? (e) => startDrag(e, s, col.key, 'move') : undefined
                     }
                     onClick={
-                      onSessionClick || onTogglePin
+                      interactive
                         ? (e) => {
                             e.stopPropagation()
-                            if (onSessionClick) onSessionClick(s.id)
-                            else onTogglePin?.(s.id)
+                            keySlot.current = null
+                            press()
                           }
                         : undefined
                     }
