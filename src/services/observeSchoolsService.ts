@@ -46,6 +46,14 @@ export const setBillingExempt = (code: string, exempt: boolean) => apiClient<Env
 /** A monthly price of the school's own, in cents; null takes it away. */
 export const setCustomPrice = (code: string, monthlyCents: number | null) => apiClient<Envelope<unknown>>(`${at(code)}/custom-price`, { method: 'POST', body: { monthlyCents } })
 
+/**
+ * Forgets the school's customer in Stripe and everything known from it: its
+ * subscription, its plan and that it ever paid. Changes nothing in Stripe.
+ * 409 HAS_SUBSCRIPTION while Stripe can still charge it, CHANGED when it has
+ * been at checkout meanwhile.
+ */
+export const forgetStripeCustomer = (code: string) => apiClient<Envelope<unknown>>(`${at(code)}/forget-stripe-customer`, { method: 'POST', expected: [409] })
+
 export const listSchoolSignups = async () => (await apiClient<Envelope<SchoolSignups>>(`${base}/signups`)).data
 
 export const uploadSchoolLogo = async (code: string, file: Blob, fileName = 'logo.png') => {

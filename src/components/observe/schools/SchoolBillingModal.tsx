@@ -1,21 +1,21 @@
 // src/components/observe/schools/SchoolBillingModal.tsx
-// Observe → Schools → Plan: three things the owner can do about what a school
-// pays, each a small dialog that says what will happen before it does: a
-// longer trial, never paying, and a monthly price of its own.
+// Observe → Schools → Plan: what the owner can do about what a school pays, each
+// a small dialog that says what will happen before it does: a longer trial,
+// never paying, a monthly price of its own, and forgetting its Stripe customer.
 'use client'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { CreditCardIcon } from '@heroicons/react/24/outline'
+import { CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
-import { CUSTOM_PRICE_RANGE, TRIAL_DAYS_MAX, billingDay, centsFromDollars, chargedLine, customAnnualCents, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
+import { CUSTOM_PRICE_RANGE, TRIAL_DAYS_MAX, centsFromDollars, chargedLine, customAnnualCents, dayText, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
 import { isApiError } from '@/services/apiClient'
-import { extendTrial, setBillingExempt, setCustomPrice } from '@/services/observeSchoolsService'
+import { extendTrial, forgetStripeCustomer, setBillingExempt, setCustomPrice } from '@/services/observeSchoolsService'
 import type { ObserveSchoolBilling } from '@/services/types/billing'
 import type { ObserveSchool } from '@/services/types/observeSchools'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
-export type SchoolBillingAction = 'trial' | 'exempt' | 'price'
+export type SchoolBillingAction = 'trial' | 'exempt' | 'price' | 'forget'
 
 interface BodyProps {
   school: ObserveSchool
@@ -27,14 +27,14 @@ interface BodyProps {
 /** Stripe has a subscription for it, and goes on charging its card. */
 const pays = ({ plan }: ObserveSchoolBilling) => plan !== null
 
-const failureOf = (err: unknown): string => {
-  // It chose a plan since this list was read.
-  if (isApiError(err) && err.code === 'HAS_SUBSCRIPTION') return "This school has a plan, so its trial can't be extended here."
+/** `hasPlan`: what a subscription Stripe still has means for this one. */
+const failureOf = (err: unknown, hasPlan?: string): string => {
+  if (hasPlan && isApiError(err) && err.code === 'HAS_SUBSCRIPTION') return hasPlan
   return err instanceof Error && err.message ? err.message : "It couldn't be saved. Try again."
 }
 
 /** Runs one change: busy while it does, a toast either way, and the dialog closes only when it worked. */
-function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChanged'>) {
+function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChanged'>, hasPlan?: string) {
   const notify = useNotificationStore((s) => s.showNotification)
   const [saving, setSaving] = useState(false)
   const run = async (call: () => Promise<unknown>, done: string) => {
@@ -45,7 +45,7 @@ function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChange
       onChanged()
       onClose()
     } catch (err) {
-      notify(failureOf(err), 'error')
+      notify(failureOf(err, hasPlan), 'error')
       setSaving(false)
     }
   }
@@ -57,11 +57,12 @@ const Form = ({ onSubmit, children }: { onSubmit: () => void; children: ReactNod
 )
 
 function TrialBody({ school, billing, onClose, onChanged }: BodyProps) {
-  const { saving, run } = useChange({ onClose, onChanged })
+  // It can have chosen a plan since this list was read.
+  const { saving, run } = useChange({ onClose, onChanged }, "This school has a plan, so its trial can't be extended here.")
   const [days, setDays] = useState('14')
   const [now] = useState(() => new Date())
   const ends = trialEndAfter(billing.trialEndsAt, days.trim() === '' ? Number.NaN : Number(days), now)
-  const until = ends && billingDay(ends, now)
+  const until = ends && dayText(ends, now)
   const over = !billing.trialEndsAt || new Date(billing.trialEndsAt) <= now
 
   return (
@@ -185,8 +186,56 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
   )
 }
 
-const BODIES = { trial: TrialBody, exempt: ExemptBody, price: PriceBody }
-const NAMES: Record<SchoolBillingAction, string> = { trial: 'Extend trial', exempt: 'Billing exemption', price: 'Monthly price' }
+/** Asked for by typing the school's code: with a wrong key it would make a paying school look unpaid. */
+function ForgetBody({ school, onClose, onChanged }: BodyProps) {
+  const [problem, setProblem] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [typed, setTyped] = useState('')
+  const notify = useNotificationStore((s) => s.showNotification)
+  const sure = typed.trim() === school.code
+
+  const forget = async () => {
+    setSaving(true)
+    setProblem(null)
+    try {
+      await forgetStripeCustomer(school.code)
+      notify(`${school.name}'s Stripe customer is forgotten`, 'success')
+      onChanged()
+      onClose()
+    } catch (err) {
+      setProblem(failureOf(err, 'Stripe still has a subscription for this school that it can charge. Cancel it in Stripe first.'))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Form onSubmit={() => { if (sure) void forget() }}>
+      <ModalHeader title="Forget Stripe customer?" subtitle={school.name} icon={ExclamationTriangleIcon} tone="danger" />
+      <ModalBody>
+        <ConfirmBody
+          consequences={{
+            title: 'What SchoolMule forgets about it',
+            items: ['Its customer and its subscription in Stripe', 'Its plan, what it is charged and when it renews', 'That it ever paid, and to when it is paid'],
+          }}
+        >
+          Only use this when the Stripe key was wrong or the customer was made in test mode. If this school is paying, it will look unpaid.
+        </ConfirmBody>
+        <p className="text-sm text-slate-600">Its free trial, the price you set and an exemption stay. Nothing changes in Stripe.</p>
+        <Field label={`Type ${school.code} to confirm`} htmlFor="forget-code">
+          <input id="forget-code" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} />
+        </Field>
+        {problem && <p role="alert" className="text-sm text-rose-600">{problem}</p>}
+      </ModalBody>
+      <ModalFooter>
+        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="danger" loading={saving} disabled={!sure}>Forget Stripe customer</Button>
+      </ModalFooter>
+    </Form>
+  )
+}
+
+const BODIES = { trial: TrialBody, exempt: ExemptBody, price: PriceBody, forget: ForgetBody }
+const NAMES: Record<SchoolBillingAction, string> = { trial: 'Extend trial', exempt: 'Billing exemption', price: 'Monthly price', forget: 'Forget Stripe customer' }
 
 export default function SchoolBillingModal({ open, onClose, onChanged }: { open: { school: ObserveSchool; action: SchoolBillingAction } | null; onClose: () => void; onChanged: () => void }) {
   // The last one stays drawn while the dialog closes.
