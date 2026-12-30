@@ -28,7 +28,7 @@ const studentsLine = ({ students }: BillingDetails): string =>
 function Summary({ summary, children }: { summary: BillingSummary; children?: React.ReactNode }) {
   return (
     <div className="max-w-[68ch] space-y-1">
-      <h2 className="text-balance font-display text-xl font-semibold leading-7 text-slate-900">{summary.title}</h2>
+      <h2 className="font-display text-xl font-semibold leading-7 text-slate-900">{summary.title}</h2>
       {summary.text && <p className="text-sm text-slate-600">{summary.text}</p>}
       {children}
     </div>
@@ -90,7 +90,7 @@ export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
   const { billing, failed, confirming, paid, reload } = useBilling(justPaid)
 
   if (billing && !billingPageShows(user, billing)) {
-    return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Your school uses SchoolMule without one." />
+    return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Plans aren’t switched on for your school." />
   }
   if (confirming && !failed) {
     return (

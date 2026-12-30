@@ -101,7 +101,7 @@ export default function PlanPicker(props: PlanPickerProps) {
                   <p className="text-sm text-slate-500">{planRange(plan)}</p>
                 </div>
                 <Price plan={plan} interval={interval} />
-                {tooSmall && <p className="text-sm text-slate-500">Your school has {students} students.</p>}
+                {tooSmall && <p className="text-sm text-slate-500">Your school has more students than this.</p>}
                 <Button
                   type="button"
                   variant={isFit ? 'primary' : 'secondary'}

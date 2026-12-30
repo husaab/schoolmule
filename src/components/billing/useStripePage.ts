@@ -3,7 +3,8 @@
 // button stays busy until the browser has left, and a refusal is put in words.
 
 import { useCallback, useEffect, useState } from 'react'
-import { billingFailure, webAddress, type BillingFailure } from '@/lib/billing'
+import { billingFailure, isWebAddress, type BillingFailure } from '@/lib/billing'
+import { ApiError } from '@/services/apiClient'
 
 export function useStripePage<Button extends string>() {
   const [busy, setBusy] = useState<Button | null>(null)
@@ -20,7 +21,9 @@ export function useStripePage<Button extends string>() {
     setBusy(button)
     setFailure(null)
     try {
-      window.location.assign(webAddress(await address()))
+      const url = await address()
+      if (!isWebAddress(url)) throw new ApiError('', { status: 502, code: 'NO_ADDRESS' })
+      window.location.assign(url)
     } catch (err) {
       setFailure(billingFailure(err))
       setBusy(null)

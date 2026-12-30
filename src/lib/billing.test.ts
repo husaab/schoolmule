@@ -4,7 +4,7 @@ import type { BillingDetails, BillingState, SchoolBilling } from '@/services/typ
 import { PERMISSIONS } from './permissions'
 import {
   BILLING_PATH, PLANS, annualSaving, bannerFor, billingFailure, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
-  hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan, webAddress,
+  hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, isWebAddress, waitForPlan,
 } from './billing'
 
 describe('the plans', () => {
@@ -225,6 +225,13 @@ describe('billingSummary', () => {
     expect(say({ ...paying, currentPeriodEnd: null }).text).toBeNull()
   })
 
+  it('a date says its year only when it is most of a year away', () => {
+    const now = new Date(iso('2026-12-30'))
+    expect(billingSummary(details({ state: 'grace', graceEndsAt: iso('2027-01-03') }), now).title).toContain('by January 3 to')
+    expect(bannerFor(at('grace', iso('2027-01-03')), { isFullAdmin: true, now })?.text).toContain('by January 3 to')
+    expect(say({ state: 'active', plan: 'medium', interval: 'year', currentPeriodEnd: iso('2028-01-20') }).text).toBe('It renews on January 20, 2028.')
+  })
+
   it('a payment that failed', () => {
     expect(say({ state: 'past_due', plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-20'), readOnlyFrom: iso('2027-01-27') })).toMatchObject({
       title: "We couldn't take your payment. Update your card by January 27 to keep working.",
@@ -276,13 +283,9 @@ describe('billingFailure', () => {
   })
 })
 
-describe('webAddress', () => {
-  it('lets only a web address through', () => {
-    expect(webAddress('https://pay.example.test/s1')).toBe('https://pay.example.test/s1')
-    for (const bad of ['javascript:alert(1)', '/admin-panel', 'https://', '', undefined, null]) {
-      expect(() => webAddress(bad), String(bad)).toThrow(ApiError)
-    }
-  })
+it('isWebAddress lets only a web address through', () => {
+  expect(isWebAddress('https://pay.example.test/s1')).toBe(true)
+  for (const bad of ['javascript:alert(1)', '/admin-panel', 'https://', '', undefined, null]) expect(isWebAddress(bad), String(bad)).toBe(false)
 })
 
 describe('waitForPlan', () => {
@@ -321,14 +324,15 @@ describe('in Observe', () => {
   const school = { state: 'trial', plan: null, interval: null, currentPeriodEnd: null, trialEndsAt: iso('2027-02-06'), customMonthlyCents: null, exempt: false, students: 132 } as const
 
   it('one label and the facts under it', () => {
-    expect(observeBilling(school, NOW)).toEqual({ label: 'Free trial', tone: 'neutral', facts: ['Ends February 6', '132 students, Medium'] })
+    expect(observeBilling(school, NOW)).toEqual({ label: 'Free trial', tone: 'neutral', facts: ['Trial ends February 6', '132 students, Medium'] })
     expect(observeBilling({ ...school, state: 'active', plan: 'small', interval: 'year', currentPeriodEnd: iso('2027-09-01'), students: 1 }, NOW))
       .toEqual({ label: 'Paying', tone: 'good', facts: ['Small, $790 a year', 'Paid to September 1', '1 student'] })
     expect(observeBilling({ ...school, state: 'past_due', plan: 'custom', interval: 'month', customMonthlyCents: 42_000, students: 340 }, NOW))
       .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price, $420 a month', '340 students'] })
-    expect(observeBilling({ ...school, state: 'grace', trialEndsAt: iso('2027-01-20') }, NOW)).toMatchObject({ label: 'Trial ended', tone: 'warn', facts: ['Ended January 20', '132 students, Medium'] })
+    expect(observeBilling({ ...school, state: 'grace', trialEndsAt: iso('2027-01-20') }, NOW)).toMatchObject({ label: 'Trial ended', tone: 'warn', facts: ['Trial ended January 20', '132 students, Medium'] })
     expect(observeBilling({ ...school, state: 'read_only' }, NOW)).toMatchObject({ label: 'Read-only', tone: 'bad' })
     expect(observeBilling({ ...school, state: 'exempt', exempt: true }, NOW)).toEqual({ label: 'Never pays', tone: 'neutral', facts: ['132 students'] })
+    expect(observeBilling({ ...school, students: 340 }, NOW).facts).toContain('340 students')
     expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set: $420 a month')
   })
 

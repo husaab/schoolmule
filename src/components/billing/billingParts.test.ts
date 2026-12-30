@@ -33,7 +33,7 @@ describe('PlanPicker', () => {
   })
 
   it('says so on a plan the school is too big for', () => {
-    expect(text(pick()).match(/Your school has 132 students\./g)).toHaveLength(1)
+    expect(text(pick()).match(/Your school has more students than this\./g)).toHaveLength(1)
     expect(text(pick({ students: 20, recommendedPlan: 'small' }))).not.toContain('Your school has')
   })
 

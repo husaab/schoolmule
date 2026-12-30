@@ -6,12 +6,12 @@
 // Web only. Every price and every way to pay is here or in a component that
 // reads it from here (the website's too), so the app can leave this file out:
 // the app shows no prices and no way to pay (store rules). Nothing the app
-// copies may import it.
+// copies may import it. The website's pages are drawn on the server, so this
+// file can't import a store or the API client.
 
 import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import { isFullAdmin, matchRoute, type AccessUser } from '@/lib/permissions'
 import { torontoDateKey } from '@/lib/studentAccounts'
-import { ApiError, isApiError } from '@/services/apiClient'
 import type {
   Billing, BillingDetails, BillingInterval, BillingPlan, BillingState, ObserveSchoolBilling, PlanKey, SchoolBilling,
 } from '@/services/types/billing'
@@ -87,11 +87,14 @@ const dateOf = (iso: string | null | undefined): Date | null => {
 const dayNumber = (date: Date): number => Date.parse(`${torontoDateKey(date)}T00:00:00Z`) / 86_400_000
 const daysUntil = (date: Date, now: Date): number => dayNumber(date) - dayNumber(now)
 
-/** "February 6", with the year when it isn't this one. */
+/** From this far away, "January 20" could be either one: a yearly plan's renewal says its year. */
+const SAY_YEAR_DAYS = 300
+
+/** "February 6", or "January 20, 2028" for a day most of a year away. */
 const dayText = (date: Date, now: Date): string =>
   date.toLocaleDateString('en-CA', {
     timeZone: 'America/Toronto', month: 'long', day: 'numeric',
-    ...(torontoDateKey(date).slice(0, 4) !== torontoDateKey(now).slice(0, 4) && { year: 'numeric' }),
+    ...(Math.abs(daysUntil(date, now)) >= SAY_YEAR_DAYS && { year: 'numeric' }),
   })
 
 /** " by February 6", " today" on the day itself, and nothing for a date that is gone or unknown. */
@@ -265,10 +268,13 @@ export interface BillingFailure {
   manage: boolean
 }
 
-/** What to say when a page of Stripe's couldn't be opened. Nothing has been paid by then. */
+type Refusal = { status: number; code: string | null; message: string }
+const isRefusal = (err: unknown): err is Refusal => err instanceof Error && typeof (err as { status?: unknown }).status === 'number'
+
+/** What to say when a page of Stripe's couldn't be opened. Nothing has been paid by then. `err` is what the API client threw. */
 export function billingFailure(err: unknown): BillingFailure {
   const say = (text: string, manage = false): BillingFailure => ({ text, manage })
-  if (!isApiError(err)) return say("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
+  if (!isRefusal(err)) return say("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
   switch (err.code) {
     case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. To change it, open Manage billing.', true)
     case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree a price for your school first. Email ${CONTACT_EMAIL}.`)
@@ -278,11 +284,8 @@ export function billingFailure(err: unknown): BillingFailure {
   return say(err.status < 500 && err.message ? err.message : "The payment page didn't open, and nothing was charged. Try again in a minute.")
 }
 
-/** The address our server gave for one of Stripe's pages, if it is one a browser should open. */
-export function webAddress(address: string | null | undefined): string {
-  if (address && /^https?:\/\/[^/]/i.test(address)) return address
-  throw new ApiError('', { status: 502, code: 'NO_ADDRESS' })
-}
+/** Whether what our server gave for one of Stripe's pages is an address a browser should open. */
+export const isWebAddress = (address: unknown): address is string => typeof address === 'string' && /^https?:\/\/[^/]/i.test(address)
 
 const CONFIRM_FOR_MS = 10_000
 const CONFIRM_EVERY_MS = 1_500
@@ -330,10 +333,11 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
     facts.push([PLAN_NAMES[b.plan], prices && planPrice(prices, b.interval ?? 'month')].filter(Boolean).join(', '))
   }
   const until = dateOf(paid ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
-  if (until) facts.push(`${paid ? 'Paid to' : until > now ? 'Ends' : 'Ended'} ${dayText(until, now)}`)
+  if (until) facts.push(`${paid ? 'Paid to' : until > now ? 'Trial ends' : 'Trial ended'} ${dayText(until, now)}`)
 
   const count = `${b.students} ${b.students === 1 ? 'student' : 'students'}`
-  facts.push(paid || b.state === 'exempt' ? count : `${count}, ${PLAN_NAMES[planForStudents(b.students)]}`)
+  const fits = planForStudents(b.students)
+  facts.push(paid || b.state === 'exempt' || fits === 'custom' ? count : `${count}, ${PLAN_NAMES[fits]}`)
   if (own && !paid) facts.push(`Price set: ${planPrice(own, 'month')}`)
   return { ...OBSERVED[b.state], facts }
 }
