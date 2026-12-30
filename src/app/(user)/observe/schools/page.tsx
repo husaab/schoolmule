@@ -2,7 +2,8 @@
 // Observe → Schools: every school on SchoolMule. Create one (name, logo,
 // administrators to invite), place it on the public /signup directory and
 // reorder it there, edit its name and logo, invite or withdraw its
-// administrators, suspend or resume it, and delete an empty one. Below them,
+// administrators, suspend or resume it, look after its plan (a longer trial, a
+// price of its own, never paying), and delete an empty one. Below them,
 // who has been starting schools on /start. Owner only (the API checks).
 'use client'
 
@@ -17,6 +18,8 @@ import { SchoolPill, SelfServePill, SuspendedPill } from '@/components/observe/p
 import { fmtDateTime } from '@/components/observe/format'
 import SchoolLogo from '@/components/branding/SchoolLogo'
 import SchoolFormModal from '@/components/observe/schools/SchoolFormModal'
+import SchoolBillingModal, { type SchoolBillingAction } from '@/components/observe/schools/SchoolBillingModal'
+import SchoolPlanCell from '@/components/observe/schools/SchoolPlanCell'
 import SchoolAdminsModal from '@/components/observe/schools/SchoolAdminsModal'
 import SchoolMediaModal from '@/components/observe/schools/SchoolMediaModal'
 import SchoolSignupsPanel from '@/components/observe/schools/SchoolSignupsPanel'
@@ -42,6 +45,7 @@ export default function ObserveSchoolsPage() {
   const [form, setForm] = useState<{ open: boolean; school: ObserveSchool | null }>({ open: false, school: null })
   const [adminsFor, setAdminsFor] = useState<ObserveSchool | null>(null)
   const [mediaFor, setMediaFor] = useState<ObserveSchool | null>(null)
+  const [billingFor, setBillingFor] = useState<{ school: ObserveSchool; action: SchoolBillingAction } | null>(null)
   const [statusFor, setStatusFor] = useState<ObserveSchool | null>(null)
   const [deleting, setDeleting] = useState<ObserveSchool | null>(null)
 
@@ -74,6 +78,8 @@ export default function ObserveSchoolsPage() {
 
   const listed = schools.filter((s) => s.showOnSignup)
   const hidden = schools.filter((s) => !s.showOnSignup)
+  // Nothing about plans while the server has them off.
+  const plans = schools.some((s) => s.billing)
 
   const row = (school: ObserveSchool, index: number, group: ObserveSchool[]) => (
     <tr key={school.code} className="border-b border-white/[0.04] last:border-0">
@@ -91,7 +97,7 @@ export default function ObserveSchoolsPage() {
             {(school.founderEmail || school.trialEndsAt) && (
               <div className="mt-1 text-xs text-slate-400">
                 {[school.founderEmail, SIZE_BANDS.find((b) => b.value === school.sizeBand)?.label.concat(' students')].filter(Boolean).join(' · ')}
-                {school.trialEndsAt && <span className="block" title={fmtDateTime(school.trialEndsAt)}>{trialLabel(school.trialEndsAt, new Date())}</span>}
+                {school.trialEndsAt && !school.billing && <span className="block" title={fmtDateTime(school.trialEndsAt)}>{trialLabel(school.trialEndsAt, new Date())}</span>}
               </div>
             )}
             {school.status === 'suspended' && school.suspendedReason && (
@@ -119,6 +125,11 @@ export default function ObserveSchoolsPage() {
       <td className="px-3 py-3 text-xs tabular-nums text-slate-400">
         {school.users} {school.users === 1 ? 'account' : 'accounts'} · {school.students} {school.students === 1 ? 'student' : 'students'}
       </td>
+      {plans && (
+        <td className="px-3 py-3 text-xs tabular-nums text-slate-400">
+          <SchoolPlanCell school={school} onAction={(action) => setBillingFor({ school, action })} />
+        </td>
+      )}
       <td className="px-3 py-3 text-xs tabular-nums text-slate-400">
         {school.mediaLibrary ? (
           <button
@@ -174,6 +185,7 @@ export default function ObserveSchoolsPage() {
             <th scope="col" className="px-3 py-2 font-semibold">Signup order</th>
             <th scope="col" className="px-3 py-2 font-semibold">Administrators</th>
             <th scope="col" className="px-3 py-2 font-semibold">People</th>
+            {plans && <th scope="col" className="px-3 py-2 font-semibold">Plan</th>}
             <th scope="col" className="px-3 py-2 font-semibold">Media Library</th>
             <th scope="col" className="px-5 py-2 text-right font-semibold"><span className="sr-only">Actions</span></th>
           </tr>
@@ -224,6 +236,7 @@ export default function ObserveSchoolsPage() {
       />
       <SchoolAdminsModal school={adminsFor} onClose={() => setAdminsFor(null)} onChanged={() => void load()} />
       <SchoolMediaModal school={mediaFor} onClose={() => setMediaFor(null)} onChanged={() => void load()} />
+      <SchoolBillingModal open={billingFor} onClose={() => setBillingFor(null)} onChanged={() => void load()} />
       <SchoolStatusModal school={statusFor} onClose={() => setStatusFor(null)} onChanged={() => void load()} />
       <DeleteSchoolModal school={deleting} onClose={() => setDeleting(null)} onDeleted={() => void load()} />
     </div>

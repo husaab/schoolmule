@@ -1,7 +1,7 @@
 // services/observeSchoolsService.ts
 // Observe → Schools (platform owner only): create a school, place it on the
 // public /signup directory, upload its logo, invite its administrators,
-// suspend or resume it, and see who has been starting schools on /start.
+// suspend or resume it, look after what it pays, and see who has been starting schools on /start.
 
 import apiClient from './apiClient'
 import { apiUpload } from './apiUpload'
@@ -36,6 +36,15 @@ export const suspendSchool = async (code: string, reason: string) =>
 
 export const resumeSchool = async (code: string) =>
   (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/resume`, { method: 'POST' })).data
+
+/** Adds days (1 to 90) to the free trial: to its end, or to now once it is over. */
+export const extendTrial = (code: string, days: number) => apiClient<Envelope<unknown>>(`${at(code)}/trial`, { method: 'POST', body: { days } })
+
+/** A school that never pays: no trial, no notices, never read-only. */
+export const setBillingExempt = (code: string, exempt: boolean) => apiClient<Envelope<unknown>>(`${at(code)}/billing-exempt`, { method: 'POST', body: { exempt } })
+
+/** A monthly price of the school's own, in cents; null takes it away. */
+export const setCustomPrice = (code: string, monthlyCents: number | null) => apiClient<Envelope<unknown>>(`${at(code)}/custom-price`, { method: 'POST', body: { monthlyCents } })
 
 export const listSchoolSignups = async () => (await apiClient<Envelope<SchoolSignups>>(`${base}/signups`)).data
 
