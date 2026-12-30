@@ -111,7 +111,7 @@ export const PAGE_UPDATED: Record<(typeof MARKETING_PAGES)[number] | '/privacy' 
   '/for/students': '2026-11-27',
   '/for/islamic-schools': '2026-12-30',
   '/about': '2026-10-26',
-  '/demo': '2026-10-26',
+  '/demo': '2026-12-30',
   '/contact': '2026-10-25',
   '/privacy': '2026-12-29',
   '/terms': '2026-10-25',

@@ -3,7 +3,7 @@ import { ApiError } from '@/services/apiClient'
 import type { BillingDetails, BillingState, SchoolBilling } from '@/services/types/billing'
 import { PERMISSIONS } from './permissions'
 import {
-  BILLING_PATH, PLANS, annualSaving, bannerFor, billingFailure, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
+  BILLING_PATH, PLANS, annualSaving, bannerFor, billingDay, billingFailure, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, formatPrice,
   hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, isWebAddress, waitForPlan,
 } from './billing'
 
@@ -34,14 +34,18 @@ describe('the plans', () => {
   it('every count belongs to one plan, and more students never means a smaller one', () => {
     const order = ['small', 'medium', 'large', 'custom']
     for (let n = 0; n < 400; n++) expect(order.indexOf(planForStudents(n + 1)), String(n)).toBeGreaterThanOrEqual(order.indexOf(planForStudents(n)))
-    // 150 is where both start and end; the smaller one has it.
-    for (const p of PLANS) expect(planForStudents(p.maxStudents), p.key).toBe(p.key)
-    expect(PLANS.map((p) => [p.minStudents, p.maxStudents])).toEqual([[0, 49], [50, 150], [150, 300]])
+    for (const p of PLANS) for (const n of [p.minStudents, p.maxStudents]) expect(planForStudents(n), `${p.key} ${n}`).toBe(p.key)
+    // No number is in two plans, and none falls between them.
+    PLANS.slice(1).forEach((p, i) => expect(p.minStudents).toBe(PLANS[i].maxStudents + 1))
+    expect(PLANS.map((p) => [p.minStudents, p.maxStudents])).toEqual([[0, 49], [50, 150], [151, 300]])
   })
 
   it('say who they are for', () => {
-    expect(PLANS.map(planRange)).toEqual(['Under 50 students', '50 to 150 students', '150 to 300 students'])
-    expect(planRange({ key: 'custom', minStudents: 301, maxStudents: null })).toBe('Over 300 students')
+    expect(PLANS.map(planRange)).toEqual(['Under 50 students', '50 to 150 students', '151 to 300 students'])
+    expect(planRange({ minStudents: 301, maxStudents: null })).toBe('Over 300 students')
+    // From the numbers it is given, whatever they are.
+    expect(planRange({ minStudents: 0, maxStudents: 79 })).toBe('Under 80 students')
+    expect(planRange({ minStudents: 80, maxStudents: 200 })).toBe('80 to 200 students')
   })
 })
 
@@ -126,6 +130,22 @@ describe('bannerFor', () => {
   it('families hear only that it is read-only', () => {
     for (const b of [at('trial', iso('2027-01-24')), at('grace', iso('2027-02-06')), at('past_due', iso('2027-02-06')), at('active')]) expect(bannerFor(b, family), b.state).toBeNull()
     expect(bannerFor(at('read_only'), family)).toEqual({ tone: 'info', text: "Your school's SchoolMule is read-only for now. You can still see everything.", action: null })
+  })
+
+  it('a cancelled plan says when it ends, from seven days out, to full admins only', () => {
+    const ending = (day: string, time?: string): SchoolBilling => ({ ...at('active', iso(day, time)), ending: true })
+    expect(bannerFor(ending('2027-02-20'), admin)).toBeNull()
+    expect(bannerFor(ending('2027-01-31'), admin)).toBeNull()
+    expect(bannerFor(ending('2027-01-30'), admin)).toEqual({
+      tone: 'info', text: 'Your plan ends on January 30. After that SchoolMule is read-only until you choose a plan.', action: { href: BILLING_PATH, label: 'Open Plan and billing' },
+    })
+    expect(bannerFor(ending('2027-01-23', '20:00'), admin)?.text).toBe('Your plan ends today. After that SchoolMule is read-only until you choose a plan.')
+    expect(bannerFor(ending('2027-01-23', '14:00'), admin)?.text).toBe('Your plan has ended. Choose a plan to keep working.')
+    for (const viewer of [staff, family]) expect(bannerFor(ending('2027-01-24'), viewer)).toBeNull()
+    // Without a date there is only the server's count; without either, nothing to say.
+    expect(bannerFor({ ...at('active', null, 3), ending: true }, admin)?.text).toBe('Your plan ends in 3 days. After that SchoolMule is read-only until you choose a plan.')
+    expect(bannerFor({ ...at('active'), ending: true }, admin)).toBeNull()
+    expect(bannerFor(at('active', iso('2027-01-24')), admin)).toBeNull()
   })
 
   it('gets stronger as it matters more', () => {
@@ -220,13 +240,16 @@ describe('billingSummary', () => {
   })
 
   it('a plan, and when it renews or ends', () => {
-    const paying = { state: 'active', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-02-20') } as const
+    const paying = { state: 'active', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-02-20'), readOnlyFrom: iso('2027-02-20') } as const
     expect(say(paying)).toMatchObject({ title: "You're on the Medium plan.", text: 'It renews on February 20.' })
     expect(say({ ...paying, interval: 'year', currentPeriodEnd: iso('2028-01-20') }).text).toBe('It renews on January 20, 2028.')
     expect(say({ ...paying, cancelAtPeriodEnd: true })).toMatchObject({
       title: 'Your Medium plan ends on February 20.',
       text: 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.',
     })
+    // Trial days that run past what was paid for still count.
+    expect(say({ ...paying, cancelAtPeriodEnd: true, readOnlyFrom: iso('2027-03-02') }).text)
+      .toBe('SchoolMule becomes read-only on March 2 unless you choose a plan. To keep this one, open Manage billing.')
     // Already ended in Stripe, with paid days left: there is nothing to keep, so they choose again.
     expect(say({ ...paying, plan: null, interval: null, cancelAtPeriodEnd: true })).toMatchObject({
       title: 'Your plan ends on February 20.',
@@ -257,6 +280,18 @@ describe('billingSummary', () => {
       expect(title.length, state).toBeGreaterThan(10)
       expect(`${title} ${text ?? ''}`, state).not.toMatch(/Invalid|NaN|undefined|null|—/)
     }
+  })
+})
+
+describe('chargedPrice', () => {
+  it('is Stripe’s amount, or nothing', () => {
+    expect(chargedPrice({ amountCents: 42_000, interval: 'month', discountNote: null })).toBe('$420 a month')
+    expect(chargedPrice({ amountCents: 179_000, interval: 'year', discountNote: 'x' })).toBe('$1,790 a year')
+    // One made by hand in Stripe can run for longer, or not say.
+    expect(chargedPrice({ amountCents: 120_000, interval: '3 months', discountNote: null })).toBe('$1,200 every 3 months')
+    expect(chargedPrice({ amountCents: 120_000, interval: null, discountNote: null })).toBe('$1,200')
+    expect(chargedPrice(null)).toBeNull()
+    expect(chargedPrice(undefined)).toBeNull()
   })
 })
 
@@ -348,9 +383,9 @@ describe('in Observe', () => {
   it('one label and the facts under it', () => {
     expect(observeBilling(school, NOW)).toEqual({ label: 'Free trial', tone: 'neutral', facts: ['Trial ends February 6', '132 students, Medium'] })
     expect(observeBilling({ ...school, state: 'active', plan: 'small', interval: 'year', currentPeriodEnd: iso('2027-09-01'), students: 1 }, NOW))
-      .toEqual({ label: 'Paying', tone: 'good', facts: ['Small, $790 a year', 'Paid to September 1', '1 student'] })
+      .toEqual({ label: 'Has a plan', tone: 'good', facts: ['Small', 'Paid to September 1', '1 student'] })
     expect(observeBilling({ ...school, state: 'past_due', plan: 'custom', interval: 'month', customMonthlyCents: 42_000, students: 340 }, NOW))
-      .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price, $420 a month', '340 students'] })
+      .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price', '340 students', 'Price set for this school: $420 a month'] })
     expect(observeBilling({ ...school, state: 'grace', trialEndsAt: iso('2027-01-20') }, NOW)).toMatchObject({ label: 'Trial ended', tone: 'warn', facts: ['Trial ended January 20', '132 students, Medium'] })
     expect(observeBilling({ ...school, state: 'read_only' }, NOW)).toMatchObject({ label: 'Read-only', tone: 'bad' })
     // Cancelled: no plan, and what was paid for.
@@ -358,14 +393,36 @@ describe('in Observe', () => {
     expect(observeBilling({ ...school, state: 'read_only', currentPeriodEnd: iso('2027-01-10') }, NOW).facts).toContain('Paid to January 10')
     expect(observeBilling({ ...school, state: 'exempt', exempt: true }, NOW)).toEqual({ label: 'Never pays', tone: 'neutral', facts: ['132 students'] })
     expect(observeBilling({ ...school, students: 340 }, NOW).facts).toContain('340 students')
-    expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set: $420 a month')
+    expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set for this school: $420 a month')
+  })
+
+  it('what is charged is what Stripe charges, beside the price set for the school', () => {
+    const custom = { ...school, state: 'active', plan: 'custom', interval: 'month', students: 340, currentPeriodEnd: iso('2027-02-20') } as const
+    // The owner raised the price since: the subscription keeps its own.
+    expect(observeBilling({ ...custom, customMonthlyCents: 50_000, charged: { amountCents: 42_000, interval: 'month', discountNote: null } }, NOW).facts)
+      .toEqual(['Own price', 'Paying: $420 a month', 'Paid to February 20', '340 students', 'Price set for this school: $500 a month'])
+    // The amount is before the discount: never said as what they pay.
+    expect(observeBilling({ ...custom, plan: 'medium', students: 60, charged: { amountCents: 17_900, interval: 'month', discountNote: '20% off for 3 months' } }, NOW).facts)
+      .toContain('Paying: $179 a month, less a discount (20% off for 3 months)')
+    // Not known: no guess from the list.
+    for (const charged of [null, undefined]) expect(observeBilling({ ...custom, plan: 'medium', students: 60, charged }, NOW).facts.join()).not.toContain('$')
   })
 
   it('a longer trial runs from its end, or from now once it is over', () => {
-    expect(trialEndAfter(iso('2027-02-06'), 14, NOW)?.toISOString()).toBe(iso('2027-02-20'))
-    expect(trialEndAfter(iso('2027-01-01'), 14, NOW)?.toISOString()).toBe(iso('2027-02-06'))
-    expect(trialEndAfter(null, 1, NOW)?.toISOString()).toBe(iso('2027-01-24'))
-    for (const days of [0, 91, 1.5, Number.NaN]) expect(trialEndAfter(null, days, NOW), String(days)).toBeNull()
+    const day = (ends: string | null, days: number, now = NOW) => { const date = trialEndAfter(ends, days, now); return date && billingDay(date, now) }
+    expect(day(iso('2027-02-06'), 14)).toBe('February 20')
+    expect(day(iso('2027-01-01'), 14)).toBe('February 6')
+    expect(day(null, 1)).toBe('January 24')
+    for (const days of [0, 91, 1.5, Number.NaN]) expect(day(null, days), String(days)).toBeNull()
+  })
+
+  it('counts the days of the calendar, also when the clocks change', () => {
+    const day = (ends: string, days: number, now: string) => billingDay(trialEndAfter(ends, days, new Date(now))!, new Date(now))
+    // A trial ends with its day in Toronto: March 1 at midnight, before the clocks go forward on the 14th.
+    expect(day('2027-03-02T04:59:59.999Z', 14, iso('2027-02-20'))).toBe('March 15')
+    expect(day('2027-03-02T04:59:59.999Z', 13, iso('2027-02-20'))).toBe('March 14')
+    // And back, on November 7.
+    expect(day('2027-11-02T03:59:59.999Z', 7, iso('2027-10-20'))).toBe('November 8')
   })
 
   it('reads a price typed in dollars', () => {

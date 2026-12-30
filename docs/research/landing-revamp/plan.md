@@ -36,7 +36,7 @@ Design: `docs/superpowers/specs/2026-12-29-self-serve-signup-design.md` in the w
 
 The founder reversed "Price: No price on the site". Where the table above, §3 to §5 or the note of 2026-12-29 say there is no price, this note wins.
 
-- **The prices (CAD, plus applicable taxes):** under 50 students $79 a month or $790 a year; 50 to 150 students $179 or $1,790; 150 to 300 students $275 or $2,750; over 300 students, talk to us. Every plan has every feature. A flat price by size, not the price per student that §3.5 suggested.
+- **The prices (CAD, plus applicable taxes):** under 50 students $79 a month or $790 a year; 50 to 150 students $179 or $1,790; 151 to 300 students $275 or $2,750; over 300 students, talk to us. Every plan has every feature. A flat price by size, not the price per student that §3.5 suggested.
 - **`/pricing`** (§3.5): the plans, what happens after the 30 free days, every feature, and questions about paying. In the navbar, the footer and the sitemap.
 - **Homepage** (§3.1, row 10): a pricing section between "How switching works" and the questions. "What does SchoolMule cost?" states the prices, here and on the Islamic schools page.
 - **`/start`:** the side panel says "Free for 30 days, then from $79 a month".

@@ -8,7 +8,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { CreditCardIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
-import { TRIAL_DAYS_MAX, billingDay, centsFromDollars, customAnnualCents, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
+import { TRIAL_DAYS_MAX, billingDay, centsFromDollars, chargedLine, customAnnualCents, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
 import { extendTrial, setBillingExempt, setCustomPrice } from '@/services/observeSchoolsService'
 import type { ObserveSchoolBilling } from '@/services/types/billing'
 import type { ObserveSchool } from '@/services/types/observeSchools'
@@ -131,6 +131,7 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
   const [typed, setTyped] = useState(current === null ? '' : formatPrice(current).slice(1))
   const cents = centsFromDollars(typed)
   const price = cents === null ? null : planPrice({ monthlyCents: cents, annualCents: customAnnualCents(cents) }, 'month')
+  const paying = chargedLine(billing.charged)
 
   return (
     <Form onSubmit={() => { if (cents !== null && cents !== current) void run(() => setCustomPrice(school.code, cents), `${school.name}'s price is ${price}`) }}>
@@ -140,10 +141,23 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
           <input id="custom-price" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} aria-invalid={typed !== '' && cents === null} />
         </Field>
         {typed !== '' && cents === null && <p role="alert" className="text-sm text-rose-600">Enter an amount like 420 or 420.50.</p>}
-        <ConfirmBody>
-          {cents === null ? 'The school sees its own price on its Plan and billing page and pays by card. ' : `The school can choose ${price}, or ${formatPrice(customAnnualCents(cents))} a year. `}
-          {pays(billing) && 'It already has a plan, and what it pays for that does not change.'}
-        </ConfirmBody>
+        {pays(billing) ? (
+          <ConfirmBody
+            tone="warning"
+            consequences={{
+              title: 'It has a subscription now',
+              items: [`That one stays as it is${paying ? `, at ${paying}` : ''}`, 'To move the school to this price, change the subscription in Stripe'],
+            }}
+          >
+            This price is for a new subscription{cents === null ? '' : `: ${price}, or ${formatPrice(customAnnualCents(cents))} a year`}. It does not change the current one.
+          </ConfirmBody>
+        ) : (
+          <ConfirmBody>
+            {cents === null
+              ? 'The school sees this price on its Plan and billing page and pays it by card.'
+              : `The school can choose ${price}, or ${formatPrice(customAnnualCents(cents))} a year.`}
+          </ConfirmBody>
+        )}
       </ModalBody>
       <ModalFooter>
         {current !== null && (

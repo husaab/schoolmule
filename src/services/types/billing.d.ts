@@ -19,6 +19,18 @@ export interface SchoolBilling {
   daysLeft: number | null
   /** When this state ends (ISO): the trial, the week after it, or the week to fix a payment. */
   until: string | null
+  /** The plan was cancelled, and runs until `until`. Only with `active`. */
+  ending?: boolean
+}
+
+/** What Stripe charges for the plan a school has: its own figure, whatever our prices are now. */
+export interface ChargedPrice {
+  /** Before taxes, and before the discount: with a `discountNote` they pay less than this. */
+  amountCents: number
+  /** "month" or "year"; one made by hand in Stripe can be "3 months", or null. */
+  interval: string | null
+  /** The discount, in words ("20% off for 3 months"). */
+  discountNote: string | null
 }
 
 export interface BillingPlan {
@@ -49,8 +61,10 @@ export interface BillingDetails {
   recommendedPlan: PlanKey
   /** More students than the plan covers. Nothing is blocked for it. */
   overPlan: boolean
-  /** The monthly price SchoolMule set for this school; null without one. */
+  /** The monthly price SchoolMule set for this school; null without one. For a new subscription: one it has keeps its price. */
   customMonthlyCents: number | null
+  /** Null, or absent on an older server: not known. Show no price then, never one of ours. */
+  charged?: ChargedPrice | null
   plans: BillingPlan[]
   taxNote: string | null
 }
@@ -64,7 +78,9 @@ export interface ObserveSchoolBilling {
   interval: BillingInterval | null
   currentPeriodEnd: string | null
   trialEndsAt: string | null
+  /** For a new subscription: one it has keeps its price (`charged`). */
   customMonthlyCents: number | null
+  charged?: ChargedPrice | null
   exempt: boolean
   students: number
 }

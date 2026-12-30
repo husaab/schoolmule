@@ -2,7 +2,7 @@
 // (lib/billing) so a price is never typed twice. The cards are in
 // components/marketing/PricingPlans.
 
-import { PLANS, formatPrice, planRange, startingPrice } from '@/lib/billing'
+import { BIGGER, PLANS, formatPrice, planRange, startingPrice } from '@/lib/billing'
 import { softwareSchema } from './seo'
 
 /** The page that has all of it. */
@@ -18,7 +18,7 @@ const [small, medium, large] = PLANS.map((p) => ({ price: `${formatPrice(p.month
 /** "What does SchoolMule cost?", on the homepage and the Islamic schools page. */
 export const PRICE_ANSWER =
   `SchoolMule is free for 30 days, with no card. After that it is ${small.price} for a school with ${small.range}, ${medium.price} for ${medium.range} and ${large.price} for ${large.range}, plus applicable taxes. ` +
-  'Every plan has every feature, and paying by the year gives you two months free. Over 300 students, talk to us.'
+  `Every plan has every feature, and paying by the year gives you two months free. ${planRange(BIGGER)}, talk to us.`
 
 export const PRICING_DESCRIPTION =
   `SchoolMule is free for 30 days, with no card. Then ${PLANS.slice(0, -1).map((p) => formatPrice(p.monthlyCents)).join(', ')} or ${formatPrice(PLANS[PLANS.length - 1].monthlyCents)} a month by the size of your school, with every feature in every plan.`

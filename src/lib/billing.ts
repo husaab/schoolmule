@@ -13,7 +13,7 @@ import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import { isFullAdmin, matchRoute, type AccessUser } from '@/lib/permissions'
 import { torontoDateKey } from '@/lib/studentAccounts'
 import type {
-  Billing, BillingDetails, BillingInterval, BillingPlan, BillingState, ObserveSchoolBilling, PlanKey, SchoolBilling,
+  Billing, BillingDetails, BillingInterval, BillingPlan, BillingState, ChargedPrice, ObserveSchoolBilling, PlanKey, SchoolBilling,
 } from '@/services/types/billing'
 
 /** Admin Panel → School setup → Plan and billing. */
@@ -28,29 +28,27 @@ const plan = (key: PlanKey, name: string, minStudents: number, maxStudents: numb
   ({ key, name, minStudents, maxStudents, monthlyCents, annualCents: monthlyCents * ANNUAL_MONTHS }) satisfies BillingPlan
 
 /**
- * What a school pays, in Canadian cents. Every feature is in every plan. The
+ * What a new plan costs, in Canadian cents. Every feature is in every plan. The
  * website shows these; the billing page shows the server's own list. Change
- * both together (schoolmule-backend/services/billing/rules.js).
+ * both together (schoolmule-backend/services/billing/rules.js). Never use them
+ * for what a school pays now: that is Stripe's figure (chargedPrice).
  */
 export const PLANS = [
   plan('small', 'Small', 0, 49, 7_900),
   plan('medium', 'Medium', 50, 150, 17_900),
-  plan('large', 'Large', 150, 300, 27_500),
+  plan('large', 'Large', 151, 300, 27_500),
 ] as const
 
 export const PLAN_NAMES: Record<PlanKey, string> = { small: 'Small', medium: 'Medium', large: 'Large', custom: 'Own price' }
 
-const RANGES: Record<PlanKey, string> = {
-  small: 'Under 50 students',
-  medium: '50 to 150 students',
-  large: '150 to 300 students',
-  custom: 'Over 300 students',
-}
+/** "Under 50 students", "50 to 150 students", "Over 300 students": from the plan's own numbers. */
+export const planRange = ({ minStudents, maxStudents }: Pick<BillingPlan, 'minStudents' | 'maxStudents'>): string =>
+  `${maxStudents === null ? `Over ${minStudents - 1}` : minStudents === 0 ? `Under ${maxStudents + 1}` : `${minStudents} to ${maxStudents}`} students`
 
-/** "50 to 150 students" */
-export const planRange = ({ key }: { key: PlanKey; minStudents?: number; maxStudents?: number | null }): string => RANGES[key]
+/** Schools too big for the plans above. */
+export const BIGGER = { minStudents: PLANS[PLANS.length - 1].maxStudents + 1, maxStudents: null }
 
-/** The plan for this many students: the first that holds them, so 150 is Medium. Over 300 has a price of its own. */
+/** The plan for this many students. A bigger school has a price of its own. */
 export const planForStudents = (students: number): PlanKey => PLANS.find((p) => students <= p.maxStudents)?.key ?? 'custom'
 
 /** "$79", "$1,790", "$79.50" */
@@ -67,6 +65,24 @@ export const priceIn = (p: Priced, interval: BillingInterval): number | null => 
 export function planPrice(p: Priced, interval: BillingInterval): string | null {
   const cents = priceIn(p, interval)
   return cents === null ? null : `${formatPrice(cents)} a ${interval}`
+}
+
+/**
+ * "$420 a month": what Stripe charges for the plan a school has, before taxes
+ * and before any discount, so say `discountNote` with it. Null when it isn't
+ * known: then show no price, never one of ours.
+ */
+export function chargedPrice(charged: ChargedPrice | null | undefined): string | null {
+  if (!charged) return null
+  const { amountCents, interval } = charged
+  const often = interval === null ? '' : interval === 'month' || interval === 'year' ? ` a ${interval}` : ` every ${interval}`
+  return `${formatPrice(amountCents)}${often}`
+}
+
+/** "$179 a month, less a discount (20% off for 3 months)", for the owner. */
+export function chargedLine(charged: ChargedPrice | null | undefined): string | null {
+  const price = chargedPrice(charged)
+  return price && charged?.discountNote ? `${price}, less a discount (${charged.discountNote})` : price
 }
 
 /** What a year paid at once saves over twelve months, in cents. */
@@ -115,7 +131,7 @@ const updateCard = (until: string | null, now: Date): string => `We couldn't tak
 
 // ── The line above the page ────────────────────────────────────────────────
 
-/** A trial says nothing until it has this many days left. */
+/** A trial, or a plan that was cancelled, says nothing until it has this many days left. */
 const BANNER_FROM_DAYS_LEFT = 7
 
 export interface Banner {
@@ -146,6 +162,16 @@ function trialBanner({ until, daysLeft }: SchoolBilling, { isFullAdmin: admin, n
     : { tone: 'info', text: `Your school's free trial ends ${inDays(days)}. ${ASK}`, action: null }
 }
 
+function endingBanner({ until, daysLeft }: SchoolBilling, now: Date): Banner | null {
+  const action = { href: BILLING_PATH, label: 'Open Plan and billing' }
+  const ends = dateOf(until)
+  if (ends && ends <= now) return { tone: 'warning', text: 'Your plan has ended. Choose a plan to keep working.', action }
+  const days = ends ? daysUntil(ends, now) : daysLeft
+  if (days === null || days > BANNER_FROM_DAYS_LEFT) return null
+  const when = ends ? onDay(until, now) : ` ${inDays(days)}`
+  return { tone: 'info', text: `Your plan ends${when}. After that SchoolMule is read-only until you choose a plan.`, action }
+}
+
 /** What to say above every page about the school's plan, or null when there is nothing to say. */
 export function bannerFor(billing: SchoolBilling | null | undefined, viewer: Viewer): Banner | null {
   if (!billing) return null
@@ -164,6 +190,7 @@ export function bannerFor(billing: SchoolBilling | null | undefined, viewer: Vie
       ? { tone: 'warning', text: updateCard(until, now), action: { href: BILLING_PATH, label: 'Update your card' } }
       : { tone: 'warning', text: `Your school's plan needs attention${byWhen(until, now)}. Ask your school's administrator.`, action: null }
   }
+  if (state === 'active') return billing.ending && admin ? endingBanner(billing, now) : null
   if (state === 'read_only') {
     const text = 'SchoolMule is read-only for your school. You can still see everything, and nothing has been deleted.'
     // The trial or the plan ended, or a card failed. Only the page knows which.
@@ -231,13 +258,20 @@ function readOnlyTitle(b: BillingDetails): string {
 }
 
 function activeSummary(b: BillingDetails, now: Date): BillingSummary {
-  const { plan: key, currentPeriodEnd, cancelAtPeriodEnd } = b
+  const { plan: key, currentPeriodEnd, cancelAtPeriodEnd, readOnlyFrom } = b
   const end = dateOf(currentPeriodEnd)
   const name = key && key !== 'custom' ? `${PLAN_NAMES[key]} plan` : null
   if (cancelAtPeriodEnd) {
+    const title = `Your ${name ?? 'plan'} ends${end ? ` on ${dayText(end, now)}` : ' soon'}.`
+    const keeps = hasSubscription(b)
+    const stops = dateOf(readOnlyFrom)
+    // Trial days that run past what was paid for still count.
+    if (stops && end && daysUntil(stops, end) > 0) {
+      return { title, text: `SchoolMule becomes read-only on ${dayText(stops, now)} unless you choose a plan.${keeps ? ' To keep this one, open Manage billing.' : ''}` }
+    }
     return {
-      title: `Your ${name ?? 'plan'} ends${end ? ` on ${dayText(end, now)}` : ' soon'}.`,
-      text: hasSubscription(b)
+      title,
+      text: keeps
         ? 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.'
         : 'After that SchoolMule is read-only. Choose a plan to carry on without a break.',
     }
@@ -329,7 +363,7 @@ const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' |
   trial: { label: 'Free trial', tone: 'neutral' },
   grace: { label: 'Trial ended', tone: 'warn' },
   read_only: { label: 'Read-only', tone: 'bad' },
-  active: { label: 'Paying', tone: 'good' },
+  active: { label: 'Has a plan', tone: 'good' },
   past_due: { label: 'Payment failed', tone: 'bad' },
 }
 
@@ -343,8 +377,9 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
   const facts: string[] = []
 
   if (paid && b.plan) {
-    const prices = b.plan === 'custom' ? own : PLANS.find((p) => p.key === b.plan)
-    facts.push([PLAN_NAMES[b.plan], prices && planPrice(prices, b.interval ?? 'month')].filter(Boolean).join(', '))
+    facts.push(PLAN_NAMES[b.plan])
+    const price = chargedLine(b.charged)
+    if (price) facts.push(`Paying: ${price}`)
   }
   const until = dateOf(paid || didPay ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
   if (until) facts.push(`${paid || didPay ? 'Paid to' : until > now ? 'Trial ends' : 'Trial ended'} ${dayText(until, now)}`)
@@ -352,16 +387,22 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
   const count = `${b.students} ${b.students === 1 ? 'student' : 'students'}`
   const fits = planForStudents(b.students)
   facts.push(paid || b.state === 'exempt' || fits === 'custom' ? count : `${count}, ${PLAN_NAMES[fits]}`)
-  if (own && !paid) facts.push(`Price set: ${planPrice(own, 'month')}`)
+  if (own) facts.push(`Price set for this school: ${planPrice(own, 'month')}`)
   const seen = didPay && b.state === 'active' ? { label: 'Cancelled', tone: 'warn' as const } : OBSERVED[b.state]
   return { ...seen, facts }
 }
 
-/** When a trial would end with this many days more: from its end, or from now once it is over. Null outside 1 to 90. */
+/**
+ * The day a trial would end with, given this many days more: from its last day,
+ * or from today once it is over. Days of Toronto's calendar, as the server adds
+ * them, so the clocks changing never moves it. Answers noon of that day; null
+ * outside 1 to 90.
+ */
 export function trialEndAfter(trialEndsAt: string | null, days: number, now: Date): Date | null {
   if (!Number.isInteger(days) || days < 1 || days > TRIAL_DAYS_MAX) return null
-  const ends = dateOf(trialEndsAt)
-  return new Date(Math.max(ends?.getTime() ?? 0, now.getTime()) + days * 86_400_000)
+  const from = new Date(Math.max(dateOf(trialEndsAt)?.getTime() ?? 0, now.getTime()))
+  // 17:00 UTC is noon or one o'clock in Toronto.
+  return new Date((dayNumber(from) + days) * 86_400_000 + 17 * 3_600_000)
 }
 
 /** Cents from "420", "$1,250.50"; null for anything that isn't a price from $1 to $100,000. */

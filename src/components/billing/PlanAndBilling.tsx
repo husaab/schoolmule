@@ -9,13 +9,12 @@ import { headerButton } from '@/components/shell/PageHeader'
 import { Button } from '@/components/shared/modalKit'
 import EmptyState from '@/components/ui/EmptyState'
 import { billingPageShows, billingSummary, hasSubscription, type BillingSummary } from '@/lib/billing'
-import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import { openPortal, startCheckout } from '@/services/billingService'
 import type { BillingDetails, BillingInterval, PlanKey } from '@/services/types/billing'
 import { useUserStore } from '@/store/useUserStore'
 import CurrentPlan from './CurrentPlan'
 import PlanPicker from './PlanPicker'
-import { useBilling } from './useBilling'
+import { useBilling, type AfterPaying } from './useBilling'
 import { useStripePage } from './useStripePage'
 
 const Spinner = ({ label }: { label: string }) => (
@@ -35,7 +34,7 @@ function Summary({ summary, children }: { summary: BillingSummary; children?: Re
   )
 }
 
-function Ready({ billing, paid, reload }: { billing: BillingDetails; paid: boolean; reload: () => void }) {
+function Ready({ billing, after, reload }: { billing: BillingDetails; after: AfterPaying; reload: () => void }) {
   const { busy, failure, go } = useStripePage<PlanKey | 'manage'>()
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const subscribed = hasSubscription(billing)
@@ -49,7 +48,12 @@ function Ready({ billing, paid, reload }: { billing: BillingDetails; paid: boole
 
   return (
     <div className="space-y-8">
-      {paid && (
+      {after === 'unconfirmed' && (
+        <p role="status" className="max-w-[68ch] rounded-xl bg-fill px-4 py-3 text-sm text-slate-900">
+          We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.
+        </p>
+      )}
+      {after === 'paid' && (
         <p role="status" className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
           <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
           Thanks. Your plan is active.
@@ -91,23 +95,23 @@ function Ready({ billing, paid, reload }: { billing: BillingDetails; paid: boole
 /** `justPaid`: back from Stripe after a payment. */
 export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
   const user = useUserStore((s) => s.user)
-  const { billing, failed, confirming, paid, reload } = useBilling(justPaid)
+  const { billing, failed, after, reload } = useBilling(justPaid)
 
   if (billing && !billingPageShows(user, billing)) {
     return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Plans aren’t switched on for your school." />
   }
-  if (confirming && !failed) {
+  if (after === 'confirming' && !failed) {
     return (
       <div role="status" className="flex max-w-[68ch] items-start gap-3">
         <span className="pt-1"><Spinner label="Waiting for the payment" /></span>
         <div className="space-y-1">
           <h2 className="font-display text-xl font-semibold leading-7 text-slate-900">Your payment is being confirmed. This page will update.</h2>
-          <p className="text-sm text-slate-600">It usually takes a few seconds. If it takes longer than ten minutes, email {CONTACT_EMAIL}.</p>
+          <p className="text-sm text-slate-600">It usually takes a few seconds.</p>
         </div>
       </div>
     )
   }
-  if (billing?.enabled) return <Ready billing={billing} paid={paid} reload={reload} />
+  if (billing?.enabled) return <Ready billing={billing} after={after} reload={reload} />
   if (failed) {
     return (
       <EmptyState

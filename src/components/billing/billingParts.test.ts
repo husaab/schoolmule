@@ -21,7 +21,7 @@ const current = (over: Partial<BillingDetails>) =>
 describe('PlanPicker', () => {
   it('shows each plan by the month or by the year', () => {
     const month = text(pick())
-    for (const said of ['Small Under 50 students $79 a month Or $790 a year', '$179 a month Or $1,790 a year', '$275 a month Or $2,750 a year']) expect(month).toContain(said)
+    for (const said of ['Small Under 50 students $79 a month Or $790 a year', '$179 a month Or $1,790 a year', 'Large 151 to 300 students $275 a month Or $2,750 a year']) expect(month).toContain(said)
     const year = text(pick({}, 'year'))
     for (const said of ['$790 a year Saves $158', '$1,790 a year Saves $358', '$2,750 a year Saves $550']) expect(year).toContain(said)
   })
@@ -47,6 +47,11 @@ describe('PlanPicker', () => {
     expect(own).not.toContain('Talk to us')
   })
 
+  it('words each plan’s range from the numbers the server sends', () => {
+    const plans = PLANS.map((p) => (p.key === 'large' ? { ...p, minStudents: 160, maxStudents: 320 } : { ...p }))
+    expect(text(pick({ plans }))).toContain('Large 160 to 320 students')
+  })
+
   it('says the server’s words about tax', () => {
     expect(text(pick({ taxNote: 'Prices are in Canadian dollars. Tax is added.' }))).toContain('Prices are in Canadian dollars. Tax is added. You pay by card')
     expect(text(pick())).toContain('Prices are in Canadian dollars, plus applicable taxes. You pay by card')
@@ -58,15 +63,26 @@ describe('PlanPicker', () => {
 })
 
 describe('CurrentPlan', () => {
-  it('says what it is, what it costs and when it renews', () => {
-    const shown = text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z' }))
+  it('says what it is, what is charged and when it renews', () => {
+    const shown = text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', charged: { amountCents: 17_900, interval: 'month', discountNote: null } }))
     for (const said of ['Medium, 50 to 150 students', '$179 a month, plus applicable taxes', 'Renews February 20, 2099', 'Manage billing']) expect(shown).toContain(said)
     expect(text(current({ currentPeriodEnd: '2099-02-20T15:00:00.000Z', cancelAtPeriodEnd: true }))).toContain('Ends February 20, 2099')
   })
 
+  it('shows only what Stripe charges: never the list price, or the price set for the school since', () => {
+    const own = text(current({ plan: 'custom', customMonthlyCents: 50_000, charged: { amountCents: 42_000, interval: 'month', discountNote: null } }))
+    expect(own).toContain('$420 a month, plus applicable taxes')
+    expect(own.match(/\$[\d,.]*\d/g)).toEqual(['$420'])
+    // Stripe's amount is before a discount, so the discount is said with it.
+    expect(text(current({ charged: { amountCents: 17_900, interval: 'month', discountNote: '20% off for 3 months' } })))
+      .toContain('$179 a month, plus applicable taxes Less your discount: 20% off for 3 months')
+    // Not known: no price at all, also when it is asked to move up.
+    for (const charged of [null, undefined]) expect(text(current({ charged, overPlan: true, students: 163, recommendedPlan: 'large', customMonthlyCents: 50_000 }))).not.toContain('$')
+  })
+
   it('asks a school that outgrew its plan to move up, and blocks nothing', () => {
     expect(text(current({ students: 163, overPlan: true, recommendedPlan: 'large' })))
-      .toContain('Your school has 163 students, and the Medium plan is for 50 to 150 students. Please move up to the Large plan, $275 a month, in Manage billing. Everything keeps working meanwhile.')
+      .toContain('Your school has 163 students, and the Medium plan is for 50 to 150 students. Please move up to the Large plan in Manage billing. Stripe shows the new price before you confirm. Everything keeps working meanwhile.')
     expect(text(current({ plan: 'large', students: 340, overPlan: true, recommendedPlan: 'custom' }))).toContain('and we will agree a price.')
     expect(text(current({}))).not.toContain('move up')
   })

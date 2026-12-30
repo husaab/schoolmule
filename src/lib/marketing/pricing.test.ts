@@ -16,7 +16,7 @@ const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '
 describe('the prices on the website', () => {
   it('the answer principals read first', () => {
     expect(PRICE_ANSWER).toBe(
-      'SchoolMule is free for 30 days, with no card. After that it is $79 a month for a school with under 50 students, $179 a month for 50 to 150 students and $275 a month for 150 to 300 students, plus applicable taxes. Every plan has every feature, and paying by the year gives you two months free. Over 300 students, talk to us.',
+      'SchoolMule is free for 30 days, with no card. After that it is $79 a month for a school with under 50 students, $179 a month for 50 to 150 students and $275 a month for 151 to 300 students, plus applicable taxes. Every plan has every feature, and paying by the year gives you two months free. Over 300 students, talk to us.',
     )
   })
 
@@ -25,7 +25,7 @@ describe('the prices on the website', () => {
     for (const said of [
       'Small Under 50 students $79 a month or $790 a year',
       'Medium 50 to 150 students $179 a month or $1,790 a year',
-      'Large 150 to 300 students $275 a month or $2,750 a year',
+      'Large 151 to 300 students $275 a month or $2,750 a year',
       'Over 300 students',
       'plus applicable taxes',
       'Free for 30 days. No card needed.',

@@ -278,6 +278,7 @@ describe("the school's name, logo and password in the session", () => {
       { state: 'read_only', daysLeft: null, until: null },
       { state: 'trial', daysLeft: 4, until: '2027-01-28T15:00:00.000Z' },
       { state: 'trial', daysLeft: 5, until: '2027-02-28T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', ending: true },
       null,
     ]
     for (const schoolBilling of changes) {

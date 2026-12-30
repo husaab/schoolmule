@@ -4,7 +4,7 @@
 
 import { Button } from '@/components/shared/modalKit'
 import Segmented from '@/components/shared/Segmented'
-import { annualSaving, customAnnualCents, formatPrice, planPrice, planRange, priceIn, showsOwnPrice } from '@/lib/billing'
+import { BIGGER, annualSaving, customAnnualCents, formatPrice, planPrice, planRange, priceIn, showsOwnPrice } from '@/lib/billing'
 import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import type { BillingDetails, BillingInterval, BillingPlan, PlanKey } from '@/services/types/billing'
 
@@ -39,12 +39,15 @@ function Price({ plan, interval }: { plan: Priced; interval: BillingInterval }) 
   )
 }
 
+/** "Over 300 students", from the server's numbers. */
+const biggerRange = ({ plans }: BillingDetails): string => planRange(plans.find((p) => p.key === 'custom') ?? BIGGER)
+
 function OwnPrice({ billing, interval, busy, disabled, onChoose }: Omit<PlanPickerProps, 'onInterval'>) {
   const monthly = billing.customMonthlyCents
   if (monthly === null) {
     return (
       <div className="rounded-2xl bg-side p-5">
-        <h3 className="font-display text-lg font-semibold text-slate-900">Over 300 students? Talk to us</h3>
+        <h3 className="font-display text-lg font-semibold text-slate-900">{biggerRange(billing)}? Talk to us</h3>
         <p className="mt-1 max-w-[60ch] text-sm text-slate-600">
           We agree a price with bigger schools. Email{' '}
           <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a>{' '}
@@ -123,7 +126,7 @@ export default function PlanPicker(props: PlanPickerProps) {
         <p>{billing.taxNote ?? 'Prices are in Canadian dollars, plus applicable taxes.'} You pay by card on Stripe’s secure page, and SchoolMule never sees the card number.</p>
         {!own && (
           <p>
-            Over 300 students? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree a price.
+            {biggerRange(billing)}? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree a price.
           </p>
         )}
       </div>
