@@ -177,7 +177,8 @@ export default function ObserveSchoolsPage() {
   )
 
   const table = (group: ObserveSchool[]) => (
-    <div className="overflow-x-auto">
+    // `relative` holds the hidden "Actions" heading in the table: without it the page is as wide as the table on a phone, and dialogs open off screen.
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[900px] text-sm">
         <thead>
           <tr className="border-y border-white/[0.06] text-left text-[11px] uppercase tracking-wide text-slate-500">
