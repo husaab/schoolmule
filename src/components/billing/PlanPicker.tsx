@@ -4,7 +4,7 @@
 
 import { Button } from '@/components/shared/modalKit'
 import Segmented from '@/components/shared/Segmented'
-import { BIGGER, annualSaving, customAnnualCents, formatPrice, planPrice, planRange, priceIn, showsOwnPrice } from '@/lib/billing'
+import { BIGGER, annualSaving, formatPrice, planPrice, planRange, priceIn, showsOwnPrice } from '@/lib/billing'
 import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import type { BillingDetails, BillingInterval, BillingPlan, PlanKey } from '@/services/types/billing'
 
@@ -42,8 +42,9 @@ function Price({ plan, interval }: { plan: Priced; interval: BillingInterval }) 
 const biggerRange = ({ plans }: BillingDetails): string => planRange(plans.find((p) => p.key === 'custom') ?? BIGGER)
 
 function OwnPrice({ billing, interval, busy, onChoose }: Omit<PlanPickerProps, 'onInterval'>) {
-  const monthly = billing.customMonthlyCents
-  if (monthly === null) {
+  // The month and the year are both the server's.
+  const own = billing.plans.find((p) => p.key === 'custom' && p.monthlyCents !== null)
+  if (!own) {
     return (
       <div className="rounded-2xl bg-side p-5">
         <h3 className="font-display text-lg font-semibold text-slate-900">{biggerRange(billing)}? Talk to us</h3>
@@ -62,7 +63,7 @@ function OwnPrice({ billing, interval, busy, onChoose }: Omit<PlanPickerProps, '
           <h3 className="font-display text-lg font-semibold text-slate-900">Custom plan</h3>
           <p className="text-sm text-slate-500">The price we agreed on with your school</p>
         </div>
-        <Price plan={{ monthlyCents: monthly, annualCents: customAnnualCents(monthly) }} interval={interval} />
+        <Price plan={own} interval={interval} />
       </div>
       <Button type="button" loading={busy === 'custom'} disabled={busy !== null} onClick={() => onChoose('custom')} className="min-h-10 max-sm:w-full">Choose this plan</Button>
     </div>
@@ -122,7 +123,7 @@ export default function PlanPicker(props: PlanPickerProps) {
       </div>
 
       <div className="mt-4 space-y-1 text-sm text-slate-500">
-        <p>{billing.taxNote ?? 'Prices are in Canadian dollars, plus applicable taxes.'} You pay by card, here in SchoolMule. Card details go straight to Stripe, our payment provider.</p>
+        <p>{billing.taxNote} You pay by card, here in SchoolMule. Card details go straight to Stripe, our payment provider.</p>
         {!own && (
           <p>
             {biggerRange(billing)}? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree on a price.

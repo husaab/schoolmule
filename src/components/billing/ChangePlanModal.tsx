@@ -7,12 +7,11 @@ import { useRef, useState } from 'react'
 import Modal from '@/components/shared/modal'
 import { Button, ModalBody, ModalHeader } from '@/components/shared/modalKit'
 import Segmented from '@/components/shared/Segmented'
-import { planPrice, planRange } from '@/lib/billing'
-import { billingFailure, changeOptions, isCurrentChoice, newAmounts, previewRows, previewWords, type BillingFailure } from '@/lib/billingManage'
+import { changeRows, isCurrentChoice, newAmounts, previewRows, previewWords, type BillingFailure } from '@/lib/billingManage'
 import { previewPlan } from '@/services/billingService'
 import type { BillingDetails, BillingInterval, PlanKey, PlanPreview } from '@/services/types/billing'
 import { DialogEnd, Problem } from './BillingSection'
-import { usePress } from './usePress'
+import { failureOf, usePress } from './usePress'
 
 const INTERVALS = [{ id: 'month', label: 'Monthly' }, { id: 'year', label: 'Annual' }] as const
 
@@ -50,8 +49,9 @@ interface ChangePlanProps {
 }
 
 export default function ChangePlanModal({ billing, onClose, onConfirm, onFix, onStale }: ChangePlanProps) {
-  const [plan, setPlan] = useState<PlanKey | null>(billing.plan)
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
+  // Its own plan, unless that has another price now: then it is there to be picked.
+  const [plan, setPlan] = useState<PlanKey | null>(billing.plan && isCurrentChoice(billing, billing.plan, interval) ? billing.plan : null)
   const [look, setLook] = useState<Look>({ step: 'none' })
   const asked = useRef(0)
   const { busy, failure, run, clear } = usePress<'change'>()
@@ -69,7 +69,7 @@ export default function ChangePlanModal({ billing, onClose, onConfirm, onFix, on
       if (mine === asked.current) setLook({ step: 'ready', preview })
     } catch (err) {
       if (mine !== asked.current) return
-      const refused = billingFailure(err, 'preview')
+      const refused = failureOf(err, 'preview')
       setLook({ step: 'refused', failure: refused })
       if (refused.stale) onStale()
     }
@@ -83,7 +83,7 @@ export default function ChangePlanModal({ billing, onClose, onConfirm, onFix, on
       } catch (err) {
         const fresh = newAmounts(err)
         if (fresh) setLook({ step: 'ready', preview: fresh })
-        else if (billingFailure(err, 'change').stale) onStale()
+        else if (failureOf(err, 'change').stale) onStale()
         throw err
       }
     })
@@ -97,18 +97,18 @@ export default function ChangePlanModal({ billing, onClose, onConfirm, onFix, on
         <fieldset disabled={working}>
           <legend className="sr-only">Plan</legend>
           <div className="space-y-2">
-            {changeOptions(billing).map((option) => {
-              const on = option.key === plan
+            {changeRows(billing, interval).map((row) => {
+              const on = row.key === plan
               return (
-                <label key={option.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${on ? 'border-accent bg-accent-soft' : 'border-line hover:bg-fill'}`}>
-                  <input type="radio" name="plan" value={option.key} checked={on} onChange={() => void choose(option.key, interval)} className="h-4 w-4 shrink-0 accent-[var(--color-accent)] focus:outline-none" />
+                <label key={row.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${on ? 'border-accent bg-accent-soft' : 'border-line hover:bg-fill'}`}>
+                  <input type="radio" name="plan" value={row.key} checked={on} onChange={() => void choose(row.key, interval)} className="h-4 w-4 shrink-0 accent-[var(--color-accent)] focus:outline-none" />
                   <span className="min-w-0 flex-1 text-sm">
-                    <span className="block font-medium text-slate-900">{option.key === 'custom' ? 'Custom plan' : option.name}</span>
-                    <span className="text-slate-600">{option.key === 'custom' ? 'The price we agreed on with your school' : planRange(option)}</span>
+                    <span className="block font-medium text-slate-900">{row.name}</span>
+                    <span className="text-slate-600">{row.about}</span>
                   </span>
                   <span className="shrink-0 text-right text-sm">
-                    <span className="block font-medium tabular-nums text-slate-900">{planPrice(option, interval)}</span>
-                    {isCurrentChoice(billing, option.key, interval) && <span className="text-slate-600">Your plan now</span>}
+                    {row.price && <span className="block font-medium tabular-nums text-slate-900">{row.price}</span>}
+                    {row.note && <span className="text-slate-600">{row.note}</span>}
                   </span>
                 </label>
               )

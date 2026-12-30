@@ -34,9 +34,11 @@ describe('getBilling', () => {
 describe('askStripeAgain', () => {
   beforeEach(() => { apiClient.mockReset() })
 
-  it('has the server ask Stripe', async () => {
-    apiClient.mockResolvedValue(on)
-    expect(await askStripeAgain()).toEqual({ billing: on, asked: true, retryAfterSeconds: null })
+  it('has the server ask Stripe, and knows when Stripe didn’t answer it', async () => {
+    const heard = { ...on, stripeAnswered: true }, unheard = { ...on, stripeAnswered: false }
+    apiClient.mockResolvedValueOnce(unheard).mockResolvedValue(heard)
+    expect(await askStripeAgain()).toEqual({ billing: unheard, asked: false, retryAfterSeconds: null })
+    expect(await askStripeAgain()).toEqual({ billing: heard, asked: true, retryAfterSeconds: null })
     expect(apiClient).toHaveBeenCalledWith('/billing/refresh', { method: 'POST', expected: [404, 429] })
   })
 

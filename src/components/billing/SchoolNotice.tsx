@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRightIcon, ClockIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import { onboardingStep } from '@/lib/authRouting'
-import { BILLING_PATH, bannerFor, noticeShowsOn, type Banner } from '@/lib/billing'
+import { bannerFor, isBillingPage, noticeShowsOn, type Banner } from '@/lib/billing'
 import { isFullAdmin } from '@/lib/permissions'
 import { useUserStore } from '@/store/useUserStore'
 
@@ -31,7 +31,7 @@ export default function SchoolNotice() {
     ? bannerFor(user.schoolBilling, { isFullAdmin: isFullAdmin(user), family, now: new Date() })
     : null
   // The billing page opens with the same words, so there it says only that nothing can be saved.
-  const onBilling = path === BILLING_PATH
+  const onBilling = isBillingPage(path)
   const shown = banner && (!onBilling || banner.tone === 'stopped') ? banner : null
   const shows = shown !== null
 

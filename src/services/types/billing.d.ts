@@ -59,7 +59,6 @@ export interface BillingPlan {
   annualCents: number | null
 }
 
-/** GET /billing where plans are on. */
 /** The card that is charged. All SchoolMule ever has of it: the number is typed into Stripe's own frame. */
 export interface PaymentCard {
   /** Stripe's word for it: visa, mastercard, amex... */
@@ -121,6 +120,7 @@ export interface BillingInvoice {
   receiptUrl: string | null
 }
 
+/** `GET /billing` where plans are on. */
 export interface BillingDetails {
   enabled: true
   state: BillingState
@@ -151,7 +151,7 @@ export interface BillingDetails {
   /** The monthly price SchoolMule set for this school; null without one. For a new subscription: one it has keeps its price. */
   customMonthlyCents: number | null
   plans: BillingPlan[]
-  taxNote: string | null
+  taxNote: string
   /** Stripe's key for the browser; null: the server isn't set up, so no form can be shown. */
   publishableKey: string | null
   /** Tax is worked out by the school's address, so its details need one. */
@@ -166,6 +166,10 @@ export interface BillingDetails {
   stripeAnswered: boolean
   /** Which way cancelling would go; null when there is nothing to cancel. */
   cancelEnds: 'now' | 'period_end' | null
+  /** The last day there would be if it were cancelled now ("2027-02-19"). Missing from an older server: then name no day. */
+  cancelWouldEndOn?: string | null
+  /** A payment for the next period is being taken right now (the hour after a renewal). */
+  chargePending?: boolean
   can: BillingCan
 }
 

@@ -5,19 +5,19 @@ import { CreditCardIcon } from '@heroicons/react/24/outline'
 import { Button } from '@/components/shared/modalKit'
 import { cardWords } from '@/lib/billingManage'
 import type { BillingDetails } from '@/services/types/billing'
-import StripeForm from './StripeForm'
+import StripeForm, { type FormSecret } from './StripeForm'
 
 interface PaymentCardProps {
   billing: BillingDetails
   busy: string | null
   /** Set while Stripe's form is open. */
-  formSecret: string | null
+  form: FormSecret | null
   onUpdate: () => void
   onClose: () => void
   onDone: () => void
 }
 
-export default function PaymentCard({ billing, busy, formSecret, onUpdate, onClose, onDone }: PaymentCardProps) {
+export default function PaymentCard({ billing, busy, form, onUpdate, onClose, onDone }: PaymentCardProps) {
   const { paymentMethod, stripeAnswered, publishableKey } = billing
   const card = paymentMethod && cardWords(paymentMethod, new Date())
   return (
@@ -34,11 +34,11 @@ export default function PaymentCard({ billing, busy, formSecret, onUpdate, onClo
             <span className="text-slate-600">{stripeAnswered ? 'No card on file.' : 'Your card didn’t load.'}</span>
           )}
         </p>
-        {formSecret
+        {form
           ? <Button type="button" variant="secondary" onClick={onClose} className="min-h-10">Don’t change it</Button>
           : <Button type="button" variant="secondary" loading={busy === 'card'} disabled={busy !== null} onClick={onUpdate} className="min-h-10">{paymentMethod || !stripeAnswered ? 'Update card' : 'Add a card'}</Button>}
       </div>
-      {formSecret && <StripeForm key={formSecret} publishableKey={publishableKey} clientSecret={formSecret} onDone={onDone} />}
+      {form && <StripeForm key={form.n} what="card" publishableKey={publishableKey} clientSecret={form.secret} onDone={onDone} onAgain={onUpdate} busy={busy === 'card'} />}
     </>
   )
 }

@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import type { BillingDetails, BillingState, ObserveSchoolBilling, SchoolBilling } from '@/services/types/billing'
 import { PERMISSIONS } from './permissions'
 import {
-  BILLING_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, bannerFor, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, dayText, formatPrice,
-  hasSubscription, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
+  BILLING_PATH, BILLING_WEB_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, bannerFor, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, dayText, formatPrice,
+  hasSubscription, isBillingPage, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
 } from './billing'
 
 describe('the plans', () => {
@@ -85,7 +86,7 @@ describe('bannerFor', () => {
     const after = { isFullAdmin: true, now: new Date('2027-01-24T05:00:00.000Z') }
     expect(say(at('trial', '2027-01-23'), last)).toBe('Your free trial ends today.')
     expect(say(at('trial', '2027-01-23'), after)).toBe('Your free trial has ended. Choose a plan to keep working.')
-    expect(say(at('past_due', '2027-01-23'), last)).toBe("We couldn't take your payment. Update your card today to keep working.")
+    expect(say(at('past_due', '2027-01-23'), last)).toBe("We couldn't take your payment. Update your card and pay today to keep working.")
     expect(say(at('grace', '2027-01-23'), { ...last, isFullAdmin: false })).toContain('SchoolMule works through today, then becomes read-only.')
   })
 
@@ -93,7 +94,7 @@ describe('bannerFor', () => {
     // The day the run found was named a day late or early (e2e, bug 1): works through February 6, read-only from the 7th.
     const by = { readOnlyFrom: '2027-02-07T05:00:00.000Z', until: '2027-02-07T04:59:59.999Z', daysLeft: 14 }
     expect(say(at('grace', '2027-02-06', by))).toBe('Your free trial has ended. Choose a plan by February 6 to keep working.')
-    expect(say(at('past_due', '2027-02-06', by))).toBe("We couldn't take your payment. Update your card by February 6 to keep working.")
+    expect(say(at('past_due', '2027-02-06', by))).toBe("We couldn't take your payment. Update your card and pay by February 6 to keep working.")
     expect(say(at('grace', '2027-02-06', by), staff)).toBe("Your school's free trial has ended. SchoolMule works through February 6, then becomes read-only. Questions? Ask your school's administrator.")
     expect(say(at('past_due', '2027-02-06', by), staff)).toBe("Your school's plan needs attention by February 6. Ask your school's administrator.")
     for (const state of ['grace', 'past_due'] as const) for (const viewer of [admin, staff]) expect(say(at(state, '2027-02-06', by), viewer), state).not.toContain('February 7')
@@ -101,7 +102,7 @@ describe('bannerFor', () => {
 
   it('without a day it names none', () => {
     expect(say(at('grace'))).toBe('Your free trial has ended. Choose a plan to keep working.')
-    expect(say(at('past_due'))).toBe("We couldn't take your payment. Update your card to keep working.")
+    expect(say(at('past_due'))).toBe("We couldn't take your payment. Update your card and pay to keep working.")
     expect(say(at('grace'), staff)).toBe("Your school's free trial has ended, and SchoolMule becomes read-only soon. Questions? Ask your school's administrator.")
   })
 
@@ -258,7 +259,7 @@ describe('billingSummary', () => {
       .toBe('Your plan has ended, so SchoolMule is read-only. Choose a plan to carry on.')
     // Stripe gave up on the card: the subscription is still there.
     expect(said({ state: 'read_only', lastDay: null, plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-10'), currentPeriodEnd: iso('2027-01-20') }).title)
-      .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on.")
+      .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card and pay to carry on.")
     expect(said({ state: 'read_only' }).text)
       .toBe("Everyone can still see everything. Nothing has been deleted. While read-only, your school's sign-up page, forms and shop are closed and Muley is off.")
   })
@@ -311,7 +312,7 @@ describe('billingSummary', () => {
   it('a payment that failed', () => {
     // The card's last day, not the midnight read-only starts.
     expect(said({ state: 'past_due', plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-20'), lastDay: '2027-01-27', readOnlyFrom: '2027-01-28T05:00:00.000Z' })).toEqual({
-      title: "We couldn't take your payment. Update your card by January 27 to keep working.",
+      title: "We couldn't take your payment. Update your card and pay by January 27 to keep working.",
       text: 'After that SchoolMule is read-only until it is paid. Nothing is deleted.',
     })
   })
@@ -356,6 +357,15 @@ describe('what the page offers', () => {
     expect(showsOwnPrice(details({ students: 340, recommendedPlan: 'custom' }))).toBe(true)
     expect(showsOwnPrice(details({ customMonthlyCents: 42_000 }))).toBe(true)
   })
+})
+
+it('the billing page has a second address, which no app claims', () => {
+  // A bank or an email that opens /admin-panel/billing on a phone opens the SchoolMule app instead.
+  expect([isBillingPage('/admin-panel/billing'), isBillingPage(BILLING_WEB_PATH), isBillingPage('/admin-panel'), isBillingPage('/billing/x')]).toEqual([true, true, false, false])
+  const apple = JSON.parse(readFileSync('public/.well-known/apple-app-site-association', 'utf8')) as { applinks: { details: { components: { '/': string }[] }[] } }
+  const claimed = apple.applinks.details.flatMap((d) => d.components.map((c) => c['/']))
+  const claims = (path: string) => claimed.some((c) => (c.endsWith('*') ? path.startsWith(c.slice(0, -1)) : c === path))
+  expect([claims(BILLING_PATH), claims(BILLING_WEB_PATH), claims(`${BILLING_WEB_PATH}/`)]).toEqual([true, false, false])
 })
 
 describe('waitForPlan', () => {

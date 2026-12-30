@@ -40,7 +40,9 @@ export interface AskedStripe {
  */
 export async function askStripeAgain(): Promise<AskedStripe> {
   try {
-    return { billing: unwrap(await apiClient<Answer<Billing>>(`${base}/refresh`, { method: 'POST', expected: [404, 429] })), asked: true, retryAfterSeconds: null }
+    const billing = unwrap(await apiClient<Answer<Billing>>(`${base}/refresh`, { method: 'POST', expected: [404, 429] }))
+    // The server answers with what it knows when Stripe doesn't answer it.
+    return { billing, asked: !billing.enabled || billing.stripeAnswered, retryAfterSeconds: null }
   } catch (err) {
     if (!isApiError(err) || (err.status !== 404 && err.status !== 429)) throw err
     const wait = (err.data as { retryAfterSeconds?: unknown } | null)?.retryAfterSeconds

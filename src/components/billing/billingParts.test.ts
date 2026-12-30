@@ -11,12 +11,14 @@ import CurrentPlan from './CurrentPlan'
 import { InvoiceList } from './Invoices'
 import PaymentCard from './PaymentCard'
 import PaymentDue from './PaymentDue'
+import { Ready } from './PlanAndBilling'
 import PlanPicker from './PlanPicker'
+import type { AfterPaying, BillingView } from './useBilling'
 
 const billing = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   enabled: true, state: 'trial', plan: null, interval: null, charged: null, until: null, lastDay: null, daysLeft: null, trialEndsAt: null, graceEndsAt: null, readOnlyFrom: null,
   currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null, pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
-  plans: PLANS.map((p) => ({ ...p })), taxNote: null, publishableKey: 'pk_test_x', taxOn: true, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true,
+  plans: PLANS.map((p) => ({ ...p })), taxNote: 'Prices are in Canadian dollars, plus applicable taxes.', publishableKey: 'pk_test_x', taxOn: true, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true,
   cancelEnds: null, can: { choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false }, ...over,
 })
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
@@ -50,9 +52,11 @@ describe('PlanPicker', () => {
     const ask = text(pick({ students: 340, recommendedPlan: 'custom' }))
     expect(ask).toContain('Over 300 students? Talk to us')
     expect(ask).not.toContain('Recommended')
-    const own = text(pick({ students: 340, recommendedPlan: 'custom', customMonthlyCents: 42_000 }))
+    // The year is the server's own amount too, whatever twelve or ten months come to.
+    const plans = [...PLANS.map((p) => ({ ...p })), { key: 'custom' as const, name: 'Custom', minStudents: 301, maxStudents: null, monthlyCents: 42_000, annualCents: 399_000 }]
+    const own = text(pick({ students: 340, recommendedPlan: 'custom', customMonthlyCents: 42_000, plans }))
     expect(own).toContain('Custom plan')
-    expect(own).toContain('$420 a month Or $4,200 a year')
+    expect(own).toContain('$420 a month Or $3,990 a year')
     expect(own).not.toContain('Talk to us')
   })
 
@@ -128,8 +132,8 @@ describe('CurrentPlan', () => {
 const VISA = { brand: 'visa', last4: '4242', expMonth: 4, expYear: 2099 }
 
 describe('PaymentCard', () => {
-  const card = (over: Partial<BillingDetails>, formSecret: string | null = null) =>
-    renderToStaticMarkup(createElement(PaymentCard, { billing: plan(over), busy: null, formSecret, onUpdate: () => {}, onClose: () => {}, onDone: () => {} }))
+  const card = (over: Partial<BillingDetails>, secret: string | null = null) =>
+    renderToStaticMarkup(createElement(PaymentCard, { billing: plan(over), busy: null, form: secret ? { secret, n: 1 } : null, onUpdate: () => {}, onClose: () => {}, onDone: () => {} }))
 
   it('is the card on file, or that there is none, or that it isn’t known', () => {
     expect(text(card({ paymentMethod: VISA }))).toContain('Visa ending in 4242 Expires 04/2099')
@@ -143,13 +147,13 @@ describe('PaymentCard', () => {
   it('with Stripe’s form open there is a way back, and it says where the card goes', () => {
     const open = card({ paymentMethod: VISA }, 'cs_test_1')
     expect(buttons(open)).toEqual(['Don’t change it'])
-    expect(text(open)).toContain('Card details go straight to Stripe, our payment provider.')
+    expect(text(open)).toContain('Card details go straight to Stripe, our payment provider. SchoolMule never sees your card number.')
     // What opens the form is never written into the page.
     expect(open).not.toContain('cs_test_1')
   })
 
   it('no form without Stripe’s key', () => {
-    expect(text(card({ publishableKey: null }, 'cs_test_1'))).toContain('Stripe’s form didn’t load, and nothing was charged.')
+    expect(text(card({ publishableKey: null }, 'cs_test_1'))).toContain('Card payments aren’t set up yet. Email us at info@schoolmule.ca')
   })
 })
 
@@ -231,6 +235,36 @@ describe('PreviewCost', () => {
     })))
     expect(shown).toContain('Today you pay $104.53, including $12.03 tax. From February 20, 2099, $310.75 a month, including any tax.')
     expect(shown).toContain('Remaining time on Large plan $92.50 Tax $12.03 Due today $104.53')
+  })
+})
+
+describe('the page, read again and again', () => {
+  const view = (after: AfterPaying): BillingView => ({
+    billing: null, failed: false, after, reload: () => {}, checkAgain: async () => ({ asked: true, retryAfterSeconds: null }), take: async (change) => change(), takeSurely: async () => ({ late: false }), confirmPaid: () => {}, settle: () => {},
+  })
+  const page = (over: Partial<BillingDetails>, after: AfterPaying = null) => text(renderToStaticMarkup(createElement(Ready, { billing: plan(over), view: view(after) })))
+
+  it('paid here, then cancelled somewhere else: the thanks goes', () => {
+    expect(page({}, 'paid')).toContain('Thanks. Your plan is active.')
+    expect(page({ ending: true, lastDay: '2099-02-10' }, 'paid')).not.toContain('Thanks')
+    expect(page({ state: 'trial', plan: null, interval: null, can: { ...HAS, choosePlan: true, changePlan: false, cancel: false, updateCard: false, editDetails: true } }, 'paid')).not.toContain('Thanks')
+    expect(page({ state: 'past_due', pastDueSince: '2099-01-01T15:00:00.000Z' }, 'paid')).not.toContain('Thanks')
+  })
+
+  it('back from the bank with a new card, while something is due: what is still due, and how to pay it', () => {
+    const html = page({ state: 'past_due', openInvoice: { amountCents: 20_227, dueOn: null, hostedPayable: true }, paymentMethod: VISA, can: { ...HAS, changePlan: false, payNow: true } }, 'card-saved')
+    expect(html).toContain('Your new card is saved. $202.27 is still due. Pay now')
+  })
+
+  it('waiting for news in the trial speaks of no payment', () => {
+    const over = { state: 'trial', plan: null, interval: null, can: { ...HAS, choosePlan: true, changePlan: false, cancel: false, updateCard: false, editDetails: false } } as const
+    expect(page(over, 'unconfirmed')).toContain('We haven’t had confirmation yet. If you finished the form')
+    expect(page({ ...over, state: 'grace' }, 'unconfirmed')).toContain('We haven’t had confirmation of a payment.')
+  })
+
+  it('invoices of a school that may never have paid aren’t announced before there are any', () => {
+    expect(page({ state: 'trial', plan: null, interval: null, currentPeriodEnd: '2099-02-10T15:00:00.000Z' })).not.toContain('Invoices')
+    expect(page({})).toContain('Invoices Loading your invoices…')
   })
 })
 

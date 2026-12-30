@@ -5,6 +5,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import { Button, ModalFooter } from '@/components/shared/modalKit'
+import { DialogFocus, focusIsLost } from './focus'
 import type { BillingFailure } from '@/lib/billingManage'
 
 // What the page's bar can cover at the top.
@@ -20,13 +21,18 @@ function useInSight<T extends HTMLElement>() {
   return ref
 }
 
-export function Said({ children }: { children: ReactNode }) {
-  const ref = useInSight<HTMLParagraphElement>()
+/** What was done. The focus comes to it when what was pressed is gone (a form, a dialog, a button that is over). */
+export function Said({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  const ref = useInSight<HTMLDivElement>()
+  useEffect(() => { if (focusIsLost()) ref.current?.focus({ preventScroll: true }) }, [ref])
   return (
-    <p ref={ref} role="status" className="flex items-start gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
-      <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-      {children}
-    </p>
+    <div ref={ref} tabIndex={-1} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 focus:outline-none">
+      <p role="status" className="flex min-w-[14rem] flex-1 items-start gap-2">
+        <CheckCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+        {children}
+      </p>
+      {action}
+    </div>
   )
 }
 
@@ -46,7 +52,8 @@ export function Problem({ failure, onFix }: { failure: BillingFailure; onFix?: (
 export function DialogEnd({ failure, onFix, children }: { failure: BillingFailure | null; onFix?: (fix: 'card' | 'details') => void; children: ReactNode }) {
   return (
     <div className="sticky bottom-0 z-10 bg-white">
-      {failure && <div className="border-t border-line px-6 pt-4"><Problem failure={failure} onFix={onFix} /></div>}
+      <DialogFocus />
+      {failure && <div className="border-t border-line px-6 py-4"><Problem failure={failure} onFix={onFix} /></div>}
       <ModalFooter>{children}</ModalFooter>
     </div>
   )

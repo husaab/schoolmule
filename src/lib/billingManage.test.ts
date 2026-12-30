@@ -3,7 +3,8 @@ import { ApiError } from '@/services/apiClient'
 import type { BillingDetails, BillingInvoice, PlanPreview } from '@/services/types/billing'
 import { PLANS } from './billing'
 import {
-  billingFailure, billingSections, cancelWords, cardWords, changeOptions, dueWords, formatAmount, invoiceRow, isCurrentChoice, minutesText, newAmounts, previewRows, previewWords, type BillingPress,
+  answerWasLost, billingFailure, billingSections, cancelWords, cardWords, changeRows, confirmingWords, didNotHappen, doneWords, dueWords, formatAmount, happened, invoiceRow, isCurrentChoice, minutesText, newAmounts,
+  previewRows, previewWords, type BillingPress, type Done,
 } from './billingManage'
 
 const NOW = new Date('2027-01-23T15:00:00.000Z')
@@ -17,7 +18,7 @@ const paying = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   until: null, lastDay: null, daysLeft: null, trialEndsAt: '2026-12-21T04:59:59.999Z', graceEndsAt: '2026-12-28T04:59:59.999Z', readOnlyFrom: null,
   currentPeriodEnd: iso('2027-02-20'), cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null,
   pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
-  plans: [...PLANS.map((p) => ({ ...p })), { key: 'custom', name: 'Custom', minStudents: 301, maxStudents: null, monthlyCents: null, annualCents: null }], taxNote: null,
+  plans: [...PLANS.map((p) => ({ ...p })), { key: 'custom', name: 'Custom', minStudents: 301, maxStudents: null, monthlyCents: null, annualCents: null }], taxNote: 'Prices are in Canadian dollars, plus applicable taxes.',
   publishableKey: 'pk_test_x', taxOn: true, paymentMethod: { brand: 'visa', last4: '4242', expMonth: 4, expYear: 2030 }, openInvoice: null,
   details: { name: 'Maple Grove Academy', email: 'office@example.test', address: null }, creditCents: 0, stripeAnswered: true, cancelEnds: 'period_end', can: CAN, ...over,
 })
@@ -36,12 +37,12 @@ it('amounts show their cents, always', () => {
 })
 
 describe('which parts of the page show', () => {
-  const shown = (b: BillingDetails) => Object.entries(billingSections(b)).filter(([, on]) => on).map(([name]) => name).sort()
+  const shown = (b: BillingDetails) => Object.entries(billingSections(b)).filter(([, on]) => on && on !== 'no').map(([name, on]) => (on === 'if-any' ? `${name} if any` : name)).sort()
 
   it('a school without a plan chooses one, and nothing else is there', () => {
     expect(shown(trial())).toEqual(['choose'])
     // It looked at the payment form once, so Stripe knows it. There is still nothing to manage.
-    expect(shown(trial({ can: { ...NOTHING_CAN, editDetails: true }, details: { name: 'x', email: 'y', address: null } }))).toEqual(['choose'])
+    expect(shown(trial({ can: { ...NOTHING_CAN, editDetails: true }, details: { name: 'x', email: 'y', address: null } }))).toEqual(['choose', 'invoices if any'])
   })
 
   it('one with a plan manages it', () => {
@@ -55,14 +56,13 @@ describe('which parts of the page show', () => {
     expect(shown(owes({ state: 'read_only', lastDay: null }))).toEqual(['card', 'details', 'due', 'invoices', 'plan'])
   })
 
-  it('one whose plan ended before it started was never charged: only the plans', () => {
+  it('one back on its trial shows invoices only if it has any: its plan may have ended before it cost anything, or it paid once', () => {
     const over = { plan: null, interval: null, charged: null, currentPeriodEnd: iso('2027-02-06'), can: { ...NOTHING_CAN, editDetails: true }, details: { name: 'x', email: 'y', address: null } }
-    expect(shown(trial(over))).toEqual(['choose'])
-    expect(shown(trial({ ...over, state: 'grace' }))).toEqual(['choose'])
+    for (const state of ['trial', 'grace'] as const) expect(shown(trial({ ...over, state })), state).toEqual(['choose', 'invoices if any'])
   })
 
   it('one whose plan has ended chooses again, and still has its invoices', () => {
-    expect(shown(paying({ state: 'read_only', plan: null, interval: null, charged: null, can: { ...NOTHING_CAN, editDetails: true } }))).toEqual(['choose', 'details', 'invoices'])
+    expect(shown(paying({ state: 'read_only', plan: null, interval: null, charged: null, can: { ...NOTHING_CAN, editDetails: true } }))).toEqual(['choose', 'details', 'invoices if any'])
   })
 })
 
@@ -138,14 +138,26 @@ describe('changing the plan', () => {
     expect(previewRows({ ...up, lines: [{ description: null, amountCents: 500 }] })[0].label).toBe('Change of plan')
   })
 
-  it('offers the plans that have a price, and knows the one it is on', () => {
-    expect(changeOptions(paying()).map((p) => p.key)).toEqual(['small', 'medium', 'large'])
-    const own = paying({ customMonthlyCents: 42_000, plans: paying().plans.map((p) => (p.key === 'custom' ? { ...p, monthlyCents: 42_000, annualCents: 420_000 } : p)) })
-    expect(changeOptions(own).map((p) => p.key)).toEqual(['small', 'medium', 'large', 'custom'])
-    expect(isCurrentChoice(own, 'medium', 'month')).toBe(true)
-    expect(isCurrentChoice(own, 'medium', 'year')).toBe(false)
-    expect(isCurrentChoice(own, 'large', 'month')).toBe(false)
-    // A new price of its own is a change, though the plan has the same name.
+  it('offers the plans that have a price, and says what the school pays now, never our list for it', () => {
+    expect(changeRows(paying(), 'month')).toEqual([
+      { key: 'small', name: 'Small', about: 'Under 50 students', price: '$79 a month', note: null }, { key: 'medium', name: 'Medium', about: '50 to 150 students', price: '$179 a month', note: 'Your plan now' },
+      { key: 'large', name: 'Large', about: '151 to 300 students', price: '$275 a month', note: null },
+    ])
+    expect(changeRows(paying(), 'year').map((row) => [row.price, row.note])).toEqual([['$790 a year', null], ['$1,790 a year', null], ['$2,750 a year', null]])
+    // Our list went up since: it still pays what it paid, and the new price is a change.
+    const older = paying({ charged: { amountCents: 14_900, interval: 'month', discountNote: null } })
+    expect(changeRows(older, 'month')[1]).toMatchObject({ price: '$179 a month', note: 'You pay $149 a month now' })
+    expect(isCurrentChoice(older, 'medium', 'month')).toBe(false)
+    // Not known: no price at all, and not a change.
+    expect(changeRows(paying({ charged: null }), 'month')[1]).toMatchObject({ price: null, note: 'Your plan now' })
+  })
+
+  it('a price of its own is offered once it is set, and a new one is a change', () => {
+    const own = paying({ customMonthlyCents: 42_000, plans: paying().plans.map((p) => (p.key === 'custom' ? { ...p, monthlyCents: 42_000, annualCents: 399_000 } : p)) })
+    expect(changeRows(own, 'month')[3]).toEqual({ key: 'custom', name: 'Custom plan', about: 'The price we agreed on with your school', price: '$420 a month', note: null })
+    // The year is the server's own amount, not ten times the month.
+    expect(changeRows(own, 'year')[3].price).toBe('$3,990 a year')
+    expect([isCurrentChoice(own, 'medium', 'month'), isCurrentChoice(own, 'medium', 'year'), isCurrentChoice(own, 'large', 'month')]).toEqual([true, false, false])
     const custom = { ...own, plan: 'custom' as const, charged: { amountCents: 42_000, interval: 'month' as const, discountNote: null } }
     expect(isCurrentChoice(custom, 'custom', 'month')).toBe(true)
     expect(isCurrentChoice({ ...custom, charged: { ...custom.charged, amountCents: 38_000 } }, 'custom', 'month')).toBe(false)
@@ -159,13 +171,28 @@ describe('changing the plan', () => {
 })
 
 describe('cancelling, before it is confirmed', () => {
-  it('a plan that is paid for runs to its end', () => {
+  it('a plan that is paid for runs to its end, and no day is worked out here', () => {
     expect(cancelWords(paying(), NOW)).toEqual({
-      text: 'Your plan is paid through February 20, and everything works as it does now until then. After that SchoolMule is read-only until you choose a plan.',
-      points: ['Your card isn’t charged again.', 'Nothing is deleted.', 'You can change your mind until February 20.'],
+      text: 'Your plan runs to the end of the time already paid for, and everything works as it does now until then. After that SchoolMule is read-only until you choose a plan.',
+      points: ['Nothing more is charged after that.', 'Nothing is deleted.', 'You can change your mind until then.'],
+    })
+    // The renewal’s own date is never named: for an hour at each renewal it is the wrong one.
+    expect(JSON.stringify(cancelWords(paying(), NOW))).not.toContain('February')
+  })
+
+  it('names the day once the server sends it', () => {
+    expect(cancelWords(paying({ cancelWouldEndOn: '2027-02-19' }), NOW)).toEqual({
+      text: 'Your plan runs through February 19, and everything works as it does now until then. After that SchoolMule is read-only until you choose a plan.',
+      points: ['Nothing more is charged after that.', 'Nothing is deleted.', 'You can change your mind until February 19.'],
     })
     // Trial days given since go on after it: the page says until when, once it is done.
-    expect(cancelWords(paying({ trialEndsAt: '2027-03-10T04:59:59.999Z' }), NOW).text).toBe('Your plan is paid through February 20, and everything works as it does now until then.')
+    expect(cancelWords(paying({ cancelWouldEndOn: '2027-02-19', trialEndsAt: '2027-03-10T04:59:59.999Z' }), NOW).text).toBe('Your plan runs through February 19, and everything works as it does now until then.')
+  })
+
+  it('while a renewal is being taken, it says that this one still is', () => {
+    const { points } = cancelWords(paying({ chargePending: true, cancelWouldEndOn: '2027-03-20' }), NOW)
+    expect(points[0]).toBe('A payment for the next period is being taken now; cancelling stops the ones after it.')
+    expect(points).toContain('Nothing more is charged after that.')
   })
 
   it('one that hasn’t started ends at once, and the trial goes on', () => {
@@ -185,7 +212,7 @@ describe('cancelling, before it is confirmed', () => {
   })
 
   it('has no dash, and no day that isn’t there', () => {
-    for (const b of [paying({ currentPeriodEnd: null }), chosen({ trialEndsAt: null }), owes({ lastDay: null, openInvoice: null })]) {
+    for (const b of [paying({ currentPeriodEnd: null }), paying({ cancelWouldEndOn: null }), chosen({ trialEndsAt: null }), owes({ lastDay: null, openInvoice: null })]) {
       const { text, points } = cancelWords(b, NOW)
       expect([text, ...points].join(' ')).not.toMatch(/null|undefined|Invalid|NaN|—/)
     }
@@ -258,8 +285,8 @@ describe('when a press comes to nothing', () => {
     expect(billingFailure(refused('ALREADY_SUBSCRIBED'), 'pay').text).toBe('Your school already has a plan. You can change it on this page.')
   })
 
-  it('never says nothing was charged when it can’t know', () => {
-    for (const press of ['pay-now', 'change'] as const) for (const err of [new TypeError('Failed to fetch'), refused('STRIPE_UNAVAILABLE', 502, 'nothing was changed'), refused('SERVER_ERROR', 500)]) {
+  it('says it can’t tell when it can’t: nothing about what was charged, or cancelled', () => {
+    for (const press of ['pay-now', 'change', 'cancel', 'keep', 'start-over'] as const) for (const err of [new TypeError('Failed to fetch'), refused('STRIPE_UNAVAILABLE', 502, 'nothing was changed'), refused('SERVER_ERROR', 500)]) {
       const { text, stale } = billingFailure(err, press)
       expect(text, press).not.toMatch(/nothing was/)
       expect(text, press).toMatch(/before you try again\.$/)
@@ -269,6 +296,17 @@ describe('when a press comes to nothing', () => {
     expect(billingFailure(refused('STRIPE_UNAVAILABLE', 502), 'pay').text).toBe("The payment form didn't open, and nothing was charged. Try again in a minute.")
     expect(billingFailure(new TypeError('Failed to fetch'), 'pay').text).toBe("We couldn't reach SchoolMule, and nothing was charged. Check your connection and try again.")
     expect(billingFailure(new TypeError('Failed to fetch'), 'details').text).toBe("We couldn't reach SchoolMule. Check your connection and try again.")
+  })
+
+  it('which answers are lost ones, to be looked up', () => {
+    for (const err of [new TypeError('Failed to fetch'), refused('STRIPE_UNAVAILABLE', 502), refused('SERVER_ERROR', 500), new ApiError('', { status: 504 })]) expect(answerWasLost(err)).toBe(true)
+    // The server said no: that is an answer.
+    for (const err of [refused('CARD_DECLINED', 402), refused('CHANGED'), refused('BILLING_NOT_READY', 503), refused('TOO_MANY_TRIES', 429)]) expect(answerWasLost(err)).toBe(false)
+  })
+
+  it('plans switched off under an open page', () => {
+    expect(billingFailure(refused('NOT_FOUND', 404, 'Not found'), 'pay-now')).toEqual({ text: "Plans aren't available right now.", fix: null, stale: true })
+    expect(billingFailure(refused('SCHOOL_NOT_FOUND', 404), 'pay-now').text).toBe('The server’s words.')
   })
 
   it('too many tries: how long to wait', () => {
@@ -283,3 +321,68 @@ describe('when a press comes to nothing', () => {
     expect(billingFailure(refused('BILLING_NOT_READY', 503), 'cancel').text).toMatch(/^This isn't available right now\. Email /)
   })
 })
+
+describe('what came of a press, only for as long as it is so', () => {
+  const said = (done: Done, b: BillingDetails) => doneWords(done, b)?.text ?? null
+  const ended = paying({ state: 'read_only', plan: null, interval: null, charged: null, can: NOTHING_CAN })
+  const ending = paying({ ending: true, lastDay: '2027-02-20', can: { ...CAN, cancel: false, resume: true } })
+
+  it('thanks for a plan goes when the plan does, wherever it was cancelled', () => {
+    expect(said({ what: 'started' }, paying())).toBe('Thanks. Your plan is active.')
+    expect(said({ what: 'started' }, chosen())).toBe('Thanks. Your plan is set.')
+    for (const b of [trial(), ending, ended, owes(), paying({ cancelledBeforeStart: true })]) expect(said({ what: 'started' }, b), b.state).toBeNull()
+  })
+
+  it('so does the word that a payment went through', () => {
+    expect(doneWords({ what: 'settled' }, paying())).toEqual({ at: 'top', text: 'Thanks. Your payment went through.', payNow: false })
+    // Its answer was lost, and it was looked up.
+    expect(said({ what: 'settled', late: true }, paying())).toBe('That payment went through.')
+    for (const b of [owes(), ended, ending, paying({ openInvoice: owes().openInvoice })]) expect(said({ what: 'settled' }, b), b.state).toBeNull()
+  })
+
+  it('a new card pays nothing: what is due is said with it, and how to pay it', () => {
+    expect(doneWords({ what: 'card' }, paying())).toEqual({ at: 'card', text: 'Your new card is saved.', payNow: false })
+    expect(doneWords({ what: 'card' }, owes())).toEqual({ at: 'card', text: 'Your new card is saved. $202.27 is still due.', payNow: true })
+    // Paid since, or no card's part of the page any more.
+    expect(doneWords({ what: 'card' }, ended)).toMatchObject({ at: 'top' })
+  })
+
+  it('a change, a cancellation and keeping it, each while it is so', () => {
+    const changed: Done = { what: 'changed', plan: 'medium', interval: 'month', chargedCents: 10_453 }
+    expect(doneWords(changed, paying())).toEqual({ at: 'plan', text: 'Your plan is changed. $104.53 was charged to your card.', payNow: false })
+    expect(said({ ...changed, chargedCents: 0 }, paying())).toBe('Your plan is changed.')
+    expect(said(changed, paying({ plan: 'large' }))).toBeNull()
+    expect(said({ what: 'cancelled' }, ending)).toBe('Your plan is cancelled.')
+    expect(said({ what: 'cancelled' }, paying())).toBeNull()
+    expect(said({ what: 'kept' }, paying())).toBe('Your plan goes on.')
+    expect(said({ what: 'kept' }, ending)).toBeNull()
+    // Cancelled at once: the plan's own part of the page is gone, so it is said above.
+    expect(doneWords({ what: 'cancelled' }, trial())).toMatchObject({ at: 'top', text: 'Your plan is cancelled.' })
+  })
+})
+
+describe('an answer that was lost, looked up', () => {
+  it('knows from the page whether it happened', () => {
+    const change = { plan: 'large', interval: 'month' } as const
+    expect([happened('pay-now', owes()), happened('pay-now', paying())]).toEqual([false, true])
+    expect([happened('change', paying(), change), happened('change', paying({ plan: 'large', charged: { amountCents: 27_500, interval: 'month', discountNote: null } }), change)]).toEqual([false, true])
+    expect([happened('cancel', paying()), happened('cancel', paying({ ending: true })), happened('cancel', trial())]).toEqual([false, true, true])
+    expect([happened('keep', paying({ ending: true })), happened('keep', paying())]).toEqual([false, true])
+    expect([happened('start-over', trial({ plan: 'medium', cancelledBeforeStart: true })), happened('start-over', trial())]).toEqual([false, true])
+  })
+
+  it('and says so when it didn’t', () => {
+    expect(didNotHappen('pay-now', owes()).text).toBe("That payment didn't go through: $202.27 is still due. Try again, or update your card.")
+    expect(didNotHappen('cancel', paying()).text).toBe("Your plan wasn't cancelled. Try again in a minute.")
+    for (const press of ['change', 'keep', 'start-over'] as const) expect(didNotHappen(press, paying()).text, press).toMatch(/Try again in a minute\.$/)
+  })
+})
+
+it('waiting for a plan speaks of a payment only when one is taken today', () => {
+  expect(confirmingWords(trial()).title).toBe('Your plan is being confirmed. This page will update.')
+  expect(confirmingWords(null).title).toBe('Your plan is being confirmed. This page will update.')
+  expect(confirmingWords(trial({ state: 'grace' })).title).toBe('Your payment is being confirmed. This page will update.')
+  expect(confirmingWords(trial()).unconfirmed).not.toMatch(/pa(y|id)/i)
+  expect(confirmingWords(ended()).unconfirmed).toContain('If you paid')
+})
+function ended() { return paying({ state: 'read_only', plan: null, interval: null, charged: null, can: NOTHING_CAN }) }

@@ -10,7 +10,7 @@ import type { CheckedAgain } from './useBilling'
 
 type Asked = { step: 'idle' | 'asking' | 'nothing' | 'failed' } | { step: 'waiting'; seconds: number }
 
-export default function Unconfirmed({ checkAgain }: { checkAgain: () => Promise<CheckedAgain> }) {
+export default function Unconfirmed({ words, checkAgain }: { words: string; checkAgain: () => Promise<CheckedAgain> }) {
   const [asked, setAsked] = useState<Asked>({ step: 'idle' })
 
   const check = async () => {
@@ -33,7 +33,7 @@ export default function Unconfirmed({ checkAgain }: { checkAgain: () => Promise<
   const busy = asked.step === 'asking' || asked.step === 'waiting'
   return (
     <div className="max-w-[68ch] rounded-xl bg-fill px-4 py-3 text-sm text-slate-900">
-      <p role="status">We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.</p>
+      <p role="status">{words}</p>
       <p className="mt-1.5 flex flex-wrap items-center gap-x-2">
         <button
           type="button"
@@ -44,7 +44,7 @@ export default function Unconfirmed({ checkAgain }: { checkAgain: () => Promise<
           {asked.step === 'asking' ? 'Checking…' : asked.step === 'waiting' ? `Checking again in ${asked.seconds} s` : 'Check again'}
         </button>
         {asked.step === 'nothing' && <span role="status" className="text-slate-600">Nothing yet.</span>}
-        {asked.step === 'failed' && <span role="status" className="text-slate-600">We couldn’t check just now.</span>}
+        {asked.step === 'failed' && <span role="status" className="text-slate-600">We couldn’t check just now. Try again in a minute.</span>}
       </p>
     </div>
   )

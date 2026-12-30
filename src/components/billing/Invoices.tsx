@@ -6,6 +6,7 @@ import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/2
 import { Button } from '@/components/shared/modalKit'
 import { billingFailure, invoiceRow, type InvoiceRow } from '@/lib/billingManage'
 import { getInvoices } from '@/services/billingService'
+import BillingSection from './BillingSection'
 
 const LINK = 'inline-flex min-h-8 items-center gap-1.5 rounded text-sm font-medium text-accent-strong underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 const TONES = { good: 'bg-emerald-50 text-emerald-800', bad: 'bg-rose-50 text-rose-800', neutral: 'bg-fill text-slate-700' }
@@ -50,8 +51,14 @@ export function InvoiceList({ rows }: { rows: InvoiceRow[] }) {
   )
 }
 
-/** `of`: what the plan stands at. Another plan, payment or cancellation reads the list again. */
-export default function Invoices({ of }: { of: string }) {
+interface InvoicesProps {
+  /** What the plan stands at. Another plan, payment or cancellation reads the list again. */
+  of: string
+  /** Shown only if there are any: a school without a plan may have paid for one before, or never. */
+  ifAny: boolean
+}
+
+export default function Invoices({ of, ifAny }: InvoicesProps) {
   const [rows, setRows] = useState<InvoiceRow[] | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
 
@@ -65,14 +72,16 @@ export default function Invoices({ of }: { of: string }) {
   }, [])
   useEffect(() => load(), [load, of])
 
-  if (failed && !rows) {
-    return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-        {failed}
-        <Button type="button" variant="secondary" onClick={() => { setFailed(null); load() }}>Try again</Button>
-      </div>
-    )
-  }
-  if (!rows) return <p role="status" className="text-sm text-slate-500">Loading your invoices…</p>
-  return <InvoiceList rows={rows} />
+  if (ifAny && !failed && !rows?.length) return null
+  return (
+    <BillingSection id="invoices" title="Invoices">
+      {rows ? <InvoiceList rows={rows} />
+        : failed ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+            {failed}
+            <Button type="button" variant="secondary" onClick={() => { setFailed(null); load() }}>Try again</Button>
+          </div>
+        ) : <p role="status" className="text-sm text-slate-500">Loading your invoices…</p>}
+    </BillingSection>
+  )
 }

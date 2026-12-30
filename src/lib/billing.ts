@@ -17,6 +17,15 @@ import type {
 
 /** Admin Panel → School setup → Plan and billing. */
 export const BILLING_PATH = '/admin-panel/billing'
+/**
+ * The same page, for coming in from outside: a bank that made Stripe's form
+ * leave it, and the buttons in billing emails. On a phone with the SchoolMule
+ * app every /admin-panel address opens the app, where nobody can pay. This one
+ * is claimed by neither platform's list, in no version of the app: never add it
+ * to them (public/.well-known, and the app's intentFilters).
+ */
+export const BILLING_WEB_PATH = '/billing'
+export const isBillingPage = (path: string | null): boolean => path === BILLING_PATH || path === BILLING_WEB_PATH
 
 // ── Plans and prices ───────────────────────────────────────────────────────
 
@@ -142,7 +151,7 @@ const inDays = (days: number): string => (days <= 0 ? 'today' : days === 1 ? 'to
 
 const TRIAL_OVER = 'Your free trial has ended.'
 const choosePlan = (lastDay: string | null, now: Date): string => `${TRIAL_OVER} Choose a plan${when('by', lastDay, now)} to keep working.`
-const updateCard = (lastDay: string | null, now: Date): string => `We couldn't take your payment. Update your card${when('by', lastDay, now)} to keep working.`
+const updateCard = (lastDay: string | null, now: Date): string => `We couldn't take your payment. Update your card and pay${when('by', lastDay, now)} to keep working.`
 
 /** "SchoolMule works through February 6, then becomes read-only." Null without a day. */
 function worksThrough(lastDay: string | null | undefined, now: Date): string | null {
@@ -293,7 +302,7 @@ export interface BillingSummary {
 const KEPT = "Everyone can still see everything. Nothing has been deleted. While read-only, your school's sign-up page, forms and shop are closed and Muley is off."
 
 function readOnlyTitle(b: BillingDetails): string {
-  if (hasSubscription(b)) return "We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on."
+  if (hasSubscription(b)) return "We couldn't take your payment, so SchoolMule is read-only. Update your card and pay to carry on."
   // Read-only from the midnight right after the week that follows the trial: it was the trial that ran out, whatever was chosen in it.
   const [from, graceEnds] = [dateOf(b.readOnlyFrom), dateOf(b.graceEndsAt)]
   const trialRanOut = !b.currentPeriodEnd || (from !== null && graceEnds !== null && from.getTime() === graceEnds.getTime() + 1)
@@ -382,22 +391,29 @@ export function billingSummary(b: BillingDetails, now: Date): BillingSummary {
 const CONFIRM_FOR_MS = 10_000
 const CONFIRM_EVERY_MS = 1_500
 
+type Asking = { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal }
+
 /**
- * The payment form is done: Stripe tells the server a moment later, so ask again for up
- * to ten seconds. Answers the last thing the server said (null: nothing).
+ * Asks again for up to ten seconds, until the answer is the one that is waited
+ * for: Stripe tells the server a moment later. Answers the last thing the
+ * server said (null: nothing).
  */
-export async function waitForPlan(
+export async function askUntil(
   read: () => Promise<Billing>,
-  { sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) }), signal }: { sleep?: (ms: number) => Promise<void>; signal?: AbortSignal } = {},
+  isSo: (b: BillingDetails) => boolean,
+  { sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms) }), signal }: Asking = {},
 ): Promise<Billing | null> {
   let last: Billing | null = null
   for (let waited = 0; ; waited += CONFIRM_EVERY_MS) {
     last = await read().catch(() => last)
-    if (signal?.aborted || (last?.enabled && planIsOn(last)) || waited + CONFIRM_EVERY_MS > CONFIRM_FOR_MS) return last
+    if (signal?.aborted || (last?.enabled && isSo(last)) || waited + CONFIRM_EVERY_MS > CONFIRM_FOR_MS) return last
     await sleep(CONFIRM_EVERY_MS)
     if (signal?.aborted) return last
   }
 }
+
+/** The payment form is done: until the plan is on. */
+export const waitForPlan = (read: () => Promise<Billing>, asking?: Asking): Promise<Billing | null> => askUntil(read, planIsOn, asking)
 
 // ── Observe → Schools (the platform owner) ─────────────────────────────────
 

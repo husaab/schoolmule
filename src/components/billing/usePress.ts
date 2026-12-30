@@ -7,6 +7,13 @@ import { billingFailure, type BillingFailure, type BillingPress } from '@/lib/bi
 
 export type PressFailure<Button> = BillingFailure & { at: Button }
 
+/** It wasn't done, and we know: thrown in place of an answer that was lost. */
+export class NotDone extends Error {
+  constructor(readonly failure: BillingFailure) { super(failure.text) }
+}
+
+export const failureOf = (err: unknown, press: BillingPress): BillingFailure => (err instanceof NotDone ? err.failure : billingFailure(err, press))
+
 export function usePress<Button extends string>() {
   const [busy, setBusy] = useState<Button | null>(null)
   const [failure, setFailure] = useState<PressFailure<Button> | null>(null)
@@ -28,7 +35,7 @@ export function usePress<Button extends string>() {
       await work()
       return here.current
     } catch (err) {
-      if (here.current) setFailure({ ...billingFailure(err, press), at: button })
+      if (here.current) setFailure({ ...failureOf(err, press), at: button })
       return false
     } finally {
       running.current = false

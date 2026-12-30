@@ -8,27 +8,75 @@
 
 import { CONTACT_EMAIL } from '@/lib/marketing/site'
 import { torontoDateKey } from '@/lib/studentAccounts'
-import type { BillingDetails, BillingInterval, BillingInvoice, BillingPlan, PaymentCard, PlanKey, PlanPreview } from '@/services/types/billing'
-import { dayOf, dayText, hasSubscription, priceIn } from './billing'
+import type { Billing, BillingDetails, BillingInterval, BillingInvoice, PaymentCard, PlanKey, PlanPreview } from '@/services/types/billing'
+import { PLAN_NAMES, chargedPrice, dayOf, dayText, hasSubscription, planIsOn, planPrice, planRange, priceIn } from './billing'
 
 /** "$202.27", "$179.00", "-$50.00": an amount as it is on an invoice. */
 export const formatAmount = (cents: number): string => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100)
 
 export type BillingSection = 'choose' | 'due' | 'plan' | 'card' | 'details' | 'invoices'
 
-/** Which parts of the page a school sees. */
-export function billingSections(b: BillingDetails): Record<BillingSection, boolean> {
+/** Which parts of the page a school sees. Invoices `if-any`: it may have paid once, and only the list itself says. */
+export function billingSections(b: BillingDetails): Record<Exclude<BillingSection, 'invoices'>, boolean> & { invoices: 'always' | 'if-any' | 'no' } {
   const subscribed = hasSubscription(b)
-  // Its plan has ended: the invoices are still there to see. Back on its trial, a plan ended before it cost anything.
-  const known = subscribed || (b.currentPeriodEnd !== null && b.state !== 'trial' && b.state !== 'grace')
+  const onTrial = b.state === 'trial' || b.state === 'grace'
   return {
     choose: !subscribed,
     due: b.can.payNow && b.openInvoice !== null,
     plan: subscribed,
     card: b.can.updateCard,
-    details: known && b.can.editDetails,
-    invoices: known,
+    details: b.can.editDetails && (subscribed || (b.currentPeriodEnd !== null && !onTrial)),
+    // Stripe knows the school once it has opened the payment form.
+    invoices: subscribed ? 'always' : b.can.editDetails ? 'if-any' : 'no',
   }
+}
+
+// ── What came of a press ───────────────────────────────────────────────────
+
+/** Something that was done on the page. `late`: its answer was lost, and it was looked up. */
+export type Done =
+  | { what: 'started' | 'cancelled' | 'kept' | 'card' | 'details' }
+  | { what: 'settled'; late?: boolean }
+  | { what: 'changed'; plan: PlanKey; interval: BillingInterval; chargedCents: number }
+
+/** The plan is on, and nobody has cancelled it since. */
+const goesOn = (b: BillingDetails): boolean => planIsOn(b) && !b.ending && !b.cancelledBeforeStart
+
+/**
+ * What to say of it, and where; null once it isn't so any more. The page is read
+ * again and again, and somebody else at the school can cancel in between.
+ */
+export function doneWords(done: Done, b: BillingDetails): { at: 'top' | BillingSection; text: string; payNow: boolean } | null {
+  const show = billingSections(b)
+  const at = (section: 'plan' | 'card' | 'details', text: string, payNow = false) => ({ at: show[section] ? section : ('top' as const), text, payNow })
+  switch (done.what) {
+    case 'started':
+      return goesOn(b) ? { at: 'top', text: b.firstChargeOn ? 'Thanks. Your plan is set.' : 'Thanks. Your plan is active.', payNow: false } : null
+    case 'settled':
+      return goesOn(b) && !b.openInvoice ? { at: 'top', text: done.late ? 'That payment went through.' : 'Thanks. Your payment went through.', payNow: false } : null
+    case 'card':
+      // A new card pays nothing by itself.
+      return b.openInvoice
+        ? at('card', `Your new card is saved. ${formatAmount(b.openInvoice.amountCents)} is still due.`, b.can.payNow)
+        : at('card', 'Your new card is saved.')
+    case 'changed':
+      return b.plan === done.plan && b.interval === done.interval
+        ? at('plan', `Your plan is changed.${done.chargedCents > 0 ? ` ${formatAmount(done.chargedCents)} was charged to your card.` : ''}`) : null
+    case 'cancelled':
+      return happened('cancel', b) ? at('plan', 'Your plan is cancelled.') : null
+    case 'kept':
+      return goesOn(b) ? at('plan', 'Your plan goes on.') : null
+    case 'details':
+      return at('details', 'Your billing details are saved.')
+  }
+}
+
+/** While the payment form's news is waited for. Nothing is paid today in the free trial (or it isn't known yet). */
+export function confirmingWords(b: Billing | null): { title: string; unconfirmed: string } {
+  const pays = Boolean(b?.enabled) && (b as BillingDetails).state !== 'trial'
+  return pays
+    ? { title: 'Your payment is being confirmed. This page will update.', unconfirmed: 'We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.' }
+    : { title: 'Your plan is being confirmed. This page will update.', unconfirmed: 'We haven’t had confirmation yet. If you finished the form, this page will update in a minute. Otherwise choose a plan below.' }
 }
 
 // ── The card ───────────────────────────────────────────────────────────────
@@ -54,15 +102,35 @@ export function dueWords({ openInvoice, paymentMethod }: BillingDetails, now: Da
 
 // ── Another plan ───────────────────────────────────────────────────────────
 
-/** The plans a school can move to: the ones with a price. Its own is there once SchoolMule has set it. */
-export const changeOptions = ({ plans }: BillingDetails): BillingPlan[] => plans.filter((p) => p.monthlyCents !== null)
-
-/** Whether this is what the school has now. A new price of its own is a change, with the same name. */
+/** Whether this is what the school has now, for what it is charged now. The same plan at a new price is a change. */
 export function isCurrentChoice({ plan, interval, plans, charged }: BillingDetails, key: PlanKey, often: BillingInterval): boolean {
   if (plan !== key || interval !== often) return false
-  const own = key === 'custom' ? plans.find((p) => p.key === 'custom') : undefined
-  return !own || !charged || priceIn(own, often) === charged.amountCents
+  const offered = plans.find((p) => p.key === key)
+  return !charged || !offered || priceIn(offered, often) === charged.amountCents
 }
+
+export interface ChangeRow {
+  key: PlanKey
+  name: string
+  about: string
+  /** Null: not known, so none is shown. */
+  price: string | null
+  note: string | null
+}
+
+/** The plans a school can move to: the ones with a price (its own is there once SchoolMule has set it). What it has now shows what it is charged, never our list. */
+export const changeRows = (b: BillingDetails, often: BillingInterval): ChangeRow[] =>
+  b.plans.filter((p) => p.monthlyCents !== null).map((p) => {
+    const now = chargedPrice(b.charged)
+    const isNow = isCurrentChoice(b, p.key, often)
+    return {
+      key: p.key,
+      name: p.key === 'custom' ? PLAN_NAMES.custom : p.name,
+      about: p.key === 'custom' ? 'The price we agreed on with your school' : planRange(p),
+      price: isNow ? now : planPrice(p, often),
+      note: isNow ? 'Your plan now' : p.key === b.plan && often === b.interval && now ? `You pay ${now} now` : null,
+    }
+  })
 
 /** What confirming would cost, in two sentences: today, and after that. */
 export function previewWords(p: PlanPreview, { firstChargeOn, charged, taxOn }: Pick<BillingDetails, 'firstChargeOn' | 'charged' | 'taxOn'>, now: Date): { today: string; next: string } {
@@ -98,19 +166,24 @@ export function previewRows(p: PlanPreview): { label: string; amount: string; to
 
 // ── Cancelling ─────────────────────────────────────────────────────────────
 
-/** What cancelling does, said before it is confirmed. */
+/**
+ * What cancelling does, said before it is confirmed. The last day is the
+ * server's (`cancelWouldEndOn`) or isn't named: worked out here from the renewal
+ * it would be wrong for the hour in which a renewal is being charged.
+ */
 export function cancelWords(b: BillingDetails, now: Date): { text: string; points: string[] } {
-  const { cancelEnds, currentPeriodEnd, openInvoice, lastDay, trialEndsAt, state, pastDueSince } = b
+  const { cancelEnds, cancelWouldEndOn: end, chargePending, openInvoice, lastDay, trialEndsAt, state, pastDueSince } = b
   const SAFE = 'Nothing is deleted.'
   const trialDay = dayOf(trialEndsAt)
   if (cancelEnds === 'period_end') {
-    // A cancelled plan's last day is the day its period ends on (the server's namedDay).
-    const end = dayOf(currentPeriodEnd)
-    const through = end ? dayText(end, now) : null
-    const trialOutlasts = end !== null && trialDay !== null && trialDay > end
+    const day = end ? dayText(end, now) : null
+    const after = end && trialDay !== null && trialDay > end ? '' : ' After that SchoolMule is read-only until you choose a plan.'
     return {
-      text: `Your plan is paid through ${through ?? 'the end of its period'}, and everything works as it does now until then.${trialOutlasts ? '' : ' After that SchoolMule is read-only until you choose a plan.'}`,
-      points: ['Your card isn’t charged again.', SAFE, `You can change your mind until ${through ?? 'then'}.`],
+      text: `Your plan runs ${day ? `through ${day}` : 'to the end of the time already paid for'}, and everything works as it does now until then.${after}`,
+      points: [
+        ...(chargePending ? ['A payment for the next period is being taken now; cancelling stops the ones after it.'] : []),
+        'Nothing more is charged after that.', SAFE, `You can change your mind until ${day ?? 'then'}.`,
+      ],
     }
   }
   if (openInvoice || pastDueSince) {
@@ -181,14 +254,15 @@ type Refusal = { status: number; code: string | null; message: string; data?: un
 // Not the API client's own test: this stays free of it, as lib/billing is.
 const isRefusal = (err: unknown): err is Refusal => err instanceof Error && typeof (err as { status?: unknown }).status === 'number'
 
-const UNANSWERED: Record<Exclude<BillingPress, 'pay-now' | 'change'>, string> = {
+/** Presses whose answer matters: without it, the card may have been charged or the plan changed. */
+const LOOKED_UP = ['pay-now', 'change', 'cancel', 'keep', 'start-over'] as const
+export type LookedUp = (typeof LOOKED_UP)[number]
+
+const UNANSWERED: Record<Exclude<BillingPress, LookedUp>, string> = {
   pay: "The payment form didn't open, and nothing was charged. Try again in a minute.",
   card: "The form for your card didn't open. Try again in a minute.",
   'save-card': "We couldn't save your new card just now. Try again in a minute.",
   preview: "We couldn't work out what that plan costs. Try again in a minute.",
-  cancel: "We couldn't cancel your plan just now. Try again in a minute.",
-  keep: "We couldn't keep your plan just now. Try again in a minute.",
-  'start-over': "We couldn't clear the cancelled plan. Try again in a minute.",
   details: "We couldn't save your billing details. Try again in a minute.",
   invoices: "Your invoices didn't load. Try again in a minute.",
 }
@@ -204,11 +278,10 @@ export const minutesText = (seconds: number): string => (seconds <= 60 ? 'a minu
 export function billingFailure(err: unknown, press: BillingPress): BillingFailure {
   const code = isRefusal(err) ? err.code : null
   const say = (text: string, stale = STALE.has(code ?? '')): BillingFailure => ({ text, fix: FIX[code ?? ''] ?? null, stale })
-  // The card is charged by these: without an answer, it may have been.
-  const charges = press === 'pay-now' || press === 'change'
+  const unknown = (LOOKED_UP as readonly BillingPress[]).includes(press)
 
   if (!isRefusal(err)) {
-    if (charges) return say("We lost the connection, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
+    if (unknown) return say("We lost the connection, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
     return say(`We couldn't reach SchoolMule${press === 'pay' ? ', and nothing was charged' : ''}. Check your connection and try again.`)
   }
   switch (code) {
@@ -223,9 +296,37 @@ export function billingFailure(err: unknown, press: BillingPress): BillingFailur
       return say(`Too many tries. Try again in ${typeof wait === 'number' ? minutesText(wait) : 'a few minutes'}.`)
     }
   }
+  // Billing was switched off under an open page (or this is an older server).
+  if (err.status === 404 && (code === null || code === 'NOT_FOUND')) return say("Plans aren't available right now.", true)
   if (err.status < 500 && err.message) return say(err.message)
-  if (charges) return say("We didn't hear back in time, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
-  return say(UNANSWERED[press])
+  if (unknown) return say("We didn't hear back in time, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
+  return say(UNANSWERED[press as Exclude<BillingPress, LookedUp>])
+}
+
+/** No answer came, or one that doesn't say whether it was done: look it up. */
+export const answerWasLost = (err: unknown): boolean => !isRefusal(err) || (err.status >= 500 && err.code !== 'BILLING_NOT_READY')
+
+/** Whether it was done after all, by what the server says now. `change`: the plan that was asked for. */
+export function happened(press: LookedUp, b: BillingDetails, change?: { plan: PlanKey; interval: BillingInterval }): boolean {
+  switch (press) {
+    case 'pay-now': return b.state === 'active' && b.openInvoice === null
+    case 'change': return change !== undefined && isCurrentChoice(b, change.plan, change.interval)
+    case 'cancel': return !hasSubscription(b) || b.ending
+    case 'keep': return goesOn(b)
+    case 'start-over': return !b.cancelledBeforeStart
+  }
+}
+
+/** It wasn't: said in place of "we can't tell". */
+export function didNotHappen(press: LookedUp, { openInvoice }: BillingDetails): BillingFailure {
+  const words: Record<LookedUp, string> = {
+    'pay-now': `That payment didn't go through${openInvoice ? `: ${formatAmount(openInvoice.amountCents)} is still due` : ''}. Try again, or update your card.`,
+    change: "Your plan wasn't changed. Try again in a minute.",
+    cancel: "Your plan wasn't cancelled. Try again in a minute.",
+    keep: 'Your plan is still cancelled. Try again in a minute.',
+    'start-over': 'The cancelled plan is still there. Try again in a minute.',
+  }
+  return { text: words[press], fix: null, stale: false }
 }
 
 /** The new amounts to agree to, when they changed between looking and confirming. */

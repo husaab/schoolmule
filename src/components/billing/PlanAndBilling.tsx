@@ -9,12 +9,12 @@ import { ArrowLeftIcon, CreditCardIcon, ExclamationTriangleIcon } from '@heroico
 import { headerButton } from '@/components/shell/PageHeader'
 import { Button } from '@/components/shared/modalKit'
 import EmptyState from '@/components/ui/EmptyState'
-import { PLAN_NAMES, billingPageShows, billingSummary, hasSubscription, planPrice, type BillingSummary } from '@/lib/billing'
-import { billingSections, formatAmount } from '@/lib/billingManage'
+import { PLAN_NAMES, billingPageShows, billingSummary, planPrice, type BillingSummary } from '@/lib/billing'
+import { billingSections, confirmingWords, doneWords, happened, type BillingFailure, type BillingSection, type Done, type LookedUp } from '@/lib/billingManage'
 import { cancelPlan, changePlan, keepPlan, openCardForm, payNow, saveDetails, saveNewCard, startCheckout, startOver } from '@/services/billingService'
-import type { BillingDetails, BillingInterval, PlanKey, PlanPreview } from '@/services/types/billing'
+import type { Billing, BillingDetails, BillingInterval, PlanKey, PlanPreview } from '@/services/types/billing'
 import { useUserStore } from '@/store/useUserStore'
-import BillingSection, { Problem, Said } from './BillingSection'
+import BillingSectionPart, { Problem, Said } from './BillingSection'
 import CancelPlanModal from './CancelPlanModal'
 import ChangePlanModal from './ChangePlanModal'
 import ContactDetails from './ContactDetails'
@@ -23,10 +23,11 @@ import Invoices from './Invoices'
 import PaymentCard from './PaymentCard'
 import PaymentDue from './PaymentDue'
 import PlanPicker from './PlanPicker'
-import StripeForm from './StripeForm'
+import StripeForm, { type FormSecret } from './StripeForm'
 import Unconfirmed from './Unconfirmed'
 import { useBilling, type BillingView } from './useBilling'
 import { usePress } from './usePress'
+import { useFocusOnMount } from './focus'
 
 /** Back from a bank that made Stripe's form leave the page: `paid` from paying, `card` from a new card. */
 export type CameBack = 'paid' | 'card' | null
@@ -38,12 +39,28 @@ const Spinner = ({ label }: { label: string }) => (
 const studentsLine = ({ students }: BillingDetails): string =>
   students === 0 ? 'Your school has no students yet.' : `Your school has ${students} ${students === 1 ? 'student' : 'students'}.`
 
-function Summary({ summary, children }: { summary: BillingSummary; children?: React.ReactNode }) {
+/** `focus`: it took the place of what had the focus (Stripe's form, or waiting for its news). */
+function Summary({ summary, focus, children }: { summary: BillingSummary; focus: boolean; children?: React.ReactNode }) {
+  const title = useFocusOnMount<HTMLHeadingElement>(focus)
   return (
     <div className="max-w-[68ch] space-y-1">
-      <h2 className="font-display text-xl font-semibold leading-7 text-slate-900">{summary.title}</h2>
+      <h2 ref={title} tabIndex={-1} className="font-display text-xl font-semibold leading-7 text-slate-900 focus:outline-none">{summary.title}</h2>
       {summary.text && <p className="text-sm text-slate-600">{summary.text}</p>}
       {children}
+    </div>
+  )
+}
+
+/** The form is done, and its news is on the way. */
+function Confirming({ title }: { title: string }) {
+  const heading = useFocusOnMount<HTMLHeadingElement>(true)
+  return (
+    <div role="status" className="flex max-w-[68ch] items-start gap-3">
+      <span className="pt-1"><Spinner label="Waiting for the answer" /></span>
+      <div className="space-y-1">
+        <h2 ref={heading} tabIndex={-1} className="font-display text-xl font-semibold leading-7 text-slate-900 focus:outline-none">{title}</h2>
+        <p className="text-sm text-slate-600">It usually takes a few seconds.</p>
+      </div>
     </div>
   )
 }
@@ -51,15 +68,24 @@ function Summary({ summary, children }: { summary: BillingSummary; children?: Re
 interface Paying {
   plan: PlanKey
   interval: BillingInterval
-  secret: string
+  form: FormSecret
+}
+
+interface PayHereProps {
+  billing: BillingDetails
+  paying: Paying
+  busy: boolean
+  failure: BillingFailure | null
+  onBack: () => void
+  onDone: () => void
+  onAgain: () => void
 }
 
 /** Stripe's form to pay for the plan that was chosen, in place of the plans. */
-function PayHere({ billing, paying, onBack, onDone }: { billing: BillingDetails; paying: Paying; onBack: () => void; onDone: () => void }) {
-  const { plan, interval, secret } = paying
-  const title = useRef<HTMLHeadingElement>(null)
+function PayHere({ billing, paying, busy, failure, onBack, onDone, onAgain }: PayHereProps) {
+  const { plan, interval, form } = paying
   // The plans they were looking at are gone: start them at the top of this.
-  useEffect(() => { title.current?.focus() }, [])
+  const title = useFocusOnMount<HTMLHeadingElement>(true)
   const listed = billing.plans.find((p) => p.key === plan)
   const price = listed && planPrice(listed, interval)
   return (
@@ -75,28 +101,32 @@ function PayHere({ billing, paying, onBack, onDone }: { billing: BillingDetails;
           {price && <p className="text-sm text-slate-600">{price}, plus applicable taxes. The form says what is charged today, and when.</p>}
         </div>
       </div>
-      <StripeForm publishableKey={billing.publishableKey} clientSecret={secret} onDone={onDone} />
+      {failure && <Problem failure={failure} />}
+      <StripeForm key={form.n} what="pay" publishableKey={billing.publishableKey} clientSecret={form.secret} onDone={onDone} onAgain={onAgain} busy={busy} />
     </section>
   )
 }
 
 type PageButton = PlanKey | PlanButton | 'card' | 'pay-now' | 'details'
-type Place = 'top' | 'plan' | 'card' | 'details'
-const PLACE: Partial<Record<PageButton, Place>> = { card: 'card', 'pay-now': 'top', details: 'details', change: 'plan', cancel: 'plan', keep: 'plan', 'start-over': 'plan' }
+type Place = BillingSection | 'top'
+/** The part of the page a button is in, for what came of pressing it. */
+const PART: Record<PageButton, BillingSection> = {
+  small: 'choose', medium: 'choose', large: 'choose', custom: 'choose', change: 'plan', cancel: 'plan', keep: 'plan', 'start-over': 'plan', card: 'card', 'pay-now': 'due', details: 'details',
+}
 
-const CARD_SAVED = 'Your new card is saved.'
-
-function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }) {
-  const { after, reload, checkAgain, take, confirmPaid, settle } = view
+export function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }) {
+  const { after, reload, checkAgain, take, takeSurely, confirmPaid, settle } = view
   const { busy, failure, run, clear } = usePress<PageButton>()
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const [paying, setPaying] = useState<Paying | null>(null)
-  const [cardSecret, setCardSecret] = useState<string | null>(null)
+  const [cardForm, setCardForm] = useState<FormSecret | null>(null)
+  const forms = useRef(0)
+  // The form to pay was closed: the page is back in its place.
+  const [cameOut, setCameOut] = useState(false)
   const [dialog, setDialog] = useState<'change' | 'cancel' | null>(null)
   const [editing, setEditing] = useState(false)
-  const [said, setSaid] = useState<{ at: Place; text: string } | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
   const show = billingSections(billing)
-  const subscribed = hasSubscription(billing)
 
   // The page shows something that isn't so any more, so it is read again.
   const outOfDate = failure?.stale === true
@@ -104,48 +134,56 @@ function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }
 
   const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const begin = () => {
-    setSaid(null)
+    setDone(null)
     clear()
     settle()
   }
 
-  const choose = (plan: PlanKey) => {
+  const choose = (plan: PlanKey, often: BillingInterval) => {
     begin()
-    void run(plan, 'pay', async () => setPaying({ plan, interval, secret: await startCheckout({ plan, interval }) }))
+    void run(plan, 'pay', async () => {
+      const secret = await startCheckout({ plan, interval: often })
+      setPaying({ plan, interval: often, form: { secret, n: ++forms.current } })
+    })
   }
   const updateCard = async () => {
     begin()
     setDialog(null)
-    if (await run('card', 'card', async () => setCardSecret(await openCardForm()))) goTo('card')
+    const opened = await run('card', 'card', async () => {
+      const secret = await openCardForm()
+      setCardForm({ secret, n: ++forms.current })
+    })
+    if (opened) goTo('card')
   }
   const saveCard = async () => {
-    setCardSecret(null)
-    if (await run('card', 'save-card', () => take(saveNewCard))) setSaid({ at: 'card', text: CARD_SAVED })
+    setCardForm(null)
+    if (await run('card', 'save-card', () => take(saveNewCard))) setDone({ what: 'card' })
   }
-  const pay = async () => {
+  /** Something whose answer matters: a lost one is looked up, and that is what is said. */
+  const surely = async (press: LookedUp & PageButton, change: () => Promise<Billing>, what: (late: boolean) => Done | null) => {
+    let late = false
+    const was = await run(press, press, async () => { late = (await takeSurely(press, change)).late })
+    if (was) setDone(what(late))
+    return was
+  }
+  const pay = () => {
     begin()
-    let paid = false
-    if (await run('pay-now', 'pay-now', async () => { const now = await take(payNow); paid = now.enabled && now.openInvoice === null && now.state === 'active' })) {
-      setSaid({ at: 'top', text: paid ? 'Thanks. Your payment went through.' : 'Your payment is on its way. This page will update.' })
-    }
+    void surely('pay-now', payNow, (late) => ({ what: 'settled', late }))
   }
-  const press = async (button: PlanButton) => {
+  const press = (button: PlanButton) => {
     begin()
     if (button === 'change' || button === 'cancel') return setDialog(button)
-    const done = button === 'keep' ? await run('keep', 'keep', () => take(keepPlan)) : await run('start-over', 'start-over', () => take(startOver))
-    if (done && button === 'keep') setSaid({ at: 'plan', text: 'Your plan goes on.' })
+    if (button === 'keep') void surely('keep', keepPlan, () => ({ what: 'kept' }))
+    else void surely('start-over', startOver, () => null)
   }
   const change = async (preview: PlanPreview) => {
-    await take(() => changePlan(preview))
+    const { plan, interval: often, dueTodayCents } = preview
+    await takeSurely('change', () => changePlan(preview), { plan, interval: often })
     setDialog(null)
-    const charged = preview.dueTodayCents > 0 ? ` ${formatAmount(preview.dueTodayCents)} was charged to your card.` : ''
-    setSaid({ at: 'plan', text: `Your plan is changed.${charged}` })
+    setDone({ what: 'changed', plan, interval: often, chargedCents: dueTodayCents })
   }
   const cancel = async () => {
-    if (await run('cancel', 'cancel', () => take(cancelPlan))) {
-      setDialog(null)
-      setSaid({ at: subscribed ? 'plan' : 'top', text: 'Your plan is cancelled.' })
-    }
+    if (await surely('cancel', cancelPlan, () => ({ what: 'cancelled' }))) setDialog(null)
   }
   const fix = (what: 'card' | 'details') => {
     if (what === 'card') return void updateCard()
@@ -157,26 +195,40 @@ function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }
 
   // Somebody else at the school paid, or ended the plan, while a form was open here: that form is done for.
   if (paying && !show.choose) setPaying(null)
-  if (cardSecret && !show.card) setCardSecret(null)
+  if (cardForm && !show.card) setCardForm(null)
 
-  if (paying && show.choose) return <PayHere billing={billing} paying={paying} onBack={() => setPaying(null)} onDone={() => { setPaying(null); confirmPaid() }} />
+  if (paying && show.choose) {
+    return (
+      <PayHere
+        billing={billing} paying={paying} busy={busy !== null} failure={failure}
+        onBack={() => { setCameOut(true); setPaying(null) }}
+        onDone={() => { setPaying(null); confirmPaid() }}
+        onAgain={() => choose(paying.plan, paying.interval)}
+      />
+    )
+  }
 
+  // What was done, for as long as it is so: the page is read again and again.
+  const said = done ? doneWords(done, billing) : after === 'paid' ? doneWords({ what: 'started' }, billing) : after === 'card-saved' ? doneWords({ what: 'card' }, billing) : null
+  // Why a press came to nothing, in its own part of the page, or at the top once that is gone. A payment that has gone through since has no failure.
+  const part = failure && PART[failure.at]
+  const wrong = failure && !(failure.at === 'pay-now' && happened('pay-now', billing)) ? failure : null
+  const wrongAt: Place | null = !wrong || !part || dialog !== null ? null : show[part] ? part : 'top'
   const at = (place: Place) => (
     <>
-      {said?.at === place && <Said>{said.text}</Said>}
-      {failure && PLACE[failure.at] === place && dialog === null && <Problem failure={failure} />}
+      {said?.at === place && (
+        <Said action={said.payNow && <Button type="button" loading={busy === 'pay-now'} disabled={busy !== null} onClick={pay}>Pay now</Button>}>{said.text}</Said>
+      )}
+      {wrong && wrongAt === place && <Problem failure={wrong} />}
     </>
   )
-  // Cancelled at once: the plan's own part is gone, so it is said above the plans.
-  const top = said && (said.at === 'top' || (said.at === 'plan' && !show.plan)) ? said.text : null
   const invoicesOf = [billing.state, billing.plan, billing.interval, billing.ending, billing.openInvoice?.amountCents, billing.creditCents, billing.currentPeriodEnd].join()
 
   return (
     <div className="space-y-8">
-      {after === 'unconfirmed' && <Unconfirmed checkAgain={checkAgain} />}
-      {after === 'paid' && !said && <div className="max-w-3xl"><Said>{billing.firstChargeOn ? 'Thanks. Your plan is set.' : 'Thanks. Your plan is active.'}</Said></div>}
-      {top && <div className="max-w-3xl"><Said>{top}</Said></div>}
-      <Summary summary={billingSummary(billing, new Date())}>
+      {after === 'unconfirmed' && <Unconfirmed words={confirmingWords(billing).unconfirmed} checkAgain={checkAgain} />}
+      {(said?.at === 'top' || wrongAt === 'top') && <div className="max-w-3xl space-y-4">{at('top')}</div>}
+      <Summary summary={billingSummary(billing, new Date())} focus={cameOut || after === 'paid' || after === 'unconfirmed'}>
         {show.choose && <p className="text-sm text-slate-600">{studentsLine(billing)}</p>}
       </Summary>
 
@@ -186,48 +238,45 @@ function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }
           <Button type="button" variant="secondary" onClick={reload}>Try again</Button>
         </div>
       )}
-      {show.due && (
-        <PaymentDue billing={billing} busy={busy} failure={failure?.at === 'pay-now' ? failure : null} onPay={() => void pay()} onUpdateCard={() => void updateCard()} />
-      )}
+      {show.due && <PaymentDue billing={billing} busy={busy} failure={wrongAt === 'due' ? wrong : null} onPay={pay} onUpdateCard={() => void updateCard()} />}
       {show.choose && (
         <>
-          {failure && !PLACE[failure.at] && <div className="max-w-3xl"><Problem failure={failure} /></div>}
-          <PlanPicker billing={billing} interval={interval} onInterval={setInterval} busy={busy} onChoose={choose} />
+          {wrongAt === 'choose' && <div className="max-w-3xl">{at('choose')}</div>}
+          <PlanPicker billing={billing} interval={interval} onInterval={setInterval} busy={busy} onChoose={(plan) => choose(plan, interval)} />
         </>
       )}
       {show.plan && (
-        <BillingSection id="plan" title="Your plan">
-          <CurrentPlan billing={billing} busy={busy} onPress={(button) => void press(button)} />
+        <BillingSectionPart id="plan" title="Your plan">
+          <CurrentPlan billing={billing} busy={busy} onPress={press} />
           {at('plan')}
-        </BillingSection>
+        </BillingSectionPart>
       )}
       {show.card && (
-        <BillingSection id="card" title="Payment method">
-          <PaymentCard billing={billing} busy={busy} formSecret={cardSecret} onUpdate={() => void updateCard()} onClose={() => setCardSecret(null)} onDone={() => void saveCard()} />
+        <BillingSectionPart id="card" title="Payment method">
+          <PaymentCard billing={billing} busy={busy} form={cardForm} onUpdate={() => void updateCard()} onClose={() => setCardForm(null)} onDone={() => void saveCard()} />
           {at('card')}
-          {after === 'card-saved' && !said && <Said>{CARD_SAVED}</Said>}
-          {after === 'card-missed' && !said && !failure && <Problem failure={{ text: 'We didn’t get a new card. Try again.', fix: null, stale: false }} />}
-        </BillingSection>
+          {after === 'card-missed' && !said && !wrong && <Problem failure={{ text: 'We didn’t get a new card. Try again.', fix: null, stale: false }} />}
+        </BillingSectionPart>
       )}
-      {show.invoices && <BillingSection id="invoices" title="Invoices"><Invoices of={invoicesOf} /></BillingSection>}
+      {show.invoices !== 'no' && <Invoices of={invoicesOf} ifAny={show.invoices === 'if-any'} />}
       {show.details && (
-        <BillingSection id="details" title="Billing details">
+        <BillingSectionPart id="details" title="Billing details">
           <ContactDetails
             billing={billing}
             busy={busy}
             editing={editing}
-            failure={failure?.at === 'details' ? failure : null}
+            failure={wrongAt === 'details' && editing ? wrong : null}
             onEdit={() => { begin(); setEditing(true) }}
             onClose={() => { clear(); setEditing(false) }}
             onSave={async (details) => {
               begin()
               if (!(await run('details', 'details', () => take(() => saveDetails(details))))) return
               setEditing(false)
-              setSaid({ at: 'details', text: 'Your billing details are saved.' })
+              setDone({ what: 'details' })
             }}
           />
-          {said?.at === 'details' && <Said>{said.text}</Said>}
-        </BillingSection>
+          {(said?.at === 'details' || !editing) && at('details')}
+        </BillingSectionPart>
       )}
 
       {dialog === 'change' && <ChangePlanModal billing={billing} onClose={() => setDialog(null)} onConfirm={change} onFix={fix} onStale={reload} />}
@@ -248,17 +297,7 @@ export default function PlanAndBilling({ cameBack }: { cameBack: CameBack }) {
   if (billing && !billingPageShows(user, billing)) {
     return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Plans aren’t switched on for your school." />
   }
-  if (after === 'confirming' && !failed) {
-    return (
-      <div role="status" className="flex max-w-[68ch] items-start gap-3">
-        <span className="pt-1"><Spinner label="Waiting for the payment" /></span>
-        <div className="space-y-1">
-          <h2 className="font-display text-xl font-semibold leading-7 text-slate-900">Your payment is being confirmed. This page will update.</h2>
-          <p className="text-sm text-slate-600">It usually takes a few seconds.</p>
-        </div>
-      </div>
-    )
-  }
+  if (after === 'confirming' && !failed) return <Confirming title={confirmingWords(billing).title} />
   if (billing?.enabled) return <Ready billing={billing} view={view} />
   if (failed) {
     return (
