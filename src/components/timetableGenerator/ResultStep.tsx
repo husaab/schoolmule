@@ -109,7 +109,9 @@ export default function ResultStep({
       ? createSaveQueue<TimetableSession[]>(
           async (id, value) => {
             const out = await service.saveSchedule!(id, value)
-            return out.ok ? { ok: true } : { ok: false, message: out.message }
+            if (out.ok) return { ok: true }
+            // A limit or an ended session in their own words; anything else says what to do next.
+            return { ok: false, message: (out.rateLimited || out.expired) && out.message ? out.message : RESULT.saveFailed }
           },
           { delayMs: SAVE_DELAY_MS, errorMessage: RESULT.saveFailed, onState: (state, message) => setSaveState({ state, message }) },
         )
@@ -235,6 +237,17 @@ export default function ResultStep({
     setLine(null)
   }
 
+  /** A hand move that wasn't saved: the whole week of each option moved by hand goes again. */
+  const saveAgain = () => {
+    if (!queue) return
+    const now = useTimetableGeneratorStore.getState().sessions
+    for (const o of run.options) {
+      const week = o.index === option.index ? now : edits[o.index]
+      if (week && o.scheduleId) queue.push(o.scheduleId, week)
+    }
+    void queue.flush()
+  }
+
   const lock = async () => {
     setAction('lock')
     await queue?.flush()
@@ -305,7 +318,10 @@ export default function ResultStep({
             )}
           </div>
           {saveState?.state === 'error' && (
-            <p role="alert" className="rounded-[10px] bg-amber-50 px-3 py-2 text-sm text-amber-900 print:hidden">{saveState.message || RESULT.saveFailed}</p>
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-amber-50 px-3 py-2 print:hidden">
+              <p className="text-sm text-amber-900">{saveState.message || RESULT.saveFailed}</p>
+              <button type="button" onClick={saveAgain} className={BTN_SECONDARY}>{RESULT.saveAgain}</button>
+            </div>
           )}
           {mode === 'public' && moved && canSwap && <p className="text-[13px] text-slate-500 print:hidden">{RESULT.lockNote}</p>}
           <PickChips choices={choices} value={current?.id ?? null} label={RESULT.pick(by)} onChange={(id) => {

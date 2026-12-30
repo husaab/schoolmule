@@ -29,7 +29,8 @@ function chipClass(rule: SetupRule) {
   return rule.strength === 'must' ? `${CHIP} border-accent bg-accent text-on-accent` : `${CHIP} border-accent bg-white text-accent`
 }
 
-export function StrengthChip({ rule, onToggle, onAsk }: { rule: SetupRule; onToggle: () => void; onAsk?: () => void }) {
+/** `about`: the rule's sentence, so the chip's name says which rule it switches (the planner's Rules tab). */
+export function StrengthChip({ rule, onToggle, onAsk, about }: { rule: SetupRule; onToggle: () => void; onAsk?: () => void; about?: string }) {
   if (onAsk) {
     return (
       <button
@@ -56,7 +57,7 @@ export function StrengthChip({ rule, onToggle, onAsk }: { rule: SetupRule; onTog
     <button
       type="button"
       onClick={onToggle}
-      aria-label={RULES.chipAria(label)}
+      aria-label={about ? RULES.chipRule(label, about) : RULES.chipAria(label)}
       className={`${chipClass(rule)} cursor-pointer transition-colors hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2`}
     >
       {label}

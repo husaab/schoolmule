@@ -1,8 +1,9 @@
 'use client'
 // "Download Excel or PDF": the backend makes the file for the view on screen (by class, teacher or
-// room). Works after the free timetables are used up, too.
+// room). Works after the free timetables are used up, too. The button shows two plain buttons (not
+// an ARIA menu, which would need arrow keys): Tab reaches them, Escape or a click outside closes.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { ExportOptions } from '@/services/timetableService'
 import { trackTimetable } from '../analytics'
@@ -26,6 +27,7 @@ export default function ExportMenu({
   const [busy, setBusy] = useState<ExportOptions['format'] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const panelId = useId()
 
   useEffect(() => {
     if (!open) return
@@ -59,16 +61,16 @@ export default function ExportMenu({
 
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((v) => !v)} className={BTN_SECONDARY}>
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)} className={BTN_SECONDARY}>
         {EXPORT.button}
         <ChevronDown className="size-4" aria-hidden />
       </button>
       {open && (
-        <div role="menu" aria-label={EXPORT.menu} className="absolute right-0 z-20 mt-1.5 w-64 rounded-xl border border-line bg-white p-1.5 shadow-lg">
-          <button type="button" role="menuitem" disabled={!!busy} onClick={() => void get('pdf')} className={item}>
+        <div id={panelId} role="group" aria-label={EXPORT.menu} className="absolute right-0 z-20 mt-1.5 w-64 rounded-xl border border-line bg-white p-1.5 shadow-lg">
+          <button type="button" disabled={!!busy} onClick={() => void get('pdf')} className={item}>
             {busy === 'pdf' ? EXPORT.working : EXPORT.pdf(by)}
           </button>
-          <button type="button" role="menuitem" disabled={!!busy} onClick={() => void get('xlsx')} className={item}>
+          <button type="button" disabled={!!busy} onClick={() => void get('xlsx')} className={item}>
             {busy === 'xlsx' ? EXPORT.working : EXPORT.xlsx(by)}
           </button>
           <div aria-live="polite">{error && <p role="alert" className="px-3 py-2 text-sm text-rose-700">{error}</p>}</div>

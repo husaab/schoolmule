@@ -339,6 +339,10 @@ export const RULES = {
   ask: 'Answer',
   askAria: 'A question is waiting on this rule. Go to the question',
   chipAria: (label: string) => `${label}: click to switch between Must and Prefer`,
+  /** A rule row's buttons, named by the rule's own sentence so each one says which rule it is. */
+  chipRule: (label: string, sentence: string) => `${label}: ${sentence}. Click to switch between Must and Prefer`,
+  editRule: (sentence: string) => `Edit rule: ${sentence}`,
+  deleteRule: (sentence: string) => `Delete rule: ${sentence}`,
   alwaysAria: "Always kept: a spares limit can't be switched to Prefer",
   edit: 'Edit this rule',
   remove: 'Remove this rule',
@@ -458,7 +462,7 @@ export const BUILD_MESSAGES = {
 }
 
 export const BUILDING = {
-  live: (thing: string) => `Making your ${thing}. This can take up to half a minute.`,
+  live: (thing: string) => `Making your ${thing}. This can take up to a minute.`,
   tryAgain: 'Try again',
   notCounted: "This try didn't count.",
   expired: 'Your session ended. Enter your email again to keep going.',
@@ -535,7 +539,8 @@ export const RESULT = {
   noSwap: 'This one is to look at, print and share. Build a new one to move lessons.',
   saving: 'Saving your changes',
   saved: 'Changes saved',
-  saveFailed: "Your last change isn't saved yet. Make another move or press Undo to try again.",
+  saveFailed: "Your last change isn't saved yet. Your next change saves the whole week, or press Try again.",
+  saveAgain: 'Try again',
   free: 'Free',
   cell: (title: string, day: string, time: string, sub: string) => `${title}, ${day} ${time}${sub ? `, ${sub}` : ''}`,
   picked: 'picked to swap',
@@ -713,6 +718,13 @@ export const SHARED = {
   loading: 'Loading the timetable',
   missingTitle: 'Timetable not found',
   missing: 'This link is wrong, or the timetable was deleted.',
+  /** A 429: the link works, too many opened it at once. */
+  busyTitle: 'Too busy to open right now',
+  busy: 'Lots of people opened this link at once. Wait a minute, then try again.',
+  /** No connection, or our side failed: the link may be fine. */
+  offlineTitle: "Couldn't open this timetable",
+  offline: 'Check your connection, then try again.',
+  tryAgain: 'Try again',
   made: "Made with SchoolMule's free timetable generator",
   makeYours: 'Make your own',
   title: 'Timetable',

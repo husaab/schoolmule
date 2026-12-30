@@ -163,26 +163,27 @@ const RulesTab: React.FC<RulesTabProps> = ({ config, onOpenPeriodRules }) => {
           <ul className="flex flex-col">
             {rules.map((rule) => {
               const setupRule = toSetupRule(rule)
+              const sentence = plannerRuleSentence(rule, names)
               if (editing && editing.id === rule.ruleId) {
                 return <li key={rule.ruleId} className="border-t border-slate-100 py-3">{editor}</li>
               }
               return (
                 <li key={rule.ruleId} className="flex flex-col gap-1 border-t border-slate-100 py-3">
                   <div className="flex items-start gap-3.5">
-                    <StrengthChip rule={setupRule} onToggle={() => void toggle(rule)} />
+                    <StrengthChip rule={setupRule} about={sentence} onToggle={() => void toggle(rule)} />
                     <div className="flex min-w-0 flex-auto flex-col gap-0.5">
-                      <span className="text-[15px] font-medium leading-snug text-slate-900">{plannerRuleSentence(rule, names)}</span>
+                      <span className="text-[15px] font-medium leading-snug text-slate-900">{sentence}</span>
                       <span className="text-[13px] leading-snug text-slate-500">{sourceLine(setupRule.source)}</span>
                     </div>
                     <IconButton
-                      label={RULES.edit}
+                      label={RULES.editRule(sentence)}
                       onClick={() => {
                         setSaveError(null)
                         setEditing(setupRule)
                       }}
                       icon={<Pencil className="size-4" aria-hidden />}
                     />
-                    <IconButton label={WORDS.delete} onClick={() => setDeleting(rule)} icon={<Trash2 className="size-4" aria-hidden />} />
+                    <IconButton label={RULES.deleteRule(sentence)} onClick={() => setDeleting(rule)} icon={<Trash2 className="size-4" aria-hidden />} />
                   </div>
                   {rowError?.ruleId === rule.ruleId && <p role="alert" className="pl-[106px] text-sm text-rose-700">{rowError.message}</p>}
                 </li>

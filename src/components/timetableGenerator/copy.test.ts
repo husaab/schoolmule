@@ -3,7 +3,7 @@ import * as copy from './copy'
 import { causeBars } from '@/lib/timetable/nothingFits'
 import { DEMO_MINUTES } from '@/lib/marketing/site'
 import {
-  AFTER, HOME, NOTHING_FITS, PRICE_LABEL, PRIVACY_LINE, SHARE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf, thingOf,
+  AFTER, BUILDING, HOME, NOTHING_FITS, PRICE_LABEL, PRIVACY_LINE, RESULT, RULES, SHARE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf, thingOf,
 } from './copy'
 
 // Every string in copy.ts, including what its little functions return.
@@ -131,6 +131,23 @@ describe('fixed wording', () => {
 
   it('keeps the price a placeholder until the owner sets it', () => {
     expect(PRICE_LABEL).toBe('[PRICE]')
+  })
+
+  it('says a build can take up to a minute (they can take about 50 seconds)', () => {
+    expect(BUILDING.live('timetable')).toBe('Making your timetable. This can take up to a minute.')
+  })
+
+  it("says what to do when a hand move isn't saved, without sending them to Undo (that takes the move back)", () => {
+    expect(RESULT.saveFailed).toBe("Your last change isn't saved yet. Your next change saves the whole week, or press Try again.")
+    expect(RESULT.saveFailed).not.toMatch(/undo/i)
+    expect(RESULT.saveAgain).toBe('Try again')
+  })
+
+  it("names each rule row's buttons by the rule's own sentence", () => {
+    const rule = 'Mr Test teaches no more than 5 lessons a day'
+    expect(RULES.editRule(rule)).toBe('Edit rule: Mr Test teaches no more than 5 lessons a day')
+    expect(RULES.deleteRule(rule)).toBe('Delete rule: Mr Test teaches no more than 5 lessons a day')
+    expect(RULES.chipRule('Must', rule)).toBe('Must: Mr Test teaches no more than 5 lessons a day. Click to switch between Must and Prefer')
   })
 })
 
