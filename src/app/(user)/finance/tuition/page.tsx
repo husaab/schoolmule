@@ -17,8 +17,11 @@
 // on a phone the whole page scrolls and the grid becomes a card list.
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   ArrowDownTrayIcon,
+  DocumentTextIcon,
     ExclamationTriangleIcon,
   FunnelIcon,
   LinkIcon,
@@ -95,7 +98,9 @@ function TuitionContent() {
   const [grid, setGrid] = useState<TuitionGridData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [openFamilyId, setOpenFamilyId] = useState<string | null>(null)
+  // ?family=<id> (from Statements: "Add an email", "Link in Tuition") opens that family's drawer.
+  const familyParam = useSearchParams().get('family')
+  const [openFamilyId, setOpenFamilyId] = useState<string | null>(familyParam)
   const [connecting, setConnecting] = useState(false)
   const [disconnectOpen, setDisconnectOpen] = useState(false)
   const [version, setVersion] = useState(0)
@@ -407,6 +412,10 @@ function TuitionContent() {
                     <LinkIcon className="h-4 w-4" />
                     Link families
                   </button>
+                  <Link href="/finance/tuition/statements" className={headerButton} title="Email each family a PDF of what it owes for a period">
+                    <DocumentTextIcon className="h-4 w-4" />
+                    Statements
+                  </Link>
                 </>
               )}
               <QboSyncStatus

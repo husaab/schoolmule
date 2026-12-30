@@ -221,6 +221,14 @@ const pageOnlyGroups: AdminToolGroup[] = [
         icon: 'finance',
       },
       {
+        href: '/finance/tuition/statements',
+        label: 'Tuition statements',
+        group: 'formsFinance',
+        description: 'Email each family a PDF of what it owes for a month, a term or the year.',
+        keywords: ['statement', 'balance', 'owing', 'paid in full', 'term report', 'tuition report', 'email parents'],
+        icon: 'finance',
+      },
+      {
         href: '/finance/payments',
         label: 'Payments',
         group: 'formsFinance',

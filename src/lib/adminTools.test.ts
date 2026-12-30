@@ -66,7 +66,7 @@ describe('adminToolsFor', () => {
     ])
     expect(labels(restricted(['finance']))).toEqual([
       ['Planning', ['School Schedule']],
-      ['Forms & finance', ['Tuition', 'Payments']],
+      ['Forms & finance', ['Tuition', 'Tuition statements', 'Payments']],
     ])
     expect(labels(restricted(['shop']))).toEqual([
       ['Planning', ['School Schedule']],

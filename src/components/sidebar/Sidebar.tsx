@@ -419,7 +419,8 @@ const Sidebar = () => {
                 onToggle={() => setFinanceOpen(!financeOpen)}
                 isActive={isFinancePath}
               >
-                <SubNavItem href="/finance/tuition" label="Tuition" isActive={isAt('/finance/tuition')} />
+                <SubNavItem href="/finance/tuition" label="Tuition" isActive={isAt('/finance/tuition') && !isAt('/finance/tuition/statements')} />
+                <SubNavItem href="/finance/tuition/statements" label="Statements" isActive={isAt('/finance/tuition/statements')} />
                 <SubNavItem href="/finance/payments" label="Payments" isActive={isAt('/finance/payments')} />
               </NavSection>
             )}
