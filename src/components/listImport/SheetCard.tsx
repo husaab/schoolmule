@@ -7,10 +7,11 @@ import { useId, useState } from 'react'
 import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Segmented from '@/components/shared/Segmented'
 import {
-  DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, fieldGroups, fieldLabel, FIELDS, lookTwice, namesAreWritten, readings,
-  sampleOf, sendTo, sheetDoubts, sheetSays, skippedLine, valueChoices, type Reading,
+  DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, columnTitle, fieldGroups, fieldLabel, FIELDS, headingRows, keepPlaces, lookTwice,
+  namesAreWritten, readings, sampleOf, sectionKept, sendTo, sheetDoubts, sheetSays, skippedLine, valueChoices, type Reading,
 } from '@/lib/listImport'
 import type { ImportColumn, ImportKind, ImportSheet, NameOrder, SheetPatch } from '@/services/types/listImport'
+import Said from './Said'
 
 const select =
   'cursor-pointer rounded-lg border py-2 pl-3 pr-8 text-sm transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
@@ -63,7 +64,7 @@ function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind
           {sheet.columns.map((column) => (
             <tr key={column.index}>
               <th scope="row" className="break-words px-4 py-2.5 text-left font-medium text-slate-900">
-                {columnName(column)}
+                <span title={columnTitle(column)}>{columnName(column)}</span>
                 {/* A phone has no room for its own column. */}
                 <span className="block font-normal text-slate-600 sm:hidden">{columnNote(column)}</span>
               </th>
@@ -87,31 +88,39 @@ function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind
 const READING_TITLES: Record<Reading['field'], string> = { grade: 'How we read the grades', gender: 'How we read the genders', role: 'How we read the roles' }
 const FEW = 12
 
-function Values({ reading: { field, values }, disabled, onChange }: { reading: Reading; disabled: boolean; onChange: (patch: SheetPatch) => void }) {
+function Values({ sheet, reading: { field, values: now }, disabled, onChange }: { sheet: ImportSheet; reading: Reading; disabled: boolean; onChange: (patch: SheetPatch) => void }) {
   const [all, setAll] = useState(false)
+  // What we couldn't read comes first, and one that was just set stays where it was.
+  const [drawn, setDrawn] = useState(now)
+  const values = keepPlaces(drawn, now)
+  if (values === now && drawn !== now) setDrawn(now)
   const id = useId()
   const { none, options } = valueChoices(field)
   const shown = all ? values : values.slice(0, FEW)
   return (
     <section aria-labelledby={id} className="border-t border-line px-4 py-4">
       <h4 id={id} className="text-sm font-semibold text-slate-900">{READING_TITLES[field]}</h4>
-      <ul className="mt-2 grid gap-x-10 gap-y-2 md:grid-cols-2">
-        {shown.map(({ from, to }) => (
-          <li key={from}>
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <span className="min-w-0 flex-1 break-words">We read <span className="font-medium text-slate-900">“{from}”</span> as</span>
-              <select
-                value={to ?? ''}
-                disabled={disabled}
-                onChange={(e) => onChange({ valueMaps: { [field]: { [from]: e.target.value || null } } })}
-                className={`${select} w-48 shrink-0 ${to === null && field !== 'gender' ? LOOK.unsure : LOOK.plain}`}
-              >
-                <option value="">{none}</option>
-                {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </label>
-          </li>
-        ))}
+      <ul className="mt-2 grid grid-cols-1 gap-x-10 gap-y-2 md:grid-cols-2">
+        {shown.map(({ from, to }) => {
+          // "4A" is Grade 4 and section A, and keeps its section whatever grade is chosen.
+          const section = sectionKept(sheet, field, from)
+          return (
+            <li key={from}>
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                <span className="min-w-0 flex-1 break-words">We read <span className="font-medium text-slate-900">“<bdi>{from}</bdi>”</span> as</span>
+                <select
+                  value={to ?? ''}
+                  disabled={disabled}
+                  onChange={(e) => onChange({ valueMaps: { [field]: { [from]: e.target.value || null } } })}
+                  className={`${select} w-48 shrink-0 ${to === null && field !== 'gender' ? LOOK.unsure : LOOK.plain}`}
+                >
+                  <option value="">{none}</option>
+                  {options.map((o) => <option key={o.value} value={o.value}>{section ? `${o.label}, section ${section}` : o.label}</option>)}
+                </select>
+              </label>
+            </li>
+          )
+        })}
       </ul>
       {values.length > FEW && !all && (
         <button type="button" onClick={() => setAll(true)} className="mt-3 cursor-pointer rounded text-sm font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
@@ -143,7 +152,7 @@ function FirstRows({ sheet, startOpen }: { sheet: ImportSheet; startOpen: boolea
         <div id={id} role="region" aria-label="The first rows of your file" tabIndex={0} className="overflow-x-auto pb-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
           <table className="text-sm">
             <thead>
-              <tr>{sheet.columns.map((c) => <th key={c.index} scope="col" className={`whitespace-nowrap ${headCell}`}>{columnName(c)}</th>)}</tr>
+              <tr>{sheet.columns.map((c) => <th key={c.index} scope="col" title={columnTitle(c) ?? columnName(c)} className={`max-w-56 truncate ${headCell}`}>{columnName(c)}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-line border-t border-line">
               {rows.map((row, r) => (
@@ -160,12 +169,11 @@ function FirstRows({ sheet, startOpen }: { sheet: ImportSheet; startOpen: boolea
 const smallSelect =
   'cursor-pointer rounded-md border-0 bg-fill py-1 pl-2 pr-7 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60'
 
-// Rows the headings can be moved to. Zero: the list starts straight away.
-const HEADING_ROWS = Array.from({ length: 11 }, (_, i) => i)
-
 interface Props {
   sheet: ImportSheet
   title: string
+  /** The row its headings were in when the page opened. */
+  headingsFoundIn?: number
   /** Its columns are being worked out again. */
   startingOver: boolean
   /** And that didn't save. */
@@ -177,7 +185,7 @@ interface Props {
   onChange: (patch: SheetPatch) => void
 }
 
-export default function SheetCard({ sheet, title, startingOver, failed, locked, unread, onChange }: Props) {
+export default function SheetCard({ sheet, title, headingsFoundIn, startingOver, failed, locked, unread, onChange }: Props) {
   const id = useId()
   const { kind } = sheet
   const says = startingOver ? null : sheetSays(sheet) ?? sheetDoubts(sheet)
@@ -204,25 +212,24 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4">
         <div className="min-w-0 flex-1 basis-60">
           <h3 id={id} className="break-words font-display text-lg font-semibold text-slate-900">{title}</h3>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
             <span>{rowsLabel(sheet.rowCount)}</span>
             {headerRow !== undefined && kind !== 'skip' && (
               <label className="flex items-center gap-1.5">
-                <span aria-hidden="true">·</span> Headings
+                Headings
                 <select
                   value={headerRow}
                   disabled={startingOver || locked}
                   onChange={(e) => change({ headerRow: Number(e.target.value) })}
                   className={smallSelect}
                 >
-                  {HEADING_ROWS.map((n) => <option key={n} value={n}>{n ? `in row ${n}` : 'not in the file'}</option>)}
-                  {headerRow >= HEADING_ROWS.length && <option value={headerRow}>in row {headerRow}</option>}
+                  {headingRows(headerRow, headingsFoundIn).map((n) => <option key={n} value={n}>{n ? `in row ${n}` : 'not in the file'}</option>)}
                 </select>
               </label>
             )}
             {kind !== 'skip' && nameOrder && (
               <label className="flex items-center gap-1.5">
-                <span aria-hidden="true">·</span> Names without a comma are written
+                Names without a comma are written
                 <select value={nameOrder} disabled={locked} onChange={(e) => change({ nameOrder: e.target.value as NameOrder })} className={smallSelect}>
                   <option value="first_last">First Last</option>
                   <option value="last_first">Last First</option>
@@ -244,7 +251,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
         </p>
       )}
       {unread && <p className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{unread} If they matter, choose where those columns go.</p>}
-      {moved && <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700">{moved}</p>}
+      {moved && <p role="status" className="break-words border-t border-line bg-side px-4 py-2.5 text-sm text-slate-700"><Said>{moved}</Said></p>}
       {startingOver && (
         <p role="status" className="border-t border-line bg-side px-4 py-2.5 text-sm text-slate-600">
           {failed ? 'That change didn’t save, so the columns are as they were. Press Retry above.' : 'Working out the columns again…'}
@@ -260,7 +267,7 @@ export default function SheetCard({ sheet, title, startingOver, failed, locked, 
               <Columns sheet={sheet} kind={kind} disabled={startingOver || locked} onChange={send} />
             </div>
           )}
-          {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} reading={reading} disabled={locked} onChange={change} />)}
+          {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} sheet={sheet} reading={reading} disabled={locked} onChange={change} />)}
           <FirstRows key={kind === 'unknown' ? 'open' : 'closed'} sheet={sheet} startOpen={kind === 'unknown'} />
         </>
       )}

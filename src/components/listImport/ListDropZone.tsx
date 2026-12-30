@@ -111,13 +111,13 @@ export default function ListDropZone() {
                 <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 space-y-1 break-words">
                   {trouble.says.map((s) => <p key={s}>{s}</p>)}
-                  {trouble.tooMany && <p><Link href={YOUR_IMPORTS_PATH} className="font-medium underline underline-offset-2">See your imports</Link></p>}
                 </div>
               </div>
             )}
             <div className="flex flex-wrap justify-center gap-2">
+              {trouble?.tooMany && <Link href={YOUR_IMPORTS_PATH} className={headerPrimary}>See your imports</Link>}
               {trouble?.next && (
-                <button type="button" onClick={() => void read(trouble.files)} className={headerPrimary}>
+                <button type="button" onClick={() => void read(trouble.files)} className={trouble.tooMany ? headerButton : headerPrimary}>
                   {trouble.next === 'again' ? 'Try again' : trouble.files.length === 1 ? 'Continue with the other file' : `Continue with the other ${trouble.files.length} files`}
                 </button>
               )}
@@ -147,7 +147,7 @@ export default function ListDropZone() {
         />
       </div>
       <p className="mt-3 max-w-[68ch] text-sm text-slate-600">
-        We show you what we understood before anything is saved, and you can undo an import afterwards. Up to 6 files at a time, 2 MB each.
+        We show you what we understood before anything is added to your school, and you can undo an import afterwards. Up to 6 files at a time, 2 MB each.
       </p>
     </div>
   )

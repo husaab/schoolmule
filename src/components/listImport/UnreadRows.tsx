@@ -7,6 +7,6 @@ import type { ImportProblem, ImportSheet } from '@/services/types/listImport'
 export default function UnreadRows({ notes, sheets }: { notes: ImportProblem[]; sheets: ImportSheet[] }) {
   return notes.map((note) => {
     const sheet = sheets.find((s) => s.sheetId === note.sheetId)
-    return <p key={note.sheetId}>{sheet && sheets.length > 1 && `${sheetTitle(sheet, sheets)}: `}{problemText(note, 'unknown')}</p>
+    return <p key={note.sheetId} className="break-words">{sheet && sheets.length > 1 && <><bdi>{sheetTitle(sheet, sheets)}</bdi>: </>}{problemText(note, 'unknown')}</p>
   })
 }

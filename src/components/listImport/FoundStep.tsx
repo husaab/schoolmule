@@ -11,6 +11,8 @@ import type { SheetEdits } from './useSheetEdits'
 
 interface Props {
   sheets: ImportSheet[]
+  /** By sheet, the row its headings were in when the page opened. */
+  headingsFoundIn: Record<string, number | undefined>
   /** By sheet, what the last check said about rows that had nothing to bring in. */
   unread: Record<string, string>
   edits: SheetEdits
@@ -20,7 +22,7 @@ interface Props {
   onCheck: () => void
 }
 
-export default function FoundStep({ sheets, unread, edits, movedHere, checking, error, onCheck }: Props) {
+export default function FoundStep({ sheets, headingsFoundIn, unread, edits, movedHere, checking, error, onCheck }: Props) {
   const nothing = sheets.length > 0 && sheets.every((s) => s.kind === 'unknown')
   const settling = sheets.some((s) => edits.startingOver(s.sheetId))
   const blocker = !settling ? checkBlocker(sheets) : edits.status === 'error' ? 'Your last change didn’t save. Press Retry at the top.' : 'One moment.'
@@ -41,6 +43,7 @@ export default function FoundStep({ sheets, unread, edits, movedHere, checking, 
             key={sheet.sheetId}
             sheet={sheet}
             title={sheetTitle(sheet, sheets)}
+            headingsFoundIn={headingsFoundIn[sheet.sheetId]}
             startingOver={edits.startingOver(sheet.sheetId)}
             failed={edits.status === 'error'}
             locked={checking}
@@ -57,7 +60,7 @@ export default function FoundStep({ sheets, unread, edits, movedHere, checking, 
             <button type="button" disabled={checking || blocker !== null} onClick={onCheck} aria-describedby={blocker ? 'check-blocker' : undefined} className={headerPrimary}>
               {checking ? 'Checking…' : error ? 'Check again' : 'Check these lists'}
             </button>
-            {blocker && <p id="check-blocker" className="min-w-0 text-sm text-slate-600">{blocker}</p>}
+            {blocker && <p id="check-blocker" className="min-w-0 break-words text-sm text-slate-600">{blocker}</p>}
           </div>
         </>
       )}

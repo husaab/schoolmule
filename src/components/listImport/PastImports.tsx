@@ -9,18 +9,12 @@ import { TrashIcon } from '@heroicons/react/24/outline'
 import ConfirmActionModal, { type ConfirmRequest } from '@/components/finance/ConfirmActionModal'
 import { headerButton } from '@/components/shell/PageHeader'
 import PageSection from '@/components/shell/PageSection'
-import { canUndo, importPath, importState, importTime, listCounts, summaryLine } from '@/lib/listImport'
+import { canUndo, importPath, importState, importWhen, listCounts, summaryLine } from '@/lib/listImport'
 import type { ImportListItem } from '@/services/types/listImport'
 import { discardRequest, undoRequest, type UndoOutcome } from './requests'
 import UndoneNote from './UndoneNote'
 
 const TONE = { todo: 'bg-amber-50 text-amber-800', done: 'bg-emerald-50 text-emerald-700', quiet: 'bg-fill text-slate-600' }
-
-function when({ status, createdAt, appliedAt }: ImportListItem): string {
-  if (status === 'applied' && appliedAt) return `Brought in ${importTime(appliedAt)}`
-  if (status === 'failed') return `Started ${importTime(createdAt)} · Nothing was saved`
-  return `Started ${importTime(createdAt)}`
-}
 
 interface Props {
   imports: ImportListItem[]
@@ -34,7 +28,7 @@ export default function PastImports({ imports, onChange }: Props) {
 
   const askUndo = (item: ImportListItem) => setAsking(undoRequest(item, (outcome) => {
     setLastUndo(outcome)
-    if (outcome.undone) onChange(imports.map((i) => (i.batchId === item.batchId ? { ...i, status: 'undone' } : i)))
+    if (outcome.undone) onChange(imports.map((i) => (i.batchId === item.batchId ? { ...i, status: 'undone', undoneAt: new Date().toISOString() } : i)))
   }))
   const askDiscard = (item: ImportListItem) => setAsking(discardRequest(item, () => onChange(imports.filter((i) => i.batchId !== item.batchId))))
 
@@ -56,7 +50,8 @@ export default function PastImports({ imports, onChange }: Props) {
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TONE[tone]}`}>{label}</span>
                   </p>
                   <p className="break-words text-sm text-slate-600">
-                    {[when(item), item.summary?.files?.join(', ')].filter(Boolean).join(' · ')}
+                    {importWhen(item)}
+                    {Boolean(item.summary?.files?.length) && <> · <bdi>{item.summary?.files?.join(', ')}</bdi></>}
                   </p>
                 </div>
                 {item.status === 'draft' && (

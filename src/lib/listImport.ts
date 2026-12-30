@@ -214,14 +214,26 @@ export function columnNote({ filled, distinct, type }: Pick<ImportColumn, 'fille
 export const skippedLine = (n: number | undefined): string | null =>
   (n ? `${count(n, 'row', 'rows')} above the headings ${n === 1 ? 'was' : 'were'} not read` : null)
 
+/** Rows the headings can be moved to: the first ten, the one chosen and the one that was found. Zero: the list starts straight away. */
+export const headingRows = (chosen: number, found: number | undefined): number[] =>
+  [...new Set([...Array.from({ length: 11 }, (_, i) => i), found ?? chosen, chosen])].sort((a, b) => a - b)
+
 /** How the names are written, on a sheet that has whole names in one column; null on any other. */
 export const namesAreWritten = ({ nameOrder, columns }: Pick<ImportSheet, 'nameOrder' | 'columns'>): NameOrder | null =>
   (nameOrder && columns.some((c) => c.mappedTo === 'name' || c.mappedTo === 'fullName') ? nameOrder : null)
 
-/** The column's heading, or its letter in the spreadsheet when it has none: "Column C". */
-export function columnName({ heading, index }: Pick<ImportColumn, 'heading' | 'index'>): string {
-  const typed = (heading ?? '').replace(/\s+/g, ' ').trim()
-  if (typed) return typed
+const LONGEST_HEADING = 80
+const headingOf = ({ heading }: Pick<ImportColumn, 'heading'>): string => (heading ?? '').replace(/\s+/g, ' ').trim()
+
+/** The whole heading, for the one that `columnName` cut short. */
+export const columnTitle = (column: Pick<ImportColumn, 'heading' | 'index'>): string | undefined =>
+  (Array.from(headingOf(column)).length > LONGEST_HEADING ? headingOf(column) : undefined)
+
+/** The column's heading, or its letter in the spreadsheet when it has none: "Column C". A heading can be a paragraph: it is cut at 80 characters. */
+export function columnName(column: Pick<ImportColumn, 'heading' | 'index'>): string {
+  const { index } = column
+  const typed = headingOf(column)
+  if (typed) return columnTitle(column) ? `${Array.from(typed).slice(0, LONGEST_HEADING - 1).join('').trimEnd()}…` : typed
   const first = Math.floor(index / 26)
   return `Column ${first ? String.fromCharCode(64 + first) : ''}${String.fromCharCode(65 + (index % 26))}`
 }
@@ -256,13 +268,44 @@ export function readings(sheet: Pick<ImportSheet, 'kind' | 'columns' | 'valueMap
   })
 }
 
+/** The values as they stood when they were first drawn, so one that was just set doesn't move away. As they come once there are others. */
+export function keepPlaces(before: Reading['values'], now: Reading['values']): Reading['values'] {
+  const read = new Map(now.map((v) => [v.from, v]))
+  const kept = before.flatMap((v) => read.get(v.from) ?? [])
+  return kept.length === before.length && kept.length === now.length ? kept : now
+}
+
+const GRADE_WORD = /^(?:grade|grades|gr\.?|g|year|yr\.?|level|class|niveau|ann[ée]e)[ .:#-]*(?=\d|[a-z])/i
+const KINDERGARTEN = /^(?:(?:[js]k|[js]r\.? ?k(?:indergarten|g)?|(?:junior|senior) (?:kindergarten|kg|k)|kg ?[12]|k[12]|maternelle|jardin(?: d.enfants)?)(?![a-zà-ÿ0-9])|[js]k(?=[a-zà-ÿ]$))/i
+const NUMBER = /^(\d{1,2})(?:\.0+)?(?:st|nd|rd|th|[eè]re|[eè]me|re|[eèé])?(?!\d)( (?:grade|ann[ée]e))?/i
+const IN_WORDS = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)(?: grade)?(?![a-zà-ÿ])/i
+
+/** "Gr. 4A" → "A", "Grade 4 Blue" → "Blue": readGrade in the backend's services/listImport/values.js, for the section only. */
+function sectionInGrade(raw: string): string | null {
+  const text = raw.normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ').trim()
+  const rest = text.replace(GRADE_WORD, '')
+  const [kindergarten, number, words] = [KINDERGARTEN, NUMBER, IN_WORDS].map((form) => form.exec(rest))
+  const grade = kindergarten ?? (number && Number(number[1]) >= 1 && Number(number[1]) <= 12 ? number : null) ?? words
+  if (!grade || text.length > 60) return null
+  const after = rest.slice(grade[0].length).replace(/[()[\]]/g, ' ').replace(/^[\s\-–—/:,.]+|[\s\-–—/:,.]+$/g, '').replace(/^(?:section|sec\.?|room|class)\s+/i, '').trim()
+  if (!after || /^(?:jk|sk|kg?)$/i.test(after)) return null // "JK/SK" is a split class
+  if (/^\p{L}$/u.test(after)) return after.toUpperCase()
+  // "Grade 4 Blue" says it is a grade; "4 boxes" doesn't.
+  const saysGrade = rest !== text || grade !== number || Boolean(number?.[2])
+  return (saysGrade || /^(?:boys|girls)$/i.test(after)) && /^[\p{L}' ]{1,20}$/u.test(after) ? after : null
+}
+
+/** The section in a grade's text, which is kept whatever the grade is read as. A section column says it instead where there is one. */
+export const sectionKept = (sheet: Pick<ImportSheet, 'columns'>, field: ReadField, from: string): string | null =>
+  (field === 'grade' && !sheet.columns.some((c) => c.mappedTo === 'section') ? sectionInGrade(from) : null)
+
 /** What is worth a look on a sheet that could go on as it is: columns we weren't sure of, and values that will leave their rows out. */
 export function sheetDoubts(sheet: ImportSheet): string | null {
   if (!isImportKind(sheet.kind)) return null
   const unread = (field: ReadField) => readings(sheet).find((r) => r.field === field)?.values.filter((v) => v.to === null).length ?? 0
   const [columns, grades, roles] = [sheet.columns.filter(lookTwice).length, unread('grade'), unread('role')]
   const parts = [
-    columns && count(columns, 'column', 'columns'),
+    columns && `${count(columns, 'column', 'columns')} we're not sure about`,
     grades && `${count(grades, 'grade', 'grades')} we couldn't read`,
     roles && `${count(roles, 'role', 'roles')} we couldn't read`,
   ].filter((p): p is string => Boolean(p))
@@ -381,6 +424,15 @@ export function failureText(err: unknown, fallback: string): string {
   return err.status < 500 && err.message && err.message !== NO_WORDS ? err.message : fallback
 }
 
+/** The server may still be at work: nobody answered, or something in between gave up waiting. */
+const NO_ANSWER = [408, 502, 503, 504]
+
+/** An undo that failed, once the import turned out to be as it was. */
+export const undoFailure = (err: unknown): string =>
+  (!isApiError(err) || NO_ANSWER.includes(err.status)
+    ? "It isn't undone yet. Refresh in a minute."
+    : failureText(err, "The import couldn't be undone. Nothing was changed. Try again in a minute."))
+
 /** Unfinished imports a school can have. The server says no to more. */
 const MAX_OPEN_DRAFTS = 5
 
@@ -400,7 +452,7 @@ export function dropFailure<F extends { name: string }>(err: unknown, files: rea
   if (answer?.code === 'TOO_MANY_DRAFTS') {
     return { text: `You have ${MAX_OPEN_DRAFTS} imports in progress. Finish or remove one first.`, others: [], retry: true, tooMany: true }
   }
-  if (answer?.code === 'BUSY') return { text: "We're reading another school's files. Try again in a moment.", others: [], retry: true, tooMany: false }
+  if (answer?.code === 'BUSY') return { text: "We're reading other lists right now. Try again in a moment.", others: [], retry: true, tooMany: false }
   const text = failureText(err, "We couldn't read that. Try again in a minute.")
   const at = (answer?.data as { file?: unknown } | null)?.file
   const file = typeof at === 'number' ? files[at] : undefined
@@ -465,7 +517,7 @@ const about = (value: string, message: string): string => (value && !message.inc
  * without one, and true of them all.
  */
 const SENTENCES: Record<ProblemCode, (field: string, value: string, message: string) => string> = {
-  MISSING_NAME: () => 'There is no name in this row.',
+  MISSING_NAME: () => 'There is no full name in this row.',
   MISSING_GRADE: () => 'There is no grade in this row.',
   GRADE_NOT_READ: (_f, v) => (v ? `We couldn't read ${v} as a grade.` : "We couldn't read the grade."),
   GRADE_OUTSIDE_RANGE: (_f, v) => `${v && `${v}: `}SchoolMule covers JK to Grade 8 today.`,
@@ -478,14 +530,14 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   BAD_DATE: (f, v) => (v ? `We couldn't read ${v} as a date.` : `We couldn't read the ${f || 'date'}.`),
   GENDER_NOT_READ: (_f, v) => (v ? `We couldn't read ${v} as a gender.` : "We couldn't read the gender."),
   STUDENT_EMAIL_NOT_ALLOWED: (_f, v, m) => about(v, m || "This address can't be used for the student."),
-  ALREADY_AS_OTHER_ROLE: (_f, v) => `${v && `${v}: `}This person already has an account here as a parent or under another role.`,
+  ALREADY_AS_OTHER_ROLE: (_f, v, m) => about(v, m || 'This email is at your school already as a parent, or as an account that is waiting or archived.'),
   ROLE_NOT_READ: (_f, v) => `We couldn't tell if ${v || 'this person'} is a teacher or an administrator.`,
   MISSING_SUBJECT: () => 'There is no subject in this row.',
   MISSING_TEACHER: () => 'There is no teacher in this row. Every class needs one.',
   TEACHER_NOT_FOUND: (_f, v, m) => m || `${v || 'This teacher'} isn't in your staff list or at your school yet.`,
   HOMEROOM_NOT_FOUND: (_f, v, m) => m || `${v ? `${v} (homeroom teacher)` : 'This homeroom teacher'} isn't in your staff list or at your school yet.`,
   TEACHER_DOES_NOT_TEACH: (_f, v, m) => m || `${v || 'This person'} is at your school, but their account isn't marked as teaching.`,
-  DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This row is in your file more than once. It comes in once.`,
+  DUPLICATE_IN_FILE: (_f, v) => `${v && `${v}: `}This is in your lists more than once, so this row is left out.`,
   POSSIBLE_DUPLICATE: (_f, v, m) => about(v, m || 'This may be a student you already have. The row comes in as a new student.'),
   POSSIBLE_DUPLICATE_STAFF: (_f, v, m) => about(v, m || 'This person may have an account here already, with another email. This row makes a second one.'),
   OEN_OF_ANOTHER: (_f, v, m) => about(v, m || 'This OEN is on another student. Check both.'),
@@ -499,7 +551,7 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   // Its value is the number of rows.
   ROWS_WITHOUT_MAPPED_DATA: (_f, v) => unreadLine(Number(v.replace(/\D/g, ''))),
   NO_MAPPING_FOR_REQUIRED: (f) => `No column is chosen for ${f ? `the ${f}` : 'something every row needs'}.`,
-  NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings.",
+  NO_ACTIVE_TERM: () => "Your school has no current term, so classes can't be made yet. Set one in School Settings, or skip the class list for now.",
 }
 
 const isProblemCode = (code: string): code is ProblemCode => (PROBLEM_CODES as readonly string[]).includes(code)
@@ -544,19 +596,64 @@ export const leftOutCount = ({ counts }: Pick<ImportCheck, 'counts'>): number =>
 export const unreadBySheet = (problems: readonly ImportProblem[]): Record<string, string> =>
   Object.fromEntries(splitProblems(problems).unread.map((p) => [p.sheetId, problemText(p, 'unknown')]))
 
+/** These only ever leave a value blank. */
+const ONLY_A_VALUE: readonly string[] = ['BAD_PHONE', 'BAD_DATE', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'HOMEROOM_NOT_FOUND'] satisfies ProblemCode[]
+/** These leave out a row of this kind, and only a value of a student. */
+const ROW_OR_VALUE: Partial<Record<ProblemCode, ImportKind>> = { BAD_EMAIL: 'staff', TEACHER_DOES_NOT_TEACH: 'classes' }
+
+/** Different rows: one with two problems is one row. */
+export const rowsIn = (problems: readonly ImportProblem[]): number => new Set(problems.map((p) => `${p.sheetId} ${p.row}`)).size
+
 /**
  * How many there are in each list on Check, past the 200 that are sent too.
- * `leftOut` is rows, as in the table. A code can leave a row out on one sheet
- * and only a value on another, so the values are what is left of the total; the
- * server sends rows left out before them, so where values are listed at all,
- * every row left out is.
+ * `leftOut` is rows, as in the table, and a student with two notes is one
+ * (`whoIsWho`) as far as the notes were sent.
+ *
+ * The server sends rows left out before values left blank. So where a value is
+ * listed, every row left out is, and the values are what is left of the total.
+ * Where none is, the codes say it, and `atLeast` is that two of them can't be
+ * told apart.
  */
 export function problemTotals(check: ImportCheck) {
-  const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (check.problemCounts[code] ?? 0), 0)
-  const all = of(Object.keys(check.problemCounts))
-  const [unsure, whoIsWho, people] = [of(['ALREADY_HERE_UNSURE']), of(WHO_IS_WHO), of(['POSSIBLE_DUPLICATE_STAFF'])]
-  const others = all - unsure - whoIsWho - people - of(BLOCKING_CODES) - of(['ROWS_WITHOUT_MAPPED_DATA'])
-  return { all, leftOut: leftOutCount(check), unsure, whoIsWho, people, withoutValue: others - splitProblems(check.problems).leftOut.length }
+  const { problems, problemCounts, counts } = check
+  const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (problemCounts[code] ?? 0), 0)
+  const all = of(Object.keys(problemCounts))
+  const listed = splitProblems(problems)
+  const [unsure, notes, people] = [of(['ALREADY_HERE_UNSURE']), of(WHO_IS_WHO), of(['POSSIBLE_DUPLICATE_STAFF'])]
+  const either = Object.entries(ROW_OR_VALUE)
+  const cutShort = all > problems.length && problems.every((p) => !p.rowComesIn)
+  const withoutValue = cutShort
+    ? of(ONLY_A_VALUE) + either.reduce((n, [code, kind]) => n + Math.max(0, of([code]) - counts[kind].problems), 0)
+    : all - unsure - notes - people - of(BLOCKING_CODES) - of(['ROWS_WITHOUT_MAPPED_DATA']) - listed.leftOut.length
+  return {
+    all,
+    leftOut: leftOutCount(check),
+    unsure,
+    whoIsWho: notes - listed.whoIsWho.length + rowsIn(listed.whoIsWho),
+    people,
+    withoutValue,
+    atLeast: cutShort && either.some(([code, kind]) => of([code]) > 0 && counts[kind].problems > 0),
+  }
+}
+
+export type LookList = 'unsure' | 'whoIsWho' | 'people' | 'withoutValue'
+
+/** What to look at before the lists come in though it holds nothing up, a part for each list further down the page. */
+export function lookToo(totals: Pick<ReturnType<typeof problemTotals>, LookList | 'atLeast'>): { list: LookList; text: string }[] {
+  const { unsure, whoIsWho, people, withoutValue, atLeast } = totals
+  const parts: { list: LookList; n: number; text: string }[] = [
+    { list: 'unsure', n: unsure, text: `${unsure.toLocaleString('en-CA')} already here but we weren't sure` },
+    { list: 'whoIsWho', n: whoIsWho, text: `${kindCount('students', whoIsWho)} to make sure of` },
+    { list: 'people', n: people, text: `${kindCount('staff', people)} to make sure of` },
+    { list: 'withoutValue', n: withoutValue, text: `${atLeast ? 'at least ' : ''}${count(withoutValue, 'value', 'values')} left blank` },
+  ]
+  return parts.filter((p) => p.n > 0).map(({ list, text }) => ({ list, text }))
+}
+
+/** Of the rows that count as already here, the ones that are and the ones we weren't sure of. */
+export function alreadyHere({ counts, problemCounts }: Pick<ImportCheck, 'counts' | 'problemCounts'>, kind: ImportKind): { sure: number; unsure: number } {
+  const unsure = kind === 'students' ? problemCounts.ALREADY_HERE_UNSURE ?? 0 : 0
+  return { sure: counts[kind].already - unsure, unsure }
 }
 
 /** The server lists this many problems at most. */
@@ -564,7 +661,7 @@ export const PROBLEMS_LISTED = 200
 
 /** Of `count` rows left out, how many aren't among these problems. */
 export const unlistedRows = (count: number, leftOut: readonly ImportProblem[]): number =>
-  Math.max(0, count - new Set(leftOut.map((p) => `${p.sheetId} ${p.row}`)).size)
+  Math.max(0, count - rowsIn(leftOut))
 
 export interface Advice {
   text: string
@@ -611,7 +708,7 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
   const advice: Advice[] = columns.map(({ text, sheetId }) => ({ text, goBack: true, sheetId }))
   const keys = new Set(rest.map((p) => (p.code === 'ROLE_NOT_READ' && p.field === 'title' ? `${p.code} title` : p.code)))
   for (const [key, text] of Object.entries(GO_BACK)) if (keys.has(key)) advice.push({ text, goBack: true })
-  if (has(NOT_HERE_YET)) advice.push({ text: 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users.', goBack: false })
+  if (has(NOT_HERE_YET)) advice.push({ text: 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users. Then check again.', goBack: false })
   if (has(['TEACHER_DOES_NOT_TEACH'])) advice.push({ text: 'Turn on “Also teaches” for them in Users. Then check again.', goBack: false })
   if (has(['CLASS_EXISTS_OTHER_TEACHER'])) advice.push({ text: 'A class that is here already is given another teacher in Classes.', goBack: false })
   if (has(['ALREADY_AS_OTHER_ROLE'])) advice.push({ text: 'Change their account in Users. Then check again.', goBack: false })
@@ -674,7 +771,9 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
   for (const kind of IMPORT_KINDS) {
     const [many, was, now] = [KIND_WORDS[kind][1], before.counts[kind], after.counts[kind]]
     number(`New ${many}`, was.create, now.create)
-    number(`${kindLabel(kind)} already here`, was.already, now.already)
+    const [here, isHere] = [alreadyHere(before, kind), alreadyHere(after, kind)]
+    number(`${kindLabel(kind)} already here`, here.sure, isHere.sure)
+    number(`${kindLabel(kind)} we weren’t sure of`, here.unsure, isHere.unsure)
     number(`${kindLabel(kind)} left out`, was.problems, now.problems)
   }
   const others = (these: ImportAdmin[], those: ImportAdmin[]) => these.filter((a) => !those.some((b) => b.email === a.email)).map((a) => a.name)
@@ -697,13 +796,18 @@ const STATES: Record<ImportStatus, { label: string; tone: 'todo' | 'done' | 'qui
   draft: { label: 'Not finished', tone: 'todo' },
   applied: { label: 'Brought in', tone: 'done' },
   undone: { label: 'Undone', tone: 'quiet' },
-  failed: { label: "Didn't go through", tone: 'quiet' },
 }
 export const importState = (status: ImportStatus) => STATES[status]
 
 const WHEN = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 /** "December 29 at 10:15 a.m." */
 export const importTime = (iso: string): string => WHEN.format(new Date(iso))
+
+/** The last thing that happened to an import: "Undone December 29 at 10:15 a.m.". */
+export function importWhen({ status, createdAt, appliedAt, undoneAt }: Pick<ImportListItem, 'status' | 'createdAt' | 'appliedAt' | 'undoneAt'>): string {
+  if (status === 'undone' && undoneAt) return `Undone ${importTime(undoneAt)}`
+  return status === 'applied' && appliedAt ? `Brought in ${importTime(appliedAt)}` : `Started ${importTime(createdAt)}`
+}
 
 export function invitesLine({ sent, refused }: ImportInvites): string {
   if (!sent && !refused) return 'Everyone has their invitation already.'

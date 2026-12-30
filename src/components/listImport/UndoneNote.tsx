@@ -27,10 +27,11 @@ export default function UndoneNote({ undone, nothing = false }: Props) {
       {kept.length > 0 && (
         <>
           <h3 className="mt-4 text-sm font-semibold text-slate-900">Kept, because of what happened since</h3>
+          {!nothing && <p className="text-sm text-slate-600">Remove them by hand in Students, Users or Classes if you don’t want them.</p>}
           <ul className="mt-1 border-t border-line">
             {keptInOrder(kept).slice(0, SHOWN).map((record, i) => (
               <li key={`${record.entity}-${record.name}-${i}`} className="flex flex-wrap gap-x-2 border-b border-line py-2 text-sm">
-                <span className="font-medium text-slate-900">{record.name}</span>
+                <bdi className="min-w-0 break-words font-medium text-slate-900">{record.name}</bdi>
                 <span className="text-slate-600">{WHAT[record.entity]} · {keptReason(record)}</span>
               </li>
             ))}

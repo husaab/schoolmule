@@ -1,6 +1,6 @@
 // src/store/useListImportStore.ts
-// Whether this server brings in lists (GET /list-import answers 404 where it
-// doesn't): the Admin Panel lists the tool only once it is known to. Asked
+// Whether this server brings in lists (GET /list-import says `enabled: false`,
+// or answers 404, where it doesn't): the Admin Panel lists the tool only once it is known to. Asked
 // once for each account; a failed ask is tried again on the next page.
 
 import { create } from 'zustand'

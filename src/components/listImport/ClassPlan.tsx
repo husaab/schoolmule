@@ -38,13 +38,13 @@ export default function ClassPlan({ classes, total }: { /** The first 200. */ cl
           {shown.map(({ sheetId, row, name, grade, teacher }) => (
             <tr key={`${sheetId}-${row}`}>
               <th scope="row" className={`${cell} text-left font-medium text-slate-900`}>
-                {name}
+                <bdi>{name}</bdi>
                 {/* A phone gives the room to the teacher's email. */}
                 <span className="block font-normal text-slate-600 sm:hidden">{gradeLabel(grade)}</span>
               </th>
               <td className={`${cell} text-slate-600 max-sm:hidden`}>{gradeLabel(grade)}</td>
               <td className={cell}>
-                <span className="mr-2 font-medium text-slate-900">{teacher.name || <Email>{teacher.email}</Email>}</span>
+                <span className="mr-2 font-medium text-slate-900">{teacher.name ? <bdi>{teacher.name}</bdi> : <Email>{teacher.email}</Email>}</span>
                 {teacher.name && <span className="inline-block max-w-full break-words text-slate-500"><Email>{teacher.email}</Email></span>}
               </td>
             </tr>

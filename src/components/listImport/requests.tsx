@@ -3,7 +3,7 @@
 // a failure as a toast when it was closed meanwhile).
 
 import type { ConfirmRequest } from '@/components/finance/ConfirmActionModal'
-import { failureText, importTime, listCounts, summaryLine } from '@/lib/listImport'
+import { failureText, importTime, listCounts, summaryLine, undoFailure } from '@/lib/listImport'
 import { endedBy } from '@/lib/listImportSaves'
 import { deleteBatch, getBatch, undoBatch } from '@/services/listImportService'
 import type { ImportListItem, UndoneResult } from '@/services/types/listImport'
@@ -24,7 +24,7 @@ async function undo(batchId: string): Promise<UndoOutcome> {
     const now = await getBatch(batchId).catch(() => null)
     if (now?.status === 'undone') return { undone: true, result: now.undone ?? null }
     throw new Error(now
-      ? failureText(err, "The import couldn't be undone. Nothing was changed. Try again in a minute.")
+      ? undoFailure(err)
       : "We lost the connection, so we can't tell if the import was undone. Refresh the page to see.")
   }
 }

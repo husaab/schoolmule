@@ -28,6 +28,13 @@ describe('list import', () => {
     expect(reportClientEvent).not.toHaveBeenCalled()
   })
 
+  it('is off where the server says so', async () => {
+    vi.stubGlobal('fetch', answer(200, { status: 'success', data: { enabled: false } }))
+    expect(await listImports()).toEqual({ enabled: false, batches: [] })
+    vi.stubGlobal('fetch', answer(200, { status: 'success', data: { enabled: true, batches: [{ batchId: 'b1' }] } }))
+    expect(await listImports()).toEqual({ enabled: true, batches: [{ batchId: 'b1' }] })
+  })
+
   it('any other failure is one', async () => {
     vi.stubGlobal('fetch', answer(500, { message: 'x' }))
     await expect(listImports()).rejects.toMatchObject({ status: 500 })

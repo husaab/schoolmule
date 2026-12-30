@@ -6,7 +6,7 @@
 export type ImportKind = 'students' | 'staff' | 'classes'
 export type SheetKind = ImportKind | 'unknown' | 'skip'
 
-export type ImportStatus = 'draft' | 'applied' | 'undone' | 'failed'
+export type ImportStatus = 'draft' | 'applied' | 'undone'
 
 /** The fields whose values SchoolMule reads: "Gr. 4" is Grade 4. */
 export type ReadField = 'grade' | 'gender' | 'role'
@@ -91,6 +91,7 @@ export interface ImportListItem {
   status: ImportStatus
   createdAt: string
   appliedAt: string | null
+  undoneAt?: string | null
   summary: ImportSummary | null
 }
 

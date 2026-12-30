@@ -14,10 +14,11 @@ const base = '/list-import'
 const one = (batchId: string) => `${base}/batches/${encodeURIComponent(batchId)}`
 const post = async <T>(path: string, body?: unknown): Promise<T> => (await apiClient<Envelope<T>>(path, { method: 'POST', body })).data
 
-/** The latest imports, or `enabled: false` where the server doesn't have the feature on. */
+/** The latest imports, or `enabled: false` where the feature isn't on: the server says so, or (an older one) answers 404. */
 export async function listImports(): Promise<ImportList> {
   try {
-    return (await apiClient<Envelope<ImportList>>(base, { expected: [404] })).data
+    const { enabled, batches = [] } = (await apiClient<Envelope<Partial<ImportList>>>(base, { expected: [404] })).data
+    return { enabled: enabled === true, batches }
   } catch (err) {
     if (isApiError(err) && err.status === 404) return { enabled: false, batches: [] }
     throw err

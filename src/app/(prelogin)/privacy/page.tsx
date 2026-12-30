@@ -176,10 +176,12 @@ export default function PrivacyPolicyPage() {
       </p>
       <p>
         When a school brings in its own lists of students, parents, staff or classes, the
-        file&apos;s name, its column headings and the first rows of each list are sent to OpenAI
-        through the same API, on our behalf, so it can work out what each column holds. The rows
-        are sent as they are in the file, so they can include names, contact details and anything
-        else the file has in it, such as dates of birth or medical notes.
+        file&apos;s name, each sheet&apos;s name and number of rows, the column headings and
+        the first rows of each list are sent to OpenAI through the same API, on our behalf, so it
+        can work out what each column holds. The rows are sent as they are in the file, so they
+        can include names, contact details and anything else the file has in it, such as dates of
+        birth or medical notes. We keep a copy of the lists in SchoolMule for 30 days, so an
+        import can be finished or undone.
       </p>
       <p>
         Muley is an assistant that school staff, and parents and guardians where their school

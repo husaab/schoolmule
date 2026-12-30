@@ -39,6 +39,8 @@ const again = <Link href={IMPORT_PATH} className={headerPrimary}>Bring in your l
 function useBatch() {
   const [batch, setBatch] = useState<ImportBatch | null>(null)
   const latest = useRef<ImportBatch | null>(null)
+  // As it was when the page opened.
+  const [opened, setOpened] = useState<ImportBatch | null>(null)
   const showBatch = useCallback((next: (batch: ImportBatch) => ImportBatch) => {
     if (!latest.current) return
     latest.current = next(latest.current)
@@ -47,13 +49,14 @@ function useBatch() {
   const openBatch = useCallback((found: ImportBatch) => {
     latest.current = found
     setBatch(found)
+    setOpened((first) => first ?? found)
   }, [])
-  return { batch, latest, showBatch, openBatch }
+  return { batch, latest, opened, showBatch, openBatch }
 }
 
 export default function ImportFlow({ batchId }: { batchId: string }) {
   const router = useRouter()
-  const { batch, latest, showBatch, openBatch } = useBatch()
+  const { batch, latest, opened, showBatch, openBatch } = useBatch()
   // 'gone': it wasn't here when the page opened. Ended: it was, and there is nothing left to do with it.
   const [missing, setMissing] = useState<'gone' | 'failed' | Ended | null>(null)
   const [check, setCheck] = useState<ImportCheck | null>(null)
@@ -189,10 +192,8 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
       <>
         <PageHeader title="Bring in your lists" back={<Back />} />
         <div className={PAGE_BODY}>
-          {missing === 'removed' ? (
-            <EmptyState icon={DocumentMagnifyingGlassIcon} title="This import was removed" description="Someone threw its files away, so there is nothing left to bring in from it." action={again} />
-          ) : missing === 'expired' ? (
-            <EmptyState icon={DocumentMagnifyingGlassIcon} title="These lists are no longer kept" description="We keep lists for 30 days. Drop the files in again to go on." action={again} />
+          {missing === 'removed' || missing === 'expired' ? (
+            <EmptyState icon={DocumentMagnifyingGlassIcon} title="This import is no longer here" description="Unfinished lists are kept for 30 days." action={again} />
           ) : missing === 'gone' ? (
             <EmptyState icon={DocumentMagnifyingGlassIcon} title="This import isn’t available" description="It may have been thrown away, or bringing in lists may be switched off for your school." action={again} />
           ) : missing === 'failed' ? (
@@ -210,6 +211,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
   }
 
   const draft = batch.status === 'draft'
+  const headingsFoundIn = Object.fromEntries((opened ?? batch).sheets.map((s) => [s.sheetId, s.headerRow]))
   // The year it was dropped into, whatever the menu shows now.
   const year = batch.schoolYear ?? null
   const askDiscard = () => setAsking(discardRequest(batch, () => {
@@ -220,7 +222,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
     setNothingUndone(undone ? null : result)
     if (!undone) return
     setMoved(true)
-    showBatch((b) => ({ ...b, status: 'undone', undone: result ?? undefined }))
+    showBatch((b) => ({ ...b, status: 'undone', undoneAt: new Date().toISOString(), undone: result ?? undefined }))
   }))
 
   return (
@@ -260,8 +262,6 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
             </div>
             <div className="mt-6">{again}</div>
           </>
-        ) : batch.status === 'failed' ? (
-          <EmptyState icon={ExclamationTriangleIcon} title="This import didn’t go through" description="Nothing from it was saved to your school. Drop the same files in to try again." action={again} />
         ) : check ? (
           <CheckStep
             sheets={batch.sheets}
@@ -275,7 +275,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
             onApply={() => void apply()}
           />
         ) : (
-          <FoundStep sheets={batch.sheets} unread={unread} edits={edits} movedHere={moved} checking={busy === 'check'} error={error} onCheck={() => void runCheck()} />
+          <FoundStep sheets={batch.sheets} headingsFoundIn={headingsFoundIn} unread={unread} edits={edits} movedHere={moved} checking={busy === 'check'} error={error} onCheck={() => void runCheck()} />
         )}
       </div>
       <ConfirmActionModal request={asking} onClose={() => setAsking(null)} />
