@@ -17,7 +17,7 @@ import {
   WifiIcon,
 } from '@heroicons/react/24/outline'
 import { Button, textareaClass } from '@/components/shared/modalKit'
-import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
+import { useStaffCheckInStore, type TapOutcome } from '@/store/useStaffCheckInStore'
 import { useImpersonationStore } from '@/store/useImpersonationStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { clockTime, dayFacts, networkLine, seenLine, statusLine, tapButtonLabel, tapDetail, tapLabel } from '@/lib/staffCheckIn'
@@ -69,19 +69,24 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
   if (!day.schoolDay && day.summary.taps.length === 0) return null
 
   const { summary } = day
-  const done = (outcome: { ok: boolean; message: string }) => {
+  const done = (outcome: TapOutcome) => {
     if (outcome.ok) {
       setProblem(null)
       setAbsentOpen(false)
       notify(outcome.message, 'success')
+    } else if (outcome.unavailable) {
+      setProblem(null)
+      setAbsentOpen(false)
+      notify(outcome.message, 'info')
     } else if (outcome.message) setProblem(outcome.message)
   }
   const mainAction = async () => done(await tap(day.nextAction))
   const MainIcon = day.nextAction === 'out' ? ArrowLeftStartOnRectangleIcon : ArrowRightEndOnRectangleIcon
-  const showAbsent = day.canMarkAbsent && summary.status === 'none'
+  const showAbsent = day.canMarkAbsent && !day.unavailable && summary.status === 'none'
   const taps = summary.taps.filter((t) => t.state !== 'removed')
 
-  const button = (
+  // A read-only school takes no check-in: the day stands as it is, with nothing to press.
+  const button = day.unavailable ? null : (
     <Button
       variant={day.nextAction === 'out' || summary.status === 'absent' ? 'secondary' : 'primary'}
       onClick={mainAction}
@@ -94,6 +99,8 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
     </Button>
   )
 
+  // On the dashboard "Not checked in yet" asks for one, so it goes too.
+  if (slim && day.unavailable && summary.status === 'none') return null
   if (slim) {
     return (
       <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +126,7 @@ export default function CheckInCard({ userId, slim = false }: { userId: string; 
             {day.seen && <span className="inline-flex items-center rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-500">{seenLine(day.seen)}</span>}
           </div>
         </div>
-        <div className="flex-shrink-0">{button}</div>
+        {button && <div className="flex-shrink-0">{button}</div>}
       </div>
 
       {problem && <p className="px-5 pb-3 text-sm text-rose-600" role="alert">{problem}</p>}
