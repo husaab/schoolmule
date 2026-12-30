@@ -47,6 +47,11 @@ describe('PlanPicker', () => {
     expect(own).not.toContain('Talk to us')
   })
 
+  it('says the server’s words about tax', () => {
+    expect(text(pick({ taxNote: 'Prices are in Canadian dollars. Tax is added.' }))).toContain('Prices are in Canadian dollars. Tax is added. You pay by card')
+    expect(text(pick())).toContain('Prices are in Canadian dollars, plus applicable taxes. You pay by card')
+  })
+
   it('every button says which plan, for someone who hears the page', () => {
     expect(pick()).toContain('aria-label="Choose the Medium plan, $179 a month"')
   })

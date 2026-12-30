@@ -14,8 +14,9 @@ const LINK = 'cursor-pointer rounded font-medium text-cyan-300 underline-offset-
 export default function SchoolPlanCell({ school, onAction }: { school: ObserveSchool; onAction: (action: SchoolBillingAction) => void }) {
   if (!school.billing) return <span className="text-slate-500">–</span>
   const { label, tone, facts } = observeBilling(school.billing, new Date())
-  const { state, exempt, customMonthlyCents } = school.billing
-  const paying = state === 'active' || state === 'past_due'
+  const { plan, exempt, customMonthlyCents } = school.billing
+  // With a subscription there is no trial to extend.
+  const paying = plan !== null
 
   return (
     <div className="space-y-0.5">

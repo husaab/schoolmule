@@ -23,7 +23,8 @@ interface BodyProps {
   onChanged: () => void
 }
 
-const pays = ({ state }: ObserveSchoolBilling) => state === 'active' || state === 'past_due'
+/** Stripe has a subscription for it, and goes on charging its card. */
+const pays = ({ plan }: ObserveSchoolBilling) => plan !== null
 
 /** Runs one change: busy while it does, a toast either way, and the dialog closes only when it worked. */
 function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChanged'>) {
@@ -81,6 +82,21 @@ function ExemptBody({ school, billing, onClose, onChanged }: BodyProps) {
   const { exempt, trialEndsAt } = billing
   const trialOver = !trialEndsAt || new Date(trialEndsAt) <= now
 
+  // The server refuses it: SchoolMule would call the school free while its card is charged.
+  if (!exempt && pays(billing)) {
+    return (
+      <>
+        <ModalHeader title="It is paying now" subtitle={school.name} icon={CreditCardIcon} tone="warning" />
+        <ModalBody>
+          <ConfirmBody>Cancel its plan in Stripe first, or its card goes on being charged. Then you can make it exempt.</ConfirmBody>
+        </ModalBody>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
+        </ModalFooter>
+      </>
+    )
+  }
+
   return (
     <Form onSubmit={() => void run(() => setBillingExempt(school.code, !exempt), exempt ? `${school.name} is no longer exempt` : `${school.name} never pays`)}>
       <ModalHeader title={exempt ? 'End the exemption?' : 'Make it exempt?'} subtitle={school.name} icon={CreditCardIcon} tone="warning" />
@@ -96,13 +112,7 @@ function ExemptBody({ school, billing, onClose, onChanged }: BodyProps) {
             The school goes back to its trial and plans, like any school that signed itself up.
           </ConfirmBody>
         ) : (
-          <ConfirmBody
-            tone="warning"
-            consequences={pays(billing) ? {
-              title: 'It is paying now',
-              items: ['This does not cancel its plan in Stripe, so its card is still charged. Cancel the plan in Stripe too'],
-            } : undefined}
-          >
+          <ConfirmBody>
             The school keeps everything and is never asked to pay. Its trial, its notices and its Plan and billing page go away.
           </ConfirmBody>
         )}

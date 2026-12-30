@@ -4,7 +4,7 @@
 // paid, or a payment failed and they may have changed the card).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BILLING_PATH, hasSubscription, waitForPlan } from '@/lib/billing'
+import { BILLING_PATH, hasSubscription, planIsOn, waitForPlan } from '@/lib/billing'
 import { getBilling } from '@/services/billingService'
 import { refreshSession } from '@/services/sessionSync'
 import type { Billing } from '@/services/types/billing'
@@ -65,7 +65,7 @@ export function useBilling(justPaid: boolean): BillingView {
   }, [])
 
   const plan = billing?.enabled ? billing : null
-  const active = plan?.state === 'active'
+  const active = plan !== null && planIsOn(plan)
   const unpaid = plan !== null && !active && hasSubscription(plan)
   const confirming = came && !active && !unpaid
   const paid = came && active

@@ -34,7 +34,9 @@ describe('the plans', () => {
   it('every count belongs to one plan, and more students never means a smaller one', () => {
     const order = ['small', 'medium', 'large', 'custom']
     for (let n = 0; n < 400; n++) expect(order.indexOf(planForStudents(n + 1)), String(n)).toBeGreaterThanOrEqual(order.indexOf(planForStudents(n)))
-    for (const p of PLANS) for (const n of [p.minStudents, p.maxStudents ?? 0]) expect(planForStudents(n), `${p.key} ${n}`).toBe(p.key)
+    // 150 is where both start and end; the smaller one has it.
+    for (const p of PLANS) expect(planForStudents(p.maxStudents), p.key).toBe(p.key)
+    expect(PLANS.map((p) => [p.minStudents, p.maxStudents])).toEqual([[0, 49], [50, 150], [150, 300]])
   })
 
   it('say who they are for', () => {
@@ -206,8 +208,12 @@ describe('billingSummary', () => {
 
   it('read-only, for the reason it is', () => {
     expect(say({ state: 'read_only' }).title).toBe('Your free trial has ended, so SchoolMule is read-only. Choose a plan to carry on.')
-    expect(say({ state: 'read_only', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-01-01') }).title)
+    // The server takes the plan away once its subscription has ended; what was paid for stays.
+    expect(say({ state: 'read_only', plan: null, currentPeriodEnd: iso('2027-01-01') }).title)
       .toBe('Your plan has ended, so SchoolMule is read-only. Choose a plan to carry on.')
+    // Stripe gave up on the card: the subscription is still there.
+    expect(say({ state: 'read_only', plan: 'medium', interval: 'month', currentPeriodEnd: iso('2027-01-01') }).title)
+      .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on.")
     expect(say({ state: 'read_only', plan: 'medium', interval: 'month', pastDueSince: iso('2027-01-10') }).title)
       .toBe("We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on.")
     expect(say({ state: 'read_only' }).text).toBe('Everyone can still see everything. Nothing has been deleted.')
@@ -220,6 +226,11 @@ describe('billingSummary', () => {
     expect(say({ ...paying, cancelAtPeriodEnd: true })).toMatchObject({
       title: 'Your Medium plan ends on February 20.',
       text: 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.',
+    })
+    // Already ended in Stripe, with paid days left: there is nothing to keep, so they choose again.
+    expect(say({ ...paying, plan: null, interval: null, cancelAtPeriodEnd: true })).toMatchObject({
+      title: 'Your plan ends on February 20.',
+      text: 'After that SchoolMule is read-only. Choose a plan to carry on without a break.',
     })
     expect(say({ ...paying, plan: 'custom' }).title).toBe("You're on your school's own plan.")
     expect(say({ ...paying, currentPeriodEnd: null }).text).toBeNull()
@@ -254,8 +265,11 @@ describe('what the page offers', () => {
     expect(hasSubscription(details({ state: 'active', plan: 'small' }))).toBe(true)
     expect(hasSubscription(details({ state: 'past_due', plan: 'small', pastDueSince: iso('2027-01-20') }))).toBe(true)
     expect(hasSubscription(details({ state: 'read_only', plan: 'small', pastDueSince: iso('2027-01-10') }))).toBe(true)
-    // It ended: they choose again.
-    expect(hasSubscription(details({ state: 'read_only', plan: 'small', currentPeriodEnd: iso('2027-01-01') }))).toBe(false)
+    // Unpaid for longer, and Stripe still has it: a second one would be refused.
+    expect(hasSubscription(details({ state: 'read_only', plan: 'small', currentPeriodEnd: iso('2027-01-01') }))).toBe(true)
+    // It ended, now or at the end of what was paid for: they choose again.
+    expect(hasSubscription(details({ state: 'read_only', plan: null, currentPeriodEnd: iso('2027-01-01') }))).toBe(false)
+    expect(hasSubscription(details({ state: 'active', plan: null, cancelAtPeriodEnd: true, currentPeriodEnd: iso('2027-02-20') }))).toBe(false)
     for (const state of ['trial', 'grace', 'read_only'] as const) expect(hasSubscription(details({ state })), state).toBe(false)
   })
 
@@ -273,6 +287,7 @@ describe('billingFailure', () => {
     expect(billingFailure(refused('ALREADY_SUBSCRIBED'))).toEqual({ text: 'Your school already has a plan. To change it, open Manage billing.', manage: true })
     expect(billingFailure(refused('CUSTOM_PRICE_NEEDED', 400)).text).toMatch(/^We need to agree a price for your school first\. Email /)
     expect(billingFailure(refused('BILLING_NOT_NEEDED')).text).toBe("Your school doesn't need a plan. There is nothing to pay.")
+    expect(billingFailure(refused('BILLING_NOT_READY', 503)).text).toMatch(/^Paying online isn't ready yet, and nothing was charged\. Email /)
     expect(billingFailure(refused('NO_CUSTOMER')).text).toBe('There is no billing to manage yet. Choose a plan first.')
   })
 
@@ -291,6 +306,13 @@ it('isWebAddress lets only a web address through', () => {
 describe('waitForPlan', () => {
   const sleep = () => Promise.resolve()
 
+  it('an older plan with days left isn’t the one they just paid for', async () => {
+    const old = details({ state: 'active', plan: null, cancelAtPeriodEnd: true })
+    const read = vi.fn().mockResolvedValueOnce(old).mockResolvedValue(details({ state: 'active', plan: 'small' }))
+    expect(await waitForPlan(read, { sleep })).toMatchObject({ plan: 'small' })
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
   it('stops as soon as the plan is there', async () => {
     const read = vi.fn().mockResolvedValueOnce(details()).mockResolvedValueOnce(details()).mockResolvedValue(details({ state: 'active', plan: 'small' }))
     expect(await waitForPlan(read, { sleep })).toMatchObject({ state: 'active' })
@@ -307,7 +329,7 @@ describe('waitForPlan', () => {
   })
 
   it('a read that fails is only a read that failed', async () => {
-    const read = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(details({ state: 'active' }))
+    const read = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(details({ state: 'active', plan: 'small' }))
     expect(await waitForPlan(read, { sleep })).toMatchObject({ state: 'active' })
     expect(await waitForPlan(vi.fn().mockRejectedValue(new Error('offline')), { sleep })).toBeNull()
   })
@@ -331,6 +353,9 @@ describe('in Observe', () => {
       .toMatchObject({ label: 'Payment failed', tone: 'bad', facts: ['Own price, $420 a month', '340 students'] })
     expect(observeBilling({ ...school, state: 'grace', trialEndsAt: iso('2027-01-20') }, NOW)).toMatchObject({ label: 'Trial ended', tone: 'warn', facts: ['Trial ended January 20', '132 students, Medium'] })
     expect(observeBilling({ ...school, state: 'read_only' }, NOW)).toMatchObject({ label: 'Read-only', tone: 'bad' })
+    // Cancelled: no plan, and what was paid for.
+    expect(observeBilling({ ...school, state: 'active', currentPeriodEnd: iso('2027-02-20') }, NOW)).toMatchObject({ label: 'Cancelled', tone: 'warn', facts: ['Paid to February 20', '132 students, Medium'] })
+    expect(observeBilling({ ...school, state: 'read_only', currentPeriodEnd: iso('2027-01-10') }, NOW).facts).toContain('Paid to January 10')
     expect(observeBilling({ ...school, state: 'exempt', exempt: true }, NOW)).toEqual({ label: 'Never pays', tone: 'neutral', facts: ['132 students'] })
     expect(observeBilling({ ...school, students: 340 }, NOW).facts).toContain('340 students')
     expect(observeBilling({ ...school, customMonthlyCents: 42_000 }, NOW).facts).toContain('Price set: $420 a month')

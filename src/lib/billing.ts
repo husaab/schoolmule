@@ -35,7 +35,7 @@ const plan = (key: PlanKey, name: string, minStudents: number, maxStudents: numb
 export const PLANS = [
   plan('small', 'Small', 0, 49, 7_900),
   plan('medium', 'Medium', 50, 150, 17_900),
-  plan('large', 'Large', 151, 300, 27_500),
+  plan('large', 'Large', 150, 300, 27_500),
 ] as const
 
 export const PLAN_NAMES: Record<PlanKey, string> = { small: 'Small', medium: 'Medium', large: 'Large', custom: 'Own price' }
@@ -50,7 +50,7 @@ const RANGES: Record<PlanKey, string> = {
 /** "50 to 150 students" */
 export const planRange = ({ key }: { key: PlanKey; minStudents?: number; maxStudents?: number | null }): string => RANGES[key]
 
-/** The plan for this many students. Over 300 has a price of its own. */
+/** The plan for this many students: the first that holds them, so 150 is Medium. Over 300 has a price of its own. */
 export const planForStudents = (students: number): PlanKey => PLANS.find((p) => students <= p.maxStudents)?.key ?? 'custom'
 
 /** "$79", "$1,790", "$79.50" */
@@ -203,9 +203,16 @@ export const trialLinksToBilling = (user: BillingUser): boolean => billingPageSh
 
 // ── The page ───────────────────────────────────────────────────────────────
 
-/** A plan that is running, or waiting for its payment: changed in Stripe's portal, never bought again. */
-export const hasSubscription = ({ state, plan: key, pastDueSince }: BillingDetails): boolean =>
-  state === 'active' || state === 'past_due' || (state === 'read_only' && key !== null && pastDueSince !== null)
+/**
+ * A plan that is running, or waiting for its payment: changed in Stripe's
+ * portal, never bought again. The server names a plan for as long as Stripe
+ * has its subscription, so a cancelled one with paid days left has none.
+ */
+export const hasSubscription = ({ state, plan: key, cancelAtPeriodEnd }: BillingDetails): boolean =>
+  key !== null || state === 'past_due' || (state === 'active' && !cancelAtPeriodEnd)
+
+/** The plan is on and paid for. */
+export const planIsOn = (b: BillingDetails): boolean => b.state === 'active' && hasSubscription(b)
 
 /** A school with a price of its own, or big enough to need one. */
 export const showsOwnPrice = ({ customMonthlyCents, recommendedPlan }: BillingDetails): boolean => customMonthlyCents !== null || recommendedPlan === 'custom'
@@ -219,17 +226,20 @@ const KEPT = 'Everyone can still see everything. Nothing has been deleted.'
 
 function readOnlyTitle(b: BillingDetails): string {
   if (hasSubscription(b)) return "We couldn't take your payment, so SchoolMule is read-only. Update your card to carry on."
-  const ended = b.plan ? 'Your plan has ended' : 'Your free trial has ended'
+  const ended = b.currentPeriodEnd ? 'Your plan has ended' : 'Your free trial has ended'
   return `${ended}, so SchoolMule is read-only. Choose a plan to carry on.`
 }
 
-function activeSummary({ plan: key, currentPeriodEnd, cancelAtPeriodEnd }: BillingDetails, now: Date): BillingSummary {
+function activeSummary(b: BillingDetails, now: Date): BillingSummary {
+  const { plan: key, currentPeriodEnd, cancelAtPeriodEnd } = b
   const end = dateOf(currentPeriodEnd)
   const name = key && key !== 'custom' ? `${PLAN_NAMES[key]} plan` : null
   if (cancelAtPeriodEnd) {
     return {
       title: `Your ${name ?? 'plan'} ends${end ? ` on ${dayText(end, now)}` : ' soon'}.`,
-      text: 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.',
+      text: hasSubscription(b)
+        ? 'After that SchoolMule is read-only until you choose a plan. To keep it, open Manage billing.'
+        : 'After that SchoolMule is read-only. Choose a plan to carry on without a break.',
     }
   }
   return {
@@ -278,6 +288,7 @@ export function billingFailure(err: unknown): BillingFailure {
   switch (err.code) {
     case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. To change it, open Manage billing.', true)
     case 'CUSTOM_PRICE_NEEDED': return say(`We need to agree a price for your school first. Email ${CONTACT_EMAIL}.`)
+    case 'BILLING_NOT_READY': return say(`Paying online isn't ready yet, and nothing was charged. Email ${CONTACT_EMAIL}.`)
     case 'BILLING_NOT_NEEDED': return say("Your school doesn't need a plan. There is nothing to pay.")
     case 'NO_CUSTOMER': return say('There is no billing to manage yet. Choose a plan first.')
   }
@@ -301,7 +312,7 @@ export async function waitForPlan(
   let last: Billing | null = null
   for (let waited = 0; ; waited += CONFIRM_EVERY_MS) {
     last = await read().catch(() => last)
-    if (signal?.aborted || (last?.enabled && last.state === 'active') || waited + CONFIRM_EVERY_MS > CONFIRM_FOR_MS) return last
+    if (signal?.aborted || (last?.enabled && planIsOn(last)) || waited + CONFIRM_EVERY_MS > CONFIRM_FOR_MS) return last
     await sleep(CONFIRM_EVERY_MS)
     if (signal?.aborted) return last
   }
@@ -324,7 +335,10 @@ const OBSERVED: Record<BillingState, { label: string; tone: 'neutral' | 'good' |
 
 /** One school's plan for the owner's list: a label, and the facts under it. */
 export function observeBilling(b: ObserveSchoolBilling, now: Date) {
-  const paid = b.plan !== null && (b.state === 'active' || b.state === 'past_due' || b.state === 'read_only')
+  const onTrial = b.state === 'trial' || b.state === 'grace'
+  const paid = b.plan !== null && !onTrial && b.state !== 'exempt'
+  // Cancelled, with or without paid days left: no plan any more, but it did pay.
+  const didPay = !paid && !onTrial && b.state !== 'exempt' && b.currentPeriodEnd !== null
   const own = b.customMonthlyCents === null ? null : { monthlyCents: b.customMonthlyCents, annualCents: customAnnualCents(b.customMonthlyCents) }
   const facts: string[] = []
 
@@ -332,14 +346,15 @@ export function observeBilling(b: ObserveSchoolBilling, now: Date) {
     const prices = b.plan === 'custom' ? own : PLANS.find((p) => p.key === b.plan)
     facts.push([PLAN_NAMES[b.plan], prices && planPrice(prices, b.interval ?? 'month')].filter(Boolean).join(', '))
   }
-  const until = dateOf(paid ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
-  if (until) facts.push(`${paid ? 'Paid to' : until > now ? 'Trial ends' : 'Trial ended'} ${dayText(until, now)}`)
+  const until = dateOf(paid || didPay ? b.currentPeriodEnd : b.state === 'exempt' ? null : b.trialEndsAt)
+  if (until) facts.push(`${paid || didPay ? 'Paid to' : until > now ? 'Trial ends' : 'Trial ended'} ${dayText(until, now)}`)
 
   const count = `${b.students} ${b.students === 1 ? 'student' : 'students'}`
   const fits = planForStudents(b.students)
   facts.push(paid || b.state === 'exempt' || fits === 'custom' ? count : `${count}, ${PLAN_NAMES[fits]}`)
   if (own && !paid) facts.push(`Price set: ${planPrice(own, 'month')}`)
-  return { ...OBSERVED[b.state], facts }
+  const seen = didPay && b.state === 'active' ? { label: 'Cancelled', tone: 'warn' as const } : OBSERVED[b.state]
+  return { ...seen, facts }
 }
 
 /** When a trial would end with this many days more: from its end, or from now once it is over. Null outside 1 to 90. */

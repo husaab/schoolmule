@@ -3,7 +3,7 @@
 // stands, in a sentence, then the plans to choose from, or the plan it has.
 // Paying happens on Stripe's pages; this one only opens them.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircleIcon, CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton } from '@/components/shell/PageHeader'
 import { Button } from '@/components/shared/modalKit'
@@ -35,13 +35,17 @@ function Summary({ summary, children }: { summary: BillingSummary; children?: Re
   )
 }
 
-function Ready({ billing, paid }: { billing: BillingDetails; paid: boolean }) {
+function Ready({ billing, paid, reload }: { billing: BillingDetails; paid: boolean; reload: () => void }) {
   const { busy, failure, go } = useStripePage<PlanKey | 'manage'>()
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const subscribed = hasSubscription(billing)
   // It had a plan that ended: the invoices are still there to see.
-  const hadPlan = !subscribed && billing.plan !== null
+  const hadPlan = !subscribed && billing.currentPeriodEnd !== null
   const manage = () => void go('manage', openPortal)
+
+  // "Already has a plan": somebody just paid for it, and it is there to read now.
+  const outOfDate = failure?.manage === true
+  useEffect(() => { if (outOfDate) reload() }, [outOfDate, reload])
 
   return (
     <div className="space-y-8">
@@ -103,7 +107,7 @@ export default function PlanAndBilling({ justPaid }: { justPaid: boolean }) {
       </div>
     )
   }
-  if (billing?.enabled) return <Ready billing={billing} paid={paid} />
+  if (billing?.enabled) return <Ready billing={billing} paid={paid} reload={reload} />
   if (failed) {
     return (
       <EmptyState

@@ -120,7 +120,7 @@ export default function PlanPicker(props: PlanPickerProps) {
       </div>
 
       <div className="mt-4 space-y-1 text-sm text-slate-500">
-        <p>Prices are in Canadian dollars, plus applicable taxes. You pay by card on Stripe’s secure page, and SchoolMule never sees the card number.</p>
+        <p>{billing.taxNote ?? 'Prices are in Canadian dollars, plus applicable taxes.'} You pay by card on Stripe’s secure page, and SchoolMule never sees the card number.</p>
         {!own && (
           <p>
             Over 300 students? Email <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent-strong underline underline-offset-2">{CONTACT_EMAIL}</a> and we will agree a price.
