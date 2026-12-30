@@ -138,9 +138,9 @@ const NoSchool: FC<{ title: string; text: string; children: ReactNode }> = ({ ti
 
 const noSchoolButton = 'inline-block py-2.5 px-6 bg-accent text-on-accent font-semibold rounded-xl hover:bg-accent-strong transition-all'
 
-/** The "we couldn't find that school" state, shared by every slug page. */
+/** No school to show for this link, shared by every slug page. It may be mistyped, or right for a school that is closed to sign-ups: the server answers the same, so this says both. */
 export const UnknownSchool: FC = () => (
-  <NoSchool title="We couldn't find that school" text="The link may be out of date. Pick your school from the directory to continue.">
+  <NoSchool title="This sign-up page isn't open" text="The link may be out of date, or the school may not be taking new sign-ups right now. Ask your school, or look for it in the directory.">
     <Link href="/signup" className={noSchoolButton}>Browse schools</Link>
   </NoSchool>
 )
