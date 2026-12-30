@@ -124,6 +124,19 @@ describe('a read-only school', () => {
     await expect(apiClient('/billing/refresh', { method: 'POST', expected: [429] })).rejects.toMatchObject({ status: 429, code: 'TOO_MANY_TRIES', data: { retryAfterSeconds: 6 } })
   })
 
+  it('the amount changed: the failure has the new one', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ status: 'failed', code: 'PRICE_CHANGED', message: 'x', preview: { dueTodayCents: 5 } }), { status: 409 })))
+    await expect(apiClient('/billing/change-plan', { method: 'POST', body: {}, expected: [409] })).rejects.toMatchObject({ code: 'PRICE_CHANGED', data: { preview: { dueTodayCents: 5 } } })
+  })
+
+  it('a refused card isn’t a read-only school', async () => {
+    handleSchoolReadOnly.mockReset()
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ status: 'failed', code: 'CARD_DECLINED', message: 'The card was declined.' }), { status: 402 })))
+    await expect(apiClient('/billing/pay-now', { method: 'POST', expected: [402] })).rejects.toMatchObject({ status: 402, code: 'CARD_DECLINED', message: 'The card was declined.' })
+    await vi.dynamicImportSettled()
+    expect(handleSchoolReadOnly).not.toHaveBeenCalled()
+  })
+
   it('is not any other 402', async () => {
     await handleSessionFailure(402, { code: 'CARD_DECLINED', message: 'x' }, 'session-token')
     await handleSessionFailure(403, { code: 'SCHOOL_READ_ONLY', message: 'x' }, 'session-token')

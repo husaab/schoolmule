@@ -87,6 +87,10 @@ export const noteSaved = (): void => {
   void import('./schoolReadOnly').then(({ handleSavedWhileReadOnly }) => handleSavedWhileReadOnly());
 };
 
+/** What a refusal says beside its message: how long to wait (asked too soon), or the new amounts (a plan's price changed). */
+const besideMessage = ({ retryAfterSeconds, preview }: { retryAfterSeconds?: unknown; preview?: unknown }): object | null =>
+  typeof retryAfterSeconds === 'number' ? { retryAfterSeconds } : preview ? { preview } : null;
+
 interface ApiClientOptions<T = unknown> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: T;
@@ -128,7 +132,7 @@ async function apiClient<T, B = unknown>(
     const response = await fetch(`${baseURL}${endpoint}`, config);
     if (!response.ok) {
         // A proxy or crash page is HTML, not JSON: keep the status, not a SyntaxError.
-        let errorBody: { code?: string | null; message?: string; data?: unknown; retryAfterSeconds?: unknown } = {};
+        let errorBody: { code?: string | null; message?: string; data?: unknown; retryAfterSeconds?: unknown; preview?: unknown } = {};
         try {
             errorBody = await response.json();
         } catch {
@@ -175,8 +179,7 @@ async function apiClient<T, B = unknown>(
         throw new ApiError(refusalText(response.status, errorBody) || 'Something went wrong', {
             status: response.status,
             code: errorBody.code ?? null,
-            // Asked too soon: how long to wait, when the server says.
-            data: errorBody.data ?? (typeof errorBody.retryAfterSeconds === 'number' ? { retryAfterSeconds: errorBody.retryAfterSeconds } : null),
+            data: errorBody.data ?? besideMessage(errorBody),
         });
     }
 
