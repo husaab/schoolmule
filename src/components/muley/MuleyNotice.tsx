@@ -8,6 +8,7 @@ import { useState } from 'react'
 import MuleyAvatar from './MuleyAvatar'
 import type { MuleyTone } from './tone'
 import type { MuleyNotice as Notice } from '@/lib/muley/notice'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 type Props = {
   notice: Notice
@@ -42,7 +43,12 @@ export default function MuleyNotice({ notice, problem, tone, onContinue, onNotNo
         Privacy policy
       </a>
       {problem && (
-        <p role="alert" className="mt-4 w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900">{problem}</p>
+        <p
+          role="alert"
+          className={`mt-4 w-full rounded-xl border px-3 py-2 text-left text-sm ${problem === READ_ONLY_MESSAGE ? 'border-line bg-fill text-slate-700' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+        >
+          {problem}
+        </p>
       )}
       <div className="mt-5 flex w-full items-center justify-end gap-2">
         <button type="button" onClick={onNotNow} className="cursor-pointer rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">

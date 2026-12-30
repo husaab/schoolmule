@@ -7,6 +7,12 @@
 
 export const READ_ONLY_MESSAGE = "SchoolMule is read-only for your school right now, so this wasn't saved."
 
+// The same school, asking Muley (402) or another AI feature (429).
+const PAUSED_CODES = ['SCHOOL_READ_ONLY', 'AI_LIMIT_SCHOOL_PAUSED']
+
+/** Nothing broke and trying again won't help: a plain notice, not an error. */
+export const saysSchoolIsPaused = (code: string | null | undefined): boolean => PAUSED_CODES.includes(code ?? '')
+
 type Refusal = { code?: string | null; message?: string } | null | undefined
 
 export const isReadOnlyRefusal = (status: number, body: Refusal): boolean => status === 402 && body?.code === 'SCHOOL_READ_ONLY'

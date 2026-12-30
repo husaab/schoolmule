@@ -21,8 +21,9 @@ interface NotificationState {
 }
 
 // Every save of a read-only school fails with the same words, and most pages
-// pass a failure's message here: they are shown once in ten seconds, not once a click.
-const READ_ONLY_QUIET_MS = 10_000;
+// pass a failure's message here: one notice while it is on screen, not one a click.
+// A save after that gets its answer again.
+const READ_ONLY_QUIET_MS = 4_000;
 let readOnlySaidAt = 0;
 
 export const useNotificationStore = create<NotificationState>((set) => ({

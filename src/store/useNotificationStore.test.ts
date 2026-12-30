@@ -15,16 +15,16 @@ describe('the notice that a school is read-only', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('shows once in ten seconds, however many saves are refused', () => {
+  it('shows once while it is on screen, and again for a save after that', () => {
     say(READ_ONLY_MESSAGE, 'info')
     expect(shown()).toEqual({ message: READ_ONLY_MESSAGE, type: 'info' })
     useNotificationStore.getState().closeNotification()
     for (const again of [READ_ONLY_MESSAGE, `Couldn't save the note: ${READ_ONLY_MESSAGE}`]) {
-      vi.advanceTimersByTime(3_000)
+      vi.advanceTimersByTime(1_500)
       say(again)
       expect(shown(), again).toBeNull()
     }
-    vi.advanceTimersByTime(5_000)
+    vi.advanceTimersByTime(1_000)
     say(READ_ONLY_MESSAGE)
     // Something to know, not something they broke: never red.
     expect(shown()).toEqual({ message: READ_ONLY_MESSAGE, type: 'info' })
