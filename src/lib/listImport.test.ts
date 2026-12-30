@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
-  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, alreadyHere, canUndo, checkBlocker, checkChanges, checkFiles, columnName, columnNote, columnTitle, doneProblems, dropFailure, failureText,
+  FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, alreadyHere, canUndo, checkBlocker, checkChanges, checkFiles, checkIsOld, columnName, columnNote, columnTitle, doneProblems, dropFailure, failureText,
   fieldGroups, fieldLabel, headingRows, importBlocker, importState, importWhen, invitesLine, invitingLine, keepPlaces, keptInOrder, keptReason, leftOutCount, listCounts, lookToo, lookTwice, namesAreWritten, noteText,
   problemAdvice, problemText, problemTotals, readings, rowCounts, rowsIn, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, undoFailure,
   unreadBySheet, valueChoices, withPatch, yearNote,
@@ -306,6 +306,19 @@ describe('files, before they are sent', () => {
     const { files, problems } = checkFiles(many)
     expect(files).toEqual(many.slice(0, 6))
     expect(problems).toEqual(['You can bring in 6 files at a time. list-6.csv and list-7.csv can go in next.'])
+  })
+})
+
+describe('bringing in on a check that no longer holds', () => {
+  it('says what stops the import when the server does, and otherwise that something changed', () => {
+    const noTerm = "Your school has no current term, so classes can't be made yet. Set one in School Settings."
+    expect(checkIsOld(new ApiError(noTerm, { status: 409, code: 'NOT_READY' }))).toBe(`Nothing was brought in. ${noTerm} Then check again.`)
+    expect(checkIsOld(new ApiError('Something changed since the check. Check again, then bring them in.', { status: 409, code: 'CHECK_AGAIN' })))
+      .toBe('Something changed since you checked, at your school or in these lists, so nothing was brought in. Check again to see what is different.')
+  })
+
+  it('is nothing for any other failure', () => {
+    for (const err of [new ApiError('x', { status: 500 }), new ApiError('x', { status: 409, code: 'NOT_A_DRAFT' }), new TypeError('offline')]) expect(checkIsOld(err)).toBeNull()
   })
 })
 

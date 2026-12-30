@@ -32,8 +32,8 @@ interface Props {
   check: ImportCheck
   /** What this check says that the one before it didn't, when it was asked again. */
   changes: string[] | null
-  /** Something changed after this check, so the server won't bring the lists in on it. */
-  outdated: boolean
+  /** Why the server won't bring the lists in on this check: something changed after it. */
+  outdated: string | null
   busy: 'check' | 'apply' | null
   error: string | null
   onBack: () => void
@@ -141,7 +141,7 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       {outdated && (
         <p role="alert" className="mt-6 flex max-w-2xl gap-2 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          Something changed since you checked, at your school or in these lists, so nothing was brought in. Check again to see what is different.
+          <span className="min-w-0 break-words"><Said>{outdated}</Said></span>
         </p>
       )}
       {error && <p role="alert" className="mt-6 max-w-2xl rounded-lg bg-rose-50 px-4 py-2.5 text-sm text-rose-700">{error}</p>}

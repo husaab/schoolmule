@@ -14,7 +14,7 @@ import Stepper from '@/components/shared/Stepper'
 import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import Spinner from '@/components/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
-import { IMPORT_PATH, checkChanges, failureText, leftOutCount, rowCounts, summaryLine, unreadBySheet } from '@/lib/listImport'
+import { IMPORT_PATH, checkChanges, checkIsOld, failureText, leftOutCount, rowCounts, summaryLine, unreadBySheet } from '@/lib/listImport'
 import { checkSaved, endedBy, type Ended } from '@/lib/listImportSaves'
 import { isApiError } from '@/services/apiClient'
 import { applyBatch, checkBatch, getBatch } from '@/services/listImportService'
@@ -60,8 +60,8 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
   // 'gone': it wasn't here when the page opened. Ended: it was, and there is nothing left to do with it.
   const [missing, setMissing] = useState<'gone' | 'failed' | Ended | null>(null)
   const [check, setCheck] = useState<ImportCheck | null>(null)
-  // The server won't bring the lists in on this check any more.
-  const [outdated, setOutdated] = useState(false)
+  // Why the server won't bring the lists in on this check any more.
+  const [outdated, setOutdated] = useState<string | null>(null)
   const [changes, setChanges] = useState<string[] | null>(null)
   const [busy, setBusy] = useState<'check' | 'apply' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -142,7 +142,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
         setChanges(check && checkChanges(check, result.check))
         setCheck(result.check)
         setUnread(unreadBySheet(result.check.problems))
-        setOutdated(false)
+        setOutdated(null)
         setMoved(true)
       } else if (result.outcome === 'unsaved') setError('Your last change didn’t save. Press Retry at the top, then check again.')
       else if (result.outcome === 'refused') setError('Your last change couldn’t be made, so we put it back. Look it over, then check again.')
@@ -175,7 +175,8 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
         summary: { ...b.summary, created, leftOut: { rows: leftOutCount(check), problems: stayedOut }, makeSure: cameIn, problemCounts: check.problemCounts },
       }))
     } catch (err) {
-      if (isApiError(err) && (err.code === 'CHECK_AGAIN' || err.code === 'NOT_READY')) setOutdated(true)
+      const why = checkIsOld(err)
+      if (why) setOutdated(why)
       else await lookInto(err, 'Nothing was brought in. Try again in a minute.', 'We lost the connection, so we can’t tell if your lists came in. Refresh this page to see.')
     } finally {
       setBusy(null)
@@ -185,7 +186,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
   const backToFound = () => {
     setCheck(null)
     setChanges(null)
-    setOutdated(false)
+    setOutdated(null)
     setError(null)
     setMoved(true)
   }

@@ -424,6 +424,15 @@ export function failureText(err: unknown, fallback: string): string {
   return err.status < 500 && err.message && err.message !== NO_WORDS ? err.message : fallback
 }
 
+/** Why the lists can't come in on the check they were given, so that they have to be checked again; null for any other failure. */
+export function checkIsOld(err: unknown): string | null {
+  if (!isApiError(err)) return null
+  // Something stops the whole import since: the server says what.
+  if (err.code === 'NOT_READY') return `Nothing was brought in. ${failureText(err, 'Something in these lists needs fixing.')} Then check again.`
+  if (err.code !== 'CHECK_AGAIN') return null
+  return 'Something changed since you checked, at your school or in these lists, so nothing was brought in. Check again to see what is different.'
+}
+
 /** The server may still be at work: nobody answered, or something in between gave up waiting. */
 const NO_ANSWER = [408, 502, 503, 504]
 
