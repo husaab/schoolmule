@@ -11,6 +11,7 @@ import type {
   StatementFamilyDelivery,
   StatementFlag,
   StatementRow,
+  StatementRunSummary,
   StatementScope,
   StatementTerm,
 } from '@/services/types/tuitionStatements'
@@ -339,5 +340,11 @@ export function runDeliveryLine(counts: Record<StatementDeliveryStatus, number>,
 }
 
 /** The sync is more than a day old. */
+/** A send's split, leaving out a side that is zero: "3 owing $1,950, 8 paid in full". */
+export const runSplit = (run: Pick<StatementRunSummary, 'owingCount' | 'totalOwing' | 'paidCount'>): string => [
+  run.owingCount ? `${run.owingCount} owing ${money(run.totalOwing)}` : '',
+  run.paidCount ? `${run.paidCount} paid in full` : '',
+].filter(Boolean).join(', ')
+
 export const syncIsStale = (lastSuccessAt: string | null, now: number = Date.now()): boolean =>
   !lastSuccessAt || now - new Date(lastSuccessAt).getTime() > 24 * 3600 * 1000

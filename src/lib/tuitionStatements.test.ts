@@ -16,6 +16,7 @@ import {
   quickPicks,
   reviewedFamilies,
   runDeliveryLine,
+  runSplit,
   scopeSelection,
   selectionSummary,
   statusText,
@@ -169,5 +170,7 @@ describe('tuition statement delivery', () => {
     expect(runDeliveryLine({ pending: 0, sent: 40, failed: 1, skipped: 0 })).toBe("Emailed 40 families · 1 didn't send")
     expect(runDeliveryLine({ pending: 0, sent: 0, failed: 0, skipped: 3 }, true)).toBe('Cancelled before any went out')
     expect(runDeliveryLine({ pending: 0, sent: 2, failed: 0, skipped: 3 }, true)).toBe('Cancelled · 2 families emailed first')
+    expect(runSplit({ owingCount: 3, totalOwing: 1950, paidCount: 8 })).toBe('3 owing $1,950, 8 paid in full')
+    expect(runSplit({ owingCount: 0, totalOwing: 0, paidCount: 2 })).toBe('2 paid in full')
   })
 })

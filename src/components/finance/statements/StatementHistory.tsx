@@ -18,17 +18,11 @@ import {
   sentStatementFilePath,
 } from '@/services/tuitionStatementsService'
 import type { StatementFamilyDelivery, StatementRunDelivery, StatementRunSummary } from '@/services/types/tuitionStatements'
-import { money, runDeliveryLine } from '@/lib/tuitionStatements'
+import { money, runDeliveryLine, runSplit } from '@/lib/tuitionStatements'
 import ConfirmActionModal, { type ConfirmRequest } from '../ConfirmActionModal'
 import { errorMessage, formatDateTime } from '../format'
 import StatementDelivery from './StatementDelivery'
 import { PdfFrame, card } from './statementsUi'
-
-/** "3 owing $1,950, 8 paid in full", leaving out a side that is zero. */
-const runSplit = (run: StatementRunSummary) => [
-  run.owingCount ? `${run.owingCount} owing ${money(run.totalOwing)}` : '',
-  run.paidCount ? `${run.paidCount} paid in full` : '',
-].filter(Boolean).join(', ')
 
 export default function StatementHistory({ version }: { version: number }) {
   const showNotification = useNotificationStore((s) => s.showNotification)
