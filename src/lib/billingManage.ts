@@ -175,6 +175,8 @@ export function cancelWords(b: BillingDetails, now: Date): { text: string; point
   const { cancelEnds, cancelWouldEndOn: end, chargePending, openInvoice, lastDay, trialEndsAt, state, pastDueSince } = b
   const SAFE = 'Nothing is deleted.'
   const trialDay = dayOf(trialEndsAt)
+  // Stripe isn't answering the server.
+  if (cancelEnds === null) return { text: 'We can’t say just now when your plan would end. Try again in a minute.', points: [SAFE] }
   if (cancelEnds === 'period_end') {
     const day = end ? dayText(end, now) : null
     const after = end && trialDay !== null && trialDay > end ? '' : ' After that SchoolMule is read-only until you choose a plan.'
@@ -296,12 +298,16 @@ export function billingFailure(err: unknown, press: BillingPress): BillingFailur
       return say(`Too many tries. Try again in ${typeof wait === 'number' ? minutesText(wait) : 'a few minutes'}.`)
     }
   }
+  if (wasDone(err)) return say(err.message, true)
   // Billing was switched off under an open page (or this is an older server).
   if (err.status === 404 && (code === null || code === 'NOT_FOUND')) return say("Plans aren't available right now.", true)
   if (err.status < 500 && err.message) return say(err.message)
   if (unknown) return say("We didn't hear back in time, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
   return say(UNANSWERED[press as Exclude<BillingPress, LookedUp>])
 }
+
+/** It was done, and only the page couldn't be read after it. */
+export const wasDone = (err: unknown): boolean => isRefusal(err) && err.code === 'DONE_RELOAD'
 
 /** No answer came, or one that doesn't say whether it was done: look it up. */
 export const answerWasLost = (err: unknown): boolean => !isRefusal(err) || (err.status >= 500 && err.code !== 'BILLING_NOT_READY')

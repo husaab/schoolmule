@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { askUntil, hasSubscription, planIsOn } from '@/lib/billing'
-import { answerWasLost, didNotHappen, happened, type LookedUp } from '@/lib/billingManage'
+import { answerWasLost, didNotHappen, happened, wasDone, type LookedUp } from '@/lib/billingManage'
 import { askStripeAgain, getBilling, saveNewCard } from '@/services/billingService'
 import { refreshSession } from '@/services/sessionSync'
 import type { Billing, BillingDetails, BillingInterval, PlanKey } from '@/services/types/billing'
@@ -80,7 +80,8 @@ export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
   }, [show])
 
   const take = useCallback(async (change: () => Promise<Billing>): Promise<Billing> => {
-    const answer = await change()
+    // Done, and only the page couldn't be read after it: read it.
+    const answer = await change().catch((err) => { if (wasDone(err)) return getBilling().catch(() => { throw err }); throw err })
     changes.current++
     if (mounted.current) show(answer)
     return answer

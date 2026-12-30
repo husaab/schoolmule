@@ -1,6 +1,7 @@
 'use client'
 // Cancelling the plan: what happens and when, before it is confirmed.
 
+import { useState } from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalHeader } from '@/components/shared/modalKit'
@@ -17,7 +18,10 @@ interface CancelPlanProps {
 }
 
 export default function CancelPlanModal({ billing, busy, failure, onClose, onConfirm }: CancelPlanProps) {
-  const { text, points } = cancelWords(billing, new Date())
+  // As the server last said it would end: once it is cancelled, or while Stripe is silent, it says nothing.
+  const [from, setFrom] = useState(billing)
+  if (billing !== from && billing.cancelEnds !== null) setFrom(billing)
+  const { text, points } = cancelWords(from, new Date())
   return (
     <Modal isOpen onClose={() => { if (!busy) onClose() }} size="md" closeOnEscape ariaLabel="Cancel your plan">
       <ModalHeader title="Cancel your plan?" icon={ExclamationTriangleIcon} tone="warning" />
@@ -26,7 +30,7 @@ export default function CancelPlanModal({ billing, busy, failure, onClose, onCon
       </ModalBody>
       <DialogEnd failure={failure}>
         <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Don’t cancel</Button>
-        <Button type="button" variant="danger" loading={busy} onClick={onConfirm}>Cancel plan</Button>
+        <Button type="button" variant="danger" loading={busy} disabled={from.cancelEnds === null} onClick={onConfirm}>Cancel plan</Button>
       </DialogEnd>
     </Modal>
   )

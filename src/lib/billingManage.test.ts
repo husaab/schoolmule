@@ -4,7 +4,7 @@ import type { BillingDetails, BillingInvoice, PlanPreview } from '@/services/typ
 import { PLANS } from './billing'
 import {
   answerWasLost, billingFailure, billingSections, cancelWords, cardWords, changeRows, confirmingWords, didNotHappen, doneWords, dueWords, formatAmount, happened, invoiceRow, isCurrentChoice, minutesText, newAmounts,
-  previewRows, previewWords, type BillingPress, type Done,
+  previewRows, previewWords, wasDone, type BillingPress, type Done,
 } from './billingManage'
 
 const NOW = new Date('2027-01-23T15:00:00.000Z')
@@ -189,6 +189,10 @@ describe('cancelling, before it is confirmed', () => {
     expect(cancelWords(paying({ cancelWouldEndOn: '2027-02-19', trialEndsAt: '2027-03-10T04:59:59.999Z' }), NOW).text).toBe('Your plan runs through February 19, and everything works as it does now until then.')
   })
 
+  it('while the server can’t say how it would end, neither does the page', () => {
+    for (const b of [paying({ cancelEnds: null, stripeAnswered: false }), chosen({ cancelEnds: null })]) expect(cancelWords(b, NOW)).toEqual({ text: 'We can’t say just now when your plan would end. Try again in a minute.', points: ['Nothing is deleted.'] })
+  })
+
   it('while a renewal is being taken, it says that this one still is', () => {
     const { points } = cancelWords(paying({ chargePending: true, cancelWouldEndOn: '2027-03-20' }), NOW)
     expect(points[0]).toBe('A payment for the next period is being taken now; cancelling stops the ones after it.')
@@ -257,7 +261,7 @@ describe('when a press comes to nothing', () => {
   const CODES = [
     ['BAD_INPUT', 400], ['ADDRESS_NOT_FOUND', 400], ['CUSTOM_PRICE_NEEDED', 400], ['CARD_DECLINED', 402], ['SCHOOL_NOT_FOUND', 404], ['BILLING_NOT_NEEDED', 409], ['ALREADY_SUBSCRIBED', 409], ['CHECKOUT_BUSY', 409],
     ['NO_SUBSCRIPTION', 409], ['CHANGED', 409], ['NO_NEW_CARD', 409], ['NO_CARD', 409], ['SAME_PLAN', 409], ['PLAN_ENDING', 409], ['PAYMENT_DUE', 409], ['ADDRESS_NEEDED', 409], ['PRICE_CHANGED', 409], ['NOT_CANCELLED', 409],
-    ['NO_CUSTOMER', 409], ['TOO_MANY_TRIES', 429], ['STRIPE_UNAVAILABLE', 502], ['BILLING_NOT_READY', 503], ['SERVER_ERROR', 500],
+    ['PAYMENT_PROCESSING', 409], ['OUTCOME_UNKNOWN', 502], ['DONE_RELOAD', 500], ['NO_CUSTOMER', 409], ['TOO_MANY_TRIES', 429], ['STRIPE_UNAVAILABLE', 502], ['BILLING_NOT_READY', 503], ['SERVER_ERROR', 500],
   ] as const
 
   it('every refusal has words for every button', () => {
@@ -302,6 +306,14 @@ describe('when a press comes to nothing', () => {
     for (const err of [new TypeError('Failed to fetch'), refused('STRIPE_UNAVAILABLE', 502), refused('SERVER_ERROR', 500), new ApiError('', { status: 504 })]) expect(answerWasLost(err)).toBe(true)
     // The server said no: that is an answer.
     for (const err of [refused('CARD_DECLINED', 402), refused('CHANGED'), refused('BILLING_NOT_READY', 503), refused('TOO_MANY_TRIES', 429)]) expect(answerWasLost(err)).toBe(false)
+  })
+
+  it('done, and only the page couldn’t be read after it: never called a failure', () => {
+    const done = refused('DONE_RELOAD', 500, 'That went through. Reload this page to see it.')
+    for (const press of ALL) expect(billingFailure(done, press), press).toEqual({ text: 'That went through. Reload this page to see it.', fix: null, stale: true })
+    expect(wasDone(done)).toBe(true)
+    expect([refused('OUTCOME_UNKNOWN', 502), refused('SERVER_ERROR', 500), new TypeError('x')].map(wasDone)).toEqual([false, false, false])
+    expect(answerWasLost(refused('OUTCOME_UNKNOWN', 502))).toBe(true)
   })
 
   it('plans switched off under an open page', () => {
