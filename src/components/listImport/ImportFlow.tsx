@@ -7,11 +7,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeftIcon, ArrowUturnLeftIcon, DocumentMagnifyingGlassIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { ArrowUturnLeftIcon, DocumentMagnifyingGlassIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import SaveStatusPill from '@/components/classroom/SaveStatusPill'
 import ConfirmActionModal, { type ConfirmRequest } from '@/components/finance/ConfirmActionModal'
 import Stepper from '@/components/shared/Stepper'
-import PageHeader, { PAGE_BODY, headerBack, headerButton, headerPrimary } from '@/components/shell/PageHeader'
+import HeaderBack from '@/components/shell/HeaderBack'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import Spinner from '@/components/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
 import { IMPORT_PATH, checkChanges, checkIsOld, failureText, leftOutCount, rowCounts, summaryLine, unreadBySheet } from '@/lib/listImport'
@@ -30,9 +31,7 @@ import { useSheetEdits } from './useSheetEdits'
 
 const STEPS = ['What we found', 'Check', 'Done']
 
-const Back = () => (
-  <Link href={IMPORT_PATH} className={headerBack}><ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" /> Your imports</Link>
-)
+const back = <HeaderBack href={IMPORT_PATH}>Your imports</HeaderBack>
 const again = <Link href={IMPORT_PATH} className={headerPrimary}>Bring in your lists</Link>
 
 /** The batch on the page, and the same one to read at once from a call that is still running. */
@@ -194,7 +193,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
   if (!batch || missing) {
     return (
       <>
-        <PageHeader title="Bring in your lists" back={<Back />} />
+        <PageHeader title="Bring in your lists" back={back} />
         <div className={PAGE_BODY}>
           {missing === 'removed' || missing === 'expired' ? (
             <EmptyState icon={DocumentMagnifyingGlassIcon} title="This import is no longer here" description="Unfinished lists are kept for 30 days." action={again} />
@@ -234,7 +233,7 @@ export default function ImportFlow({ batchId }: { batchId: string }) {
       <PageHeader
         title="Bring in your lists"
         meta={[draft && summaryLine(rowCounts(batch.sheets)), year && `${year.label} school year`].filter(Boolean).join(' · ')}
-        back={<Back />}
+        back={back}
         actions={draft && (
           <>
             {touched && !check && <SaveStatusPill status={edits.status} onRetry={() => void edits.retry()} className="mr-1" />}

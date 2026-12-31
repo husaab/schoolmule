@@ -5,7 +5,8 @@
 // card is drawn in the page (StripeForm), and nobody is sent to Stripe.
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeftIcon, CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import HeaderBack from '@/components/shell/HeaderBack'
 import { headerButton } from '@/components/shell/PageHeader'
 import { Button } from '@/components/shared/modalKit'
 import EmptyState from '@/components/ui/EmptyState'
@@ -94,9 +95,7 @@ function PayHere({ billing, paying, busy, failure, onBack, onDone, onAgain }: Pa
   return (
     <section aria-labelledby="pay-title" className="space-y-5">
       <div className="space-y-3">
-        <button type="button" onClick={onBack} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded text-sm font-medium text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />Back to the plans
-        </button>
+        <HeaderBack inBody onClick={onBack}>Back to the plans</HeaderBack>
         <div className="space-y-1">
           <h2 id="pay-title" ref={title} tabIndex={-1} className="font-display text-xl font-semibold leading-7 text-slate-900 focus:outline-none">
             {plan === 'custom' ? PLAN_NAMES.custom : `${PLAN_NAMES[plan]} plan`}
