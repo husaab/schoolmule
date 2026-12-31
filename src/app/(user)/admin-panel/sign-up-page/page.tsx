@@ -46,7 +46,7 @@ export default function SignUpPagePage() {
               <p className="flex items-start gap-2.5 rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
                 <ExclamationTriangleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>
-                  Your sign-up page is switched off, so its link won’t open. <Link href="/contact-us" className="font-medium underline underline-offset-2">Ask SchoolMule to switch it on</Link>.
+                  Your sign-up page is switched off, so its link won’t open. <Link href="/support" className="font-medium underline underline-offset-2">Ask SchoolMule to switch it on</Link>.
                   Until then, invite people from <Link href="/admin-panel/users" className="font-medium underline underline-offset-2">Users</Link>.
                 </span>
               </p>
