@@ -59,6 +59,7 @@ import {
   ChatBubbleBottomCenterTextIcon,
 } from '@heroicons/react/24/outline'
 import { aiFetch } from '@/services/aiClient'
+import { aiFailure, refusedBy } from '@/lib/aiFailure'
 import CommentsToolbar from '@/components/gradebook/workspace/CommentsToolbar'
 import { headerButton } from '@/components/shell/PageHeader'
 
@@ -340,9 +341,7 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
         ...aiLimitsPayload(rule),
       })
 
-      if (!response.ok) {
-        throw new Error('Failed to generate comment')
-      }
+      if (!response.ok) throw await refusedBy(response, 'Failed to generate comment')
 
       const data = await response.json()
 
@@ -354,7 +353,8 @@ export default function ProgressCommentsWorkspace({ classId, classData, comments
       }
     } catch (err) {
       console.error('AI generation failed:', err)
-      showNotification('Failed to generate comment. Please try again.', 'error')
+      const { text, paused } = aiFailure(err, 'Failed to generate comment. Please try again.')
+      showNotification(text, paused ? 'info' : 'error')
     } finally {
       setGeneratingAI((prev) => {
         const updated = new Set(prev)

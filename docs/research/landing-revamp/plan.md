@@ -18,6 +18,35 @@ Defaults taken where no answer was given: the demo is **15 minutes**, because th
 
 Sections below that say *(FOUNDER)* are resolved by this table.
 
+### Changed 2026-12-29: a free 30-day trial, started on the site
+
+The founder reversed "Trial or demo: Demo only". A principal can now start their own school on `/start`: free for 30 days, no card, no manual approval. The table above and §3 to §5 are kept as they were decided in October; where they differ, this note wins.
+
+- **Main call to action:** "Start your school" (→ `/start`) is the filled button in the navbar and leads the phone menu. The homepage hero leads with "Start your school free".
+- **Book a demo** stays as the second button in the homepage hero, second in the phone and tablet menu, in the footer, and as the main button in the other pages' heroes and in every closer.
+- **Homepage hero (§3.1, row 1):** under the buttons, "Free for 30 days. No card needed." with the usage claim, then the film as a text link. Beside it, a card for people whose school already uses SchoolMule (→ `/signup`), in place of the links to the four views, which are still in the Product menu and in the section below. Under both, "Starting takes three steps".
+- **Closer:** "Starting a new school?" goes to `/start` instead of `/contact`.
+- **Price:** still no price on the site. The FAQ says it is free for 30 days with no card, then depends on the size of the school.
+- **Events:** `start_click` with `from`, next to `demo_click`.
+- **Not changed:** the Terms and Privacy pages. Their wording for schools that sign themselves up is the founder's to decide.
+
+Design: `docs/superpowers/specs/2026-12-29-self-serve-signup-design.md` in the workspace.
+
+### Changed 2026-12-30: the prices are on the site
+
+The founder reversed "Price: No price on the site". Where the table above, §3 to §5 or the note of 2026-12-29 say there is no price, this note wins.
+
+- **The prices (CAD, plus applicable taxes):** under 50 students $79 a month or $790 a year; 50 to 150 students $179 or $1,790; 151 to 300 students $275 or $2,750; over 300 students, talk to us. Every plan has every feature. A flat price by size, not the price per student that §3.5 suggested.
+- **`/pricing`** (§3.5): the plans, what happens after the 30 free days, every feature, and questions about paying. In the navbar, the footer and the sitemap.
+- **Homepage** (§3.1, row 10): a pricing section between "How switching works" and the questions. "What does SchoolMule cost?" states the prices, here and on the Islamic schools page.
+- **`/start`:** the side panel says "Free for 30 days, then from $79 a month".
+- **Structured data:** `SoftwareApplication` has `offers` on the two pages that show the prices.
+- **One source:** every price is written from `src/lib/billing.ts` (`PLANS`). Never type one into a page.
+- **Say only what is built.** The free days need no card; the week after them, read-only and "nothing is deleted" are what the backend does.
+- **Not changed:** the Terms and Privacy pages. Their wording for paid plans is the founder's to decide.
+
+Design: `docs/superpowers/specs/2026-12-30-billing-design.md` in the workspace.
+
 ---
 
 ## 1. Positioning and messaging

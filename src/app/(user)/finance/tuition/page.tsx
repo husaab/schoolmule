@@ -389,7 +389,7 @@ function TuitionContent() {
     <>
       <Navbar />
       <Sidebar />
-      <main className="lg:ml-sidebar pt-page-top min-h-screen lg:h-screen flex flex-col bg-white">
+      <main className="lg:ml-sidebar pt-page-top min-h-screen lg:h-[calc(100vh-var(--shell-notice))] lg:min-h-0 flex flex-col bg-white">
         <PageHeader
           className="shrink-0"
           title="Tuition"

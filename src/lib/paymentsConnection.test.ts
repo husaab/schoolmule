@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { cardFeeCents, connectionCopy, connectionState, formatCents, payoutsPaused, returnMessage } from './paymentsConnection'
+import { ApiError } from '@/services/apiClient'
+import { BY_REQUEST, cardFeeCents, connectionCopy, connectionState, formatCents, isByRequest, payoutsPaused, returnMessage } from './paymentsConnection'
 import type { PaymentAccount, PaymentsConnection } from '@/services/types/payments'
 
 const account = (over: Partial<PaymentAccount> = {}): PaymentAccount => ({
@@ -11,6 +12,18 @@ const account = (over: Partial<PaymentAccount> = {}): PaymentAccount => ({
 
 const connection = (acct: PaymentAccount | null, over: Partial<PaymentsConnection> = {}): PaymentsConnection => ({
   configured: true, mode: 'test', account: acct, ...over,
+})
+
+describe('a school whose card payments SchoolMule switches on', () => {
+  it('knows that refusal from any other', () => {
+    expect(isByRequest(new ApiError('x', { status: 409, code: 'PAYMENTS_BY_REQUEST' }))).toBe(true)
+    expect(isByRequest(new ApiError('x', { status: 409, code: 'SOMETHING_ELSE' }))).toBe(false)
+    expect(isByRequest(new TypeError('Failed to fetch'))).toBe(false)
+  })
+
+  it('says so, with the words that lead to us', () => {
+    expect(`${BY_REQUEST.text} ${BY_REQUEST.contact} ${BY_REQUEST.after}`).toBe('Card payments are switched on by SchoolMule. Contact us to set them up.')
+  })
 })
 
 describe('connectionState', () => {

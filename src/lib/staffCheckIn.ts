@@ -74,8 +74,9 @@ export function statusLine(summary: DaySummary): string {
 }
 
 /** Where this device stands with the school network, or null when the school doesn't check. */
-export function networkLine(day: Pick<CheckInDay, 'networkCheck' | 'onSchoolNetwork' | 'wifiFree'>): { text: string; tone: 'good' | 'warn' | 'info' } | null {
-  if (!day.networkCheck) return null
+export function networkLine(day: Pick<CheckInDay, 'networkCheck' | 'onSchoolNetwork' | 'wifiFree' | 'unavailable'>): { text: string; tone: 'good' | 'warn' | 'info' } | null {
+  // No tap is taken anywhere, so where they stand says nothing.
+  if (!day.networkCheck || day.unavailable) return null
   if (day.onSchoolNetwork) return { text: 'On the school Wi-Fi', tone: 'good' }
   if (day.wifiFree) return { text: wifiFreeLine(day.wifiFree), tone: 'info' }
   return { text: 'Not on the school Wi-Fi. Connect to it to check in.', tone: 'warn' }
@@ -92,7 +93,7 @@ export const seenLine = (seen: SeenAtSchool | null): string => (seen ? `Seen at 
 
 /** Should the dashboard ask "check in?" when the page opens? */
 export const shouldPromptCheckIn = (day: CheckInDay | null): boolean =>
-  !!day && day.scheduled && day.summary.status === 'none' && day.canTapHere
+  !!day && !day.unavailable && day.scheduled && day.summary.status === 'none' && day.canTapHere
 
 /** A tap's main words: "Checked in", or "Tried to check in" for a refused one. */
 export const tapLabel = (tap: Pick<CheckInTap, 'state' | 'action'>): string =>

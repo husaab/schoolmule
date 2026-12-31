@@ -9,6 +9,7 @@ import { deleteUserAccount } from '@/services/userService'
 import { validateSession, getToken } from '@/services/authService'
 import { applySession, signOutLocally } from '@/services/sessionSync'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { userSchoolName } from '@/lib/schoolUtils'
 import NavBar from '@/components/prenavbar/navbar/Navbar'
 import {
   ClockIcon,
@@ -105,7 +106,7 @@ export default function SchoolApprovalPage() {
             <div className="bg-amber-50 rounded-xl p-5 mb-6 border border-amber-100">
               <div className="flex items-center justify-center gap-3 mb-3">
                 <BuildingLibraryIcon className="w-5 h-5 text-amber-600" />
-                <span className="font-semibold text-slate-800">{user.school}</span>
+                <span className="font-semibold text-slate-800">{userSchoolName(user)}</span>
               </div>
               <p className="text-sm text-slate-600">
                 Your account is pending approval from your school administrator.

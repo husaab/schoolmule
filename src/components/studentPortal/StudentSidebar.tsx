@@ -33,7 +33,7 @@ export default function StudentSidebar() {
   const user = useUserStore((s) => s.user)
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line side md:flex">
+    <aside data-shell-sidebar="md" className="fixed inset-y-0 left-0 z-40 hidden w-sidebar flex-col border-r border-line side md:flex">
       <div className="side-head">
         <SchoolMuleHome href="/student" />
         <Link href="/student" className="side-card flex items-center gap-3 p-2.5 transition-colors hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">

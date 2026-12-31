@@ -8,6 +8,7 @@ import ImpersonationBar from '@/components/impersonation/ImpersonationBar';
 import { Analytics } from "@vercel/analytics/next"
 import ClientErrorReporter from '@/components/observe/ClientErrorReporter';
 import StudentProfileHost from '@/components/student/profile/StudentProfileHost';
+import SchoolNotice from '@/components/billing/SchoolNotice';
 import TourHost from '@/components/tours/TourHost';
 import SeenAtSchoolPing from '@/components/staffCheckIn/SeenAtSchoolPing';
 
@@ -32,6 +33,8 @@ export default function UserShell({
       <Analytics />
       <ClientErrorReporter />
       <AuthGuard>
+        {/* About the school's plan, above every page. Most schools never have it. */}
+        <SchoolNotice />
         {children}
         {/* The student profile modal, opened over any page by ?profile=. useSearchParams needs Suspense. */}
         <Suspense fallback={null}>

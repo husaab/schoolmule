@@ -42,7 +42,7 @@ export const organizationSchema = {
   areaServed: { '@type': 'AdministrativeArea', name: 'Ontario, Canada' },
 }
 
-// No price and no rating: the site shows neither, so the markup doesn't either.
+// No rating: the site shows none. The pages that show the prices add them (lib/marketing/pricing pricedSoftwareSchema).
 export const softwareSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',

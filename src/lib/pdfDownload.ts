@@ -7,6 +7,7 @@
 // X-Skipped-Count.
 
 import { ApiError, handleSessionFailure } from '@/services/apiClient'
+import { refusalText } from '@/lib/readOnly'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 
 /** Save a blob as a download with the given file name. */
@@ -49,10 +50,10 @@ export async function postForPdf(endpoint: string, body: unknown, filename: stri
     } catch {
       errorBody = { message: response.statusText || `Request failed (${response.status})` }
     }
-    if (response.status === 401 || response.status === 403) {
+    if ([401, 402, 403].includes(response.status)) {
       await handleSessionFailure(response.status, errorBody, token)
     }
-    throw new ApiError(errorBody.message || 'Something went wrong', {
+    throw new ApiError(refusalText(response.status, errorBody) || 'Something went wrong', {
       status: response.status,
       code: errorBody.code ?? null,
       data: errorBody,

@@ -131,11 +131,34 @@
   --nav-gap: 0.5rem;
   --page-top: 3.5rem;
   --page-bar: 3.5rem;
+  /* The height of the line above the page, for a page exactly as tall as the window. */
+  --shell-notice: 0px;
 }
 @media (min-width: 64rem) {
   :root {
     --page-top: 0px;
     --page-bar: 4rem;
+  }
+}
+/* The line above the page (components/billing/SchoolNotice). It clears the
+   phone's bar and the docked sidebar itself, on the pages that have them, so
+   the page under it starts right at its edge. */
+:root:has([data-shell-notice]) {
+  --page-top: 0px;
+}
+@media (max-width: 63.99rem) {
+  :root:has([data-shell-bar]) [data-shell-notice] {
+    margin-top: 3.5rem;
+  }
+}
+@media (min-width: 48rem) {
+  :root:has([data-shell-sidebar='md']) [data-shell-notice] {
+    margin-left: var(--sidebar-w);
+  }
+}
+@media (min-width: 64rem) {
+  :root:has([data-shell-sidebar='lg']) [data-shell-notice] {
+    margin-left: var(--sidebar-w);
   }
 }
 @media (min-height: 66rem) {

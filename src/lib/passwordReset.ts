@@ -10,6 +10,27 @@ export const passwordRuleFrom = (raw: unknown): PasswordRule => (raw === 'studen
 export const minPasswordLength = (rule: PasswordRule): number => (rule === 'student' ? 8 : 6)
 
 /**
+ * What the page is for:
+ * - join: an invitation to a school (its email's link carries invite=1)
+ * - first: an account with no password yet, not from an invitation: a new
+ *   school's founder, or "Forgot your password?" before an invite was taken up
+ * - welcome: an invite link the server says nothing more about
+ * - reset: an ordinary reset
+ * `account` is the server's answer about an account with no password.
+ */
+export type ResetPageKind = 'join' | 'first' | 'welcome' | 'reset'
+
+export const resetPageKind = (inviteLink: boolean, account: { email: string } | null): ResetPageKind =>
+  account ? (inviteLink ? 'join' : 'first') : inviteLink ? 'welcome' : 'reset'
+
+/** What to say once the password is saved but nobody was signed in by it. `signedIn`: someone is signed in here already. */
+export const passwordSavedText = (kind: ResetPageKind, signedIn: boolean): string => {
+  if (kind === 'join' || kind === 'first') return 'Password saved. Use it the next time you sign in.'
+  if (signedIn) return 'Password reset successfully. Use it the next time you sign in.'
+  return kind === 'welcome' ? 'Password set. You can now log in.' : 'Password reset successfully. You can now log in.'
+}
+
+/**
  * - dead_link: unknown, expired or already used; the page offers a new link
  * - blocked: the school signs students in with Google only
  * - message: a refusal the person can act on (a weak password, too many tries)

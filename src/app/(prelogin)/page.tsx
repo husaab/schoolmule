@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
 import HeroDemoVideo from '@/components/landing/HeroDemoVideo'
 import CtaBand from '@/components/marketing/CtaBand'
 import DemoLink from '@/components/marketing/DemoLink'
@@ -9,15 +8,19 @@ import FeatureRows from '@/components/marketing/FeatureRows'
 import { OPERATIONS } from '@/lib/marketing/features'
 import FounderNote from '@/components/marketing/FounderNote'
 import JsonLd from '@/components/marketing/JsonLd'
+import PricingPlans from '@/components/marketing/PricingPlans'
 import QuizStory from '@/components/marketing/QuizStory'
 import ReportSamples from '@/components/marketing/ReportSamples'
+import StartLink from '@/components/marketing/StartLink'
+import StartSteps from '@/components/marketing/StartSteps'
 import StoreBadges from '@/components/marketing/StoreBadges'
 import ViewTabs from '@/components/marketing/ViewTabs'
 import WatchFilmButton from '@/components/marketing/film/WatchFilmButton'
 import { PhoneFrame, SampleData, Tray } from '@/components/marketing/frames'
 import { Accent, Container, H1, H2, Lead, Pill, Section, TextLink } from '@/components/marketing/ui'
-import { filmSchema, pageMetadata, softwareSchema, websiteSchema } from '@/lib/marketing/seo'
-import { DEMO_MINUTES, PRODUCT_LINKS, USAGE_CLAIM, VIEW_COLOURS } from '@/lib/marketing/site'
+import { PRICE_ANSWER, PRICING_PATH, pricedSoftwareSchema } from '@/lib/marketing/pricing'
+import { filmSchema, pageMetadata, websiteSchema } from '@/lib/marketing/seo'
+import { USAGE_CLAIM } from '@/lib/marketing/site'
 
 // The homepage. Every section, and why it's here, is in
 // docs/research/landing-revamp/plan.md §3.1.
@@ -32,7 +35,7 @@ export const metadata: Metadata = pageMetadata({
 const FAQ: FaqItem[] = [
   {
     q: 'What does SchoolMule cost?',
-    a: 'Pricing depends on the size of your school. You’ll get an exact number on your demo call.',
+    a: PRICE_ANSWER,
   },
   {
     q: 'Do parents need to download an app?',
@@ -91,12 +94,12 @@ const FIT = [
 export default function HomePage() {
   return (
     <>
-      <JsonLd data={[websiteSchema, softwareSchema, filmSchema('/')]} />
+      <JsonLd data={[websiteSchema, pricedSoftwareSchema, filmSchema('/')]} />
 
       {/* Hero */}
       <section aria-labelledby="hero-title" className="relative overflow-hidden bg-gradient-to-b from-mist via-white to-white pt-28 sm:pt-36 lg:pt-40">
         <Container>
-          <div className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] xl:gap-16">
+          <div className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-16">
           <div className="grid max-w-[46rem] justify-items-start gap-6">
             <div className="mk-rise mk-rise-1">
               <Pill>For Ontario independent schools, JK to Grade 8</Pill>
@@ -108,12 +111,13 @@ export default function HomePage() {
               Attendance, grades, report cards and parent messages in one simple system, with a view for your office, teachers, parents and students.
             </Lead>
             <div className="mk-rise mk-rise-3 flex w-full flex-wrap gap-3 max-sm:[&>*]:w-full">
-              <DemoLink from="hero" />
-              <WatchFilmButton from="hero-button" />
+              <StartLink from="hero">Start your school free</StartLink>
+              <DemoLink from="hero" variant="secondary" />
             </div>
-            <p className="mk-rise mk-rise-3 text-[0.95rem] text-slate-600">
-              {USAGE_CLAIM}. Book {DEMO_MINUTES} minutes with the founder.
-            </p>
+            <div className="mk-rise mk-rise-3 grid justify-items-start gap-2 text-[0.95rem] text-slate-600">
+              <p>Free for 30 days. No card needed. {USAGE_CLAIM}.</p>
+              <WatchFilmButton from="hero-button" variant="link" />
+            </div>
             {/* The app, for people whose school already uses SchoolMule. Not
                 animated in like the rest: Apple's rules forbid animating its badge. */}
             <div className="mt-1 grid w-full gap-3 border-t border-hairline pt-6 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6">
@@ -121,27 +125,17 @@ export default function HomePage() {
               <StoreBadges from="hero" />
             </div>
           </div>
-          <nav aria-label="SchoolMule for each view" className="mk-rise mk-rise-3 hidden border-t border-hairline lg:block">
-            {PRODUCT_LINKS.filter((l) => l.view).map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="group grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-hairline py-3.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
-              >
-                <span aria-hidden className={`size-2.5 rounded-full ${VIEW_COLOURS[l.view!].dot}`} />
-                <span>
-                  <span className="block font-semibold text-ink">{l.label}</span>
-                  <span className="block text-sm text-slate-600">{l.blurb}</span>
-                </span>
-                <ArrowRight
-                  aria-hidden
-                  strokeWidth={1.75}
-                  className="size-4 text-slate-400 transition-transform duration-200 ease-film group-hover:translate-x-0.5 group-hover:text-ink"
-                />
-              </Link>
-            ))}
-          </nav>
+          <div className="mk-rise mk-rise-3 grid max-w-[46rem] justify-items-start gap-2.5 rounded-3xl bg-white p-6 ring-1 ring-hairline">
+            <p className="text-[1.05rem] font-semibold leading-snug text-ink">Does your school already use SchoolMule?</p>
+            <p className="text-[0.95rem] leading-normal text-slate-600">
+              Parents, teachers and students create their account on their school’s page.
+            </p>
+            <TextLink href="/signup" className="min-h-11 text-[0.95rem]">
+              Find your school
+            </TextLink>
           </div>
+          </div>
+          <StartSteps className="mt-12 sm:mt-14" />
           <div className="mt-12 sm:mt-16">
             <Tray>
               <HeroDemoVideo />
@@ -354,8 +348,22 @@ export default function HomePage() {
         </Container>
       </Section>
 
+      {/* Pricing */}
+      <Section tone="mist" labelledBy="price-title">
+        <Container>
+          <div className="mb-10 grid max-w-3xl gap-4">
+            <H2 id="price-title">One price for the whole school.</H2>
+            <Lead>By how many students you have. Parents, teachers and office staff don’t count.</Lead>
+          </div>
+          <PricingPlans from="home" />
+          <TextLink href={PRICING_PATH} className="mt-8">
+            What happens after 30 days, and other questions about paying
+          </TextLink>
+        </Container>
+      </Section>
+
       {/* FAQ */}
-      <Section tone="mist" labelledBy="faq-title">
+      <Section labelledBy="faq-title">
         <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
           <div className="grid content-start gap-4">
             <H2 id="faq-title">Questions principals ask.</H2>

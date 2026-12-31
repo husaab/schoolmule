@@ -2,6 +2,7 @@
 // Report Template Designer (admin, desktop). Backend: /api/report-templates.
 
 import apiClient, { ApiError, handleSessionFailure } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import type {
   AssignmentPayload,
   CoverageResponse,
@@ -107,7 +108,7 @@ export const fetchPreviewPdf = async (payload: {
   if (!response.ok) {
     const body = await response.json().catch(() => ({ message: response.statusText }));
     await handleSessionFailure(response.status, body, token);
-    throw new ApiError(body.message || 'Could not make the PDF', { status: response.status, data: body });
+    throw new ApiError(refusalText(response.status, body) || 'Could not make the PDF', { status: response.status, data: body });
   }
   const pages = Number(response.headers.get('X-Report-Pages'));
   let warnings: PreviewPdfResult['warnings'] = [];

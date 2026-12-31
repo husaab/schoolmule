@@ -2,6 +2,7 @@
 // Certificate Templates. Backend: /api/certificate-templates.
 
 import apiClient, { ApiError, handleSessionFailure } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import type {
   CertificateDesign,
   CertificatePreview,
@@ -49,7 +50,7 @@ export const previewCertificatePdf = async (payload: CertificatePreviewRequest):
   if (!response.ok) {
     const body = await response.json().catch(() => ({ message: response.statusText }));
     await handleSessionFailure(response.status, body, token);
-    throw new ApiError(body.message || 'Could not make the PDF', { status: response.status, data: body });
+    throw new ApiError(refusalText(response.status, body) || 'Could not make the PDF', { status: response.status, data: body });
   }
   return URL.createObjectURL(await response.blob());
 };
@@ -71,7 +72,7 @@ export const uploadCertificatePicture = async (file: File): Promise<{ path: stri
   const body = await response.json().catch(() => ({ message: response.statusText }));
   if (!response.ok) {
     await handleSessionFailure(response.status, body, token);
-    throw new ApiError(body.message || 'The picture could not be saved', { status: response.status, data: body });
+    throw new ApiError(refusalText(response.status, body) || 'The picture could not be saved', { status: response.status, data: body });
   }
   return body as { path: string };
 };

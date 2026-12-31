@@ -191,7 +191,8 @@ export default function StudentInvitePage() {
   if (!invite) return null
   const who = `${invite.student.firstName}${invite.student.lastInitial ? ` ${invite.student.lastInitial}.` : ''}`
 
-  if (someoneElse) {
+  // Nobody to ask about once their sign-in turns out to have expired.
+  if (someoneElse && signedInName) {
     return (
       <Frame>
         <Card>

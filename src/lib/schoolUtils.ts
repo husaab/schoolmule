@@ -142,6 +142,19 @@ export function signupSchoolsFrom(rows: { code: string; name: string; logoUrl: s
   return rows.map(r => ({ schoolCode: r.code, name: DIRECTORY_LABELS[r.code] ?? r.name, logoUrl: r.logoUrl }));
 }
 
+/**
+ * The schools a search on /signup shows: the directory's that match, then
+ * those the server found that are not in it (a school made on /start isn't).
+ * With nothing typed, the directory as it is.
+ */
+export function searchSignupSchools(directory: SignupSchool[], query: string, found: SignupSchool[]): SignupSchool[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return directory;
+  const matches = (s: SignupSchool) => (s.name || getSchoolName(s.schoolCode)).toLowerCase().includes(q);
+  const listed = new Set(directory.map(s => s.schoolCode));
+  return [...directory, ...found.filter(s => !listed.has(s.schoolCode))].filter(matches);
+}
+
 // Grade types and utilities
 export type GradeValue = 'JK' | 'SK' | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 

@@ -1,8 +1,10 @@
 // src/lib/passwordSettings.ts
-// Settings → password. Someone who knows their password changes it with the
-// current one; someone who joined with Google or Apple (user.hasPassword
-// false) sets one without it, within an hour of signing in (the API asks for
-// a fresh sign-in otherwise: REAUTH_REQUIRED). The app copies this file.
+// Settings → password, and Get started. Someone who knows their password
+// changes it with the current one; someone who has none (user.hasPassword
+// false: they joined with Google, Apple or an email code) sets one without it,
+// within an hour of signing in. After that the API answers REAUTH_REQUIRED and
+// they are offered an emailed link, because someone who joined with a code has
+// no other way to sign in again. The app copies this file.
 
 import { isApiError } from '@/services/apiClient'
 
@@ -12,6 +14,13 @@ export type PasswordMode = 'change' | 'set'
 
 /** `hasPassword` unknown (an older session) reads as "change": the API decides anyway. */
 export const passwordModeFor = (hasPassword: boolean | undefined): PasswordMode => (hasPassword === false ? 'set' : 'change')
+
+/** What someone with no password is told about choosing one. */
+export const noPasswordText = (email: string | null): string =>
+  `You don’t have a password yet. Choose one to sign in with ${email ?? 'your email'}.`
+
+export const passwordSetText = (email: string | null): string =>
+  `Password set. You can now sign in with ${email ?? 'your email'} and this password.`
 
 export interface PasswordDraft {
   oldPassword: string
@@ -28,11 +37,11 @@ export function passwordDraftError(mode: PasswordMode, d: PasswordDraft): string
   return null
 }
 
-/** What to tell them when the API refuses. `reauth`: they need to sign out and in again. */
+/** What to tell them when the API refuses. `reauth`: offer the link "Forgot your password?" sends (requestPasswordReset). */
 export function passwordSaveFailure(err: unknown): { message: string; reauth: boolean } {
   if (isApiError(err)) {
     if (err.code === 'REAUTH_REQUIRED') {
-      return { message: 'For your security, sign out and sign in again, then set your password.', reauth: true }
+      return { message: 'You signed in a while ago, so we need to check it’s you. We can email you a link to choose your password.', reauth: true }
     }
     if (err.code === 'CURRENT_PASSWORD_WRONG') {
       return { message: "Your current password isn't right.", reauth: false }

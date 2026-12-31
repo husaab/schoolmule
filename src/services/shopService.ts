@@ -1,4 +1,5 @@
 import apiClient, { ApiError, handleSessionFailure } from "./apiClient";
+import { refusalText } from "@/lib/readOnly";
 import { useSchoolYearStore } from "@/store/useSchoolYearStore";
 import { BANNER_UPLOAD_FAILED, PHOTO_TOO_BIG, PHOTO_UPLOAD_FAILED } from "@/lib/shop";
 import type { ApiEnvelope } from "./types/finance";
@@ -219,7 +220,7 @@ function uploadImage<T>(path: string, form: FormData, onProgress: ((fraction: nu
       }
       const fallback = xhr.status === 413 ? PHOTO_TOO_BIG : failed;
       void handleSessionFailure(xhr.status, body, token).finally(() =>
-        reject(new ApiError(body?.message || fallback, { status: xhr.status, code: body?.code ?? null, data: body?.data ?? null })),
+        reject(new ApiError(refusalText(xhr.status, body) || fallback, { status: xhr.status, code: body?.code ?? null, data: body?.data ?? null })),
       );
     };
     xhr.onerror = () => reject(new ApiError(failed, { status: 0 }));

@@ -47,12 +47,21 @@ describe('the admin tool registry', () => {
 
 describe('adminToolsFor', () => {
   it('gives a full admin every tool', () => {
-    expect(adminToolsFor(fullAdmin).flatMap((g) => g.tools)).toHaveLength(allTools.length)
+    expect(adminToolsFor(fullAdmin, { listImport: true, billing: true }).flatMap((g) => g.tools)).toHaveLength(allTools.length)
+  })
+
+  it('leaves out a tool the server has off, or hasn’t said is on', () => {
+    const hrefs = (features?: { listImport?: boolean; billing?: boolean }) => adminToolsFor(fullAdmin, features).flatMap((g) => g.tools.map((t) => t.href))
+    expect(hrefs({ listImport: true })).toContain('/admin-panel/import')
+    expect(hrefs({ listImport: false })).not.toContain('/admin-panel/import')
+    expect(hrefs({ billing: true })).toContain('/admin-panel/billing')
+    expect(hrefs({ listImport: true })).not.toContain('/admin-panel/billing')
+    expect(hrefs()).toHaveLength(allTools.length - 2)
   })
 
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {
     expect(labels(officeStaff)).toEqual([
-      ['People', ['Users', 'Staff Directory', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
+      ['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations', 'All Messages']],
       ['School setup', ['School Settings', 'School Calendar', 'Attendance Reasons', 'School Bells', 'School Assets', 'Report Templates', 'Certificate Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
       ['Forms & finance', ['Forms', 'Shop']],
@@ -88,7 +97,7 @@ describe('adminToolsFor', () => {
 })
 
 describe('searchTools', () => {
-  const groups = adminToolsFor(fullAdmin)
+  const groups = adminToolsFor(fullAdmin, { listImport: true })
   const found = (query: string) => searchTools(groups, query).map((t) => t.label)
 
   it('matches nothing for an empty search', () => {
@@ -108,6 +117,10 @@ describe('searchTools', () => {
     expect(found('quickbooks')).toEqual(['Tuition'])
     expect(found('ptm')).toEqual(['Parent–Teacher Meetings'])
     expect(found('holidays')).toEqual(['School Calendar'])
+    expect(found('poster')).toEqual(['Sign-up page'])
+    expect(found('spreadsheet')).toEqual(['Bring in your lists'])
+    expect(found('upload students')).toEqual(['Bring in your lists'])
+    expect(found('qr code')).toEqual(['Sign-up page'])
   })
 
   it('needs every word to match', () => {

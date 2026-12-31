@@ -5,6 +5,7 @@
 // sends, and a dead session signs out the same way.
 
 import apiClient, { handleSessionFailure } from './apiClient'
+import { refusalText } from '@/lib/readOnly'
 import { getToken } from './authService'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { createNdjsonParser } from '@/lib/muley/ndjson'
@@ -85,7 +86,7 @@ export async function streamTurn(body: TurnBody, onEvent: (event: StreamEvent) =
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
       await handleSessionFailure(res.status, data, token)
-      throw new TurnRefused(res.status, data?.code || 'REFUSED', data?.message || "Muley couldn't answer that.")
+      throw new TurnRefused(res.status, data?.code || 'REFUSED', refusalText(res.status, data) || "Muley couldn't answer that.")
     }
 
     const parser = createNdjsonParser((value) => {
@@ -138,7 +139,7 @@ export async function uploadAttachment(file: AttachmentSource): Promise<Attachme
   const data = (await res.json().catch(() => ({}))) as { code?: string; message?: string; data?: AttachmentUpload }
   if (!res.ok || !data.data) {
     await handleSessionFailure(res.status, data, token)
-    throw new AttachmentRefused(res.status, data.code || 'REFUSED', data.message || "The image couldn't be uploaded.")
+    throw new AttachmentRefused(res.status, data.code || 'REFUSED', refusalText(res.status, data) || "The image couldn't be uploaded.")
   }
   return data.data
 }
@@ -165,7 +166,7 @@ export async function transcribeAudio(audio: Blob, filename = 'recording'): Prom
   const data = (await res.json().catch(() => ({}))) as { code?: string; message?: string; data?: { text: string } }
   if (!res.ok || !data.data) {
     await handleSessionFailure(res.status, data, token)
-    throw new TranscribeRefused(res.status, data.code || 'REFUSED', data.message || "Your recording couldn't be turned into text. Try again, or type your message.")
+    throw new TranscribeRefused(res.status, data.code || 'REFUSED', refusalText(res.status, data) || "Your recording couldn't be turned into text. Try again, or type your message.")
   }
   return data.data.text
 }

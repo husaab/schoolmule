@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ApiError } from '@/services/apiClient'
-import { minPasswordLength, passwordRuleFrom, resetFailure } from './passwordReset'
+import { minPasswordLength, passwordRuleFrom, passwordSavedText, resetFailure, resetPageKind } from './passwordReset'
 
 const apiError = (status: number, message: string, code: string | null = null) => new ApiError(message, { status, code })
 
@@ -15,6 +15,35 @@ describe('passwordRuleFrom', () => {
   it('matches the server minimums', () => {
     expect(minPasswordLength('student')).toBe(8)
     expect(minPasswordLength('standard')).toBe(6)
+  })
+})
+
+describe('resetPageKind', () => {
+  const account = { email: 'admin@example.test' }
+
+  it('an invitation is one only when its email says so (invite=1)', () => {
+    expect(resetPageKind(true, account)).toBe('join')
+    // The welcome email's link, and "Forgot your password?" before an invite was taken up.
+    expect(resetPageKind(false, account)).toBe('first')
+  })
+
+  it('keeps its words for an ordinary reset, and for an invite link the server says nothing about', () => {
+    expect(resetPageKind(false, null)).toBe('reset')
+    expect(resetPageKind(true, null)).toBe('welcome')
+  })
+})
+
+describe('passwordSavedText', () => {
+  it('a first password was never "reset", signed in or out, invited or not', () => {
+    for (const kind of ['join', 'first'] as const) {
+      for (const signedIn of [true, false]) expect(passwordSavedText(kind, signedIn), kind).toBe('Password saved. Use it the next time you sign in.')
+    }
+  })
+
+  it('an ordinary reset keeps its words', () => {
+    expect(passwordSavedText('reset', false)).toBe('Password reset successfully. You can now log in.')
+    expect(passwordSavedText('welcome', false)).toBe('Password set. You can now log in.')
+    expect(passwordSavedText('reset', true)).toBe('Password reset successfully. Use it the next time you sign in.')
   })
 })
 

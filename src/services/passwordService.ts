@@ -3,7 +3,7 @@ import type { LoginResponse } from './types/auth';
 
 type PasswordResetResponse = { success: boolean; message: string };
 
-/** An invitation to join a school (an account made for them, no password yet). */
+/** An account with no password yet, and its school. From an invitation, the school it joins (lib/passwordReset resetPageKind). */
 export interface InviteDetails {
   schoolName: string;
   schoolCode: string;

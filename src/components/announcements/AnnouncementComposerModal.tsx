@@ -11,6 +11,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { createAnnouncement, getAnnouncementTargets, getPickableStudents, previewAudience, sendAnnouncementPreviewEmail, updateAnnouncement } from '@/services/announcementService'
 import type { AnnouncementDetail, AnnouncementScope, AnnouncementSender, AnnouncementTargets, AudiencePreview, PickableStudent } from '@/services/types/announcement'
 import { MAX_BODY, formatBytes } from '@/components/messaging/formatters'
+import { emailRefusalText } from '@/lib/emailRefusals'
 import { uploadSizeLabel } from '@/lib/uploadPrep'
 import type { Tone } from '@/components/messaging/tones'
 import SearchableSelect from '@/components/ui/SearchableSelect'
@@ -221,7 +222,7 @@ const AnnouncementComposerModal: React.FC<Props> = ({ isOpen, onClose, tone, mod
       showNotification(`Preview sent to ${res.data.sentTo.join(', ')}`, 'success')
       setPreviewOpen(false)
     } catch (err) {
-      showNotification(err instanceof Error ? err.message : 'Could not send the preview', 'error')
+      showNotification(emailRefusalText(err, err instanceof Error ? err.message : 'Could not send the preview'), 'error')
     } finally {
       setPreviewing(false)
     }

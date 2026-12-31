@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { DEMO_MINUTES, FOUNDER } from '@/lib/marketing/site'
 import DemoLink from './DemoLink'
+import StartLink from './StartLink'
 import WatchFilmButton from './film/WatchFilmButton'
 import { Accent, Container } from './ui'
 
@@ -30,9 +31,9 @@ export default function CtaBand({ from, heading, sub }: { from: string; heading?
           <Link href="/contact" className="font-semibold text-brand-ink underline-offset-4 hover:underline">
             Ask a question
           </Link>
-          <Link href="/contact" className="font-semibold text-brand-ink underline-offset-4 hover:underline">
+          <StartLink from={`${from}-closer`} variant="plain" className="font-semibold text-brand-ink underline-offset-4 hover:underline">
             Starting a new school?
-          </Link>
+          </StartLink>
         </div>
       </Container>
     </section>

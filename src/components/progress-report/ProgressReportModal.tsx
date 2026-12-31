@@ -25,6 +25,7 @@ import {
   ClipboardDocumentListIcon,
 } from '@heroicons/react/24/outline';
 import { aiFetch } from '@/services/aiClient';
+import { aiFailure, refusedBy } from '@/lib/aiFailure';
 import { RatingButtons, type RatingOption } from '@/components/gradebook/workspace/RatingButtons';
 import {
   COMMENT_RATINGS,
@@ -224,7 +225,7 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
         ...aiLimitsPayload(rule),
       });
 
-      if (!response.ok) throw new Error('Failed to generate comment');
+      if (!response.ok) throw await refusedBy(response, 'Failed to generate comment');
       const data = await response.json();
 
       if (data.comment) {
@@ -235,7 +236,8 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
       }
     } catch (err) {
       console.error('Error generating AI comment:', err);
-      showNotification('Failed to generate comment. Please try again.', 'error');
+      const { text, paused } = aiFailure(err, 'Failed to generate comment. Please try again.');
+      showNotification(text, paused ? 'info' : 'error');
     } finally {
       setGeneratingAI(false);
     }

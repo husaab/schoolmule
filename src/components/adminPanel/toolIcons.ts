@@ -4,6 +4,7 @@
 
 import type React from 'react'
 import {
+  ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
@@ -11,12 +12,14 @@ import {
   ClipboardDocumentListIcon,
   ClockIcon,
   CogIcon,
+  CreditCardIcon,
   CurrencyDollarIcon,
   DocumentTextIcon,
   IdentificationIcon,
   KeyIcon,
   LockClosedIcon,
   PhotoIcon,
+  QrCodeIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   SparklesIcon,
@@ -51,6 +54,9 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   tag: TagIcon,
   contacts: IdentificationIcon,
   bell: BellAlertIcon,
+  qr: QrCodeIcon,
+  import: ArrowUpTrayIcon,
+  plan: CreditCardIcon,
 }
 
 /** The small square behind a tool's icon. */

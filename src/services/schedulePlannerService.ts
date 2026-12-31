@@ -1,7 +1,8 @@
 // File: src/services/schedulePlannerService.ts
 // Admin Schedule Planner API (all endpoints are school-scoped by the JWT).
 
-import apiClient from './apiClient';
+import apiClient, { noteReadOnly } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import type {
   ApiResponse,
@@ -228,13 +229,14 @@ export const generateSchedules = async (payload: GenerateRequest): Promise<Gener
     },
     body: JSON.stringify(payload),
   });
+  await noteReadOnly(res, token);
   const body = await res.json();
   if (res.ok) {
     return { ok: true, result: body.data as GenerateResult };
   }
   return {
     ok: false,
-    message: body.message || 'Failed to generate schedules',
+    message: refusalText(res.status, body) || 'Failed to generate schedules',
     failure: res.status === 422 ? (body.data as GenerateFailureData) : null,
   };
 };

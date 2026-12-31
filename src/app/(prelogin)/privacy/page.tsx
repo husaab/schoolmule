@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated 26 December 2026">
+    <LegalPage title="Privacy Policy" updated="Last updated 29 December 2026">
       <p>
         SchoolMule is school administration software used by schools to manage student
         records, attendance, grades, report cards and registration forms. This policy
@@ -163,15 +163,25 @@ export default function PrivacyPolicyPage() {
         permission.
       </p>
 
-      <h2>AI features</h2>
+      {/* The import page links here (AI_PRIVACY_PATH). The margin clears the website's bar. */}
+      <h2 id="ai" className="scroll-mt-28">AI features</h2>
       <p>
         Some features use OpenAI&apos;s API to write text. The weekly summary parents see sends a
         child&apos;s name, the grades published that week, attendance counts, missing work and
         that week&apos;s teacher comments. Staff tools that draft report card comments or explain
-        analytics send the student names, ratings and grades involved. Only what the feature
-        needs is sent, never passwords or contact details. The summary is labelled
+        analytics send the student names, ratings and grades involved. For these, only what the
+        feature needs is sent, never passwords or contact details. The summary is labelled
         as written by AI. Under OpenAI&apos;s API terms, data sent through its API is not used to
         train its models by default.
+      </p>
+      <p>
+        When a school brings in its own lists of students, parents, staff or classes, the
+        file&apos;s name, each sheet&apos;s name and number of rows, the column headings and
+        the first rows of each list are sent to OpenAI through the same API, on our behalf, so it
+        can work out what each column holds. The rows are sent as they are in the file, so they
+        can include names, contact details and anything else the file has in it, such as dates of
+        birth or medical notes. We keep a copy of the lists in SchoolMule for 30 days, so an
+        import can be finished or undone.
       </p>
       <p>
         Muley is an assistant that school staff, and parents and guardians where their school

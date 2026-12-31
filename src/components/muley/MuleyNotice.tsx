@@ -12,12 +12,14 @@ import type { MuleyNotice as Notice } from '@/lib/muley/notice'
 type Props = {
   notice: Notice
   problem: string | null
+  /** The school's AI is off: a plain notice. */
+  paused: boolean
   tone: MuleyTone
   onContinue: () => Promise<void>
   onNotNow: () => void
 }
 
-export default function MuleyNotice({ notice, problem, tone, onContinue, onNotNow }: Props) {
+export default function MuleyNotice({ notice, problem, paused, tone, onContinue, onNotNow }: Props) {
   const [busy, setBusy] = useState(false)
   const accept = async () => {
     setBusy(true)
@@ -42,7 +44,12 @@ export default function MuleyNotice({ notice, problem, tone, onContinue, onNotNo
         Privacy policy
       </a>
       {problem && (
-        <p role="alert" className="mt-4 w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900">{problem}</p>
+        <p
+          role="alert"
+          className={`mt-4 w-full rounded-xl border px-3 py-2 text-left text-sm ${paused ? 'border-line bg-fill text-slate-700' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+        >
+          {problem}
+        </p>
       )}
       <div className="mt-5 flex w-full items-center justify-end gap-2">
         <button type="button" onClick={onNotNow} className="cursor-pointer rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">

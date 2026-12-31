@@ -1,14 +1,16 @@
 'use client'
-// The top of the sidebar: the school, the year being viewed, and, for staff
-// who are also parents, the view. When there is something to choose it opens a
+// The top of the sidebar: the school, the year being viewed, for staff who are
+// also parents the view, and for a new school's admins the free trial. When there is something to choose it opens a
 // menu; otherwise it is the way home.
 
 import Link from 'next/link'
 import { CheckIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
+import TrialLine from '@/components/billing/TrialLine'
 import SchoolLogo from '@/components/branding/SchoolLogo'
 import { ViewChoices, useViewSwitchFlash } from '@/components/navbar/ViewSwitcher'
 import { useSchoolYears, usePastYear } from '@/hooks/useSchoolYears'
 import { roleHome } from '@/lib/authRouting'
+import { trialLineFor } from '@/lib/schoolSetup'
 import { userSchoolName } from '@/lib/schoolUtils'
 import { canSwitchViews, viewLabelFor } from '@/lib/viewSwitch'
 import { useUserStore } from '@/store/useUserStore'
@@ -27,6 +29,7 @@ export default function SchoolMenu() {
   const pickYear = years.length > 1 || (years.length === 1 && !selected?.isActive)
   const current = years.find((y) => y.isActive)
   const under = [selected?.label ?? (years.length ? 'Choose a school year' : null), dual ? viewLabelFor(user.role) : null].filter(Boolean).join(' · ')
+  const trial = trialLineFor(user, new Date())
 
   const face = (
     <>
@@ -92,6 +95,9 @@ export default function SchoolMenu() {
           )}
         </SidebarPopover>
       )}
+
+      {/* Under the button, not in it: it can be a link of its own. Lined up with the name beside the 64px logo. */}
+      {trial && <TrialLine text={trial} className="-mt-0.5 mb-1 ml-[5.125rem] block w-fit max-w-[calc(100%-5.125rem)] truncate text-[13px] leading-4" />}
 
       {past && (
         <div className="mx-1.5 mt-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs text-amber-800">

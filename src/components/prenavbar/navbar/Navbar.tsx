@@ -4,20 +4,22 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronDown, Menu, X } from 'lucide-react'
 import Logo from '@/components/marketing/Logo'
-import { ArrowDisc, buttonStyles, cx } from '@/components/marketing/ui'
+import DemoLink from '@/components/marketing/DemoLink'
+import StartLink from '@/components/marketing/StartLink'
+import { cx } from '@/components/marketing/ui'
 import { PRODUCT_LINKS, SCHOOL_LINKS, VIEW_COLOURS } from '@/lib/marketing/site'
-import { trackEvent } from '@/components/marketing/film/filmEvents'
 import { useSignedInHome } from '@/components/marketing/useSignedInHome'
 
-// The website's navbar: a floating bar with the one call to action, "Book a
-// demo", always in reach (also on phones). Product opens a menu with the
-// overview first, then the four views, then the school pages.
+// The website's navbar: a floating bar with the main call to action, "Start
+// your school", always in reach (on phones it tops the menu). Product opens a
+// menu with the overview first, then the four views, then the school pages.
 //
 // Also used by the sign-in and sign-up pages, so it takes no props. A
-// signed-in visitor gets one way back to the app instead of Log in, Sign up
-// and Book a demo.
+// signed-in visitor gets one way back to the app instead of Log in, Sign up,
+// Start your school and Book a demo.
 
 const NAV = [
+  { href: '/pricing', label: 'Pricing' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ]
@@ -168,8 +170,8 @@ const NavBar: FC = () => {
         </div>
 
         {/* Families and staff come here to log in or sign up as often as
-            principals come for a demo, so all three sit side by side; on
-            phones the demo moves into the menu (every hero has one too). */}
+            principals come to start a school, so all three sit side by side;
+            on phones starting moves into the menu, above Book a demo. */}
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           {home ? (
             <Link
@@ -193,13 +195,11 @@ const NavBar: FC = () => {
               >
                 Sign up
               </Link>
-              <Link
-                href="/demo"
-                onClick={() => trackEvent('demo_click', { from: 'navbar' })}
+              <StartLink
+                from="navbar"
+                variant="plain"
                 className="hidden min-h-10 items-center whitespace-nowrap rounded-full bg-brand-ink px-4 text-[0.95rem] font-semibold text-white transition-[background-color,transform] duration-200 ease-film hover:bg-brand-deep active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/35 sm:inline-flex"
-              >
-                Book a demo
-              </Link>
+              />
             </>
           )}
           <button
@@ -226,14 +226,10 @@ const NavBar: FC = () => {
       >
         <div className="mx-auto grid max-w-lg gap-1">
           {!home && (
-            <Link
-              href="/demo"
-              onClick={() => trackEvent('demo_click', { from: 'navbar-menu' })}
-              className={cx(buttonStyles.primary, 'mb-4 w-full sm:hidden')}
-            >
-              Book a demo
-              <ArrowDisc />
-            </Link>
+            <div className="mb-4 grid gap-2.5">
+              <StartLink from="navbar-menu" className="sm:hidden" />
+              <DemoLink from="navbar-menu" variant="secondary" />
+            </div>
           )}
           <p className="px-3 pb-1 text-sm font-medium text-slate-600">Product</p>
           {PRODUCT_LINKS.map((l, i) => (

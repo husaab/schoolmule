@@ -288,6 +288,39 @@ describe('canOpenPath', () => {
     expect(TEACHER_DEFAULT).not.toContain('shop.handout')
   })
 
+  it('Get started is for full admins; the sign-up page and its poster for whoever manages users', () => {
+    expect(canOpenPath('/get-started', fullAdmin)).toBe(true)
+    expect(canOpenPath('/get-started', restrictedAdmin([...PERMISSIONS]))).toBe(false)
+    expect(canOpenPath('/get-started', builtInTeacher)).toBe(false)
+    for (const p of ['/admin-panel/sign-up-page', '/admin-panel/sign-up-page/poster']) {
+      expect(canOpenPath(p, restrictedAdmin(['users'])), p).toBe(true)
+      expect(canOpenPath(p, restrictedAdmin(['school_setup'])), p).toBe(false)
+      expect(canOpenPath(p, builtInTeacher), p).toBe(false)
+      expect(matchRoute(p)?.path, p).toBe('/admin-panel/sign-up-page')
+    }
+  })
+
+  it('bringing in lists is for full admins, the one import and all of them', () => {
+    for (const p of ['/admin-panel/import', '/admin-panel/import/b1']) {
+      expect(canOpenPath(p, fullAdmin), p).toBe(true)
+      expect(canOpenPath(p, restrictedAdmin([...PERMISSIONS])), p).toBe(false)
+      expect(canOpenPath(p, builtInTeacher), p).toBe(false)
+      expect(matchRoute(p)?.path, p).toBe('/admin-panel/import')
+    }
+  })
+
+  it('the school’s plan is for full admins', () => {
+    for (const path of ['/admin-panel/billing', '/billing']) {
+      expect(canOpenPath(path, fullAdmin), path).toBe(true)
+      expect(canOpenPath(path, restrictedAdmin([...PERMISSIONS])), path).toBe(false)
+      expect(canOpenPath(path, builtInTeacher), path).toBe(false)
+    }
+    expect(canOpenPath('/admin-panel/billing', fullAdmin)).toBe(true)
+    expect(canOpenPath('/admin-panel/billing', restrictedAdmin([...PERMISSIONS]))).toBe(false)
+    expect(canOpenPath('/admin-panel/billing', builtInTeacher)).toBe(false)
+    expect(matchRoute('/admin-panel/billing')?.path).toBe('/admin-panel/billing')
+  })
+
   it('any admin-panel key opens the overview', () => {
     for (const key of ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all'] as Permission[]) {
       expect(canOpenPath('/admin-panel', restrictedAdmin([key])), key).toBe(true)
@@ -322,7 +355,7 @@ describe('Office Staff test user (spec section 7)', () => {
     '/dashboard', '/students', '/student-views', '/attendance/general', '/attendance/absences', '/attendance/class',
     '/reports', '/report-cards', '/staff-attendance', '/my-attendance', '/my-schedule', '/school-schedule',
     '/messages', '/admin-panel/messages', '/admin-panel/users', '/admin-panel/staff-directory', '/admin-panel/student-accounts',
-    '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
+    '/admin-panel/sign-up-page', '/admin-panel/sign-up-page/poster', '/admin-panel/approvals', '/admin-panel/relations', '/admin-panel/forms', '/admin-panel/school-settings',
     '/admin-panel/school-calendar', '/admin-panel/attendance-reasons', '/admin-panel/bells', '/admin-panel/school-assets', '/admin-panel/report-templates', '/admin-panel/certificate-templates', '/admin-panel/schedule-planner',
     '/admin-panel/agendas', '/admin-panel/parent-teacher-meetings', '/my-meetings', '/whats-new', '/settings', '/support', '/contact-us', '/qr',
     '/admin-panel/shop',
@@ -331,9 +364,9 @@ describe('Office Staff test user (spec section 7)', () => {
     // The old bookmark redirects to /school-schedule.
     '/admin-panel/school-schedule',
   ]
-  const DOESNT_GET = ['/classes', '/gradebook', '/analytics', '/finance', '/admin-panel/patch-notes', '/admin-panel/roles', '/admin-panel/muley']
+  const DOESNT_GET = ['/classes', '/gradebook', '/analytics', '/finance', '/admin-panel/patch-notes', '/admin-panel/roles', '/admin-panel/muley', '/admin-panel/import', '/admin-panel/billing', '/billing', '/get-started']
   // Decided by authRouting, not by her role (sign-in, onboarding, other portals, Observe).
-  const PORTALS = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-token', '/school-approval', '/student-invite', '/email-login', '/parent', '/student', '/observe']
+  const PORTALS = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-token', '/school-approval', '/student-invite', '/email-login', '/start', '/parent', '/student', '/observe']
   const under = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(`${x}/`))
 
   it('opens every page she gets', () => {

@@ -28,10 +28,33 @@ describe('adminPanelNavFor', () => {
     expect(nav.show).toBe(true)
     expect(nav.overview).toBe(true)
     expect(labels(officeStaffTestUser)).toEqual([
-      ['People', ['Users', 'Staff Directory', 'Student accounts', 'User Approvals', 'Parent Relations', 'All Messages']],
+      ['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations', 'All Messages']],
       ['School setup', ['School Settings', 'School Calendar', 'Attendance Reasons', 'School Bells', 'School Assets', 'Report Templates', 'Certificate Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
     ])
+  })
+
+  it('has Bring in your lists only for a full admin, and only where the server has it on', () => {
+    const setup = (user: AccessUser, on?: boolean) =>
+      adminPanelNavFor(user, on === undefined ? undefined : { listImport: on }).groups.find((g) => g.label === 'School setup')?.items.map((i) => i.label) ?? []
+    expect(setup(fullAdmin, true)).toContain('Bring in your lists')
+    expect(setup(fullAdmin, false)).not.toContain('Bring in your lists')
+    // Not known yet: it isn't offered.
+    expect(setup(fullAdmin)).not.toContain('Bring in your lists')
+    expect(setup(officeStaffTestUser, true)).not.toContain('Bring in your lists')
+  })
+
+  it('has Plan and billing only for a full admin whose school pays, and never the way to it otherwise', () => {
+    const setup = (user: AccessUser, billing?: boolean) => adminPanelNavFor(user, { billing }).groups.find((g) => g.label === 'School setup')?.items.map((i) => i.label) ?? []
+    expect(setup(fullAdmin, true).slice(0, 2)).toEqual(['School Settings', 'Plan and billing'])
+    expect(setup(fullAdmin, false)).not.toContain('Plan and billing')
+    expect(setup(fullAdmin)).not.toContain('Plan and billing')
+    expect(setup(officeStaffTestUser, true)).not.toContain('Plan and billing')
+  })
+
+  it('the sign-up page is for whoever manages users', () => {
+    expect(labels(restricted(['users']))[0]).toEqual(['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations']])
+    expect(labels(restricted(['school_setup'])).flat(2)).not.toContain('Sign-up page')
   })
 
   it('drops a group heading with nothing left under it', () => {

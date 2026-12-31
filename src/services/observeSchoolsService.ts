@@ -1,12 +1,14 @@
 // services/observeSchoolsService.ts
 // Observe → Schools (platform owner only): create a school, place it on the
-// public /signup directory, upload its logo and invite its administrators.
+// public /signup directory, upload its logo, invite its administrators,
+// suspend or resume it, look after what it pays, and see who has been starting schools on /start.
 
 import apiClient from './apiClient'
 import { apiUpload } from './apiUpload'
 import type {
-  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult, SchoolMediaLibrary,
+  AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult, SchoolMediaLibrary, SchoolSignups,
 } from './types/observeSchools'
+import type { AgreedTerm } from './types/billing'
 
 type Envelope<T> = { status: string; message?: string; data: T }
 const base = '/observe/schools'
@@ -28,6 +30,44 @@ export const setSchoolMediaLibrary = async (code: string, patch: { enabled?: boo
 
 export const deleteSchool = async (code: string) =>
   (await apiClient<Envelope<{ code: string }>>(at(code), { method: 'DELETE' })).data
+
+/** Stops the whole school until it is resumed. On a suspended school it changes the reason. */
+export const suspendSchool = async (code: string, reason: string) =>
+  (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/suspend`, { method: 'POST', body: { reason } })).data
+
+export const resumeSchool = async (code: string) =>
+  (await apiClient<Envelope<ObserveSchool>>(`${at(code)}/resume`, { method: 'POST' })).data
+
+/** Adds days (1 to 90) to the free trial: to its end, or to now once it is over. */
+export const extendTrial = (code: string, days: number) => apiClient<Envelope<unknown>>(`${at(code)}/trial`, { method: 'POST', body: { days } })
+
+/** A school that never pays: no trial, no notices, never read-only. */
+export const setBillingExempt = (code: string, exempt: boolean) => apiClient<Envelope<unknown>>(`${at(code)}/billing-exempt`, { method: 'POST', body: { exempt } })
+
+/** A monthly price of the school's own, in cents; null takes it away. */
+export const setCustomPrice = (code: string, monthlyCents: number | null) => apiClient<Envelope<unknown>>(`${at(code)}/custom-price`, { method: 'POST', body: { monthlyCents } })
+
+/**
+ * Forgets the school's customer in Stripe and everything known from it: its
+ * subscription, its plan and that it ever paid. Changes nothing in Stripe.
+ * 409 HAS_SUBSCRIPTION while Stripe can still charge it, CHANGED when it has
+ * been at checkout meanwhile.
+ */
+export const forgetStripeCustomer = (code: string) => apiClient<Envelope<unknown>>(`${at(code)}/forget-stripe-customer`, { method: 'POST', expected: [409] })
+
+/** Starts billing a school that was here before plans, at the price agreed with it. Its full administrators are asked for a card. */
+export const startBilling = (code: string, terms: AgreedTerm[]) => apiClient<Envelope<unknown>>(`${at(code)}/billing/start`, { method: 'POST', body: { terms }, expected: [400, 409] })
+
+/** All of the terms, the billed months as they were. 409 MONTH_ALREADY_BILLED. */
+export const editBillingTerms = (code: string, terms: AgreedTerm[]) => apiClient<Envelope<unknown>>(`${at(code)}/billing/terms`, { method: 'PUT', body: { terms }, expected: [400, 409] })
+
+/** Ends its plan in Stripe at once and gives nothing back; the school pays nothing again. */
+export const stopBilling = (code: string) => apiClient<Envelope<unknown>>(`${at(code)}/billing/stop`, { method: 'POST', expected: [409] })
+
+/** Whether not paying makes the school read-only after seven days, as for a school that signed itself up. */
+export const setBillingEnforced = (code: string, enforced: boolean) => apiClient<Envelope<unknown>>(`${at(code)}/billing/enforced`, { method: 'POST', body: { enforced }, expected: [409] })
+
+export const listSchoolSignups = async () => (await apiClient<Envelope<SchoolSignups>>(`${base}/signups`)).data
 
 export const uploadSchoolLogo = async (code: string, file: Blob, fileName = 'logo.png') => {
   const form = new FormData()

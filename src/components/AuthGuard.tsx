@@ -10,7 +10,7 @@ import { getUnreadPatchNotes } from '@/services/patchNoteService'
 import { usePatchNotesStore } from '@/store/usePatchNotesStore'
 import { useImpersonationStore } from '@/store/useImpersonationStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { resolveRedirect, landingFor, createLoopDetector, signInDetourFor, isAccessDenied } from '@/lib/authRouting'
+import { resolveRedirect, landingFor, createLoopDetector, newsWaits, signInDetourFor, isAccessDenied } from '@/lib/authRouting'
 import PatchNotesModal from '@/components/patchNotes/PatchNotesModal'
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
@@ -24,6 +24,10 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
   const setShowPatchNotes = usePatchNotesStore((s) => s.setModalOpen)
   const setPatchNotesChecked = usePatchNotesStore((s) => s.setChecked)
   const patchNotesChecked = useRef(false)
+  // Not asked for here; the next page asks. A ref too: the session check below answers later, maybe on another page.
+  const holdNews = newsWaits(path)
+  const holdNewsRef = useRef(holdNews)
+  useEffect(() => { holdNewsRef.current = holdNews }, [holdNews])
   // One background refresh per mount: a persisted user is otherwise never
   // re-read, so flags changed elsewhere (verified on another device, approved,
   // role changed) would stay stale until the next sign-in.
@@ -59,6 +63,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
         .then(async response => {
           if (!response.success || !response.data) return
           if (!(await applySession(response.data, token))) return
+          if (holdNewsRef.current) return
 
           // Check for unread patch notes (staff and parents; the API refuses students)
           try {
@@ -123,7 +128,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hasHydrated || !getToken() || !user.id || !user.isVerifiedEmail || !user.isVerifiedSchool) return
     // "What's new" is for staff and parents; the API answers a student 403.
-    if (patchNotesChecked.current) return
+    if (patchNotesChecked.current || holdNews) return
     if (previewing || user.role === 'STUDENT') {
       setPatchNotesChecked()
       return
@@ -138,7 +143,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
       })
       .catch(() => {})
       .finally(setPatchNotesChecked)
-  }, [hasHydrated, user.id, user.role, user.isVerifiedEmail, user.isVerifiedSchool, previewing, setUnread, setShowPatchNotes, setPatchNotesChecked])
+  }, [hasHydrated, user.id, user.role, user.isVerifiedEmail, user.isVerifiedSchool, previewing, holdNews, setUnread, setShowPatchNotes, setPatchNotesChecked])
 
   // Routing: every rule lives in lib/authRouting, which is tested so that no
   // redirect can lead to another. The loop detector is the backstop for a
@@ -202,7 +207,7 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     <>
       {children}
       <PatchNotesModal
-        isOpen={showPatchNotes && !onObserve}
+        isOpen={showPatchNotes && !onObserve && !holdNews}
         onClose={() => setShowPatchNotes(false)}
         notes={unreadNotes}
       />
