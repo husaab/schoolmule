@@ -9,7 +9,7 @@
 // school with such a plan never sees our list, and nothing here adds up money.
 
 import { torontoDateKey } from '@/lib/studentAccounts'
-import type { AgreedTerm, BillingDetails, ObserveSchoolBilling } from '@/services/types/billing'
+import type { AgreedTerm, BillingDetails, ObserveSchoolBilling, WithTax } from '@/services/types/billing'
 import { centsFromDollars, dayOf, dayText, formatPrice, priceProblem } from './billing'
 
 // ── Months ("2027-01"), on the school's calendar ───────────────────────────
@@ -78,24 +78,24 @@ export function termsInWords(terms: readonly AgreedTerm[], now: Date, tax: strin
 type Charged = Pick<BillingDetails, 'nextCharge' | 'taxLabel'>
 const dayNow = (now: Date): string => torontoDateKey(now)
 
-/**
- * "$84.75 ($75 plus $9.75 HST) on March 1, 2027": the next charge, as the server
- * works it out, or "$75 plus applicable taxes on ..." while it can't. Null when
- * nothing is charged again.
- */
+/** "$84.75 ($75 plus $9.75 HST)", as the server works it out, or "$75 plus applicable taxes" while it can't. */
+function amountWords(cents: number, { totalCents, taxCents }: WithTax, taxLabel?: string | null): string {
+  const price = formatPrice(cents)
+  if (typeof totalCents !== 'number' || typeof taxCents !== 'number') return `${price} ${taxWords({ taxLabel })}`
+  return taxCents === 0 ? formatPrice(totalCents) : `${formatPrice(totalCents)} (${price} plus ${formatPrice(taxCents)} ${taxLabel || 'tax'})`
+}
+
+/** "$84.75 ($75 plus $9.75 HST) on March 1, 2027": the next charge. Null when nothing is charged again. */
 export function nextChargeWords({ nextCharge, taxLabel }: Charged, now: Date): string | null {
   if (!nextCharge) return null
-  const { on, monthlyCents, totalCents, taxCents } = nextCharge
-  const price = formatPrice(monthlyCents)
-  const known = typeof totalCents === 'number' && typeof taxCents === 'number'
-  const amount = !known ? `${price} ${taxWords({ taxLabel })}` : taxCents === 0 ? formatPrice(totalCents) : `${formatPrice(totalCents)} (${price} plus ${formatPrice(taxCents)} ${taxLabel || 'tax'})`
-  return `${amount} ${on === dayNow(now) ? 'today' : `on ${fullDay(on)}`}`
+  const { on, monthlyCents } = nextCharge
+  return `${amountWords(monthlyCents, nextCharge, taxLabel)} ${on === dayNow(now) ? 'today' : `on ${fullDay(on)}`}`
 }
 
 /** Before a card is typed in: when it is charged, and how much. Stripe's form for a card says none of it. */
-export function setUpWords(b: Charged & Pick<BillingDetails, 'dueAtSetupCents'>, now: Date): string {
+export function setUpWords(b: Charged & Pick<BillingDetails, 'dueAtSetupCents' | 'dueAtSetup'>, now: Date): string {
   if (b.dueAtSetupCents === null) return 'Each month is charged to your card on the 1st.'
-  if (b.dueAtSetupCents > 0) return `Your card is charged ${formatPrice(b.dueAtSetupCents)} ${taxWords(b)} when you add it${b.nextCharge ? `, and the next charge is on ${fullDay(b.nextCharge.on)}` : ''}.`
+  if (b.dueAtSetupCents > 0) return `Your card is charged ${amountWords(b.dueAtSetupCents, b.dueAtSetup ?? {}, b.dueAtSetup?.taxLabel ?? b.taxLabel)} when you add it${b.nextCharge ? `, and the next charge is on ${fullDay(b.nextCharge.on)}` : ''}.`
   const next = nextChargeWords(b, now)
   // Early on the 1st the charge is still to come, today.
   return `${b.nextCharge?.on === dayNow(now) ? '' : 'Nothing is charged today. '}${next ? `Your card will be charged ${next}.` : ''}`.trim()

@@ -94,14 +94,17 @@ export interface AgreedTerm {
   monthlyCents: number | null
 }
 
+/** An amount with tax, and the tax in it, as Stripe works them out once it knows the address. Missing or null: not known. */
+export interface WithTax {
+  totalCents?: number | null
+  taxCents?: number | null
+}
+
 /** The next 1st on which anything is charged ("2027-09-01"). */
-export interface NextCharge {
+export interface NextCharge extends WithTax {
   on: string
   /** Before tax. */
   monthlyCents: number
-  /** With tax, and the tax in it, as Stripe works them out once it knows the address. Missing or null: not known. */
-  totalCents?: number | null
-  taxCents?: number | null
 }
 
 /** Which of the page's buttons do something now. */
@@ -198,12 +201,14 @@ export interface BillingDetails {
   /** An agreed plan (lib/agreedPlan): no plans to choose, no list price, no discount, no cancelling. The rest is null for any other school. */
   ownerSet: boolean
   terms: AgreedTerm[] | null
-  /** The tax that applies, by Stripe ("HST"), once it knows the address. Missing or null: not known. */
+  /** The tax that applies, by Stripe ("HST", "GST and QST"), once it knows the address. Missing or null: not known, or none. */
   taxLabel?: string | null
   /** Null too when nothing is ever charged again. */
   nextCharge: NextCharge | null
   /** While there is no card: what is charged as soon as one is added, before tax. Null: not known. */
   dueAtSetupCents: number | null
+  /** The same with its tax. */
+  dueAtSetup?: (WithTax & { amountCents: number; taxLabel: string | null }) | null
   /** Whether the ordinary rules for not paying hold it: seven days, then read-only. */
   enforced: boolean | null
 }

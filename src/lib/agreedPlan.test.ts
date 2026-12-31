@@ -75,6 +75,10 @@ describe('what the school reads', () => {
     // In a month that is billed: that whole month at once.
     expect(setUpWords(invited({ dueAtSetupCents: 7_500, nextCharge: { on: '2027-03-01', monthlyCents: 7_500 } }), FEB)).toBe('Your card is charged $75 plus HST when you add it, and the next charge is on March 1, 2027.')
     expect(setUpWords(invited({ dueAtSetupCents: 7_500, nextCharge: null }), FEB)).toBe('Your card is charged $75 plus HST when you add it.')
+    // With its tax, once the server knows it.
+    const dueAtSetup = { amountCents: 7_500, totalCents: 8_475, taxCents: 975, taxLabel: 'HST' }
+    expect(setUpWords(invited({ dueAtSetupCents: 7_500, dueAtSetup, nextCharge: { on: '2027-03-01', monthlyCents: 7_500, totalCents: 8_475, taxCents: 975 } }), FEB)).toBe('Your card is charged $84.75 ($75 plus $9.75 HST) when you add it, and the next charge is on March 1, 2027.')
+    expect(setUpWords(invited({ taxLabel: null, dueAtSetupCents: 7_500, dueAtSetup: { amountCents: 7_500, totalCents: null, taxCents: null, taxLabel: null }, nextCharge: null }), FEB)).toBe('Your card is charged $75 plus applicable taxes when you add it.')
     // Not known: it says nothing it doesn't know.
     expect(setUpWords(invited({ dueAtSetupCents: null }), DEC)).toBe('Each month is charged to your card on the 1st.')
   })
