@@ -56,7 +56,7 @@ import { useParentClassesSeen } from '@/lib/parentClassesSeen'
 import { GET_STARTED_PATH, roleHome } from '@/lib/authRouting'
 import { accessInfo, canOpenPath } from '@/lib/permissions'
 import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
-import { billingPageShows } from '@/lib/billing'
+import { billingPageShows, menuPath } from '@/lib/billing'
 import { getStartedShows } from '@/lib/schoolSetup'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
 import { PARENT_SHOP_PATH, shopEntryShows } from '@/lib/parentShop'
@@ -104,7 +104,7 @@ const parentLinks: NavLink[] = [
 ];
 
 const Sidebar = () => {
-  const pathname = usePathname();
+  const pathname = menuPath(usePathname());
   const user = useUserStore(s => s.user);
   const { isOpen: sidebarOpen, closeSidebar } = useSidebarStore();
   const hasUnread = usePatchNotesStore((s) => s.hasUnread);

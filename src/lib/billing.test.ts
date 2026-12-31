@@ -7,7 +7,7 @@ import { PERMISSIONS } from './permissions'
 import { trialLineFor } from './schoolSetup'
 import {
   BILLING_PATH, BILLING_WEB_PATH, CUSTOM_PRICE_RANGE, PLANS, annualSaving, bannerFor, chargedPrice, billingPageShows, billingSummary, centsFromDollars, customAnnualCents, dayText, formatPrice,
-  hasSubscription, isBillingPage, noticeShowsOn, observeBilling, planForStudents, planPrice, planRange, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
+  hasSubscription, isBillingPage, noticeShowsOn, observeBilling, planForStudents, planPrice, menuPath, planRange, priceProblem, showsOwnPrice, startingPrice, trialEndAfter, trialLinksToBilling, waitForPlan,
 } from './billing'
 
 describe('the plans', () => {
@@ -211,7 +211,7 @@ const details = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   trialEndsAt: '2027-02-07T04:59:59.999Z', graceEndsAt: '2027-02-14T04:59:59.999Z', readOnlyFrom: '2027-02-14T05:00:00.000Z',
   currentPeriodEnd: null, cancelAtPeriodEnd: false, ending: false, firstChargeOn: null, cancelledBeforeStart: false, chooseAgainFrom: null,
   pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
-  publishableKey: 'pk_test_x', taxOn: false, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true, cancelEnds: null,
+  publishableKey: 'pk_test_x', taxOn: false, paymentMethod: null, openInvoice: null, details: null, creditCents: 0, stripeAnswered: true, cancelEnds: null, cancelWouldEndOn: null, chargePending: false,
   ownerSet: false, terms: null, nextCharge: null, dueAtSetupCents: null, enforced: null,
   can: { setUpPayment: false, choosePlan: true, changePlan: false, cancel: false, resume: false, updateCard: false, payNow: false, editDetails: false },
   plans: PLANS.map((p) => ({ ...p })), taxNote: 'Plus applicable taxes.', ...over,
@@ -396,6 +396,8 @@ it('a school from before plans that nobody has started billing for: no line, no 
 it('the billing page has a second address, which no app claims', () => {
   // A bank or an email that opens /admin-panel/billing on a phone opens the SchoolMule app instead.
   expect([isBillingPage('/admin-panel/billing'), isBillingPage(BILLING_WEB_PATH), isBillingPage('/admin-panel'), isBillingPage('/billing/x')]).toEqual([true, true, false, false])
+  // The menu marks the page's own entry at both.
+  expect(['/billing', '/admin-panel/billing', '/billing/x', '/admin-panel'].map(menuPath)).toEqual(['/admin-panel/billing', '/admin-panel/billing', '/billing/x', '/admin-panel'])
   const apple = JSON.parse(readFileSync('public/.well-known/apple-app-site-association', 'utf8')) as { applinks: { details: { components: { '/': string }[] }[] } }
   const claimed = apple.applinks.details.flatMap((d) => d.components.map((c) => c['/']))
   const claims = (path: string) => claimed.some((c) => (c.endsWith('*') ? path.startsWith(c.slice(0, -1)) : c === path))
@@ -526,5 +528,15 @@ describe('in Observe', () => {
     expect(['420', '$420', '1,250.50', ' 420.5 ', '1', '80000'].map(centsFromDollars)).toEqual([42_000, 42_000, 125_050, 42_050, 100, 8_000_000])
     expect(CUSTOM_PRICE_RANGE).toBe('From $1 to $80,000')
     for (const typed of ['', 'free', '0', '0.99', '-5', '80000.01', '100000', '4.205', '4 20', '1e3']) expect(centsFromDollars(typed), typed).toBeNull()
+
+    // A comma is only ever a thousands separator: "75,00" is 75 dollars to whoever typed it, and must never be 7,500.
+    expect(['1,500', '1,500.50', '$12,345', '80,000'].map(centsFromDollars)).toEqual([150_000, 150_050, 1_234_500, 8_000_000])
+    for (const typed of ['75,00', '1,50', '1,2345', '0,500', '12,34,567', '1500,00', ',500', '75,', '1,500,5']) {
+      expect(centsFromDollars(typed), typed).toBeNull()
+      expect(priceProblem(typed), typed).toBe('Type the price like 75 or 75.50.')
+    }
+    for (const typed of ['free', '4.205', '4 20', '1e3']) expect(priceProblem(typed), typed).toBe('Type the price like 75 or 75.50.')
+    for (const typed of ['', '0', '0.99', '80000.01']) expect(priceProblem(typed), typed).toBe('Enter a monthly price from $1 to $80,000.')
+    for (const typed of ['75', '75.50', '1,500']) expect(priceProblem(typed), typed).toBeNull()
   })
 })

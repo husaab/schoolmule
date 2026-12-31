@@ -88,19 +88,23 @@ export interface BillingContact {
   address: BillingAddress | null
 }
 
-/** Which of the page's buttons do something now. */
 /** One line of an agreed plan: this much a month from this month on ("2027-01"), before tax; null: not billed. */
 export interface AgreedTerm {
   from: string
   monthlyCents: number | null
 }
 
-/** The next 1st on which anything is charged ("2027-09-01"), before tax. */
+/** The next 1st on which anything is charged ("2027-09-01"). */
 export interface NextCharge {
   on: string
+  /** Before tax. */
   monthlyCents: number
+  /** With tax, and the tax in it, as Stripe works them out once it knows the address. Missing or null: not known. */
+  totalCents?: number | null
+  taxCents?: number | null
 }
 
+/** Which of the page's buttons do something now. */
 export type BillingCan = Record<'setUpPayment' | 'choosePlan' | 'changePlan' | 'cancel' | 'resume' | 'updateCard' | 'payNow' | 'editDetails', boolean>
 
 /** What changing to a plan would cost: every amount is Stripe's own. `POST /billing/change-plan/preview` */
@@ -186,14 +190,16 @@ export interface BillingDetails {
   stripeAnswered: boolean
   /** Which way cancelling would go; null when there is nothing to cancel. */
   cancelEnds: 'now' | 'period_end' | null
-  /** The last day there would be if it were cancelled now ("2027-02-19"). Missing from an older server: then name no day. */
-  cancelWouldEndOn?: string | null
+  /** The last day there would be if it were cancelled now ("2027-02-19"); null when it would end at once, or it can't be said. */
+  cancelWouldEndOn: string | null
   /** A payment for the next period is being taken right now (the hour after a renewal). */
-  chargePending?: boolean
+  chargePending: boolean
   can: BillingCan
   /** An agreed plan (lib/agreedPlan): no plans to choose, no list price, no discount, no cancelling. The rest is null for any other school. */
   ownerSet: boolean
   terms: AgreedTerm[] | null
+  /** The tax that applies, by Stripe ("HST"), once it knows the address. Missing or null: not known. */
+  taxLabel?: string | null
   /** Null too when nothing is ever charged again. */
   nextCharge: NextCharge | null
   /** While there is no card: what is charged as soon as one is added, before tax. Null: not known. */
@@ -234,4 +240,6 @@ export interface ObserveSchoolBilling {
   terms: AgreedTerm[] | null
   nextCharge: NextCharge | null
   enforced: boolean | null
+  /** As in BillingDetails. */
+  taxLabel?: string | null
 }

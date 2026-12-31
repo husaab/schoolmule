@@ -26,6 +26,8 @@ export const BILLING_PATH = '/admin-panel/billing'
  */
 export const BILLING_WEB_PATH = '/billing'
 export const isBillingPage = (path: string | null): boolean => path === BILLING_PATH || path === BILLING_WEB_PATH
+/** Where the menu takes a page to be: the billing page has one entry, for both its addresses. */
+export const menuPath = (path: string): string => (path === BILLING_WEB_PATH ? BILLING_PATH : path)
 
 // ── Plans and prices ───────────────────────────────────────────────────────
 
@@ -528,10 +530,20 @@ export function trialEndAfter(trialEndsAt: string | null, days: number, now: Dat
   return new Date(Date.parse(from > today ? from : today) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
-/** Cents from "420", "$1,250.50"; null for anything outside CUSTOM_PRICE_RANGE. */
+// "1,500" and "1,500.50": a comma is only ever a thousands separator. "75,00" is
+// 75 dollars to whoever typed it, and read any other way it would be 7,500.
+const PRICE = /^\$?(\d+|[1-9]\d{0,2}(?:,\d{3})+)(\.\d{1,2})?$/
+
+/** Cents from "420", "$1,250.50"; null for anything else, and outside CUSTOM_PRICE_RANGE (priceProblem says which). */
 export function centsFromDollars(typed: string): number | null {
-  const text = typed.trim().replace(/^\$/, '').replace(/,/g, '')
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
-  const cents = Math.round(Number(text) * 100)
+  const text = typed.trim()
+  if (!PRICE.test(text)) return null
+  const cents = Math.round(Number(text.replace(/[$,]/g, '')) * 100)
   return cents >= CUSTOM_CENTS_MIN && cents <= CUSTOM_CENTS_MAX ? cents : null
+}
+
+/** What is wrong with a price as it was typed; null when nothing is. */
+export function priceProblem(typed: string): string | null {
+  if (centsFromDollars(typed) !== null) return null
+  return typed.trim() === '' || PRICE.test(typed.trim()) ? `Enter a monthly price ${CUSTOM_PRICE_RANGE.replace(/^From/, 'from')}.` : 'Type the price like 75 or 75.50.'
 }

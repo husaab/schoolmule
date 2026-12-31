@@ -16,7 +16,7 @@ export const TalkToUs = () => (
 
 export default function AgreedPlan({ billing }: { billing: BillingDetails }) {
   const { terms, creditCents } = billing
-  const next = nextChargeWords(billing)
+  const next = nextChargeWords(billing, new Date())
   return (
     <>
       {terms && <p className="text-sm font-medium leading-6 text-slate-900">{termsInWords(terms, new Date(), taxWords(billing))}</p>}

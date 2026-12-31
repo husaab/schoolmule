@@ -10,7 +10,7 @@
 
 import { torontoDateKey } from '@/lib/studentAccounts'
 import type { AgreedTerm, BillingDetails, ObserveSchoolBilling } from '@/services/types/billing'
-import { CUSTOM_PRICE_RANGE, centsFromDollars, dayOf, dayText, formatPrice } from './billing'
+import { centsFromDollars, dayOf, dayText, formatPrice, priceProblem } from './billing'
 
 // ── Months ("2027-01"), on the school's calendar ───────────────────────────
 
@@ -37,15 +37,11 @@ const fullDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDa
 
 // ── The terms ──────────────────────────────────────────────────────────────
 
-/** Where the sales tax is HST. */
-const HST = new Set(['ON', 'NB', 'NL', 'NS', 'PE'])
+/** What goes with a price before tax: the tax the server names, once it knows which one applies. Never guessed, so that the owner and the school read the same. */
+export const taxWords = ({ taxLabel }: { taxLabel?: string | null }): string => (taxLabel ? `plus ${taxLabel}` : 'plus applicable taxes')
 
-/** What goes with a price: the server says whether tax is added, and the address which one it is. Every school with an agreed plan so far is in Ontario. */
-export function taxWords({ taxOn, details }: Pick<BillingDetails, 'taxOn' | 'details'>): string {
-  if (!taxOn) return 'plus applicable taxes'
-  const address = details?.address
-  return !address || (address.country === 'CA' && HST.has(address.province ?? '')) ? 'plus HST' : 'plus tax'
-}
+/** Without the lines that change nothing: the same price again, or not billed after not billed. The server leaves them out too. */
+export const changesOnly = (terms: readonly AgreedTerm[]): AgreedTerm[] => terms.filter((term, i) => i === 0 || term.monthlyCents !== terms[i - 1].monthlyCents)
 
 /**
  * "$75 a month plus HST until June 2027. Not billed in July and August 2027.
@@ -79,17 +75,30 @@ export function termsInWords(terms: readonly AgreedTerm[], now: Date, tax: strin
 
 // ── What the school reads ──────────────────────────────────────────────────
 
-/** "$75 plus HST on March 1, 2027": the next charge, both the server's; null when nothing is charged again. */
-export function nextChargeWords(b: Pick<BillingDetails, 'nextCharge' | 'taxOn' | 'details'>): string | null {
-  return b.nextCharge && `${formatPrice(b.nextCharge.monthlyCents)} ${taxWords(b)} on ${fullDay(b.nextCharge.on)}`
+type Charged = Pick<BillingDetails, 'nextCharge' | 'taxLabel'>
+const dayNow = (now: Date): string => torontoDateKey(now)
+
+/**
+ * "$84.75 ($75 plus $9.75 HST) on March 1, 2027": the next charge, as the server
+ * works it out, or "$75 plus applicable taxes on ..." while it can't. Null when
+ * nothing is charged again.
+ */
+export function nextChargeWords({ nextCharge, taxLabel }: Charged, now: Date): string | null {
+  if (!nextCharge) return null
+  const { on, monthlyCents, totalCents, taxCents } = nextCharge
+  const price = formatPrice(monthlyCents)
+  const known = typeof totalCents === 'number' && typeof taxCents === 'number'
+  const amount = !known ? `${price} ${taxWords({ taxLabel })}` : taxCents === 0 ? formatPrice(totalCents) : `${formatPrice(totalCents)} (${price} plus ${formatPrice(taxCents)} ${taxLabel || 'tax'})`
+  return `${amount} ${on === dayNow(now) ? 'today' : `on ${fullDay(on)}`}`
 }
 
 /** Before a card is typed in: when it is charged, and how much. Stripe's form for a card says none of it. */
-export function setUpWords(b: Pick<BillingDetails, 'dueAtSetupCents' | 'nextCharge' | 'taxOn' | 'details'>): string {
+export function setUpWords(b: Charged & Pick<BillingDetails, 'dueAtSetupCents'>, now: Date): string {
   if (b.dueAtSetupCents === null) return 'Each month is charged to your card on the 1st.'
   if (b.dueAtSetupCents > 0) return `Your card is charged ${formatPrice(b.dueAtSetupCents)} ${taxWords(b)} when you add it${b.nextCharge ? `, and the next charge is on ${fullDay(b.nextCharge.on)}` : ''}.`
-  const next = nextChargeWords(b)
-  return `Nothing is charged today.${next ? ` Your card will be charged ${next}.` : ''}`
+  const next = nextChargeWords(b, now)
+  // Early on the 1st the charge is still to come, today.
+  return `${b.nextCharge?.on === dayNow(now) ? '' : 'Nothing is charged today. '}${next ? `Your card will be charged ${next}.` : ''}`.trim()
 }
 
 const MISSED = "We couldn't take your school's payment"
@@ -112,7 +121,7 @@ export function agreedSummary(b: BillingDetails, now: Date): { title: string; te
         text: 'Everyone can still see everything. Nothing has been deleted.',
       }
     default: {
-      const next = nextChargeWords(b)
+      const next = nextChargeWords(b, now)
       const text = b.chargePending ? `A payment is being taken now.${next ? ` The next one is ${next}.` : ''}`
         : !next ? 'Nothing more is charged.'
           : b.firstChargeOn ? `Your card will be charged ${next}.` : `Your next charge is ${next}.`
@@ -139,9 +148,12 @@ const MAX_MONTHS_AHEAD = 60
 /** A schedule that hasn't been agreed yet: one price, from next month. */
 export const freshDraft = (now: Date): DraftTerm[] => [{ id: 'first', from: addMonths(thisMonth(now), 1), billed: true, dollars: '' }]
 
+/** Five years from now: as far as the server goes. */
+export const lastMonth = (now: Date): string => addMonths(thisMonth(now), MAX_MONTHS_AHEAD)
+
 /** The months that can be picked: from `first` (this month) to five years from now. */
 export function monthChoices(now: Date, first: string = thisMonth(now)): string[] {
-  const last = addMonths(thisMonth(now), MAX_MONTHS_AHEAD)
+  const last = lastMonth(now)
   const out: string[] = []
   for (let month = first; month <= last; month = addMonths(month, 1)) out.push(month)
   return out
@@ -153,10 +165,16 @@ export const isRunning = ({ charged, plan }: Pick<ObserveSchoolBilling, 'charged
 /** The first month whose price can still change. The server has the last word: it knows what was billed. */
 export const firstOpenMonth = (b: Pick<ObserveSchoolBilling, 'charged' | 'plan'>, now: Date): string => (isRunning(b) ? addMonths(thisMonth(now), 1) : thisMonth(now))
 
+/** In the order of their months, so that the first is always the earliest. */
+export const inOrder = (rows: readonly DraftTerm[]): DraftTerm[] => [...rows].sort((a, b) => a.from.localeCompare(b.from))
+
+/** As it would be typed: "75", "84.70" */
+const typedPrice = (cents: number): string => (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)
+
 /** The agreed schedule, to be edited. */
 export const draftOf = (b: Pick<ObserveSchoolBilling, 'charged' | 'plan' | 'terms'>, now: Date): DraftTerm[] =>
   (b.terms ?? []).map(({ from, monthlyCents }) => ({
-    id: from, from, billed: monthlyCents !== null, dollars: monthlyCents === null ? '' : String(monthlyCents / 100), locked: from < firstOpenMonth(b, now),
+    id: from, from, billed: monthlyCents !== null, dollars: monthlyCents === null ? '' : typedPrice(monthlyCents), locked: from < firstOpenMonth(b, now),
   }))
 
 /**
@@ -166,18 +184,20 @@ export const draftOf = (b: Pick<ObserveSchoolBilling, 'charged' | 'plan' | 'term
  */
 export function readDraft(rows: readonly DraftTerm[], { now, first }: { now: Date; first?: string }): { terms: AgreedTerm[] | null; problems: Record<string, string> } {
   const problems: Record<string, string> = {}
-  const inOrder = [...rows].sort((a, b) => a.from.localeCompare(b.from))
-  const terms = inOrder.map((row, i) => {
-    const cents = row.billed ? centsFromDollars(row.dollars) : null
-    if (row.billed && cents === null) problems[row.id] = `Enter a monthly price ${CUSTOM_PRICE_RANGE.replace(/^From/, 'from')}.`
-    if (i === 0 && !row.billed) problems[row.id] = 'The first month needs a price.'
+  const sorted = inOrder(rows)
+  const last = lastMonth(now)
+  const terms = sorted.map((row, i) => {
+    const wrong = row.billed ? priceProblem(row.dollars) : null
+    if (wrong) problems[row.id] = wrong
+    if (i === 0 && !row.billed) problems[row.id] = 'The first month needs a price: billing starts with a month that is billed.'
     if (!row.locked && first && row.from < first) problems[row.id] = `${monthName(row.from)} has been billed already. Pick a later month.`
     else if (!row.locked && row.from < thisMonth(now)) problems[row.id] = 'Billing can start this month or later.'
-    if (inOrder.some((other) => other !== row && other.from === row.from)) problems[row.id] = `${monthName(row.from)} is there twice.`
-    return { from: row.from, monthlyCents: cents }
+    else if (row.from > last) problems[row.id] = `${monthName(last)} is the last month that can be set.`
+    if (sorted.some((other) => other !== row && other.from === row.from)) problems[row.id] = `${monthName(row.from)} is there twice.`
+    return { from: row.from, monthlyCents: row.billed ? centsFromDollars(row.dollars) : null }
   })
   if (rows.length > MAX_TERMS) problems.all = `Up to ${MAX_TERMS} lines.`
-  return Object.keys(problems).length > 0 || terms.length === 0 ? { terms: null, problems } : { terms, problems }
+  return Object.keys(problems).length > 0 || terms.length === 0 ? { terms: null, problems } : { terms: changesOnly(terms), problems }
 }
 
 // ── In Observe's list ──────────────────────────────────────────────────────
@@ -192,13 +212,28 @@ function agreedLine(terms: readonly AgreedTerm[], now: Date): string {
   return `Agreed plan: ${price}${next ? `, next change ${monthName(next.from)}` : ''}`
 }
 
+/** How the payments of a plan that runs stand. Only what the server's own dates say: "paid to" never names a day that is over. */
+function runningWords(b: ObserveSchoolBilling, now: Date): string {
+  const first = dayOf(b.firstChargeOn)
+  if (!b.everPaid) return first ? `Card added, first charge on ${fullDay(first)}` : 'First payment being taken now'
+  const next = b.nextCharge && fullDay(b.nextCharge.on)
+  // What it paid, it paid for a plan before this one.
+  if (b.paidTo && b.startedAt && new Date(b.paidTo) <= new Date(b.startedAt)) {
+    if ((b.charged?.amountCents ?? 0) > 0) return 'Plan restarted, first payment being taken now'
+    return `Plan restarted${next ? `, first charge on ${next}` : ''}`
+  }
+  const month = b.terms?.filter((t) => t.from <= thisMonth(now)).at(-1)
+  if (month && month.monthlyCents === null) return next ? `Not billed this month, next charge ${next}` : 'Not billed any more'
+  const paidTo = dayOf(b.paidTo)
+  return `Paying${paidTo && paidTo >= dayNow(now) ? `, paid to ${dayText(paidTo, now)}` : ''}`
+}
+
 /** A school with an agreed plan in the owner's list: how the payment stands, what was agreed, and whether it is held to it. */
 export function observeAgreed(b: ObserveSchoolBilling, now: Date): { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad'; facts: string[] } {
-  const paidTo = dayOf(b.paidTo)
   const since = dayOf(b.pastDueSince)
   const stands = {
     invited: { label: 'Card not added yet', tone: 'warn' },
-    active: { label: b.everPaid ? `Paying${paidTo ? `, paid to ${dayText(paidTo, now)}` : ''}` : 'Card added', tone: 'good' },
+    active: { label: runningWords(b, now), tone: 'good' },
     failed: { label: `Payment failed${since ? ` on ${dayText(since, now)}` : ''}`, tone: 'bad' },
     read_only: { label: 'Read-only', tone: 'bad' },
   } as const
@@ -207,7 +242,6 @@ export function observeAgreed(b: ObserveSchoolBilling, now: Date): { label: stri
     ...(b.state === 'invited' ? stands.invited : b.state === 'read_only' ? stands.read_only : b.state === 'active' ? stands.active : stands.failed),
     facts: [
       ...(b.terms?.length ? [agreedLine(b.terms, now)] : []),
-      ...(b.state === 'active' && !b.everPaid && b.nextCharge ? [`First charge on ${fullDay(b.nextCharge.on)}`] : []),
       ...(held ? [held] : []),
       `${b.students} ${b.students === 1 ? 'student' : 'students'}`,
     ],
