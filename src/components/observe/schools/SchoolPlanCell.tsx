@@ -10,7 +10,7 @@ import type { ObserveSchool } from '@/services/types/observeSchools'
 import type { SchoolBillingAction } from './SchoolBillingModal'
 
 const TONE = { neutral: 'text-slate-300', good: 'text-emerald-300', warn: 'text-amber-300', bad: 'text-rose-300' }
-const BUTTON = 'cursor-pointer rounded font-medium underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400'
+const BUTTON = 'cursor-pointer rounded text-left font-medium underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400'
 const LINK = `${BUTTON} text-cyan-300`
 const QUIET = `${BUTTON} text-slate-400`
 
