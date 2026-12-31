@@ -96,8 +96,9 @@ export default function SchoolMenu() {
         </SidebarPopover>
       )}
 
-      {/* Under the button, not in it: it can be a link of its own. Lined up with the name beside the 64px logo. */}
-      {trial && <TrialLine text={trial} className="-mt-0.5 mb-1 ml-[5.125rem] block w-fit max-w-[calc(100%-5.125rem)] truncate text-[13px] leading-4" />}
+      {/* Under the card, not in it: it can be a link of its own. Lined up with the name beside the 52px logo.
+          .side-head keeps its band behind the card's upper half with this line under it. */}
+      {trial && <div data-side-trial="" className="flex h-6 items-end pl-[4.625rem]"><TrialLine text={trial} className="block max-w-full truncate text-[13px] leading-4" /></div>}
 
       {past && (
         <div className="mx-1.5 mt-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs text-amber-800">

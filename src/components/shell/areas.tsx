@@ -9,7 +9,7 @@ import { usePathname } from 'next/navigation'
 import {
   AcademicCapIcon, BanknotesIcon, BookOpenIcon, CalendarDaysIcon, ChartBarIcon, ChatBubbleLeftRightIcon,
   ClipboardDocumentCheckIcon, ClipboardDocumentListIcon, ClockIcon, Cog6ToothIcon, DocumentChartBarIcon, HomeIcon,
-  IdentificationIcon, InboxIcon, PhotoIcon, PresentationChartLineIcon, QuestionMarkCircleIcon, ShieldCheckIcon,
+  IdentificationIcon, InboxIcon, PhotoIcon, PresentationChartLineIcon, QuestionMarkCircleIcon, RocketLaunchIcon, ShieldCheckIcon,
   ShoppingBagIcon, SparklesIcon, TrophyIcon, UserCircleIcon, UserGroupIcon,
 } from '@heroicons/react/20/solid'
 
@@ -20,6 +20,7 @@ const at = (tone: Tone, Icon: Area['Icon']): Area => ({ tone, Icon })
 
 /** The longest path that starts the page's own wins. */
 const AREAS: Record<string, Area> = {
+  '/get-started': at('amber', RocketLaunchIcon),
   '/dashboard': at('teal', HomeIcon),
   '/students': at('blue', UserGroupIcon),
   '/classes': at('orange', AcademicCapIcon),
@@ -40,6 +41,8 @@ const AREAS: Record<string, Area> = {
   '/admin-panel/shop': at('pink', ShoppingBagIcon),
   '/finance': at('green', BanknotesIcon),
   '/admin-panel': at('navy', ShieldCheckIcon),
+  // Plan and billing's other address.
+  '/billing': at('navy', ShieldCheckIcon),
   '/whats-new': at('amber', SparklesIcon),
   '/support': at('sky', QuestionMarkCircleIcon),
   '/settings': at('slate', Cog6ToothIcon),
