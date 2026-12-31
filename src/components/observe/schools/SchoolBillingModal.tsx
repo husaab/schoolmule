@@ -8,59 +8,35 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
-import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
-import { CUSTOM_PRICE_RANGE, TRIAL_DAYS_MAX, centsFromDollars, chargedLine, customAnnualCents, dayText, formatPrice, planPrice, trialEndAfter } from '@/lib/billing'
+import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalHeader } from '@/components/shared/modalKit'
+import { CUSTOM_PRICE_RANGE, TRIAL_DAYS_MAX, centsFromDollars, chargedLine, customAnnualCents, dayText, formatPrice, planPrice, priceProblem, trialEndAfter } from '@/lib/billing'
 import { isApiError } from '@/services/apiClient'
 import { extendTrial, forgetStripeCustomer, setBillingExempt, setCustomPrice } from '@/services/observeSchoolsService'
 import type { ObserveSchoolBilling } from '@/services/types/billing'
 import type { ObserveSchool } from '@/services/types/observeSchools'
-import { useNotificationStore } from '@/store/useNotificationStore'
-import { EnforceForm, ScheduleForm, StartBillingForm, StopBillingForm } from './AgreedBillingForms'
+import { End, EnforceForm, ScheduleForm, StartBillingForm, StopBillingForm } from './AgreedBillingForms'
+import { useSaving, wordsOf, type SavingProps } from './saving'
 
 export type SchoolBillingAction = 'trial' | 'exempt' | 'price' | 'forget' | 'start' | 'schedule' | 'stop' | 'enforce'
 
-interface BodyProps {
+interface BodyProps extends SavingProps {
   school: ObserveSchool
   billing: ObserveSchoolBilling
-  onClose: () => void
-  onChanged: () => void
 }
 
 /** Stripe has a subscription for it, and goes on charging its card. */
 const pays = ({ plan }: ObserveSchoolBilling) => plan !== null
 
 /** `hasPlan`: what a subscription Stripe still has means for this one. */
-const failureOf = (err: unknown, hasPlan?: string): string => {
-  if (hasPlan && isApiError(err) && err.code === 'HAS_SUBSCRIPTION') return hasPlan
-  return err instanceof Error && err.message ? err.message : "It couldn't be saved. Try again."
-}
-
-/** Runs one change: busy while it does, a toast either way, and the dialog closes only when it worked. */
-function useChange({ onClose, onChanged }: Pick<BodyProps, 'onClose' | 'onChanged'>, hasPlan?: string) {
-  const notify = useNotificationStore((s) => s.showNotification)
-  const [saving, setSaving] = useState(false)
-  const run = async (call: () => Promise<unknown>, done: string) => {
-    setSaving(true)
-    try {
-      await call()
-      notify(done, 'success')
-      onChanged()
-      onClose()
-    } catch (err) {
-      notify(failureOf(err, hasPlan), 'error')
-      setSaving(false)
-    }
-  }
-  return { saving, run }
-}
+const failureOf = (err: unknown, hasPlan: string): string => (isApiError(err) && err.code === 'HAS_SUBSCRIPTION' ? hasPlan : wordsOf(err))
 
 const Form = ({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) => (
   <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit() }}>{children}</form>
 )
 
-function TrialBody({ school, billing, onClose, onChanged }: BodyProps) {
+function TrialBody({ school, billing, ...dialog }: BodyProps) {
   // It can have chosen a plan since this list was read.
-  const { saving, run } = useChange({ onClose, onChanged }, "This school has a plan, so its trial can't be extended here.")
+  const { saving, problem, run } = useSaving(dialog, (err) => failureOf(err, "This school has a plan, so its trial can't be extended here."))
   const [days, setDays] = useState('14')
   const [now] = useState(() => new Date())
   const ends = trialEndAfter(billing.trialEndsAt, days.trim() === '' ? Number.NaN : Number(days), now)
@@ -78,17 +54,17 @@ function TrialBody({ school, billing, onClose, onChanged }: BodyProps) {
           ? <ConfirmBody>The free trial will end {until}. {billing.state === 'read_only' && 'The school can make changes again at once.'}</ConfirmBody>
           : <p role="alert" className="text-sm text-rose-600">Enter whole days, from 1 to {TRIAL_DAYS_MAX}.</p>}
       </ModalBody>
-      <ModalFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+      <End problem={problem}>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" loading={saving} disabled={!ends}>Extend trial</Button>
-      </ModalFooter>
+      </End>
     </Form>
   )
 }
 
 /** A school from before plans: whether billing can ever be started for it. Nothing changes for the school. */
-function NeverBilledBody({ school, billing, onClose, onChanged }: BodyProps) {
-  const { saving, run } = useChange({ onClose, onChanged })
+export function NeverBilledBody({ school, billing, ...dialog }: BodyProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const { exempt } = billing
   return (
     <Form onSubmit={() => void run(() => setBillingExempt(school.code, !exempt), exempt ? `${school.name} can be billed` : `${school.name} is never billed`)}>
@@ -100,18 +76,18 @@ function NeverBilledBody({ school, billing, onClose, onChanged }: BodyProps) {
             : 'This school pays nothing. Billing can’t be started for it, also not by mistake, until you turn this off. Nothing changes for the school.'}
         </ConfirmBody>
       </ModalBody>
-      <ModalFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+      <End problem={problem}>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" loading={saving}>{exempt ? 'Turn it off' : 'Never bill this school'}</Button>
-      </ModalFooter>
+      </End>
     </Form>
   )
 }
 
 const ExemptBody = (props: BodyProps) => (props.school.origin === 'self_serve' ? <ExemptionBody {...props} /> : <NeverBilledBody {...props} />)
 
-function ExemptionBody({ school, billing, onClose, onChanged }: BodyProps) {
-  const { saving, run } = useChange({ onClose, onChanged })
+function ExemptionBody({ school, billing, ...dialog }: BodyProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const [now] = useState(() => new Date())
   const { exempt, trialEndsAt } = billing
   const trialOver = !trialEndsAt || new Date(trialEndsAt) <= now
@@ -124,9 +100,9 @@ function ExemptionBody({ school, billing, onClose, onChanged }: BodyProps) {
         <ModalBody>
           <ConfirmBody>Cancel its plan in Stripe first, or its card goes on being charged. Then you can make it exempt.</ConfirmBody>
         </ModalBody>
-        <ModalFooter>
-          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-        </ModalFooter>
+        <End problem={null}>
+          <Button type="button" variant="secondary" onClick={dialog.onClose}>Close</Button>
+        </End>
       </>
     )
   }
@@ -151,19 +127,20 @@ function ExemptionBody({ school, billing, onClose, onChanged }: BodyProps) {
           </ConfirmBody>
         )}
       </ModalBody>
-      <ModalFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+      <End problem={problem}>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" variant={exempt ? 'warning' : 'primary'} loading={saving}>{exempt ? 'End the exemption' : 'Make it exempt'}</Button>
-      </ModalFooter>
+      </End>
     </Form>
   )
 }
 
-function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
-  const { saving, run } = useChange({ onClose, onChanged })
+function PriceBody({ school, billing, ...dialog }: BodyProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const current = billing.customMonthlyCents
   const [typed, setTyped] = useState(current === null ? '' : formatPrice(current).slice(1))
   const cents = centsFromDollars(typed)
+  const wrong = typed === '' ? null : priceProblem(typed)
   const price = cents === null ? null : planPrice({ monthlyCents: cents, annualCents: customAnnualCents(cents) }, 'month')
   const paying = chargedLine(billing.charged)
 
@@ -172,9 +149,9 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
       <ModalHeader title="Monthly price" subtitle={school.name} />
       <ModalBody>
         <Field label="Dollars a month (CAD)" htmlFor="custom-price" hint={`${CUSTOM_PRICE_RANGE}, before taxes.`}>
-          <input id="custom-price" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} aria-invalid={typed !== '' && cents === null} />
+          <input id="custom-price" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} aria-invalid={wrong !== null} />
         </Field>
-        {typed !== '' && cents === null && <p role="alert" className="text-sm text-rose-600">{CUSTOM_PRICE_RANGE}, like 420 or 420.50.</p>}
+        {wrong && <p role="alert" className="text-sm text-rose-600">{wrong}</p>}
         {pays(billing) ? (
           <ConfirmBody
             tone="warning"
@@ -193,7 +170,7 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
           </ConfirmBody>
         )}
       </ModalBody>
-      <ModalFooter>
+      <End problem={problem}>
         {current !== null && (
           <Button
             type="button"
@@ -205,37 +182,22 @@ function PriceBody({ school, billing, onClose, onChanged }: BodyProps) {
             Clear the price
           </Button>
         )}
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" loading={saving} disabled={cents === null || cents === current}>Set price</Button>
-      </ModalFooter>
+      </End>
     </Form>
   )
 }
 
 /** Asked for by typing the school's code: with a wrong key it would make a paying school look unpaid. */
-function ForgetBody({ school, onClose, onChanged }: BodyProps) {
-  const [problem, setProblem] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+export function ForgetBody({ school, billing, ...dialog }: BodyProps) {
+  const { ownerSet } = billing
+  const { saving, problem, run } = useSaving(dialog, (err) => failureOf(err, `Stripe still has a subscription for this school that it can charge. ${ownerSet ? 'Stop billing ends it.' : 'Cancel it in Stripe first.'}`))
   const [typed, setTyped] = useState('')
-  const notify = useNotificationStore((s) => s.showNotification)
   const sure = typed.trim() === school.code
 
-  const forget = async () => {
-    setSaving(true)
-    setProblem(null)
-    try {
-      await forgetStripeCustomer(school.code)
-      notify(`${school.name}'s Stripe customer is forgotten`, 'success')
-      onChanged()
-      onClose()
-    } catch (err) {
-      setProblem(failureOf(err, 'Stripe still has a subscription for this school that it can charge. Cancel it in Stripe first.'))
-      setSaving(false)
-    }
-  }
-
   return (
-    <Form onSubmit={() => { if (sure) void forget() }}>
+    <Form onSubmit={() => { if (sure) void run(() => forgetStripeCustomer(school.code), `${school.name}'s Stripe customer is forgotten`) }}>
       <ModalHeader title="Forget Stripe customer?" subtitle={school.name} icon={ExclamationTriangleIcon} tone="danger" />
       <ModalBody>
         <ConfirmBody
@@ -246,16 +208,17 @@ function ForgetBody({ school, onClose, onChanged }: BodyProps) {
         >
           Only use this when the Stripe key was wrong or the customer was made in test mode. If this school is paying, it will look unpaid.
         </ConfirmBody>
-        <p className="text-sm text-slate-600">Its free trial, the price you set and an exemption stay. Nothing changes in Stripe.</p>
+        <p className="text-sm text-slate-600">
+          {ownerSet ? 'Its schedule stays, and the school is asked for a card again. To end its plan, use Stop billing instead.' : 'Its free trial, the price you set and an exemption stay.'} Nothing changes in Stripe.
+        </p>
         <Field label={`Type ${school.code} to confirm`} htmlFor="forget-code">
           <input id="forget-code" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass} />
         </Field>
-        {problem && <p role="alert" className="text-sm text-rose-600">{problem}</p>}
       </ModalBody>
-      <ModalFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+      <End problem={problem}>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" variant="danger" loading={saving} disabled={!sure}>Forget Stripe customer</Button>
-      </ModalFooter>
+      </End>
     </Form>
   )
 }
@@ -271,11 +234,13 @@ export default function SchoolBillingModal({ open, onClose, onChanged }: { open:
   // The last one stays drawn while the dialog closes.
   const [last, setLast] = useState(open)
   if (open && open !== last) setLast(open)
+  // While a change is made, nothing closes the dialog: a refusal has to be read.
+  const [busy, setBusy] = useState(false)
   const shown = open ?? last
   const Body = shown && BODIES[shown.action]
   return (
-    <Modal isOpen={open !== null} onClose={onClose} closeOnEscape ariaLabel={shown ? NAMES[shown.action] : 'Plan'} style={`w-full ${shown?.action === 'start' || shown?.action === 'schedule' ? 'max-w-lg' : 'max-w-md'}`}>
-      {Body && shown.school.billing && <Body key={`${shown.school.code}:${shown.action}`} school={shown.school} billing={shown.school.billing} onClose={onClose} onChanged={onChanged} />}
+    <Modal isOpen={open !== null} onClose={() => { if (!busy) onClose() }} closeOnEscape ariaLabel={shown ? NAMES[shown.action] : 'Plan'} style={`w-full ${shown?.action === 'start' || shown?.action === 'schedule' ? 'max-w-lg' : 'max-w-md'}`}>
+      {Body && shown.school.billing && <Body key={`${shown.school.code}:${shown.action}`} school={shown.school} billing={shown.school.billing} onClose={onClose} onChanged={onChanged} onBusy={setBusy} />}
     </Modal>
   )
 }

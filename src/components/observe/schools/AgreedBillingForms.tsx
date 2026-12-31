@@ -8,41 +8,17 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { DialogEnd } from '@/components/billing/BillingSection'
 import { Button, ConfirmBody, Field, inputClass, ModalBody, ModalHeader } from '@/components/shared/modalKit'
-import { draftOf, firstOpenMonth, freshDraft, isRunning, monthName, readDraft, thisMonth, type DraftTerm } from '@/lib/agreedPlan'
+import { draftOf, firstOpenMonth, freshDraft, inOrder, isRunning, monthName, readDraft, taxWords, thisMonth, type DraftTerm } from '@/lib/agreedPlan'
+import { priceProblem } from '@/lib/billing'
 import { editBillingTerms, setBillingEnforced, startBilling, stopBilling } from '@/services/observeSchoolsService'
 import type { AgreedTerm, ObserveSchoolBilling } from '@/services/types/billing'
 import type { ObserveSchool } from '@/services/types/observeSchools'
-import { useNotificationStore } from '@/store/useNotificationStore'
+import { useSaving, type SavingProps } from './saving'
 import ScheduleEditor, { SchoolReads } from './ScheduleEditor'
 
-export interface FormProps {
+export interface FormProps extends SavingProps {
   school: ObserveSchool
   billing: ObserveSchoolBilling
-  onClose: () => void
-  onChanged: () => void
-}
-
-/** Runs one change: closes when it worked, and says why, in the dialog, when it didn't. */
-function useAgreedChange({ onClose, onChanged }: Pick<FormProps, 'onClose' | 'onChanged'>) {
-  const notify = useNotificationStore((s) => s.showNotification)
-  const [saving, setSaving] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const run = async (call: () => Promise<unknown>, done: string) => {
-    setSaving(true)
-    setProblem(null)
-    try {
-      await call()
-      notify(done, 'success')
-      onChanged()
-      onClose()
-    } catch (err) {
-      setProblem(err instanceof Error && err.message ? err.message : "It couldn't be saved. Try again.")
-      setSaving(false)
-      // It may have been done, or be something else by now: the list behind shows which.
-      onChanged()
-    }
-  }
-  return { saving, problem, run }
 }
 
 const Form = ({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) => (
@@ -50,13 +26,15 @@ const Form = ({ onSubmit, children }: { onSubmit: () => void; children: ReactNod
 )
 
 /** The buttons, with why the last press came to nothing right above them: these dialogs are longer than a phone. */
-const End = ({ problem, children }: { problem: string | null; children: ReactNode }) => (
+export const End = ({ problem, children }: { problem: string | null; children: ReactNode }) => (
   <DialogEnd failure={problem ? { text: problem, fix: null, stale: false } : null}>{children}</DialogEnd>
 )
 
+const NO_PRICE = priceProblem('')
+
 /** The first thing that is wrong with the schedule, with its month: its row may be out of sight. */
 export function toFix(rows: readonly DraftTerm[], problems: Record<string, string>): string | null {
-  const row = [...rows].sort((a, b) => a.from.localeCompare(b.from)).find((r) => problems[r.id])
+  const row = inOrder(rows).find((r) => problems[r.id])
   return row ? `${monthName(row.from)}: ${problems[row.id]}` : (problems.all ?? null)
 }
 
@@ -69,8 +47,8 @@ function TypeCode({ code, value, onChange }: { code: string; value: string; onCh
   )
 }
 
-export function StartBillingForm({ school, onClose, onChanged }: FormProps) {
-  const { saving, problem, run } = useAgreedChange({ onClose, onChanged })
+export function StartBillingForm({ school, billing, ...dialog }: FormProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const [now] = useState(() => new Date())
   const [rows, setRows] = useState<DraftTerm[]>(() => freshDraft(now))
   const [typed, setTyped] = useState('')
@@ -86,31 +64,31 @@ export function StartBillingForm({ school, onClose, onChanged }: FormProps) {
       <ModalHeader title="Start billing this school" subtitle={school.name} />
       <ModalBody>
         <ScheduleEditor rows={rows} onChange={setRows} problems={shownProblems(rows, problems, tried)} first={thisMonth(now)} now={now} disabled={saving} />
-        <SchoolReads terms={terms} now={now} />
+        <SchoolReads terms={terms} now={now} tax={taxWords(billing)} />
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
           <li>Its full administrators get an email, and are asked for a card on Plan and billing. Nobody else at the school hears of it.</li>
           <li>Nothing is charged before there is a card. Then each month is charged on the 1st.</li>
-          <li>Months before the card is added are not charged. You can invoice those in Stripe.</li>
+          <li>A month already under way is charged in full as soon as the card is added. Months before the card is added are not charged. You can invoice those in Stripe.</li>
           <li>The school is never made read-only for not paying, unless you turn that on.</li>
         </ul>
         <TypeCode code={school.code} value={typed} onChange={setTyped} />
       </ModalBody>
       <End problem={(tried && toFix(rows, problems)) || problem}>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" loading={saving} disabled={typed.trim() !== school.code}>Start billing</Button>
       </End>
     </Form>
   )
 }
 
-/** A price nobody has typed yet isn't a mistake before they press the button. */
-const shownProblems = (rows: readonly DraftTerm[], problems: Record<string, string>, tried: boolean): Record<string, string> =>
-  tried ? problems : Object.fromEntries(Object.entries(problems).filter(([id]) => { const row = rows.find((r) => r.id === id); return !row?.billed || row.dollars.trim() !== '' }))
+/** A price nobody has typed yet isn't a mistake before they press the button. Anything else that is wrong with its row is. */
+export const shownProblems = (rows: readonly DraftTerm[], problems: Record<string, string>, tried: boolean): Record<string, string> =>
+  tried ? problems : Object.fromEntries(Object.entries(problems).filter(([id, problem]) => problem !== NO_PRICE || rows.find((r) => r.id === id)?.dollars.trim() !== ''))
 
 const sameTerms = (a: readonly AgreedTerm[] | null, b: readonly AgreedTerm[] | null): boolean => JSON.stringify(a) === JSON.stringify(b)
 
-export function ScheduleForm({ school, billing, onClose, onChanged }: FormProps) {
-  const { saving, problem, run } = useAgreedChange({ onClose, onChanged })
+export function ScheduleForm({ school, billing, ...dialog }: FormProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const [now] = useState(() => new Date())
   const [rows, setRows] = useState<DraftTerm[]>(() => draftOf(billing, now))
   const [tried, setTried] = useState(false)
@@ -127,18 +105,18 @@ export function ScheduleForm({ school, billing, onClose, onChanged }: FormProps)
       <ModalBody>
         {isRunning(billing) && <p className="text-sm text-slate-600">{monthName(thisMonth(now))} and what is before it can’t change. A new price counts from {monthName(first)} or later.</p>}
         <ScheduleEditor rows={rows} onChange={setRows} problems={shownProblems(rows, problems, tried)} first={first} now={now} disabled={saving} />
-        <SchoolReads terms={terms} now={now} />
+        <SchoolReads terms={terms} now={now} tax={taxWords(billing)} />
       </ModalBody>
       <End problem={(tried && toFix(rows, problems)) || problem}>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" loading={saving} disabled={terms !== null && sameTerms(terms, billing.terms)}>Save schedule</Button>
       </End>
     </Form>
   )
 }
 
-export function StopBillingForm({ school, onClose, onChanged }: FormProps) {
-  const { saving, problem, run } = useAgreedChange({ onClose, onChanged })
+export function StopBillingForm({ school, ...dialog }: FormProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const [typed, setTyped] = useState('')
   const sure = typed.trim() === school.code
   return (
@@ -161,15 +139,15 @@ export function StopBillingForm({ school, onClose, onChanged }: FormProps) {
         <TypeCode code={school.code} value={typed} onChange={setTyped} />
       </ModalBody>
       <End problem={problem}>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" variant="danger" loading={saving} disabled={!sure}>Stop billing</Button>
       </End>
     </Form>
   )
 }
 
-export function EnforceForm({ school, billing, onClose, onChanged }: FormProps) {
-  const { saving, problem, run } = useAgreedChange({ onClose, onChanged })
+export function EnforceForm({ school, billing, ...dialog }: FormProps) {
+  const { saving, problem, run } = useSaving(dialog)
   const on = billing.enforced === true
   return (
     <Form onSubmit={() => void run(() => setBillingEnforced(school.code, !on), on ? `${school.name} is no longer made read-only for not paying` : `${school.name} is now held to paying`)}>
@@ -184,7 +162,7 @@ export function EnforceForm({ school, billing, onClose, onChanged }: FormProps) 
         )}
       </ModalBody>
       <End problem={problem}>
-        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={saving} onClick={dialog.onClose}>Cancel</Button>
         <Button type="submit" variant={on ? 'primary' : 'warning'} loading={saving}>{on ? 'Turn it off' : 'Turn it on'}</Button>
       </End>
     </Form>
