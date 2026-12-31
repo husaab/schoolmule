@@ -56,9 +56,11 @@ interface InvoicesProps {
   of: string
   /** Shown only if there are any: a school without a plan may have paid for one before, or never. */
   ifAny: boolean
+  /** The school's plan was agreed with SchoolMule, which has words of its own. */
+  ownerSet: boolean
 }
 
-export default function Invoices({ of, ifAny }: InvoicesProps) {
+export default function Invoices({ of, ifAny, ownerSet }: InvoicesProps) {
   const [rows, setRows] = useState<InvoiceRow[] | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
 
@@ -66,10 +68,10 @@ export default function Invoices({ of, ifAny }: InvoicesProps) {
     let wanted = true
     getInvoices().then(
       (invoices) => { if (wanted) { setRows(invoices.map(invoiceRow)); setFailed(null) } },
-      (err) => { if (wanted) setFailed(billingFailure(err, 'invoices').text) },
+      (err) => { if (wanted) setFailed(billingFailure(err, 'invoices', ownerSet).text) },
     )
     return () => { wanted = false }
-  }, [])
+  }, [ownerSet])
   useEffect(() => load(), [load, of])
 
   if (ifAny && !failed && !rows?.length) return null

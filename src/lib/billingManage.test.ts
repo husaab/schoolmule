@@ -3,7 +3,7 @@ import { ApiError } from '@/services/apiClient'
 import type { BillingDetails, BillingInvoice, PlanPreview } from '@/services/types/billing'
 import { PLANS } from './billing'
 import {
-  answerWasLost, billingFailure, billingSections, cancelWords, cardWords, changeRows, confirmingWords, didNotHappen, doneWords, dueWords, formatAmount, happened, invoiceRow, isCurrentChoice, minutesText, newAmounts,
+  answerWasLost, billingFailure, billingSections, cancelWords, cardWords, changeRows, confirmingWords, didNotHappen, doneWords, dueWords, formatAmount, happened, invoiceRow, isCurrentChoice, mayBeDone, minutesText, newAmounts,
   previewRows, previewWords, wasDone, type BillingPress, type Done,
 } from './billingManage'
 
@@ -20,7 +20,7 @@ const paying = (over: Partial<BillingDetails> = {}): BillingDetails => ({
   pastDueSince: null, students: 132, recommendedPlan: 'medium', overPlan: false, customMonthlyCents: null,
   plans: [...PLANS.map((p) => ({ ...p })), { key: 'custom', name: 'Custom', minStudents: 301, maxStudents: null, monthlyCents: null, annualCents: null }], taxNote: 'Prices are in Canadian dollars, plus applicable taxes.',
   publishableKey: 'pk_test_x', taxOn: true, paymentMethod: { brand: 'visa', last4: '4242', expMonth: 4, expYear: 2030 }, openInvoice: null,
-  details: { name: 'Maple Grove Academy', email: 'office@example.test', address: null }, creditCents: 0, stripeAnswered: true, cancelEnds: 'period_end', can: CAN,
+  details: { name: 'Maple Grove Academy', email: 'office@example.test', address: null }, creditCents: 0, stripeAnswered: true, cancelEnds: 'period_end', cancelWouldEndOn: null, chargePending: false, can: CAN,
   ownerSet: false, terms: null, nextCharge: null, dueAtSetupCents: null, enforced: null, ...over,
 })
 const trial = (over: Partial<BillingDetails> = {}): BillingDetails => paying({
@@ -291,7 +291,7 @@ describe('when a press comes to nothing', () => {
   })
 
   it('says it can’t tell when it can’t: nothing about what was charged, or cancelled', () => {
-    for (const press of ['set-up', 'pay-now', 'change', 'cancel', 'keep', 'start-over'] as const) for (const err of [new TypeError('Failed to fetch'), new ApiError('', { status: 504 })]) {
+    for (const press of ['set-up', 'save-card', 'pay-now', 'change', 'cancel', 'keep', 'start-over'] as const) for (const err of [new TypeError('Failed to fetch'), new ApiError('', { status: 504 })]) {
       const { text, stale } = billingFailure(err, press)
       expect(text, press).not.toMatch(/nothing was/)
       expect(text, press).toMatch(/before you try again\.$/)
@@ -394,11 +394,38 @@ describe('an answer that was lost, looked up', () => {
     expect([happened('start-over', trial({ plan: 'medium', cancelledBeforeStart: true })), happened('start-over', trial())]).toEqual([false, true])
   })
 
+  it('a new card: by the one that is on file now, which may be the same one typed in again', () => {
+    const before = { brand: 'visa', last4: '0341', expMonth: 12, expYear: 2034 }
+    expect(happened('save-card', paying({ paymentMethod: { ...before, last4: '4242' } }), { card: before })).toBe(true)
+    expect(happened('save-card', paying({ paymentMethod: before }), { card: before })).toBe(false)
+    expect(happened('save-card', paying({ paymentMethod: before }), { card: null })).toBe(true)
+    // Stripe didn't answer: then no card means nothing.
+    expect(happened('save-card', paying({ paymentMethod: null, stripeAnswered: false }), { card: before })).toBe(false)
+    expect(didNotHappen('save-card', paying()).text).toBe('The card on file is your Visa ending in 4242. If that isn’t the new one, add it again.')
+    expect(didNotHappen('save-card', paying({ paymentMethod: null })).text).toBe("We don't see a new card yet. Wait a minute before you add it again.")
+  })
+
+  it('somebody at it already is Stripe’s own news about the same card: looked up too', () => {
+    const busy = new ApiError('Someone at your school is doing this right now.', { status: 409, code: 'CHECKOUT_BUSY' })
+    expect(mayBeDone(busy, 'set-up')).toBe(true)
+    expect(mayBeDone(busy, 'save-card')).toBe(true)
+    expect(mayBeDone(busy, 'pay-now')).toBe(false)
+    expect(mayBeDone(new ApiError('', { status: 409, code: 'ADDRESS_NEEDED' }), 'set-up')).toBe(false)
+    expect(mayBeDone(new TypeError('Failed to fetch'), 'cancel')).toBe(true)
+  })
+
   it('and says so when it didn’t', () => {
     expect(didNotHappen('pay-now', owes()).text).toBe("That payment didn't go through: $202.27 is still due. Try again, or update your card.")
     expect(didNotHappen('cancel', paying()).text).toBe("Your plan wasn't cancelled. Try again in a minute.")
     for (const press of ['change', 'keep', 'start-over'] as const) expect(didNotHappen(press, paying()).text, press).toMatch(/Try again in a minute\.$/)
   })
+})
+
+it('waiting after the form for a card speaks of the card, and never of plans to choose', () => {
+  const agreed = paying({ ownerSet: true, state: 'invited', plan: null })
+  expect(confirmingWords(agreed, 'paid').title).toBe('Your card is being confirmed. This page will update.')
+  expect(confirmingWords(paying(), 'card').title).toBe('Your card is being confirmed. This page will update.')
+  expect(confirmingWords(agreed, 'paid').unconfirmed).toBe('We haven’t had confirmation yet. If you finished the form, this page will update in a minute. Otherwise add your card below.')
 })
 
 it('waiting for a plan speaks of a payment only when one is taken today', () => {
@@ -430,6 +457,32 @@ describe('an agreed plan', () => {
     expect(shown(agreed({ state: 'payment_failed', openInvoice: { amountCents: 8_475, dueOn: null, hostedPayable: true }, can: { ...AGREED, payNow: true } }))).toEqual(['card', 'details', 'due', 'invoices', 'plan'])
     // A month an earlier plan left unpaid is due, though this one is well.
     expect(shown(agreed({ openInvoice: { amountCents: 8_475, dueOn: null, hostedPayable: true }, can: { ...AGREED, payNow: true } }))).toContain('due')
+  })
+
+  it('is never told about choosing or changing a plan, whatever the server refuses', () => {
+    const PRESSES: BillingPress[] = ['set-up', 'card', 'save-card', 'pay-now', 'details', 'invoices']
+    // The server's words, where they are meant for everybody.
+    const SERVER: [string, number, string][] = [
+      ['ALREADY_SUBSCRIBED', 409, 'Your school already has a plan. You can change it on this page.'], ['NO_SUBSCRIPTION', 409, 'Your school has no plan yet. Choose one first.'], ['NO_CUSTOMER', 409, 'There are no billing details yet. Choose a plan first.'],
+      ['BAD_INPUT', 400, 'Choose a plan, paid monthly or yearly.'], ['CUSTOM_PRICE_NEEDED', 400, 'Contact SchoolMule for a price for your school.'], ['PLAN_ENDING', 409, 'Your plan is set to end. Keep your plan first, then change it.'], ['SAME_PLAN', 409, 'Your school is on that plan already.'],
+      ['PAYMENT_DUE', 409, 'There is a payment to settle first. Then you can change your plan.'], ['NOT_CANCELLED', 409, 'Your school has no cancelled plan to clear.'], ['PRICE_CHANGED', 409, 'The amount has changed since you saw it.'],
+    ]
+    for (const press of PRESSES) for (const [code, status, message] of SERVER) {
+      // Of the details, BAD_INPUT says what is wrong with what was typed.
+      if (press === 'details' && code === 'BAD_INPUT') continue
+      expect(billingFailure(new ApiError(message, { status, code }), press, true).text, `${press} ${code}`).not.toMatch(/[Cc]hoose|change (it|your plan)|Keep your plan|cancelled plan|agree on a price|on that plan/)
+    }
+    const words = (code: string) => billingFailure(new ApiError('x', { status: 409, code }), 'set-up', true).text
+    expect(words('ALREADY_SUBSCRIBED')).toBe("Your school's payment is already set up.")
+    expect(words('NO_SUBSCRIPTION')).toBe("Your school's plan isn't active right now. Talk to us.")
+    // What the bank or the server says for this school too stays as it is.
+    expect(billingFailure(new ApiError('The card has expired. Use another card.', { status: 402, code: 'CARD_DECLINED' }), 'pay-now', true).text).toBe('The card has expired. Use another card.')
+  })
+
+  it('an address that is missing is what finishes it', () => {
+    const missing = new ApiError("Add your school's billing address first. It is needed to work out the tax.", { status: 409, code: 'ADDRESS_NEEDED' })
+    for (const press of ['set-up', 'save-card'] as const) expect(billingFailure(missing, press, true)).toEqual({ text: "Add your school's billing address to finish.", fix: 'details', stale: false })
+    expect(billingFailure(missing, 'preview').text).toBe("Add your school's billing address first. It is needed to work out the tax.")
   })
 
   it('set up: said while it is, and looked up when the answer is lost', () => {

@@ -3,18 +3,13 @@
 // here, and a refusal put in words next to the button that was pressed.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { billingFailure, type BillingFailure, type BillingPress } from '@/lib/billingManage'
+import type { BillingFailure, BillingPress } from '@/lib/billingManage'
+import { failureOf } from './surely'
 
 export type PressFailure<Button> = BillingFailure & { at: Button }
 
-/** It wasn't done, and we know: thrown in place of an answer that was lost. */
-export class NotDone extends Error {
-  constructor(readonly failure: BillingFailure) { super(failure.text) }
-}
-
-export const failureOf = (err: unknown, press: BillingPress): BillingFailure => (err instanceof NotDone ? err.failure : billingFailure(err, press))
-
-export function usePress<Button extends string>() {
+/** `ownerSet`: the school's plan was agreed with SchoolMule, which has words of its own. */
+export function usePress<Button extends string>(ownerSet = false) {
   const [busy, setBusy] = useState<Button | null>(null)
   const [failure, setFailure] = useState<PressFailure<Button> | null>(null)
   // A second press can come before the button is drawn as busy.
@@ -35,13 +30,13 @@ export function usePress<Button extends string>() {
       await work()
       return here.current
     } catch (err) {
-      if (here.current) setFailure({ ...failureOf(err, press), at: button })
+      if (here.current) setFailure({ ...failureOf(err, press, ownerSet), at: button })
       return false
     } finally {
       running.current = false
       if (here.current) setBusy(null)
     }
-  }, [])
+  }, [ownerSet])
 
   const clear = useCallback(() => setFailure(null), [])
   return { busy, failure, run, clear }

@@ -5,12 +5,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { askUntil, hasSubscription, planIsOn } from '@/lib/billing'
-import { answerWasLost, didNotHappen, happened, wasDone, type LookedUp } from '@/lib/billingManage'
-import { askStripeAgain, getBilling, saveNewCard } from '@/services/billingService'
+import { wasDone, type About, type LookedUp } from '@/lib/billingManage'
+import { askStripeAgain, getBilling } from '@/services/billingService'
 import { refreshSession } from '@/services/sessionSync'
-import type { Billing, BillingDetails, BillingInterval, PlanKey } from '@/services/types/billing'
+import type { Billing, BillingDetails } from '@/services/types/billing'
 import { useUserStore } from '@/store/useUserStore'
-import { NotDone } from './usePress'
+import { backFromTheBank, surely, type FromTheBank } from './surely'
 
 const WATCH_EVERY_MS = 10_000
 const WATCH_FOR_MS = 10 * 60_000
@@ -18,11 +18,10 @@ const WATCH_FOR_MS = 10 * 60_000
 /**
  * Stripe's payment form is done. confirming: asking, for ten seconds.
  * unconfirmed: nothing by then, so they see where the plan stands and can
- * choose one; the page goes on asking. paid: the plan is on. card-saved and
- * card-missed: back here from the bank, for a new card. set-up: the same, for the
- * first card of an agreed plan.
+ * choose one; the page goes on asking. paid: the plan is on. returning: back
+ * here from a bank, and what came of the form is being found out.
  */
-export type AfterPaying = 'confirming' | 'unconfirmed' | 'paid' | 'card-saved' | 'set-up' | 'card-missed' | null
+export type AfterPaying = 'returning' | 'confirming' | 'unconfirmed' | 'paid' | null
 
 /** Whether Stripe was really asked, and if not, how long until it can be (null: we don't know, or we couldn't ask). */
 export type CheckedAgain = { asked: boolean; retryAfterSeconds: number | null }
@@ -33,13 +32,15 @@ export interface BillingView {
   /** The first read failed. */
   failed: boolean
   after: AfterPaying
+  /** What came of a form that a bank made leave the page, once that is known. */
+  back: Exclude<FromTheBank, { wait: true }> | null
   reload: () => void
   /** Has the server ask Stripe now. Never fails: what is known stays. */
   checkAgain: () => Promise<CheckedAgain>
   /** Shows the plan as something done with it leaves it. Fails as `change` does. */
   take: (change: () => Promise<Billing>) => Promise<Billing>
   /** `take`, for a change whose answer matters: if it is lost, the server is asked whether it was done, and that is the answer. Fails with NotDone when it wasn't. */
-  takeSurely: (press: LookedUp, change: () => Promise<Billing>, about?: { plan: PlanKey; interval: BillingInterval }) => Promise<{ late: boolean }>
+  takeSurely: (press: LookedUp, change: () => Promise<Billing>, about?: About) => Promise<{ late: boolean }>
   /** The payment form is done: wait for the plan to be on. */
   confirmPaid: () => void
   /** Something else was pressed: stop saying what came of the last form. */
@@ -50,7 +51,8 @@ export interface BillingView {
 export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
   const [billing, setBilling] = useState<Billing | null>(null)
   const [failed, setFailed] = useState(false)
-  const [phase, setPhase] = useState<AfterPaying>(cameBack === 'paid' ? 'confirming' : null)
+  const [phase, setPhase] = useState<AfterPaying>(cameBack ? 'returning' : null)
+  const [back, setBack] = useState<BillingView['back']>(null)
   const mounted = useRef(true)
   const answered = useRef(false)
   const watched = useRef<AbortController | null>(null)
@@ -126,34 +128,22 @@ export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
     })
   }, [lookUntil])
 
-  const takeSurely = useCallback(async (press: LookedUp, change: () => Promise<Billing>, about?: { plan: PlanKey; interval: BillingInterval }): Promise<{ late: boolean }> => {
-    try {
-      await take(change)
-      return { late: false }
-    } catch (err) {
-      if (!answerWasLost(err)) throw err
-      const now = await lookUntil((b) => happened(press, b, about))
-      // Nobody answers at all: then we can't tell, and say so.
-      if (!now?.enabled) throw err
-      if (happened(press, now, about)) return { late: true }
-      throw new NotDone(didNotHappen(press, now))
-    }
-  }, [take, lookUntil])
+  const takeSurely = useCallback((press: LookedUp, change: () => Promise<Billing>, about?: About) => surely({ take, lookUntil }, press, change, about), [take, lookUntil])
 
   useEffect(() => {
     mounted.current = true
     // Said once: a refresh or a bookmark of this address must not say it again. The same address, which may be the one no app claims.
     if (cameBack) window.history.replaceState(window.history.state, '', window.location.pathname)
-    const finishCard = (saved: 'card-saved' | 'set-up') => take(saveNewCard).then(() => setPhase(saved), () => { setPhase('card-missed'); reload() })
-    if (cameBack === 'paid') {
-      // For an agreed plan the form took a card and no more: what starts the plan is saving it.
-      void read().catch(() => null).then((now) => {
+    if (cameBack) {
+      void backFromTheBank(cameBack, { read, take, lookUntil }).then((came) => {
         if (!mounted.current) return
-        if (now?.enabled && now.ownerSet) void finishCard('set-up')
-        else confirmPaid()
+        if ('wait' in came) return confirmPaid()
+        setPhase(null)
+        setBack(came)
+        // The page behind what went wrong, if it isn't here yet.
+        if ('failure' in came) reload()
       })
-    } else if (cameBack === 'card') void finishCard('card-saved')
-    else reload()
+    } else reload()
     return () => {
       mounted.current = false
       watched.current?.abort()
@@ -162,7 +152,10 @@ export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const settle = useCallback(() => setPhase((p) => (p === 'confirming' || p === 'unconfirmed' ? p : null)), [])
+  const settle = useCallback(() => {
+    setPhase((p) => (p === 'paid' ? null : p))
+    setBack(null)
+  }, [])
 
   const plan = billing?.enabled ? billing : null
   const active = plan !== null && planIsOn(plan)
@@ -195,5 +188,5 @@ export function useBilling(cameBack: 'paid' | 'card' | null): BillingView {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [read])
 
-  return { billing, failed, after: phase, reload, checkAgain, take, takeSurely, confirmPaid, settle }
+  return { billing, failed, after: phase, back, reload, checkAgain, take, takeSurely, confirmPaid, settle }
 }

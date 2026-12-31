@@ -76,12 +76,18 @@ export function doneWords(done: Done, b: BillingDetails): { at: 'top' | BillingS
   }
 }
 
-/** While the payment form's news is waited for. Nothing is paid today in the free trial (or it isn't known yet). */
-export function confirmingWords(b: Billing | null): { title: string; unconfirmed: string } {
-  const pays = Boolean(b?.enabled) && (b as BillingDetails).state !== 'trial'
-  return pays
+/**
+ * While the form's news is waited for. Nothing is paid today in the free trial
+ * (or it isn't known yet), and for an agreed plan, or with a new card, the form
+ * only took a card.
+ */
+export function confirmingWords(b: Billing | null, form: 'paid' | 'card' = 'paid'): { title: string; unconfirmed: string } {
+  const now = b?.enabled ? b : null
+  const wait = 'We haven’t had confirmation yet. If you finished the form, this page will update in a minute.'
+  if (form === 'card' || now?.ownerSet) return { title: 'Your card is being confirmed. This page will update.', unconfirmed: `${wait} Otherwise add your card below.` }
+  return now && now.state !== 'trial'
     ? { title: 'Your payment is being confirmed. This page will update.', unconfirmed: 'We haven’t had confirmation of a payment. If you paid, this page will update in a minute. Otherwise choose a plan below.' }
-    : { title: 'Your plan is being confirmed. This page will update.', unconfirmed: 'We haven’t had confirmation yet. If you finished the form, this page will update in a minute. Otherwise choose a plan below.' }
+    : { title: 'Your plan is being confirmed. This page will update.', unconfirmed: `${wait} Otherwise choose a plan below.` }
 }
 
 // ── The card ───────────────────────────────────────────────────────────────
@@ -262,13 +268,12 @@ type Refusal = { status: number; code: string | null; message: string; data?: un
 const isRefusal = (err: unknown): err is Refusal => err instanceof Error && typeof (err as { status?: unknown }).status === 'number'
 
 /** Presses whose answer matters: without it, the card may have been charged or the plan changed. */
-const LOOKED_UP = ['set-up', 'pay-now', 'change', 'cancel', 'keep', 'start-over'] as const
+const LOOKED_UP = ['set-up', 'save-card', 'pay-now', 'change', 'cancel', 'keep', 'start-over'] as const
 export type LookedUp = (typeof LOOKED_UP)[number]
 
 const UNANSWERED: Record<Exclude<BillingPress, LookedUp>, string> = {
   pay: "The payment form didn't open, and nothing was charged. Try again in a minute.",
   card: "The form for your card didn't open. Try again in a minute.",
-  'save-card': "We couldn't save your new card just now. Try again in a minute.",
   preview: "We couldn't work out what that plan costs. Try again in a minute.",
   details: "We couldn't save your billing details. Try again in a minute.",
   invoices: "Your invoices didn't load. Try again in a minute.",
@@ -278,11 +283,21 @@ const UNANSWERED: Record<Exclude<BillingPress, LookedUp>, string> = {
 const STALE = new Set(['ALREADY_SUBSCRIBED', 'CHANGED', 'NOT_CANCELLED', 'NO_SUBSCRIPTION', 'PAYMENT_DUE', 'PLAN_ENDING', 'SAME_PLAN', 'BILLING_NOT_NEEDED'])
 const FIX: Record<string, BillingFailure['fix']> = { CARD_DECLINED: 'card', NO_CARD: 'card', ADDRESS_NEEDED: 'details' }
 
+/** What the server says to schools that choose their plan, for one whose plan was agreed: it has nothing to choose, change or cancel. */
+const TALK = 'Your plan was agreed with SchoolMule. To change or stop it, talk to us.'
+const AGREED: Record<string, string> = {
+  ALREADY_SUBSCRIBED: "Your school's payment is already set up.",
+  NO_SUBSCRIPTION: "Your school's plan isn't active right now. Talk to us.",
+  NO_CUSTOMER: 'There are no billing details yet. Add a card first.',
+  BAD_INPUT: "That didn't work. Reload this page and try again.",
+  CUSTOM_PRICE_NEEDED: TALK, PLAN_ENDING: TALK, SAME_PLAN: TALK, PAYMENT_DUE: TALK, NOT_CANCELLED: TALK, PRICE_CHANGED: TALK,
+}
+
 /** "5 minutes", from the seconds the server says to wait. */
 export const minutesText = (seconds: number): string => (seconds <= 60 ? 'a minute' : `${Math.ceil(seconds / 60)} minutes`)
 
-/** What to say when a press came to nothing. `err` is what the API client threw. The server's words, where they say more than ours can. */
-export function billingFailure(err: unknown, press: BillingPress): BillingFailure {
+/** What to say when a press came to nothing. `err` is what the API client threw. The server's words, where they say more than ours can. `ownerSet`: the school's plan was agreed with SchoolMule. */
+export function billingFailure(err: unknown, press: BillingPress, ownerSet = false): BillingFailure {
   const code = isRefusal(err) ? err.code : null
   const say = (text: string, stale = STALE.has(code ?? '')): BillingFailure => ({ text, fix: FIX[code ?? ''] ?? null, stale })
   const unknown = (LOOKED_UP as readonly BillingPress[]).includes(press)
@@ -291,6 +306,9 @@ export function billingFailure(err: unknown, press: BillingPress): BillingFailur
     if (unknown) return say("We lost the connection, so we can't tell whether that went through. Look at where your plan stands before you try again.", true)
     return say(`We couldn't reach SchoolMule${press === 'pay' ? ', and nothing was charged' : ''}. Check your connection and try again.`)
   }
+  if (code === 'ADDRESS_NEEDED' && (press === 'set-up' || press === 'save-card')) return say("Add your school's billing address to finish.")
+  // Of the details, BAD_INPUT says what is wrong with what was typed.
+  if (ownerSet && code && AGREED[code] && !(code === 'BAD_INPUT' && press === 'details')) return say(AGREED[code])
   switch (code) {
     case 'ALREADY_SUBSCRIBED': return say('Your school already has a plan. You can change it on this page.')
     case 'CHANGED': return say('Something about your plan has just changed. This page shows it now.')
@@ -323,12 +341,26 @@ const SURE_OF_IT = new Set(['BILLING_NOT_READY', 'STRIPE_UNAVAILABLE', 'SERVER_E
 /** No answer came, or one that doesn't say whether it was done: look it up. */
 export const answerWasLost = (err: unknown): boolean => !isRefusal(err) || (err.status >= 500 && !SURE_OF_IT.has(err.code ?? ''))
 
-/** Whether it was done after all, by what the server says now. `change`: the plan that was asked for. */
-export function happened(press: LookedUp, b: BillingDetails, change?: { plan: PlanKey; interval: BillingInterval }): boolean {
+/** Whether to look up if it was done. Somebody who is at the school's card already is most likely Stripe's own news about the same form. */
+export const mayBeDone = (err: unknown, press: LookedUp): boolean =>
+  answerWasLost(err) || (isRefusal(err) && err.code === 'CHECKOUT_BUSY' && (press === 'set-up' || press === 'save-card'))
+
+/** What it was about, to know it by: the plan that was asked for, or the card there was before (undefined: not known). */
+export interface About {
+  plan?: PlanKey
+  interval?: BillingInterval
+  card?: PaymentCard | null
+}
+
+const sameCard = (a: PaymentCard | null, b: PaymentCard | null): boolean => a?.brand === b?.brand && a?.last4 === b?.last4 && a?.expMonth === b?.expMonth && a?.expYear === b?.expYear
+
+/** Whether it was done after all, by what the server says now. */
+export function happened(press: LookedUp, b: BillingDetails, about: About = {}): boolean {
   switch (press) {
     case 'set-up': return b.state === 'active' && !b.can.setUpPayment
+    case 'save-card': return b.stripeAnswered && b.paymentMethod !== null && about.card !== undefined && !sameCard(about.card, b.paymentMethod)
     case 'pay-now': return b.state === 'active' && b.openInvoice === null
-    case 'change': return change !== undefined && isCurrentChoice(b, change.plan, change.interval)
+    case 'change': return about.plan !== undefined && about.interval !== undefined && isCurrentChoice(b, about.plan, about.interval)
     case 'cancel': return !hasSubscription(b) || b.ending
     case 'keep': return goesOn(b)
     case 'start-over': return !b.cancelledBeforeStart
@@ -336,8 +368,10 @@ export function happened(press: LookedUp, b: BillingDetails, change?: { plan: Pl
 }
 
 /** It wasn't: said in place of "we can't tell". */
-export function didNotHappen(press: LookedUp, { openInvoice }: BillingDetails): BillingFailure {
+export function didNotHappen(press: LookedUp, { openInvoice, paymentMethod }: BillingDetails): BillingFailure {
   const words: Record<LookedUp, string> = {
+    // It may be the same card, typed in again: what is on file is always true.
+    'save-card': paymentMethod ? `The card on file is your ${cardWords(paymentMethod, new Date()).name}. If that isn’t the new one, add it again.` : "We don't see a new card yet. Wait a minute before you add it again.",
     'set-up': "We couldn't finish setting up payment. Wait a minute, then add the card again if this page still asks for it.",
     'pay-now': `That payment didn't go through${openInvoice ? `: ${formatAmount(openInvoice.amountCents)} is still due` : ''}. Try again, or update your card.`,
     change: "Your plan wasn't changed. Try again in a minute.",

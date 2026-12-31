@@ -118,8 +118,10 @@ const PART: Record<PageButton, BillingSection> = {
 }
 
 export function Ready({ billing, view }: { billing: BillingDetails; view: BillingView }) {
-  const { after, reload, checkAgain, take, takeSurely, confirmPaid, settle } = view
-  const { busy, failure, run, clear } = usePress<PageButton>()
+  const { after, back, reload, checkAgain, take, takeSurely, confirmPaid, settle } = view
+  const { busy, failure: refused, run, clear } = usePress<PageButton>(billing.ownerSet)
+  // Or why the form that a bank made leave the page came to nothing.
+  const failure = refused ?? (back && 'failure' in back ? { ...back.failure, at: back.at } : null)
   const [interval, setInterval] = useState<BillingInterval>(billing.interval ?? 'month')
   const [paying, setPaying] = useState<Paying | null>(null)
   // For another card, or for the first one of an agreed plan.
@@ -128,7 +130,7 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
   // The form to pay was closed: the page is back in its place.
   const [cameOut, setCameOut] = useState(false)
   const [dialog, setDialog] = useState<'change' | 'cancel' | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(failure?.fix === 'details')
   const [done, setDone] = useState<Done | null>(null)
   const show = billingSections(billing)
 
@@ -162,7 +164,8 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
   const updateCard = () => openForm(show.setUp ? 'set-up' : 'card')
   const saveCard = async () => {
     setCardForm(null)
-    if (await run('card', 'save-card', () => take(saveNewCard))) setDone({ what: 'card' })
+    const card = billing.stripeAnswered ? billing.paymentMethod : undefined
+    if (await run('card', 'save-card', () => takeSurely('save-card', saveNewCard, { card }))) setDone({ what: 'card' })
   }
   /** Something whose answer matters: a lost one is looked up, and that is what is said. */
   const surely = async (press: LookedUp & PageButton, change: () => Promise<Billing>, what: (late: boolean) => Done | null) => {
@@ -226,11 +229,13 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
     )
   }
 
+  // Since it failed, it was done after all: Stripe's own news about it came later.
+  const cameTrue = failure !== null && (failure.at === 'pay-now' || failure.at === 'set-up') && happened(failure.at, billing)
   // What was done, for as long as it is so: the page is read again and again.
-  const said = done ? doneWords(done, billing) : after === 'paid' ? doneWords({ what: 'started' }, billing) : after === 'card-saved' ? doneWords({ what: 'card' }, billing) : after === 'set-up' ? doneWords({ what: 'set-up' }, billing) : null
-  // Why a press came to nothing, in its own part of the page, or at the top once that is gone. A payment that has gone through since has no failure.
+  const said = done ? doneWords(done, billing) : after === 'paid' ? doneWords({ what: 'started' }, billing) : back && 'done' in back ? doneWords(back.done, billing) : cameTrue && failure.at === 'set-up' ? doneWords({ what: 'set-up' }, billing) : null
+  // Why a press came to nothing, in its own part of the page, or at the top once that is gone.
   const part = failure && PART[failure.at]
-  const wrong = failure && !(failure.at === 'pay-now' && happened('pay-now', billing)) ? failure : null
+  const wrong = cameTrue ? null : failure
   const wrongAt: Place | null = !wrong || !part || dialog !== null ? null : show[part] ? part : 'top'
   const at = (place: Place) => (
     <>
@@ -240,15 +245,13 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
       {wrong && wrongAt === place && <Problem failure={wrong} />}
     </>
   )
-  const missed = after === 'card-missed' && !said && !wrong && <Problem failure={{ text: 'We didn’t get a new card. Try again.', fix: null, stale: false }} />
   const invoicesOf = [billing.state, billing.plan, billing.interval, billing.ending, billing.openInvoice?.amountCents, billing.creditCents, billing.currentPeriodEnd].join()
 
   return (
     <div className="space-y-8">
-      {!show.card && missed}
       {after === 'unconfirmed' && <Unconfirmed words={confirmingWords(billing).unconfirmed} checkAgain={checkAgain} />}
       {(said?.at === 'top' || wrongAt === 'top') && <div className="max-w-3xl space-y-4">{at('top')}</div>}
-      <Summary summary={billing.ownerSet ? agreedSummary(billing, new Date()) : billingSummary(billing, new Date())} focus={cameOut || after === 'paid' || after === 'unconfirmed'}>
+      <Summary summary={billing.ownerSet ? agreedSummary(billing, new Date()) : billingSummary(billing, new Date())} focus={cameOut || after === 'paid' || after === 'unconfirmed' || back !== null}>
         {show.choose && <p className="text-sm text-slate-600">{studentsLine(billing)}</p>}
       </Summary>
 
@@ -282,10 +285,9 @@ export function Ready({ billing, view }: { billing: BillingDetails; view: Billin
         <BillingSectionPart id="card" title="Payment method">
           <PaymentCard billing={billing} busy={busy} form={cardForm} onUpdate={() => void updateCard()} onClose={() => setCardForm(null)} onDone={() => void saveCard()} />
           {at('card')}
-          {missed}
         </BillingSectionPart>
       )}
-      {show.invoices !== 'no' && <Invoices of={invoicesOf} ifAny={show.invoices === 'if-any'} />}
+      {show.invoices !== 'no' && <Invoices of={invoicesOf} ifAny={show.invoices === 'if-any'} ownerSet={billing.ownerSet} />}
       {show.details && (
         <BillingSectionPart id="details" title="Billing details">
           <ContactDetails
@@ -328,16 +330,16 @@ export default function PlanAndBilling({ cameBack }: { cameBack: CameBack }) {
   const { billing, failed, after, reload } = view
 
   if (billing && !billingPageShows(user, billing)) {
-    return <EmptyState icon={CreditCardIcon} title="There is no plan to manage here" description="Plans aren’t switched on for your school." />
+    return <EmptyState icon={CreditCardIcon} title="There is nothing here for your school." />
   }
-  if (after === 'confirming' && !failed) return <Confirming title={confirmingWords(billing).title} />
+  if ((after === 'returning' || after === 'confirming') && !failed) return <Confirming title={confirmingWords(billing, back ?? 'paid').title} />
   if (billing?.enabled) return <Ready billing={billing} view={view} />
   if (failed) {
     return (
       <EmptyState
         icon={ExclamationTriangleIcon}
         title="Your plan didn’t load"
-        description={back ? 'If you have just paid, your payment is safe. Try again in a moment.' : undefined}
+        description={back ? 'If you have just finished the form, don’t fill it in again yet. Try again in a moment.' : undefined}
         action={<button type="button" onClick={reload} className={headerButton}>Try again</button>}
       />
     )

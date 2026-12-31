@@ -11,7 +11,8 @@ import { changeRows, isCurrentChoice, newAmounts, previewRows, previewWords, typ
 import { previewPlan } from '@/services/billingService'
 import type { BillingDetails, BillingInterval, PlanKey, PlanPreview } from '@/services/types/billing'
 import { DialogEnd, Problem } from './BillingSection'
-import { failureOf, usePress } from './usePress'
+import { failureOf } from './surely'
+import { usePress } from './usePress'
 
 const INTERVALS = [{ id: 'month', label: 'Monthly' }, { id: 'year', label: 'Annual' }] as const
 
