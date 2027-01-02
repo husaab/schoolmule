@@ -1,6 +1,6 @@
 'use client'
 // A panel opened from a row of the sidebar: the school menu, today's schedule,
-// help and tours, the account menu. The sidebar scrolls and would clip it, so
+// the account menu. The sidebar scrolls and would clip it, so
 // it renders over the page. From lg it opens beside the sidebar (or under its
 // row), and in the phone's drawer it opens over the drawer, inside the screen.
 // Escape or a press elsewhere closes it; focus goes back to the row.
