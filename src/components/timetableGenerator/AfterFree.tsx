@@ -1,15 +1,23 @@
 'use client'
-// After 3 (free page only): what comes along to SchoolMule and what it adds, with "Move my school to
-// SchoolMule" and a call. Camps, events and leagues aren't schools: they get "Get more timetables"
-// instead. The timetables made stay theirs to open, print, download and share either way.
+// After 3 (free page only): what comes along to SchoolMule and what it adds, with the price, "Move my
+// school to SchoolMule" (a request: SchoolMule brings this workspace in, so it comes along) and a
+// call, or starting the school now on /start (which starts empty: nothing here comes along). Camps,
+// events and leagues aren't schools: they get "Get more timetables" instead. The timetables made stay
+// theirs to open, print, download and share either way.
+//
+// The price is the website's own words and plans (lib/marketing/pricing, lib/billing), never typed
+// here. Web only: copy.ts, which the app copies, may not name a price.
 
 import { useState } from 'react'
 import Link from 'next/link'
 import { Check } from 'lucide-react'
+import StartLink from '@/components/marketing/StartLink'
+import { startingPrice } from '@/lib/billing'
+import { FREE_LINE, PRICING_PATH } from '@/lib/marketing/pricing'
 import type { TimetableSetup } from '@/lib/timetable/types'
 import { trackTimetable } from './analytics'
-import { AFTER, PRICE_LABEL, countOf, thingOf, type TemplateCopy } from './copy'
-import FlowBar, { BTN_PRIMARY, BTN_SECONDARY } from './FlowBar'
+import { AFTER, countOf, thingOf, type TemplateCopy } from './copy'
+import FlowBar, { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY } from './FlowBar'
 import type { FlowService } from './flowService'
 import { BODY_FONT } from './check/ui'
 
@@ -102,10 +110,14 @@ export default function AfterFree({ setup, copy, service, used, runsLeft, school
             </div>
             <section className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-2xl border-2 border-accent bg-white p-5 shadow-[0_12px_32px_rgba(14,116,144,0.12)] sm:p-6">
               <h2 className="text-sm font-medium text-slate-600">{AFTER.planLabel}</h2>
-              <p className="flex items-baseline gap-2">
-                <span className="font-display text-4xl font-bold">{PRICE_LABEL}</span>
-                <span className="text-sm text-slate-600">{AFTER.perStudent}</span>
-              </p>
+              <div className="flex flex-col gap-1.5">
+                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="font-display text-4xl font-bold">{AFTER.from(startingPrice())}</span>
+                  <span className="text-sm text-slate-600">{AFTER.perSchool}</span>
+                </p>
+                <p className="text-sm leading-normal text-slate-700">{FREE_LINE}</p>
+                <Link href={PRICING_PATH} className={BTN_LINK}>{AFTER.plans}</Link>
+              </div>
               <p className="text-sm leading-normal text-slate-700">{AFTER.setup}</p>
               {sent ? thanks : (
                 <button type="button" onClick={() => void ask()} disabled={busy} className={`${BTN_PRIMARY} min-h-12`}>
@@ -114,7 +126,11 @@ export default function AfterFree({ setup, copy, service, used, runsLeft, school
               )}
               <Link href="/demo" className={`${BTN_SECONDARY} min-h-12`}>{AFTER.call}</Link>
               {err}
-              <p className="text-center text-[13px] text-slate-500">{AFTER.noCard}</p>
+              <div className="flex flex-col gap-2 border-t border-line pt-4">
+                <h3 className="font-display text-base font-semibold">{AFTER.startTitle}</h3>
+                <p className="text-sm leading-normal text-slate-600">{AFTER.startText}</p>
+                <StartLink from="timetable_generator" variant="plain" className={`${BTN_SECONDARY} min-h-12`}>{AFTER.start}</StartLink>
+              </div>
             </section>
           </div>
           {used && (

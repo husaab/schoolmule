@@ -3,7 +3,7 @@ import * as copy from './copy'
 import { causeBars } from '@/lib/timetable/nothingFits'
 import { DEMO_MINUTES } from '@/lib/marketing/site'
 import {
-  AFTER, BUILDING, HOME, NOTHING_FITS, PRICE_LABEL, PRIVACY_LINE, RESULT, RULES, SHARE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf, thingOf,
+  AFTER, BUILDING, HOME, NOTHING_FITS, PRIVACY_LINE, RESULT, RULES, SHARE, TEMPLATE_COPY, TEMPLATE_ORDER, buildNote, countOf, thingOf,
 } from './copy'
 
 // Every string in copy.ts, including what its little functions return.
@@ -42,8 +42,7 @@ describe('copy', () => {
   })
 
   it('has no labels in capitals', () => {
-    // [PRICE] is the owner's placeholder until the price is set, not a label.
-    const shouting = all.filter((s) => /\b[A-Z]{4,}\b/.test(s.text.replace(PRICE_LABEL, '')) && !/\b(PDF|JPEG|HEIC)\b/.test(s.text))
+    const shouting = all.filter((s) => /\b[A-Z]{4,}\b/.test(s.text) && !/\b(PDF|JPEG|HEIC)\b/.test(s.text))
     expect(shouting).toEqual([])
   })
 })
@@ -129,8 +128,12 @@ describe('fixed wording', () => {
     expect(buildNote('public', 0)).toBe("You've used your 3 free timetables. Your timetables stay saved here for free.")
   })
 
-  it('keeps the price a placeholder until the owner sets it', () => {
-    expect(PRICE_LABEL).toBe('[PRICE]')
+  it('names no price and no per-student price: the app copies these words and shows no prices', () => {
+    expect('PRICE_LABEL' in copy).toBe(false)
+    const priced = strings(copy, 'copy', []).filter((s) => /\$\s?\d|\[PRICE\]|per student/i.test(s.text))
+    expect(priced).toEqual([])
+    expect(AFTER.from('$79')).toBe('From $79')
+    expect(AFTER.perSchool).toBe('a month for the whole school, by how many students you have')
   })
 
   it('says a build can take up to a minute (they can take about 50 seconds)', () => {

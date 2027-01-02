@@ -449,9 +449,6 @@ export const NOTES = {
 /** What one build makes, in the template's word ("timetable", "schedule"). */
 export const thingOf = (template: Template) => TEMPLATE_COPY[template].thing.one
 
-/** The owner sets the price; until then the mockup's placeholder shows. */
-export const PRICE_LABEL = '[PRICE]'
-
 /** Said when a build's reply carries no words of its own. */
 export const BUILD_MESSAGES = {
   infeasible: 'Nothing fits yet.',
@@ -635,10 +632,10 @@ export const NOTHING_FITS = {
 
 export const AFTER = {
   title: "You've made your 3 free timetables",
-  lead: 'Keep going on SchoolMule. Everything you set up comes with you, and the 3 timetables you made stay yours to print and download.',
+  lead: 'Keep going on SchoolMule. Move your school and everything you set up comes with you. The 3 timetables you made stay yours to print and download.',
   browseTitle: 'Move your school to SchoolMule',
-  browseLead: 'Everything you set up here comes with you, and the timetables you make stay yours to print and download.',
-  carryTitle: 'Comes with you, nothing to retype',
+  browseLead: 'Move your school and everything you set up here comes with you. The timetables you make stay yours to print and download.',
+  carryTitle: 'Comes with you when you move, nothing to retype',
   carryWeek: 'Your week and its breaks',
   carryPeople: (groups: string, people: string) => `${groups} and ${people}`,
   carryRules: (n: number) => (n === 1 ? 'Your 1 rule' : `All ${n} of your rules`),
@@ -651,13 +648,20 @@ export const AFTER = {
     { title: 'The rest of the school', text: 'Attendance, report cards and parent messages' },
   ],
   planLabel: 'SchoolMule for your school',
-  perStudent: 'per student a month',
+  // The price itself is the website's (AfterFree reads lib/marketing/pricing): the app copies this
+  // file and shows no prices, so none is written here.
+  /** "From $79" */
+  from: (price: string) => `From ${price}`,
+  perSchool: 'a month for the whole school, by how many students you have',
+  plans: 'See the plans',
   setup: "Free setup: we bring in your students, staff and last year's records.",
   move: 'Move my school to SchoolMule',
   moving: 'Sending',
   moved: "Thanks. We'll email you soon to set up your school.",
   call: `Book a ${DEMO_MINUTES}-minute call`,
-  noCard: 'No card today.',
+  startTitle: 'Or start your school now',
+  startText: 'Set your school up yourself today. What you made here stays here.',
+  start: 'Start your school',
   onlyTitle: 'Only needed the timetable?',
   onlyText: "That's fine. Your timetables stay saved here for free.",
   open: (thing: string) => `Open my ${thing}s`,
