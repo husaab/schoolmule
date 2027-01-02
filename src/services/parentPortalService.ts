@@ -8,7 +8,10 @@ import {
   RecentPublicationsResponse,
   MarkPublicationsSeenResponse,
   ChildWeeklySummaryResponse,
+  ParentPortalResponse,
+  SentReportCard,
 } from './types/parentPortal';
+import type { FamilyRecord } from './types/highSchool';
 
 /**
  * Fetch the parent overview summary (all linked children, one call)
@@ -63,6 +66,21 @@ export const getChildFeedback = async (studentId: string): Promise<ChildFeedback
     `/parent-portal/students/${encodeURIComponent(studentId)}/feedback`
   );
 };
+
+/**
+ * A Grade 9 to 12 child's courses, credits and progress toward the diploma;
+ * null when there is none, or the school doesn't show it.
+ * GET /parent-portal/students/:studentId/high-school
+ */
+export const getChildHighSchool = async (studentId: string): Promise<FamilyRecord | null> =>
+  (await apiClient<ParentPortalResponse<FamilyRecord | null>>(`/parent-portal/students/${encodeURIComponent(studentId)}/high-school`)).data ?? null;
+
+/**
+ * Every report card sent to the family for a child in Grades 9 to 12, newest first
+ * GET /parent-portal/students/:studentId/report-cards
+ */
+export const getChildReportCards = async (studentId: string): Promise<SentReportCard[]> =>
+  (await apiClient<ParentPortalResponse<SentReportCard[]>>(`/parent-portal/students/${encodeURIComponent(studentId)}/report-cards`)).data ?? [];
 
 /**
  * Fetch the school calendar (school comes from the JWT server-side)

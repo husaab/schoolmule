@@ -8,8 +8,11 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { getStudentsByParentId } from '@/services/parentStudentService'
 import { getSignedReportCardUrl, getGeneratedReportCardsByStudentId } from '@/services/reportCardService'
 import { getTermsBySchool } from '@/services/termService'
+import { getChildReportCards } from '@/services/parentPortalService'
+import { isSecondaryGrade } from '@/lib/grades'
 import { ParentStudentPayload } from '@/services/types/parentStudent'
 import { TermPayload } from '@/services/types/term'
+import type { SentReportCard } from '@/services/types/parentPortal'
 import ReportCardViewerModal from '@/components/report-cards/view/reportCardViewerModal'
 import ParentPageShell from '@/components/parent/ParentPageShell'
 import ParentEmptyState from '@/components/parent/ParentEmptyState'
@@ -39,6 +42,7 @@ const ParentStudentReportCardsContent: React.FC = () => {
 
   const [student, setStudent] = useState<ParentStudentPayload | null>(null)
   const [reportCards, setReportCards] = useState<ReportCardRow[]>([])
+  const [sent, setSent] = useState<SentReportCard[]>([])
   const [terms, setTerms] = useState<TermPayload[]>([])
   const [loadingTerms, setLoadingTerms] = useState(false)
   const [viewingUrl, setViewingUrl] = useState<string | null>(null)
@@ -50,9 +54,11 @@ const ParentStudentReportCardsContent: React.FC = () => {
   const studentKey = `${user.id}|${user.school ?? ''}|${studentId}|${selectedYearId ?? ''}`
   const [studentLoadedFor, setStudentLoadedFor] = useState<string | null>(null)
   const loading = studentLoadedFor !== studentKey
-  const reportsKey = `${studentId}|${term}`
+  // Grades 9 to 12: reports are named by reporting period, so every one sent is listed and there is no term to pick.
+  const byPeriod = isSecondaryGrade(student?.student?.grade)
+  const reportsKey = `${studentId}|${byPeriod ? 'all' : term}`
   const [reportsLoadedFor, setReportsLoadedFor] = useState<string | null>(null)
-  const loadingReports = !!student && !!term && reportsLoadedFor !== reportsKey
+  const loadingReports = !!student && (byPeriod || !!term) && reportsLoadedFor !== reportsKey
 
   // Verify the student belongs to this parent and fetch initial data
   useEffect(() => {
@@ -94,7 +100,7 @@ const ParentStudentReportCardsContent: React.FC = () => {
   // else the list's active term, else the first — a past year has no active
   // term and may not contain activeTerm's name.
   useEffect(() => {
-    if (terms.length === 0) return
+    if (byPeriod || terms.length === 0) return
     const names = terms.map(t => t.name)
     if (term && names.includes(term)) return
     const fallback =
@@ -102,18 +108,20 @@ const ParentStudentReportCardsContent: React.FC = () => {
         ? user.activeTerm
         : (terms.find(t => t.isActive) ?? terms[0]).name
     setParams({ term: fallback })
-  }, [terms, term, user.activeTerm, setParams])
+  }, [byPeriod, terms, term, user.activeTerm, setParams])
 
   // Fetch report cards when term is selected
   useEffect(() => {
-    if (!student || !term) return
+    if (!student || (!byPeriod && !term)) return
 
-    getGeneratedReportCardsByStudentId(studentId, term)
-      .then((res) => {
+    const load = byPeriod
+      ? getChildReportCards(studentId).then(setSent)
+      : getGeneratedReportCardsByStudentId(studentId, term).then((res) => {
         if (res.status === 'success') {
           setReportCards(res.data)
         }
       })
+    load
       .catch((err) => {
         console.error('Error fetching report cards:', err)
         showNotification('Error loading report cards', 'error')
@@ -121,7 +129,7 @@ const ParentStudentReportCardsContent: React.FC = () => {
       .finally(() => {
         setReportsLoadedFor(reportsKey)
       })
-  }, [student, term, studentId, reportsKey, showNotification])
+  }, [student, byPeriod, term, studentId, reportsKey, showNotification])
 
   const handlePreview = async (filePath: string) => {
     if (signedUrls[filePath]) {
@@ -165,6 +173,9 @@ const ParentStudentReportCardsContent: React.FC = () => {
   }
 
   const childName = student?.student?.name || 'Report Cards'
+  const shown = byPeriod
+    ? sent.map((r) => ({ title: r.term, filePath: r.filePath, generatedAt: r.generatedAt, note: null }))
+    : reportCards.map((r) => ({ title: r.student_name, filePath: r.file_path, generatedAt: r.generated_at, note: `Term: ${term}` }))
 
   return (
     <ParentPageShell
@@ -186,15 +197,15 @@ const ParentStudentReportCardsContent: React.FC = () => {
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70">
           {/* Header with term selector */}
           <div className="p-6 border-b border-stone-100">
-            <div className="flex items-center gap-4 mb-5">
+            <div className={`flex items-center gap-4 ${byPeriod ? '' : 'mb-5'}`}>
               <ChildAvatar studentId={studentId} name={childName} avatar={student.student?.avatar} size={48} />
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{childName}</h2>
-                <p className="text-sm text-slate-500">Select a term to view available report cards</p>
+                <p className="text-sm text-slate-500">{byPeriod ? 'Every report card the school has sent this year' : 'Select a term to view available report cards'}</p>
               </div>
             </div>
 
-            <div className="max-w-sm">
+            {!byPeriod && <div className="max-w-sm">
               {loadingTerms ? (
                 <p className="text-sm text-slate-500">Loading terms...</p>
               ) : (
@@ -211,7 +222,7 @@ const ParentStudentReportCardsContent: React.FC = () => {
                   triggerClassName="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-slate-700 shadow-sm focus:ring-amber-200"
                 />
               )}
-            </div>
+            </div>}
           </div>
 
           {/* Report cards list */}
@@ -220,30 +231,32 @@ const ParentStudentReportCardsContent: React.FC = () => {
               <div className="flex justify-center items-center h-32">
                 <Spinner />
               </div>
-            ) : reportCards.length === 0 ? (
+            ) : shown.length === 0 ? (
               <div className="text-center py-12">
                 <div className="w-16 h-16 mx-auto mb-4 bg-amber-50 rounded-full flex items-center justify-center">
                   <DocumentTextIcon className="w-8 h-8 text-amber-400" />
                 </div>
                 <p className="text-lg font-semibold text-slate-900 mb-1">No report cards found</p>
                 <p className="text-sm text-slate-500">
-                  {term
+                  {byPeriod
+                    ? 'They show here once the school emails them to you.'
+                    : term
                     ? `No report cards have been generated for ${term} yet.`
                     : 'Please select a term to view report cards.'}
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
-                {reportCards.map((report) => (
+                {shown.map((report) => (
                   <div
-                    key={report.file_path}
+                    key={report.filePath}
                     className="flex items-center justify-between gap-4 p-4 bg-stone-50 border border-stone-100 rounded-xl hover:bg-stone-100 transition-colors"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-slate-900 truncate">{report.student_name}</p>
+                      <p className="font-medium text-slate-900 truncate">{report.title}</p>
                       <p className="text-sm text-slate-500">
                         Generated{' '}
-                        {new Date(report.generated_at).toLocaleDateString('en-CA', {
+                        {new Date(report.generatedAt).toLocaleDateString('en-CA', {
                           month: 'long',
                           day: 'numeric',
                           year: 'numeric',
@@ -251,18 +264,18 @@ const ParentStudentReportCardsContent: React.FC = () => {
                           minute: '2-digit'
                         })}
                       </p>
-                      <p className="text-xs text-slate-400">Term: {term}</p>
+                      {report.note && <p className="text-xs text-slate-400">{report.note}</p>}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <button
-                        onClick={() => handlePreview(report.file_path)}
+                        onClick={() => handlePreview(report.filePath)}
                         title="View PDF"
                         className="p-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                       >
                         <EyeIcon className="h-5 w-5" />
                       </button>
                       <button
-                        onClick={() => handleDownload(report.file_path)}
+                        onClick={() => handleDownload(report.filePath)}
                         title="Download PDF"
                         className="p-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                       >

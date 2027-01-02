@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseAttempt, DiplomaProgress } from '@/services/types/highSchool'
-import { attemptStatus, byYear, correctionWords, earnedWords, leftToDo, priorDraft, priorInput, priorProblem, progressLine, schoolYearOf } from './highSchoolRecord'
+import { attemptStatus, byYear, correctionWords, countsWords, coursesLine, earnedWords, missedWords, leftToDo, priorDraft, priorInput, priorProblem, progressLine, schoolYearOf } from './highSchoolRecord'
 
 const attempt = (o: Partial<CourseAttempt> = {}): CourseAttempt => ({
   attemptId: 'a1', source: 'class', classId: 'c1', code: 'ENL1W', title: 'English', grade: '9', courseType: 'W', subjectArea: 'english', isMinistry: true, creditValue: 1, creditEarned: 1,
@@ -56,5 +56,25 @@ describe('credits from before', () => {
     expect(priorInput(granted)).toEqual({ source: 'equivalent', completedOn: '2026-09-08', otherSchool: '', credits: 16, compulsoryCredits: 12 })
     expect(priorProblem({ ...granted, compulsoryCredits: '17' })).toContain('part of the credits')
     expect(priorProblem({ ...granted, credits: '1.3' })).toContain('in halves')
+  })
+
+  it('tells a family what is finished, and what was missed', () => {
+    const at = (status: CourseAttempt['status'], markToCome = false) => ({ ...attempt({ status }), markToCome })
+    expect(coursesLine([])).toBe('No courses yet.')
+    expect(coursesLine([at('enrolled')])).toBe('Taking 1 course now.')
+    expect(coursesLine([at('completed'), at('failed'), at('withdrawn'), at('enrolled')])).toBe('2 courses finished, 1 now.')
+    expect(attemptStatus(at('enrolled', true)).label).toBe('Mark to come')
+    const course = { classId: 'c', code: 'ENG3U', title: 'English', missed: 3, late: 2, total: 41 }
+    expect(missedWords(course)).toBe('Missed 3 of 41 classes, late twice')
+    expect(missedWords({ ...course, missed: 0, late: 0 })).toBe('None missed')
+    expect(missedWords({ ...course, missed: 0, late: 3 })).toBe('None missed, late 3 times')
+    expect(missedWords({ ...course, missed: 0, late: 0, total: 0 })).toBe('No attendance yet')
+  })
+
+  it('says what a course counts as', () => {
+    const slot = (label: string) => ({ progress: progress({ compulsory: { needed: 17, left: 9, granted: 0, slots: [{ id: 'x', label, needed: 1, earned: 1, courses: ['a1'] }] } }) })
+    expect(countsWords(slot('English, Grade 11'), attempt())).toBe('Counts as English, Grade 11')
+    expect(countsWords(slot('One more STEM credit (business, science)'), attempt({ substitution: true }))).toBe('Substituted for one more STEM credit')
+    expect(countsWords(slot('Arts'), attempt({ attemptId: 'other' }))).toBeNull()
   })
 })

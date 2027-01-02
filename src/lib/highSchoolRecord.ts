@@ -3,7 +3,7 @@
 // file). Nothing is worked out again here: the numbers are the server's
 // (backend: services/secondary/diploma.js).
 
-import type { CourseAttempt, DiplomaProgress, HighSchoolRecord, PriorCreditInput } from '@/services/types/highSchool'
+import type { CourseAttempt, CourseAttendance, DiplomaProgress, FamilyAttempt, PriorCreditInput } from '@/services/types/highSchool'
 import { creditWords } from './courses'
 
 const credits = (n: number): string => (n === 1 ? '1 credit' : n === 0.5 ? 'half a credit' : `${n} credits`)
@@ -23,17 +23,18 @@ export const leftToDo = (p: DiplomaProgress): string[] => [
 
 export type AttemptTone = 'good' | 'bad' | 'wait' | 'quiet'
 /** Where a course stands: "Taking it now", "Failed", "Left, to decide". */
-export const attemptStatus = (a: CourseAttempt, repeated: readonly string[] = []): { label: string; tone: AttemptTone } => {
+export const attemptStatus = (a: Pick<CourseAttempt, 'attemptId' | 'source' | 'status' | 'creditEarned'> & { markToCome?: boolean }, repeated: readonly string[] = []): { label: string; tone: AttemptTone } => {
   if (a.source === 'equivalent') return { label: 'Granted', tone: 'good' }
   if (a.status === 'completed') return repeated.includes(a.attemptId) ? { label: 'Repeated: counted once', tone: 'quiet' } : { label: a.creditEarned > 0 ? 'Passed' : 'Completed', tone: 'good' }
   if (a.status === 'failed') return { label: 'No credit', tone: 'bad' }
+  if (a.markToCome) return { label: 'Mark to come', tone: 'quiet' }
   if (a.status === 'enrolled') return { label: 'Taking it now', tone: 'quiet' }
   if (a.status === 'left') return { label: 'Left: to decide', tone: 'wait' }
   return { label: a.status === 'withdrawn' ? 'Withdrawn' : 'Not recorded', tone: 'quiet' }
 }
 
 /** When it was finished, started or left, for the list's order and its year heading. */
-export const attemptDay = (a: CourseAttempt): string | null => a.completedOn ?? a.endedOn ?? a.startedOn
+export const attemptDay = (a: Pick<CourseAttempt, 'completedOn' | 'endedOn' | 'startedOn'>): string | null => a.completedOn ?? a.endedOn ?? a.startedOn
 
 /** The school year a day is in: "2026–2027". */
 export const schoolYearOf = (iso: string | null): string => {
@@ -44,8 +45,8 @@ export const schoolYearOf = (iso: string | null): string => {
 }
 
 /** The record by school year, newest first. A course left with nothing to record isn't listed. */
-export const byYear = (attempts: readonly CourseAttempt[]): { year: string; attempts: CourseAttempt[] }[] => {
-  const years = new Map<string, CourseAttempt[]>()
+export const byYear = <A extends Pick<CourseAttempt, 'status' | 'completedOn' | 'endedOn' | 'startedOn'>>(attempts: readonly A[]): { year: string; attempts: A[] }[] => {
+  const years = new Map<string, A[]>()
   for (const a of attempts) {
     if (a.status === 'void') continue
     const year = schoolYearOf(attemptDay(a))
@@ -55,14 +56,39 @@ export const byYear = (attempts: readonly CourseAttempt[]): { year: string; atte
 }
 
 /** What a course earned, or would: "1 credit", "No credit". */
-export const earnedWords = (a: CourseAttempt): string => (a.status === 'enrolled' || a.status === 'left' ? '' : creditWords(a.creditEarned))
+export const earnedWords = (a: Pick<CourseAttempt, 'status' | 'creditEarned'>): string => (a.status === 'enrolled' || a.status === 'left' ? '' : creditWords(a.creditEarned))
 
 /** The label of the requirement a course fills, if it fills one. */
-export const requirementOf = (r: HighSchoolRecord, attemptId: string): string | null =>
+export const requirementOf = (r: { progress: DiplomaProgress }, attemptId: string): string | null =>
   r.progress.compulsory.slots.find((s) => s.courses.includes(attemptId))?.label ?? null
+
+/** "Counts as English, Grade 11"; null for a course that fills no requirement. */
+export const countsWords = (r: { progress: DiplomaProgress }, a: Pick<CourseAttempt, 'attemptId' | 'substitution'>): string | null => {
+  const fills = requirementOf(r, a.attemptId)
+  return fills && `${a.substitution ? 'Substituted for' : 'Counts as'} ${fills.replace(/^One more/, 'one more').replace(/ \(.*\)$/, '')}`
+}
 
 /** Only a Grade 11 or 12 withdrawal is ever on a transcript. */
 export const canWithdraw = (a: CourseAttempt): boolean => a.grade === '11' || a.grade === '12'
+
+// ── What a family reads ──
+
+/** "3 courses finished, 4 now", for a school that doesn't grant credits. */
+export const coursesLine = (attempts: readonly FamilyAttempt[]): string => {
+  const now = attempts.filter((a) => a.status === 'enrolled').length
+  const done = attempts.filter((a) => a.status === 'completed' || a.status === 'failed').length
+  const n = (count: number) => `${count} ${count === 1 ? 'course' : 'courses'}`
+  if (done === 0) return now === 0 ? 'No courses yet.' : `Taking ${n(now)} now.`
+  return now === 0 ? `${n(done)} finished.` : `${n(done)} finished, ${now} now.`
+}
+
+/** "Missed 3 of 41 classes, late twice". */
+export const missedWords = ({ missed, late, total }: CourseAttendance): string => {
+  if (total === 0) return 'No attendance yet'
+  const times = late === 1 ? 'once' : late === 2 ? 'twice' : `${late} times`
+  if (missed === 0) return late === 0 ? 'None missed' : `None missed, late ${times}`
+  return `Missed ${missed} of ${total} ${total === 1 ? 'class' : 'classes'}${late === 0 ? '' : `, late ${times}`}`
+}
 
 // ── Credits from before ──
 

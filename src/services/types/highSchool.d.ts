@@ -14,12 +14,16 @@ export interface CreditPeriod {
   endedOn: string | null
 }
 
+/** When a family sees a final mark and its credit: its report card was emailed, the mark is locked, or never. */
+export type FamiliesSee = 'emailed' | 'locked' | 'never'
+
 export interface HighSchoolSettings {
   enabled: boolean
   topGrade: SecondaryGrade | null
   ministrySchoolNumber: string | null
   boardName: string | null
   boardNumber: string | null
+  familiesSee: FamiliesSee
   credits: { granted: boolean; requestedAt: string | null; periods: CreditPeriod[] }
 }
 
@@ -29,6 +33,7 @@ export interface HighSchoolSettingsInput {
   ministrySchoolNumber: string
   boardName: string
   boardNumber: string
+  familiesSee: FamiliesSee
 }
 
 /** Observe → Schools. Null there for a school that never touched the switch. */
@@ -288,6 +293,8 @@ export interface HighSchoolRecord {
   studentId: string
   name: string
   grade: string
+  /** False for a school that never could grant Ontario credits: there is no diploma to count toward. */
+  grantsCredits: boolean
   record: RecordDetails
   attempts: CourseAttempt[]
   requirements: Partial<Record<RequirementId, { how: string; metOn: string | null; mark: number | null; note: string | null }>>
@@ -296,6 +303,34 @@ export interface HighSchoolRecord {
   /** Courses the student left, until the office says what that was. */
   undecided: string[]
   options: { slots: { id: string; label: string }[]; methods: Record<RequirementId, Record<string, string>>; notes: Record<string, string> }
+}
+
+// ── What a family sees ──
+
+export type FamilyAttempt = Pick<CourseAttempt,
+  'attemptId' | 'source' | 'code' | 'title' | 'grade' | 'status' | 'startedOn' | 'endedOn' | 'completedOn' | 'mark' | 'creditEarned' | 'creditValue' | 'substitution' | 'otherSchool'> & {
+  /** Finished, and its report card hasn't been sent: no mark and no credit yet. */
+  markToCome: boolean
+}
+export interface FamilyRecord {
+  studentId: string
+  name: string
+  grade: string
+  grantsCredits: boolean
+  diplomaOn: string | null
+  certificateOn: string | null
+  attempts: FamilyAttempt[]
+  hours: CommunityHours[]
+  progress: DiplomaProgress
+}
+/** Classes missed in one course, from its own roll. */
+export interface CourseAttendance {
+  classId: string
+  code: string | null
+  title: string
+  missed: number
+  late: number
+  total: number
 }
 
 // ── Transcripts ──

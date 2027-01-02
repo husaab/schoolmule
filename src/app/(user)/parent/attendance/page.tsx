@@ -20,6 +20,7 @@ import TermPicker from '@/components/parent/TermPicker'
 import Spinner from '@/components/Spinner'
 import { reasonLine } from '@/lib/attendanceReasons'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import CourseAttendanceList from '@/components/highSchool/family/CourseAttendanceList'
 
 type Month = { year: number; month: number } // month 1-12
 
@@ -111,8 +112,10 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
       />
     )
   }
+  const byCourse = attendance?.byCourse?.some((c) => c.total > 0) ? <CourseAttendanceList courses={attendance.byCourse} /> : null
   if (!attendance || attendance.summary.totalDays === 0) {
-    return (
+    // A high school may take attendance only in its classes.
+    return byCourse ?? (
       <ParentEmptyState
         icon={ClipboardDocumentCheckIcon}
         title="No attendance yet"
@@ -196,6 +199,8 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
           </ul>
         </div>
       )}
+
+      {byCourse}
     </div>
   )
 }

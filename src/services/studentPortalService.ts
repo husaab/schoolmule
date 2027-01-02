@@ -5,6 +5,7 @@
 import apiClient from './apiClient';
 import apiUpload from './apiUpload';
 import type { TodoTab } from '@/lib/portalRoutes';
+import type { FamilyRecord } from './types/highSchool';
 import type { Thread } from './types/messaging';
 import type {
   ChildGrades,
@@ -46,6 +47,10 @@ export const getStudentClassPeople = (classId: string) =>
 /** GET /student/grades: published grades for a term (the default term when none is given). */
 export const getStudentGrades = (termId?: string) =>
   apiClient<StudentPortalEnvelope<ChildGrades>>(`/student/grades${termId ? `?termId=${encodeURIComponent(termId)}` : ''}`);
+
+/** GET /student/high-school: credits and progress toward the diploma; null below Grade 9 or where the school doesn't show them. */
+export const getStudentHighSchool = () =>
+  apiClient<StudentPortalEnvelope<FamilyRecord | null>>('/student/high-school').then((r) => r.data);
 
 /** POST /student/announcements/:id/read: idempotent. */
 export const markStudentAnnouncementRead = (announcementId: string) =>

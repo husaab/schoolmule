@@ -2,7 +2,7 @@
 // The words and small rules of School Settings → High school (the app copies
 // this file). The server has the last word on every rule.
 
-import type { HighSchoolSettings, HighSchoolSettingsInput } from '@/services/types/highSchool'
+import type { FamiliesSee, HighSchoolSettings, HighSchoolSettingsInput } from '@/services/types/highSchool'
 
 export const highSchoolInput = (s: HighSchoolSettings): HighSchoolSettingsInput => ({
   enabled: s.enabled,
@@ -10,7 +10,15 @@ export const highSchoolInput = (s: HighSchoolSettings): HighSchoolSettingsInput 
   ministrySchoolNumber: s.ministrySchoolNumber ?? '',
   boardName: s.boardName ?? '',
   boardNumber: s.boardNumber ?? '',
+  familiesSee: s.familiesSee ?? 'emailed',
 })
+
+/** When parents and students see a final mark and its credit. */
+export const FAMILIES_SEE: readonly { value: FamiliesSee; label: string; hint: string }[] = [
+  { value: 'emailed', label: 'Once the report card is emailed', hint: 'A final mark and its credit show when you email that report card, or once the school year is over.' },
+  { value: 'locked', label: 'As soon as marks are locked', hint: 'Pick this if you hand out report cards on paper.' },
+  { value: 'never', label: 'Not at all', hint: 'Families don’t see credits or progress toward the diploma. Report cards you email still show.' },
+]
 
 /** What is wrong with the form, or null when it can be saved. */
 export const highSchoolProblem = (f: HighSchoolSettingsInput): string | null => {

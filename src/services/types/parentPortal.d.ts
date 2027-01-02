@@ -1,5 +1,6 @@
 import { CalendarEventPayload } from './calendarEvent';
 import type { AssessmentCellStatus, GradeCoverage } from './analytics';
+import type { CourseAttendance, LearningSkill, SkillLevel } from './highSchool';
 
 export type { AssessmentCellStatus, GradeCoverage };
 
@@ -174,6 +175,15 @@ export interface ChildAttendance {
     pct: number | null;
   };
   days: AttendanceDay[];
+  /** Grades 9 to 12 only: what each course's own roll says. */
+  byCourse?: CourseAttendance[];
+}
+
+/** A report card sent to the family. */
+export interface SentReportCard {
+  term: string;
+  filePath: string;
+  generatedAt: string;
 }
 
 export interface ReportCardFeedbackItem {
@@ -185,6 +195,8 @@ export interface ReportCardFeedbackItem {
   workHabits: string | null;
   behavior: string | null;
   comment: string | null;
+  /** Grades 9 to 12 only, in place of the two ratings above. */
+  skills?: Record<LearningSkill, SkillLevel | null>;
 }
 
 export interface ProgressReportItem {

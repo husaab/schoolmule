@@ -4,23 +4,23 @@
 // the other requirements. Each part is edited where it is shown.
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { AcademicCapIcon, CheckCircleIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { AcademicCapIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer/ConfirmDialog'
 import MenuButton, { type MenuItem } from '@/components/shared/MenuButton'
 import { Card, EmptyState } from '@/components/student/profile/ui'
 import { dayWords } from '@/lib/courseMarks'
 import { takesNotes } from '@/lib/transcript'
-import { attemptStatus, byYear, canWithdraw, earnedWords, leftToDo, progressLine, requirementOf, type AttemptTone } from '@/lib/highSchoolRecord'
+import { attemptStatus, byYear, canWithdraw, earnedWords, leftToDo, progressLine, countsWords } from '@/lib/highSchoolRecord'
 import { isApiError } from '@/services/apiClient'
 import { deleteCommunityHours, deletePriorCredit, getHighSchoolRecord } from '@/services/highSchoolService'
 import type { CommunityHours, CourseAttempt, HighSchoolRecord, RequirementId } from '@/services/types/highSchool'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { wordsOf } from '../words'
 import { CorrectionsDialog, CountsAsDialog, DetailsDialog, HoursDialog, LeavingDialog, NotesDialog, PriorCreditDialog, RequirementDialog } from './dialogs'
+import { ATTEMPT_TONE, CompulsoryList, Meter, OtherRequirements } from './pieces'
 import TranscriptCard from './TranscriptCard'
 
-const TONE: Record<AttemptTone, string> = { good: 'bg-emerald-50 text-emerald-800', bad: 'bg-rose-50 text-rose-700', wait: 'bg-amber-50 text-amber-800', quiet: 'bg-slate-100 text-slate-700' }
 const iconButton =
   'inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-fill hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 const textButton = 'inline-flex cursor-pointer items-center gap-1 text-sm font-medium text-accent hover:text-accent-strong'
@@ -31,15 +31,6 @@ type Open =
   | { kind: 'hours'; entry: CommunityHours | null }
   | { kind: 'requirement'; id: RequirementId; label: string }
   | { kind: 'leaving' | 'counts' | 'notes' | 'corrections'; attempt: CourseAttempt }
-
-const Meter = ({ done, needed, label }: { done: number; needed: number; label: string }) => (
-  <div>
-    <div className="flex items-baseline justify-between gap-3 text-sm"><span className="text-slate-700">{label}</span><span className="font-semibold tabular-nums text-slate-900">{done} of {needed}</span></div>
-    <div className="mt-1.5 h-2 rounded-full bg-slate-100" role="progressbar" aria-label={label} aria-valuenow={done} aria-valuemin={0} aria-valuemax={needed}>
-      <div className="h-2 rounded-full bg-accent" style={{ width: `${needed > 0 ? Math.min(100, (done / needed) * 100) : 100}%` }} />
-    </div>
-  </div>
-)
 
 interface HighSchoolTabProps {
   studentId: string
@@ -94,7 +85,7 @@ export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTa
 
   return (
     <div className="space-y-5">
-      <Card
+      {data.grantsCredits && <Card
         title="Toward the diploma"
         subtitle={p.rules?.label}
         action={<button type="button" onClick={() => setOpen({ kind: 'details' })} className={textButton}><PencilSquareIcon className="h-4 w-4" aria-hidden /> Record details</button>}
@@ -110,7 +101,7 @@ export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTa
           {hoursDone && <Meter label="Community hours" done={hoursDone.done ?? 0} needed={hoursDone.needed ?? 0} />}
         </div>
         {p.scholarTotal !== null && <p className="mt-3 text-sm text-slate-600">Best six Grade 12 credits: {p.scholarTotal} of 600{p.scholarTotal >= 480 ? ', an Ontario Scholar' : ''}.</p>}
-      </Card>
+      </Card>}
 
       <Card
         title="Courses"
@@ -129,18 +120,18 @@ export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTa
             <ul>
               {attempts.map((a) => {
                 const status = attemptStatus(a, p.repeated)
-                const fills = requirementOf(data, a.attemptId)
+                const counts = countsWords(data, a)
                 const items = menuFor(a)
                 return (
                   <li key={a.attemptId} className="flex items-center gap-3 border-t border-line px-6 py-2.5 text-sm">
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-slate-900">{a.code && <span className="mr-2">{a.code}</span>}{a.title}</span>
                       <span className="block text-slate-500">
-                        {[earnedWords(a), fills && `${a.substitution ? 'Substituted for' : 'Counts as'} ${fills}`, a.otherSchool, a.markCorrected && 'Mark corrected'].filter(Boolean).join(' · ')}
+                        {[earnedWords(a), counts, a.otherSchool, a.markCorrected && 'Mark corrected'].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     <span className={`w-12 text-right font-semibold tabular-nums text-slate-900 ${a.mark === null ? 'hidden sm:block' : ''}`}>{a.mark === null ? '' : `${a.mark}%`}</span>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${TONE[status.tone]}`}>{status.label}</span>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${ATTEMPT_TONE[status.tone]}`}>{status.label}</span>
                     <span className={`w-9 shrink-0 ${items.length === 0 ? 'hidden sm:block' : ''}`}>{items.length > 0 && <MenuButton label={`More for ${a.code ?? a.title}`} items={items} />}</span>
                   </li>
                 )
@@ -151,42 +142,21 @@ export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTa
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Card title="Compulsory credits" subtitle={p.compulsory.granted > 0 ? `${p.compulsory.granted} granted as equivalent fill any of these` : undefined} flush>
-          <ul className="pb-2">
-            {p.compulsory.slots.map((s) => {
-              const met = s.earned >= s.needed
-              return (
-                <li key={s.id} className="flex items-start gap-2.5 border-t border-line px-6 py-2 text-sm">
-                  <CheckCircleIcon className={`mt-0.5 h-4 w-4 shrink-0 ${met ? 'text-emerald-600' : 'text-slate-300'}`} aria-hidden />
-                  <span className={`min-w-0 flex-1 ${met ? 'text-slate-900' : 'text-slate-600'}`}>{s.label}</span>
-                  <span className="shrink-0 text-right text-slate-500">
-                    {s.courses.map((id) => data.attempts.find((a) => a.attemptId === id)?.code).filter(Boolean).join(', ') || (met ? '' : s.needed === 1 ? 'To do' : `${s.earned} of ${s.needed}`)}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
+        {data.grantsCredits && <Card title="Compulsory credits" subtitle={p.compulsory.granted > 0 ? `${p.compulsory.granted} granted as equivalent fill any of these` : undefined} flush>
+          <CompulsoryList slots={p.compulsory.slots} codeOf={(id) => data.attempts.find((a) => a.attemptId === id)?.code} />
+        </Card>}
 
         <div className="space-y-5">
-          <Card title="Other requirements" flush>
-            <ul className="pb-2">
-              {p.other.filter((r) => r.id !== 'hours').map((r) => (
-                <li key={r.id} className="flex items-center gap-2.5 border-t border-line px-6 py-2 text-sm">
-                  <CheckCircleIcon className={`h-4 w-4 shrink-0 ${r.met ? 'text-emerald-600' : 'text-slate-300'}`} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-slate-900">{r.label}</span>
-                    <span className="block text-slate-500">{[r.how ?? (r.needed ? `${r.done} of ${r.needed}` : r.met ? 'Met by a course' : 'Not met yet'), r.metOn && dayWords(r.metOn)].filter(Boolean).join(', ')}</span>
-                  </span>
-                  <button type="button" title="Edit" aria-label={`Edit ${r.label}`} onClick={() => setOpen({ kind: 'requirement', id: r.id as RequirementId, label: r.label })} className={iconButton}><PencilSquareIcon className="h-4 w-4" aria-hidden /></button>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          {data.grantsCredits && <Card title="Other requirements" flush>
+            <OtherRequirements
+              other={p.other}
+              action={(r) => <button type="button" title="Edit" aria-label={`Edit ${r.label}`} onClick={() => setOpen({ kind: 'requirement', id: r.id as RequirementId, label: r.label })} className={iconButton}><PencilSquareIcon className="h-4 w-4" aria-hidden /></button>}
+            />
+          </Card>}
 
           <Card
             title="Community hours"
-            subtitle={hoursDone ? `${hoursDone.done} of ${hoursDone.needed} hours` : undefined}
+            subtitle={hoursDone && data.grantsCredits ? `${hoursDone.done} of ${hoursDone.needed} hours` : undefined}
             flush
             action={<button type="button" onClick={() => setOpen({ kind: 'hours', entry: null })} className={textButton}><PlusIcon className="h-4 w-4" aria-hidden /> Add</button>}
           >

@@ -10,7 +10,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { ChildLite, useVisibleChildren } from '@/store/useSelectedChildStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
-import { getChildGrades } from '@/services/parentPortalService'
+import { getChildGrades, getChildHighSchool } from '@/services/parentPortalService'
 import { getThreadStubs } from '@/services/messagingService'
 import type { ThreadStub } from '@/services/types/messaging'
 import { ChildGrades, ChildClassGrades } from '@/services/types/parentPortal'
@@ -31,6 +31,8 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import TrendLineChart from '@/app/(user)/analytics/_components/charts/TrendLineChart'
 import { gradeTextColor } from '@/components/parent/childColors'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import FamilyRecordCard from '@/components/highSchool/family/FamilyRecordCard'
+import { isSecondaryGrade } from '@/lib/grades'
 
 const ClassCard: React.FC<{
   cls: ChildClassGrades
@@ -436,13 +438,18 @@ const ParentGradesContent: React.FC = () => {
 
       <ChildSections
         renderChild={(child) => (
-          <ChildGradesSection
-            child={child}
-            termId={termId}
-            activeTermId={activeTermId}
-            subjectFilter={subjectFilter}
-            onSubjectsLoaded={onSubjectsLoaded}
-          />
+          <div className="space-y-4">
+            {isSecondaryGrade(child.grade) && (
+              <FamilyRecordCard of={`${child.studentId}|${selectedYearId ?? ''}`} load={() => getChildHighSchool(child.studentId)} tone="parent" />
+            )}
+            <ChildGradesSection
+              child={child}
+              termId={termId}
+              activeTermId={activeTermId}
+              subjectFilter={subjectFilter}
+              onSubjectsLoaded={onSubjectsLoaded}
+            />
+          </div>
         )}
       />
       <ChildJumpNav />

@@ -27,6 +27,7 @@ import Spinner from '@/components/Spinner'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { PARENT_SELECT_TRIGGER } from '@/components/parent/TermPicker'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import { LEARNING_SKILLS, SKILL_KEY } from '@/lib/courseMarks'
 
 const Chip: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-stone-50 border border-stone-200 text-slate-600">
@@ -42,7 +43,8 @@ const FeedbackCard: React.FC<{
   workHabit?: string | null
   behavior?: string | null
   comment?: string | null
-}> = ({ subject, teacherName, term, workHabit, behavior, comment }) => (
+  skills?: ReportCardFeedbackItem['skills']
+}> = ({ subject, teacherName, term, workHabit, behavior, comment, skills }) => (
   <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-5">
     <div className="flex items-center justify-between gap-3 mb-2">
       <h5 className="text-sm font-semibold text-slate-900">{subject}</h5>
@@ -55,6 +57,13 @@ const FeedbackCard: React.FC<{
         {behavior && <Chip label="Behavior" value={behavior} />}
       </div>
     )}
+    {skills && (
+      <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        {LEARNING_SKILLS.filter((s) => skills[s.id]).map((s) => (
+          <div key={s.id} className="flex justify-between gap-2"><dt className="text-slate-500">{s.label}</dt><dd className="font-semibold text-slate-900">{skills[s.id]}</dd></div>
+        ))}
+      </dl>
+    )}
     {comment && <p className="text-sm text-slate-700 leading-relaxed">{comment}</p>}
   </div>
 )
@@ -63,7 +72,8 @@ interface ChildFeedbackSectionProps {
   child: ChildLite
   termFilter: string
   subjectFilter: string
-  onSubjectsLoaded: (studentId: string, subjects: string[]) => void
+  /** The subjects and report names in what was loaded, for the two filters. */
+  onSubjectsLoaded: (studentId: string, subjects: string[], terms: string[]) => void
 }
 
 const ChildFeedbackSection: React.FC<ChildFeedbackSectionProps> = ({
@@ -92,7 +102,7 @@ const ChildFeedbackSection: React.FC<ChildFeedbackSectionProps> = ({
           ...(data?.progressFeedback.map((f) => f.subject) ?? []),
           ...(data?.reportCardFeedback.map((f) => f.subject) ?? []),
         ]
-        onSubjectsLoaded(child.studentId, [...new Set(subjects)])
+        onSubjectsLoaded(child.studentId, [...new Set(subjects)], [...new Set((data?.reportCardFeedback ?? []).filter((f) => f.skills).map((f) => f.term))])
       })
       .catch((err) => {
         console.error(err)
@@ -232,9 +242,11 @@ const ChildFeedbackSection: React.FC<ChildFeedbackSectionProps> = ({
                 workHabit={item.workHabits}
                 behavior={item.behavior}
                 comment={item.comment}
+                skills={item.skills}
               />
             ))}
           </div>
+          {reportCardFeedback.some((item) => item.skills) && <p className="mt-3 text-sm text-slate-500">Learning skills: {SKILL_KEY}.</p>}
         </div>
       )}
     </div>
@@ -245,7 +257,9 @@ const ChildFeedbackSection: React.FC<ChildFeedbackSectionProps> = ({
 const TermNameFilter: React.FC<{
   value: string
   onChange: (name: string) => void
-}> = ({ value, onChange }) => {
+  /** Report names that aren't terms: a high school's reporting periods. */
+  extra: string[]
+}> = ({ value, onChange, extra }) => {
   const user = useUserStore((s) => s.user)
   const [names, setNames] = useState<string[]>([])
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId) // term list is year-scoped server-side
@@ -261,7 +275,7 @@ const TermNameFilter: React.FC<{
     <SearchableSelect
       value={value}
       onChange={onChange}
-      options={names.map((name) => ({ value: name, label: name }))}
+      options={[...new Set([...names, ...extra])].map((name) => ({ value: name, label: name }))}
       allLabel="All terms"
       ariaLabel="Term"
       triggerClassName={PARENT_SELECT_TRIGGER}
@@ -276,6 +290,7 @@ const ParentFeedbackContent: React.FC = () => {
   const termFilter = get('term')
   const subjectFilter = get('subject')
   const [subjectsByChild, setSubjectsByChild] = useState<Record<string, string[]>>({})
+  const [periodsByChild, setPeriodsByChild] = useState<Record<string, string[]>>({})
   const visibleChildren = useVisibleChildren()
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
 
@@ -288,7 +303,8 @@ const ParentFeedbackContent: React.FC = () => {
     setParams({ term: null, subject: null })
   }, [selectedYearId, setParams])
 
-  const onSubjectsLoaded = useCallback((studentId: string, subjects: string[]) => {
+  const onSubjectsLoaded = useCallback((studentId: string, subjects: string[], terms: string[]) => {
+    setPeriodsByChild((prev) => (prev[studentId]?.join('|') === terms.join('|') ? prev : { ...prev, [studentId]: terms }))
     setSubjectsByChild((prev) =>
       prev[studentId]?.join('|') === subjects.join('|')
         ? prev
@@ -300,6 +316,8 @@ const ParentFeedbackContent: React.FC = () => {
     const all = visibleChildren.flatMap((c) => subjectsByChild[c.studentId] ?? [])
     return [...new Set(all)].sort((a, b) => a.localeCompare(b))
   }, [visibleChildren, subjectsByChild])
+
+  const periods = useMemo(() => [...new Set(visibleChildren.flatMap((c) => periodsByChild[c.studentId] ?? []))], [visibleChildren, periodsByChild])
 
   // Drop a stale subject filter only once the subject list has loaded, so a
   // deep link (or the remembered filter) survives the first render.
@@ -320,7 +338,7 @@ const ParentFeedbackContent: React.FC = () => {
           ariaLabel="Class"
           triggerClassName={PARENT_SELECT_TRIGGER}
         />
-        <TermNameFilter value={termFilter} onChange={(name) => setParams({ term: name || null })} />
+        <TermNameFilter value={termFilter} extra={periods} onChange={(name) => setParams({ term: name || null })} />
       </ParentFilterBar>
 
       <ChildSections

@@ -7,10 +7,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { AcademicCapIcon } from '@heroicons/react/24/outline'
 import { Button, Field, FieldRow, inputClass, selectClass } from '@/components/shared/modalKit'
 import { SECONDARY_GRADES } from '@/lib/grades'
-import { creditStanding, highSchoolInput, highSchoolProblem } from '@/lib/highSchool'
+import { creditStanding, FAMILIES_SEE, highSchoolInput, highSchoolProblem } from '@/lib/highSchool'
 import { getHighSchoolSettings, requestCreditAuthority, saveHighSchoolSettings } from '@/services/highSchoolService'
 import { refreshSession } from '@/services/sessionSync'
-import type { HighSchoolSettings, HighSchoolSettingsInput, SecondaryGrade } from '@/services/types/highSchool'
+import type { FamiliesSee, HighSchoolSettings, HighSchoolSettingsInput, SecondaryGrade } from '@/services/types/highSchool'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
 const words = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback)
@@ -80,6 +80,11 @@ function Form({ settings, onSaved }: { settings: HighSchoolSettings; onSaved: (s
               <input id="hs-board-number" value={form.boardNumber} onChange={(e) => set('boardNumber', e.target.value)} className={inputClass} />
             </Field>
           </FieldRow>
+          <Field label="Parents and students see final marks and credits" htmlFor="hs-families" hint={FAMILIES_SEE.find((f) => f.value === form.familiesSee)?.hint}>
+            <select id="hs-families" value={form.familiesSee} onChange={(e) => set('familiesSee', e.target.value as FamiliesSee)} className={selectClass}>
+              {FAMILIES_SEE.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+            </select>
+          </Field>
         </>
       )}
 

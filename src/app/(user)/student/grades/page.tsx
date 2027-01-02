@@ -17,7 +17,9 @@ import { useFilterParams } from '@/hooks/useFilterParams'
 import { useLoad } from '@/hooks/useLoad'
 import { commonTeacher, noMarksNote } from '@/lib/classroomText'
 import { studentItemHref } from '@/lib/portalRoutes'
-import { getStudentGrades } from '@/services/studentPortalService'
+import FamilyRecordCard from '@/components/highSchool/family/FamilyRecordCard'
+import { isSecondaryGrade } from '@/lib/grades'
+import { getStudentGrades, getStudentHighSchool } from '@/services/studentPortalService'
 import { useUserStore } from '@/store/useUserStore'
 
 function StudentGradesContent() {
@@ -46,6 +48,7 @@ function StudentGradesContent() {
   return (
     <StudentShell title="Grades" actions={picker} wide>
       <div className="max-w-6xl">
+        {userId && isSecondaryGrade(me?.student.grade) && <div className="mb-6"><FamilyRecordCard of={userId} load={getStudentHighSchool} tone="student" /></div>}
         {grades.error && !data ? (
           <LoadError title="We couldn't load your grades" message={grades.error.message} onRetry={grades.reload} />
         ) : !data ? (
