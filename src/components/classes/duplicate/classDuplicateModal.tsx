@@ -12,7 +12,7 @@ import type { ClassPayload } from '@/services/types/class'
 import { getTeachersBySchool } from '@/services/teacherService'
 import type { TeacherPayload } from '@/services/types/teacher'
 import { getTermsBySchool } from '@/services/termService'
-import { termsForGrade } from '@/lib/terms'
+import { activeTermFor, termsForGrade } from '@/lib/terms'
 import type { TermPayload } from '@/services/types/term'
 import { GradeValue } from '@/lib/schoolUtils'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
@@ -55,7 +55,8 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
   const [teachers, setTeachers] = useState<TeacherPayload[]>([])
   const [terms, setTerms] = useState<TermPayload[]>([])
   const termChoices = termsForGrade(terms, grade)
-  const chosenTerm = termChoices.some((t) => t.termId === termId) ? termId : ''
+  // A grade with terms of its own starts on the one that is on.
+  const chosenTerm = termChoices.some((t) => t.termId === termId) ? termId : (activeTermFor(terms, grade)?.termId ?? '')
   const [loadingData, setLoadingData] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   // In the same grade it teaches the same high school course, to other students.

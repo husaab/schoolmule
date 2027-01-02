@@ -66,7 +66,8 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
   const [loadingTerms, setLoadingTerms] = useState<boolean>(false)
   // The grade's own terms; one picked before the grade was may not be among them.
   const termChoices = termsForGrade(terms, grade)
-  const chosenTerm = termChoices.some((t) => t.termId === termId) ? termId : ''
+  // A grade with terms of its own starts on the one that is on.
+  const chosenTerm = termChoices.some((t) => t.termId === termId) ? termId : (activeTermFor(terms, grade)?.termId ?? '')
   const [submitting, setSubmitting] = useState(false)
 
   // When the modal opens (and user.school is known), fetch teachers and terms
