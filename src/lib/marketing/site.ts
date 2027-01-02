@@ -15,6 +15,10 @@ export const FOUNDER = {
   photo: '/marketing/founder.jpg' as string | null,
 }
 
+/** The founder's own words, wherever the site shows them (components/marketing/FounderNote). */
+export const FOUNDER_QUOTE =
+  'I build SchoolMule, and I work with every school directly: setting up your classes, your report card and your staff. When something isn’t right, you email me.'
+
 // The app's store listings (components/marketing/StoreBadges). The App Store
 // link has no country code, so Apple opens each visitor's own storefront.
 // Google Play lists the app in Canada and the US only.
@@ -104,7 +108,7 @@ export const MARKETING_PAGES = [
 export const PAGE_UPDATED: Record<(typeof MARKETING_PAGES)[number] | '/privacy' | '/terms', string> = {
   '/': '2026-12-30',
   '/product': '2026-10-26',
-  '/pricing': '2026-12-30',
+  '/pricing': '2027-01-02',
   '/for/school-leaders': '2026-10-26',
   '/for/teachers': '2026-11-27',
   '/for/parents': '2026-11-27',

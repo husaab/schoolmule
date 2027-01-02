@@ -1,8 +1,8 @@
 // The website's words about price, written from the plans themselves
-// (lib/billing) so a price is never typed twice. The cards are in
-// components/marketing/PricingPlans.
+// (lib/billing) so a price is never typed twice. The homepage's cards are in
+// components/marketing/PricingPlans, the pricing page's in PricePicker.
 
-import { BIGGER, PLANS, formatPrice, planRange, startingPrice } from '@/lib/billing'
+import { BIGGER, PLANS, annualSaving, formatPrice, planRange, startingPrice } from '@/lib/billing'
 import { softwareSchema } from './seo'
 
 /** The page that has all of it. */
@@ -25,6 +25,27 @@ export const PRICING_DESCRIPTION =
 
 /** "$790, $1,790 or $2,750" */
 export const ANNUAL_PRICES = `${PLANS.slice(0, -1).map((p) => formatPrice(p.annualCents)).join(', ')} or ${formatPrice(PLANS[PLANS.length - 1].annualCents)}`
+
+/** A size of school to pick on the pricing page, in words; a school over 300 has no price of ours. */
+export interface PriceChoice {
+  key: string
+  name: string
+  /** "Under 50", "50 to 150": the page says "students" after it. */
+  size: string
+  prices: { month: string; year: string; saving: string } | null
+}
+
+const sizeOf = (p: Parameters<typeof planRange>[0]): string => planRange(p).replace(/ students$/, '')
+
+export const PRICE_CHOICES: PriceChoice[] = [
+  ...PLANS.map((p) => ({
+    key: p.key,
+    name: p.name,
+    size: sizeOf(p),
+    prices: { month: formatPrice(p.monthlyCents), year: formatPrice(p.annualCents), saving: formatPrice(annualSaving(p)) },
+  })),
+  { key: 'bigger', name: planRange(BIGGER), size: sizeOf(BIGGER), prices: null },
+]
 
 const dollars = (cents: number) => String(cents / 100)
 

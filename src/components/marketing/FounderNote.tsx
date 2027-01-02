@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import { FOUNDER } from '@/lib/marketing/site'
+import { FOUNDER, FOUNDER_QUOTE } from '@/lib/marketing/site'
 import { cx } from './ui'
 
 /** The founder's photo, or initials when there is none (lib/marketing/site FOUNDER.photo). */
@@ -31,16 +31,17 @@ function FounderPortrait() {
   )
 }
 
-export default function FounderNote({ quote, className }: { quote: string; className?: string }) {
+/** `note` is a sentence to end the line under the quote with. */
+export default function FounderNote({ note, className }: { note?: string; className?: string }) {
   return (
     <figure className={cx('grid gap-8 sm:grid-cols-[auto_1fr] sm:items-start', className)}>
       <FounderPortrait />
       <div className="grid gap-5">
         <blockquote className="text-balance text-[1.55rem] font-medium leading-[1.3] tracking-[-0.02em] text-ink sm:text-[1.9rem]">
-          {quote}
+          {FOUNDER_QUOTE}
         </blockquote>
         <figcaption className="text-slate-600">
-          <span className="font-semibold text-ink">{FOUNDER.name}</span>, founder of SchoolMule
+          <span className="font-semibold text-ink">{FOUNDER.name}</span>, founder of SchoolMule{note && `. ${note}.`}
         </figcaption>
       </div>
     </figure>

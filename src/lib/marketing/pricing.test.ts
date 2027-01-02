@@ -3,12 +3,13 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import sitemap from '@/app/sitemap'
+import PricePicker from '@/components/marketing/PricePicker'
 import PricingPlans from '@/components/marketing/PricingPlans'
 import { SIGNUP_COPY } from '@/components/signup/signupCopy'
 import { WEBSITE_PATHS, isPublicFormPath, isPublicShopPath, resolveRedirect } from '@/lib/authRouting'
 import { PLANS, formatPrice } from '@/lib/billing'
 import { isWebsiteSection } from '@/lib/publicRoutes'
-import { PRICE_ANSWER, PRICING_DESCRIPTION, pricedSoftwareSchema } from './pricing'
+import { PRICE_ANSWER, PRICE_CHOICES, PRICING_DESCRIPTION, pricedSoftwareSchema } from './pricing'
 import { MARKETING_PAGES } from './site'
 
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
@@ -30,6 +31,27 @@ describe('the prices on the website', () => {
       'plus applicable taxes',
       'Free for 30 days. No card needed.',
     ]) expect(cards).toContain(said)
+  })
+
+  it('the pricing page names every price at once, and no day: it was made before today', () => {
+    const shown = (startWith: string) => text(renderToStaticMarkup(createElement(PricePicker, { choices: PRICE_CHOICES, startWith, from: 'test' })))
+    const medium = shown('medium')
+    for (const said of [
+      'How many students do you have?',
+      'Under 50 students $79 a month', '50 to 150 students $179 a month', '151 to 300 students $275 a month', 'Over 300 students Talk to us',
+      'Medium $179 a month For the whole school. Or $1,790 a year, which saves you $358.',
+      'Start your school free', '$0 today. Free for 30 days, with no card.',
+      'Canadian dollars, plus applicable taxes.',
+    ]) expect(medium).toContain(said)
+    expect(shown('small')).toContain('Small $79 a month For the whole school. Or $790 a year, which saves you $158.')
+    expect(shown('large')).toContain('Large $275 a month For the whole school. Or $2,750 a year, which saves you $550.')
+  })
+
+  it('a school over 300 has no price of ours, and can still start free', () => {
+    const html = renderToStaticMarkup(createElement(PricePicker, { choices: PRICE_CHOICES, startWith: 'bigger', from: 'test' }))
+    expect(text(html)).toContain('Over 300 students Let’s talk We agree on a price with you, with the same features. Talk to us You can also start free for 30 days while we talk.')
+    expect(html).toContain('href="/contact"')
+    expect(html).toContain('href="/start"')
   })
 
   it('no other price is written anywhere the website reads from', () => {
