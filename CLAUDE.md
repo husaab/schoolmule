@@ -132,7 +132,8 @@ One page for staff and parents, `/support` (`components/support/`); `/contact-us
 
 - **Who sees the phone number:** teachers and the office only (`lib/supportContact.ts` `showsSupportPhone`, by the view they are in), for texts and WhatsApp, not calls. Never parents, never the website: it is the founder's own phone (the owner's choice, 2026-12-30). Everyone gets info@schoolmule.ca and the form.
 - **The form** posts `POST /api/email/ticket { issueType, description, contactEmail }`. The server takes the name, role, school and account email from the session, and sends to info@schoolmule.ca with a blind copy to `SUPPORT_EMAIL`; Reply-To is the address typed. Older app builds also send `username` and `school`, which are ignored. A new topic goes in `SUPPORT_TOPICS` and in `TOPICS` in `schoolmule-backend/controllers/email.controller.js`.
-- **Guided tours** stay in the sidebar's Help menu (`components/tours/HelpMenu.tsx`), beside the link to this page.
+- **Help is a plain link** to this page, in the sidebar and the phone's bar. Never a menu (the owner, 2027-01-02).
+- **Guided tours** (`components/tours/TourList.tsx`) are on What's New for staff. Parents have no What's New, so theirs are at the foot of this page; students keep the ? in their top bar (`ToursButton.tsx`).
 - The website's `/contact` and `POST /api/email/contact` are separate: signed-out visitors, limited to 5 an hour per network.
 
 ## Certificate Templates (2026-12-16)

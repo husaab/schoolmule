@@ -1,5 +1,5 @@
 // The welcome tour for staff (teachers and admins). Offered once to accounts
-// created after launch; anyone can replay it from the ? menu. The copy is the
+// created after launch; anyone can replay it from What's New. The copy is the
 // app's old welcome slideshow, now pointing at the real navigation.
 import { defineTour } from '../defineTour'
 
@@ -19,7 +19,7 @@ export default defineTour({
       id: 'hello',
       kind: 'look',
       target: null,
-      // Started from the ? menu or Tours on another page: begin at home.
+      // Started from another page: begin at home.
       where: { route: 'home' },
       title: 'Welcome to SchoolMule',
       body: 'Your classes, attendance, grades and messages with families, in one place. Here is where everything lives.',
@@ -60,9 +60,10 @@ export default defineTour({
     {
       id: 'tours',
       kind: 'look',
-      target: 'help.tours',
+      target: 'nav.whatsNew',
+      where: { nav: 'sidebar' },
       platforms: ['web'],
-      title: 'Tours live here',
+      title: 'Tours live in What’s New',
       body: 'Replay this tour any time. When something new arrives, its own short tour shows up here too.',
     },
     {

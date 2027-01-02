@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react'
 import LogoutModal from '@/components/logout/logoutModal'
 import DeleteUserModal from '@/components/user/delete/DeleteUserModal'
-import HelpMenu from '@/components/tours/HelpMenu'
+import ToursButton from '@/components/tours/ToursButton'
 
 export default function StudentTopBar({ title, actions }: { title?: ReactNode; actions?: ReactNode }) {
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -17,7 +17,7 @@ export default function StudentTopBar({ title, actions }: { title?: ReactNode; a
       <div className="flex shrink-0 items-center gap-4">
         {actions}
         {/* Tours only: students have no Help and contact page. */}
-        <HelpMenu supportLink={false} />
+        <ToursButton />
         <p className="text-sm text-slate-500">
           Not you?{' '}
           <LogoutModal

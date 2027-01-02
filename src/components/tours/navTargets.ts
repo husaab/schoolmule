@@ -6,6 +6,8 @@ export const NAV_TOUR_TARGETS: Readonly<Record<string, string>> = {
   '/classes': 'nav.classes',
   '/messages': 'nav.messages',
   '/my-meetings': 'nav.myMeetings',
+  '/whats-new': 'nav.whatsNew',
+  '/support': 'nav.help',
   '/parent/dashboard': 'nav.home',
   '/parent/meetings': 'nav.meetings',
   '/parent/classes': 'nav.classes',

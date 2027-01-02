@@ -1,5 +1,5 @@
 // The welcome tour for parents. Offered once to accounts created after
-// launch; anyone can replay it from the ? menu.
+// launch; anyone can replay it from Help and contact.
 import { defineTour } from '../defineTour'
 
 export default defineTour({
@@ -18,7 +18,7 @@ export default defineTour({
       id: 'hello',
       kind: 'look',
       target: null,
-      // Started from the ? menu or Tours on another page: begin at home.
+      // Started from another page: begin at home.
       where: { route: 'home' },
       title: 'Welcome to SchoolMule',
       body: 'How your children are doing at school, in one place: marks, attendance, report cards and messages with their teachers.',
@@ -68,9 +68,10 @@ export default defineTour({
     {
       id: 'tours',
       kind: 'look',
-      target: 'help.tours',
+      target: 'nav.help',
+      where: { nav: 'sidebar' },
       platforms: ['web'],
-      title: 'Tours live here',
+      title: 'Help and tours',
       body: 'Replay this tour any time. When something new arrives, its own short tour shows up here too.',
     },
     {

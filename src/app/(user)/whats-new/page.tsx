@@ -9,7 +9,11 @@ import { patchNoteFiles } from '@/lib/mediaViewer';
 import { getPatchNotes } from '@/services/patchNoteService';
 import type { PatchNote } from '@/services/types/patchNote';
 import DOMPurify from 'dompurify';
+import TourList from '@/components/tours/TourList'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+
+/** Older notes were pasted with a non-breaking space between every word, which ran one line far off a phone's screen. */
+const wrapping = (html: string) => html.replace(/&nbsp;|\u00a0/g, ' ');
 
 export default function WhatsNewPage() {
   const [notes, setNotes] = useState<PatchNote[]>([]);
@@ -47,6 +51,7 @@ export default function WhatsNewPage() {
         <PageHeader title="What&apos;s New" />
 
         <div className={PAGE_BODY}>
+          <TourList className="mb-8 max-w-5xl" />
           {loading ? (
             <p className="text-slate-500">Loading...</p>
           ) : notes.length === 0 ? (
@@ -94,7 +99,7 @@ export default function WhatsNewPage() {
                           </h3>
                           <div
                             className="patch-note-body text-sm text-slate-600 mt-1 max-w-none"
-                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(note.body) }}
+                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(wrapping(note.body)) }}
                           />
                           {note.imageUrl && (
                             <button

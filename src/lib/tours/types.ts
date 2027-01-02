@@ -49,7 +49,7 @@ export interface Audience {
   schools?: string[]
   /**
    * Only while all of these hold (TourCtx.conditions): until then the tour
-   * isn't offered, listed in the ? menu or startable from Show me how.
+   * isn't offered, shown in the tours list or startable from Show me how.
    */
   when?: TourCondition[]
 }
@@ -64,7 +64,7 @@ export interface Offer {
   kind: 'welcome' | 'feature'
   /** ISO date the feature launched: offered from then on. Required for feature tours. */
   from?: string
-  /** ISO date after which it is no longer offered (still listed in the ? menu). */
+  /** ISO date after which it is no longer offered (still in the tours list). */
   until?: string
   /** Offer only to accounts created on or after TOURS_LAUNCH_AT. */
   newAccountsOnly?: boolean
