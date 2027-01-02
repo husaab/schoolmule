@@ -43,6 +43,7 @@ import type { CommentBank } from '@/services/types/commentBank';
 import { COMMENTS_LOCKED, OPEN_RULE, aiLimitsPayload, heldForLength, isReadOnly, wordState, type CommentRule } from '@/lib/commentRules';
 import { isApiError } from '@/services/apiClient';
 import { CommentRulesNotice, CommentWordCount, overLimitBox } from '@/components/gradebook/workspace/CommentRulesNotice';
+import { activeTermFor, termsForGrade } from '@/lib/terms';
 
 const CORE_STANDARDS_OPTIONS: RatingOption[] = CORE_STANDARDS_LEVELS.map((l) => ({ value: l.value, label: l.label, title: l.value }));
 const RATING_OPTIONS: RatingOption[] = [
@@ -129,14 +130,14 @@ const ProgressReportModal: React.FC<ProgressReportModalProps> = ({
       try {
         const res = await getTermsBySchool(user.school!);
         if (res.status === 'success' && res.data) {
-          setTerms(res.data);
+          setTerms(termsForGrade(res.data));
           // Set default term
           if (initialTerm) {
             setTerm(initialTerm);
           } else if (user.activeTerm) {
             setTerm(user.activeTerm);
           } else {
-            const activeTerm = res.data.find((t: TermPayload) => t.isActive);
+            const activeTerm = activeTermFor(res.data);
             if (activeTerm) {
               setTerm(activeTerm.name);
             } else if (res.data.length > 0) {

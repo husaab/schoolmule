@@ -10,6 +10,7 @@ import { getSignedReportCardUrl, getGeneratedReportCardsByStudentId } from '@/se
 import { getTermsBySchool } from '@/services/termService'
 import { getChildReportCards } from '@/services/parentPortalService'
 import { isSecondaryGrade } from '@/lib/grades'
+import { termsForGrade } from '@/lib/terms'
 import { ParentStudentPayload } from '@/services/types/parentStudent'
 import { TermPayload } from '@/services/types/term'
 import type { SentReportCard } from '@/services/types/parentPortal'
@@ -80,7 +81,7 @@ const ParentStudentReportCardsContent: React.FC = () => {
       })
       .then((termsRes) => {
         if (termsRes?.status === 'success') {
-          setTerms(termsRes.data)
+          setTerms(termsForGrade(termsRes.data))
         } else {
           showNotification('Failed to load terms', 'error')
         }

@@ -194,7 +194,8 @@ interface ChildGradesSectionProps {
   child: ChildLite
   termId: string
   /** The year's active term, or null when none is active (then every term is askable). */
-  activeTermId: string | null
+  /** The term that is on, or both where the high school has its own. */
+  activeTermIds: string[]
   subjectFilter: string
   onSubjectsLoaded: (studentId: string, subjects: string[]) => void
 }
@@ -202,7 +203,7 @@ interface ChildGradesSectionProps {
 const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
   child,
   termId,
-  activeTermId,
+  activeTermIds,
   subjectFilter,
   onSubjectsLoaded,
 }) => {
@@ -369,7 +370,7 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
           missingCount={missingWork.filter((m) => m.classId === cls.classId).length}
           child={child}
           threadStubs={threadStubs}
-          canAsk={!activeTermId || !grades.termId || grades.termId === 'all' || grades.termId === activeTermId}
+          canAsk={!activeTermIds.length || !grades.termId || grades.termId === 'all' || activeTermIds.includes(grades.termId)}
         />
       ))}
     </div>
@@ -382,7 +383,7 @@ const ParentGradesContent: React.FC = () => {
   const { get, setParams } = useFilterParams()
   const termId = get('termId')
   const subjectFilter = get('subject')
-  const [activeTermId, setActiveTermId] = useState<string | null>(null)
+  const [activeTermIds, setActiveTermIds] = useState<string[]>([])
   const [subjectsByChild, setSubjectsByChild] = useState<Record<string, string[]>>({})
   const visibleChildren = useVisibleChildren()
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
@@ -432,7 +433,8 @@ const ParentGradesContent: React.FC = () => {
         <TermPicker
           value={termId}
           onChange={(next) => setParams({ termId: next || null })}
-          onTermsLoaded={(terms) => setActiveTermId(terms.find((t) => t.isActive)?.termId ?? null)}
+          grades={visibleChildren.map((c) => c.grade)}
+          onTermsLoaded={(terms) => setActiveTermIds(terms.filter((t) => t.isActive).map((t) => t.termId))}
         />
       </ParentFilterBar>
 
@@ -445,7 +447,7 @@ const ParentGradesContent: React.FC = () => {
             <ChildGradesSection
               child={child}
               termId={termId}
-              activeTermId={activeTermId}
+              activeTermIds={activeTermIds}
               subjectFilter={subjectFilter}
               onSubjectsLoaded={onSubjectsLoaded}
             />

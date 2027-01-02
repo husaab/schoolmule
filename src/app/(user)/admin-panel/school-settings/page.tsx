@@ -22,6 +22,9 @@ import SchoolLogoForm from '@/components/branding/SchoolLogoForm'
 import ChecklistAgain from '@/components/getStarted/ChecklistAgain'
 import SchoolYearsSection from '@/components/school-years/SchoolYearsSection'
 import HighSchoolCard from '@/components/highSchool/HighSchoolCard'
+import LeftBehindTerms from '@/components/highSchool/terms/LeftBehindTerms'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
+import { splitTerms } from '@/lib/terms'
 import ClassroomSettingsCard from '@/components/studentAccounts/ClassroomSettingsCard'
 import StudentCustomFieldsCard from '@/components/settings/StudentCustomFieldsCard'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
@@ -68,6 +71,8 @@ const SchoolSettingsPage = () => {
   const [selectedTerm, setSelectedTerm] = useState<TermPayload | null>(null)
   // A term with one before it can be filled from it (Prepare next term).
   const canPrepare = preparableTermIds(terms, torontoDateKey(new Date()))
+  const highSchoolOn = useSchoolGrades().topGrade !== null
+  const split = splitTerms(terms)
 
     const fetchSchoolData = useCallback(async () => {
     if (!user?.school) return
@@ -184,6 +189,7 @@ const SchoolSettingsPage = () => {
 
   const handleAddTerm = (newTerm: TermPayload) => {
     setTerms(prev => [newTerm, ...prev])
+    void fetchTerms() // its place, and the one that is off now
   }
 
   const handleEditTerm = (term: TermPayload) => {
@@ -195,6 +201,7 @@ const SchoolSettingsPage = () => {
     setTerms(prev => prev.map(term => 
       term.termId === updatedTerm.termId ? updatedTerm : term
     ))
+    void fetchTerms()
   }
 
   const handleDeleteTerm = (term: TermPayload) => {
@@ -212,14 +219,7 @@ const SchoolSettingsPage = () => {
       const res = await updateTermStatus(termId, isActive)
       if (res.status === 'success') {
         showNotification(`Term ${isActive ? 'activated' : 'deactivated'} successfully`, 'success')
-        // Update the local state
-        setTerms(prev => prev.map(term => 
-          term.termId === termId 
-            ? { ...term, isActive }
-            : isActive 
-              ? { ...term, isActive: false } // Deactivate other terms if this one is being activated
-              : term
-        ))
+        await fetchTerms()
       } else {
         showNotification(`Failed to ${isActive ? 'activate' : 'deactivate'} term`, 'error')
       }
@@ -565,6 +565,7 @@ const SchoolSettingsPage = () => {
                 <h2 className="text-xl font-semibold">Academic Terms</h2>
                 <p className="text-gray-600 text-sm mt-1">
                   Manage your school&apos;s academic terms and their schedules
+                  {highSchoolOn && !split && '. If Grades 9 to 12 run on other dates, add terms only for them.'}
                 </p>
               </div>
               <button
@@ -589,6 +590,7 @@ const SchoolSettingsPage = () => {
                 </div>
               ) : (
                 <div className="space-y-4">
+                  <LeftBehindTerms terms={terms} />
                   {terms.map((term) => (
                     <div
                       key={term.termId}
@@ -600,6 +602,11 @@ const SchoolSettingsPage = () => {
                         <div className="flex-1">
                           <div className="flex items-center gap-3">
                             <h3 className="text-lg font-semibold">{term.name}</h3>
+                            {split && (
+                              <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-line">
+                                {term.highSchool ? 'Grades 9 to 12' : 'Up to Grade 8'}
+                              </span>
+                            )}
                           </div>
                           <p className="text-gray-600">Academic Year: {term.academicYear}</p>
                           <p className="text-gray-600">
@@ -664,6 +671,7 @@ const SchoolSettingsPage = () => {
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         onAdd={handleAddTerm}
+        split={split}
       />
 
       {selectedTerm && (
@@ -672,6 +680,7 @@ const SchoolSettingsPage = () => {
           onClose={() => setShowEditModal(false)}
           onUpdate={handleUpdateTerm}
           term={selectedTerm}
+          split={split}
         />
       )}
 

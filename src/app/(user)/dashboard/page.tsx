@@ -52,6 +52,8 @@ import AttendanceCard from '@/components/dashboard/AttendanceCard'
 import ThisWeekCard from '@/components/dashboard/ThisWeekCard'
 import AnnouncementsRailCard from '@/components/dashboard/AnnouncementsRailCard'
 import { useDashboardTerms } from '@/components/dashboard/useDashboardTerms'
+import Segmented from '@/components/shared/Segmented'
+import { activeTermFor } from '@/lib/terms'
 import { useAccess } from '@/hooks/useAccess'
 import { isTeachingStaff } from '@/lib/permissions'
 import {
@@ -165,14 +167,20 @@ const DashboardPage: React.FC = () => {
   //    so not an analytics permission) plus the student snapshot for
   //    check-ins; admins get the school overview compared against the
   //    previous term. The overview and the snapshot need `analytics`.
-  const { activeTerm, previousTerm, loading: termsLoading } = useDashboardTerms(user.school, selectedYearId)
-  const termId = summary && activeTerm ? activeTerm.termId : null
-  const analyticsTermId = hasAnalytics ? termId : null
-  const overview = useAnalyticsOverview(analyticsTermId, isAdmin ? (previousTerm?.termId ?? null) : null)
+  //    Where the high school has terms of its own, a teacher's classes come
+  //    from both, and the school overview is for one of them at a time.
+  const { now, loading: termsLoading } = useDashboardTerms(user.school, selectedYearId)
+  const [mainId, highId] = [summary ? now[0]?.term.termId ?? null : null, summary ? now[1]?.term.termId ?? null : null]
   // Always their own classes, even for someone who sees every class.
-  const classesHealth = useAnalyticsClassesHealth(teaches ? termId : null, { mine: true })
-  const snapshot = useAnalyticsSnapshot(teaches ? analyticsTermId : null)
-  const analyticsPending = termsLoading || (Boolean(activeTerm) && !termId)
+  const classesHealth = useAnalyticsClassesHealth(teaches ? mainId : null, { mine: true, also: highId })
+  const snapshot = useAnalyticsSnapshot(teaches && hasAnalytics ? mainId : null, highId)
+  // The overview's term: the one picked, else the one a teacher's first class is in.
+  const [pickedTermId, setPickedTermId] = useState<string | null>(null)
+  const firstClassTermId = isAdmin ? null : classesHealth.data?.classes[0]?.termId
+  const shown = now.find((n) => n.term.termId === pickedTermId) ?? now.find((n) => n.term.termId === firstClassTermId) ?? now[0]
+  const termId = summary && shown ? shown.term.termId : null
+  const overview = useAnalyticsOverview(hasAnalytics ? termId : null, isAdmin ? (shown?.previous?.termId ?? null) : null)
+  const analyticsPending = termsLoading || (now.length > 0 && !termId)
 
   if (loading) {
     return (
@@ -240,7 +248,8 @@ const DashboardPage: React.FC = () => {
               summary={summary}
               today={today}
               termId={termId}
-              previousTermName={previousTerm?.name ?? null}
+              termName={now.length > 1 ? shown?.term.name : undefined}
+              previousTermName={shown?.previous?.name ?? null}
               pending={analyticsPending}
               overview={overview}
             />
@@ -258,19 +267,28 @@ const DashboardPage: React.FC = () => {
                   overview={overview}
                   hasAnalytics={hasAnalytics}
                   termId={termId}
-                  termName={activeTerm?.name ?? null}
+                  termName={now.map((n) => n.term.name).join(' and ') || null}
+                  studentTermId={(grade) => activeTermFor(now.map((n) => n.term), grade)?.termId ?? termId}
                   pending={analyticsPending}
-                  hasTerm={Boolean(activeTerm)}
+                  hasTerm={now.length > 0}
+                />
+              )}
+              {isAdmin && hasAnalytics && now.length > 1 && shown && (
+                <Segmented
+                  label="Grades shown"
+                  options={now.map((n) => ({ id: n.term.termId, label: n.term.highSchool ? 'Grades 9 to 12' : 'Up to Grade 8' }))}
+                  value={shown.term.termId}
+                  onChange={setPickedTermId}
                 />
               )}
               {isAdmin && hasAnalytics && (
                 <AcademicsPanel
                   overview={overview}
                   termId={termId}
-                  termName={activeTerm?.name ?? null}
-                  previousTermName={previousTerm?.name ?? null}
+                  termName={shown?.term.name ?? null}
+                  previousTermName={shown?.previous?.name ?? null}
                   pending={analyticsPending}
-                  hasTerm={Boolean(activeTerm)}
+                  hasTerm={now.length > 0}
                 />
               )}
               <AttendanceCard

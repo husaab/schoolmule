@@ -12,6 +12,7 @@ import type { ClassPayload } from '@/services/types/class'
 import { getTeachersBySchool } from '@/services/teacherService'
 import type { TeacherPayload } from '@/services/types/teacher'
 import { getTermsBySchool } from '@/services/termService'
+import { termsForGrade } from '@/lib/terms'
 import type { TermPayload } from '@/services/types/term'
 import { GradeValue } from '@/lib/schoolUtils'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
@@ -53,6 +54,8 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
   const [termId, setTermId] = useState(sourceClass.termId)
   const [teachers, setTeachers] = useState<TeacherPayload[]>([])
   const [terms, setTerms] = useState<TermPayload[]>([])
+  const termChoices = termsForGrade(terms, grade)
+  const chosenTerm = termChoices.some((t) => t.termId === termId) ? termId : ''
   const [loadingData, setLoadingData] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   // In the same grade it teaches the same high school course, to other students.
@@ -88,7 +91,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
 
         // Default to the next term (by start date) instead of the same term
         const sourceTerm = fetchedTerms.find((t) => t.termId === sourceClass.termId)
-        const sortedTerms = [...fetchedTerms].sort(
+        const sortedTerms = termsForGrade(fetchedTerms, sourceClass.grade).sort(
           (a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
         )
 
@@ -117,7 +120,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (grade === '' || !subject.trim() || !teacherId || !termId) {
+    if (grade === '' || !subject.trim() || !teacherId || !chosenTerm) {
       showNotification('All fields are required', 'error')
       return
     }
@@ -128,7 +131,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
       return
     }
 
-    const selectedTerm = terms.find((t) => t.termId === termId)
+    const selectedTerm = terms.find((t) => t.termId === chosenTerm)
     if (!selectedTerm) {
       showNotification('Selected term not found', 'error')
       return
@@ -229,12 +232,12 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
                   <select
                     id="dup-term"
                     required
-                    value={termId}
+                    value={chosenTerm}
                     onChange={(e) => setTermId(e.target.value)}
                     className={selectClass}
                   >
                     <option value="" disabled>Select term</option>
-                    {terms.map((t) => (
+                    {termChoices.map((t) => (
                       <option key={t.termId} value={t.termId}>
                         {t.name} ({t.academicYear})
                       </option>

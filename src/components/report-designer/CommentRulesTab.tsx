@@ -43,6 +43,7 @@ import type { TermPayload } from '@/services/types/term';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import { useUserStore } from '@/store/useUserStore';
+import { termsForGrade } from '@/lib/terms';
 
 type DocKey = 'reportCard' | 'progressReport';
 const DOCS: { key: DocKey; kind: CommentKind; sub: string }[] = [
@@ -99,7 +100,7 @@ export default function CommentRulesTab() {
   useEffect(() => {
     if (!school) return;
     getTermsBySchool(school)
-      .then((res) => setTerms(res.data ?? []))
+      .then((res) => setTerms(termsForGrade(res.data ?? [])))
       .catch(() => setTerms([]));
   }, [school, selectedYearId]);
 

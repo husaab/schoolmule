@@ -48,7 +48,7 @@ describe('classListFilters', () => {
   it('combines subject, grade and active-term filters', () => {
     expect(filterClasses(classes, { ...all, grade: '2' }, { isAdmin: true })).toHaveLength(2)
     expect(filterClasses(classes, { ...all, subject: 'Art' }, { isAdmin: true })).toHaveLength(1)
-    expect(filterClasses(classes, { ...all, term: 'active' }, { isAdmin: true, activeTermName: 'Term 2' })).toHaveLength(1)
+    expect(filterClasses(classes, { ...all, term: 'active' }, { isAdmin: true, activeTerms: 'Term 2' })).toHaveLength(1)
   })
 })
 
@@ -70,6 +70,8 @@ describe('class picker scoping', () => {
     expect(currentTermClasses(pick, 'Term 1').map((c) => c.classId)).toEqual(['a1', 'q1', 'q2'])
     expect(currentTermClasses(pick, 'Term 1', 'a2')).toHaveLength(4)
     expect(currentTermClasses(pick, undefined)).toHaveLength(4)
+    expect(currentTermClasses(pick, [])).toHaveLength(4)
+    expect(currentTermClasses(pick, ['Term 1', 'Term 2'])).toHaveLength(4)
   })
   it('labels other-term classes by term and same-term twins by teacher', () => {
     expect(classPickerOptions(pick, 'Term 1').map((o) => o.label)).toEqual([

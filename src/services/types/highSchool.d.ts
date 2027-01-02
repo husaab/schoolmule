@@ -415,3 +415,11 @@ export interface RecordCorrection {
   changedAt: string
   changedBy: string | null
 }
+
+/** A term of the other grades that still holds high school classes or reporting periods. */
+export interface LeftBehindTerm {
+  termId: string
+  name: string
+  classes: number
+  periods: number
+}

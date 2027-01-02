@@ -30,6 +30,8 @@ interface MyClassesPanelProps {
   hasAnalytics: boolean
   termId: string | null
   termName: string | null
+  /** The term a student of this grade is in now. */
+  studentTermId: (grade: string) => string | null
   pending: boolean
   hasTerm: boolean
 }
@@ -44,6 +46,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
   hasAnalytics,
   termId,
   termName,
+  studentTermId,
   pending,
   hasTerm,
 }) => {
@@ -140,7 +143,8 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
   }
 
   const anyGraded = classes.some((c) => c.classAvg != null)
-  const schoolAvg = overview.data?.school.stats?.avg ?? null
+  // The school's average is for one term: with classes in two it says nothing about the chart.
+  const schoolAvg = classes.every((c) => c.termId === classes[0].termId) ? overview.data?.school.stats?.avg ?? null : null
 
   return (
     <>
@@ -246,7 +250,7 @@ const MyClassesPanel: React.FC<MyClassesPanelProps> = ({
                 {checkIns.map((s) => (
                   <li key={s.studentId} className="border-b border-slate-100 last:border-0">
                     <Link
-                      href={analyticsHref({ view: 'student', studentId: s.studentId, termId })}
+                      href={analyticsHref({ view: 'student', studentId: s.studentId, termId: studentTermId(String(s.gradeLevel)) })}
                       className="flex items-center justify-between gap-3 py-2 rounded-lg hover:bg-cyan-50/40 transition-colors"
                     >
                       <div className="min-w-0">

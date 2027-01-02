@@ -35,6 +35,7 @@ import type { StudentPayload } from '@/services/types/student'
 import type { TermPayload } from '@/services/types/term'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { currentTermClasses, classPickerOptions } from '@/lib/classListFilters'
+import { activeTermFor, activeTermNames, activeTermsLabel, termOptionLabel } from '@/lib/terms'
 import { gradeKey, gradeRank, sectionLabel } from '@/lib/classGradeSections'
 import { saveBlob } from '@/lib/pdfDownload'
 import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
@@ -63,7 +64,6 @@ const StudentSummaryContent = () => {
   const [students, setStudents] = useState<StudentPayload[]>([])
   const [classes, setClasses] = useState<ClassPayload[]>([])
   const [terms, setTerms] = useState<TermPayload[]>([])
-  const [activeTerm, setActiveTerm] = useState<TermPayload | null>(null)
 
   // Choices live in the URL so Back/refresh/share restore them.
   const selectedStudent = get('student')
@@ -115,8 +115,6 @@ const StudentSummaryContent = () => {
       const response = await getTermsBySchool(user.school)
       if (response.status === 'success') {
         setTerms(response.data)
-        const active = response.data.find((term) => term.isActive)
-        if (active) setActiveTerm(active)
       }
     } catch (error) {
       console.error('Error loading terms:', error)
@@ -139,19 +137,20 @@ const StudentSummaryContent = () => {
   const selectedClassData = classes.find((c) => c.classId === selectedClass)
   // A class exists once per term, so offer only the chosen term's classes
   // (the active term by default); a deep-linked class from another term stays.
-  const viewTermName = selectedTerm === 'active' ? activeTerm?.name : selectedTerm
-  const viewTerm = terms.find((t) => t.name === viewTermName)
-  const classOptions = classPickerOptions(currentTermClasses(classes, viewTermName, selectedClass), viewTermName)
+  const viewTerms = selectedTerm === 'active' ? activeTermNames(terms) : selectedTerm
+  const classOptions = classPickerOptions(currentTermClasses(classes, viewTerms, selectedClass), viewTerms)
   // "All classes" picks a grade instead: the grades of this term's classes.
-  const gradeOptions = [...new Set(currentTermClasses(classes, viewTermName).map((c) => gradeKey(c.grade)))]
+  const gradeOptions = [...new Set(currentTermClasses(classes, viewTerms).map((c) => gradeKey(c.grade)))]
     .filter((key) => key !== 'none')
     .sort((a, b) => gradeRank(a) - gradeRank(b))
     .map((key) => ({ value: key, label: sectionLabel(key) }))
   const rosterGrade = scope === 'all' ? selectedGrade : selectedClassData ? gradeKey(selectedClassData.grade) : ''
+  const viewTerm = selectedTerm === 'active' ? activeTermFor(terms, rosterGrade) : terms.find((t) => t.name === selectedTerm)
   // The class's grade (or the chosen grade) is the roster here, as before; names A–Z.
   const rosterStudents = rosterGrade
     ? students.filter((student) => gradeKey(student.grade) === rosterGrade).sort((a, b) => a.name.localeCompare(b.name))
     : []
+  const viewTermName = viewTerm?.name
   const needle = studentQuery.trim().toLowerCase()
   const shownStudents = needle ? rosterStudents.filter((s) => s.name.toLowerCase().includes(needle)) : rosterStudents
   const selectedStudentData = students.find((s) => s.studentId === selectedStudent)
@@ -264,9 +263,9 @@ const StudentSummaryContent = () => {
                     <span className={fieldLabel}>Term</span>
                     <SearchableSelect
                       options={[
-                        { value: 'active', label: `Active term (${activeTerm?.name ?? 'none'})` },
+                        { value: 'active', label: `Active term (${activeTermsLabel(terms) ?? 'none'})` },
                         // The active term is already the first row.
-                        ...terms.filter((term) => term.termId !== activeTerm?.termId).map((term) => ({ value: term.name, label: term.name })),
+                        ...terms.filter((term) => !term.isActive || activeTermNames(terms).length > 1).map((term) => ({ value: term.name, label: termOptionLabel(term) })),
                       ]}
                       value={selectedTerm}
                       onChange={(v) => setParams({ term: v === 'active' ? null : v })}
@@ -319,7 +318,7 @@ const StudentSummaryContent = () => {
                         searchPlaceholder="Find a class"
                         triggerClassName={pickerTrigger}
                       />
-                      <p className="mt-1 text-xs text-slate-500">Only {viewTermName ?? 'this term'}&apos;s classes are listed.</p>
+                      <p className="mt-1 text-xs text-slate-500">Only classes of {(selectedTerm === 'active' ? activeTermsLabel(terms) : selectedTerm) ?? 'this term'} are listed.</p>
                     </div>
                   ) : (
                     <div>

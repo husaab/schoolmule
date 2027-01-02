@@ -19,6 +19,7 @@ import { getAllClasses } from '@/services/classService'
 import { getTermsBySchool } from '@/services/termService'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { classPickerOptions, currentTermClasses } from '@/lib/classListFilters'
+import { activeTermNames } from '@/lib/terms'
 import type { ClassPayload } from '@/services/types/class'
 import { useMessagingStore } from '@/store/useMessagingStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
@@ -28,7 +29,7 @@ import type { SenderRole } from '@/services/types/messaging'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import PageHeader, { PAGE_GUTTER } from '@/components/shell/PageHeader'
 
-const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: string; role: SenderRole }> = ({ classes, activeTermName, role }) => {
+const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTerms: string[]; role: SenderRole }> = ({ classes, activeTerms, role }) => {
   const user = useUserStore((s) => s.user)
   const summary = useMessagingStore((s) => s.summary)
   const [tab, setTab] = useMessagesTab('conversations')
@@ -39,7 +40,7 @@ const StaffMessagesBody: React.FC<{ classes: ClassPayload[]; activeTermName?: st
   const setClassId = (next: string) => setParams({ classId: next || null })
   // Only the active term's classes (each class exists once per term); a
   // deep-linked class from another term stays selectable, labelled by term.
-  const classOptions = classPickerOptions(currentTermClasses(classes, activeTermName, classId), activeTermName)
+  const classOptions = classPickerOptions(currentTermClasses(classes, activeTerms, classId), activeTerms)
   // "My threads / Whole school", in the URL only when it isn't their default.
   const scope = inboxScopeOf(user, get('scope'))
   const setScope = (next: InboxScope) => setParams({ scope: inboxScopeParam(user, next) })
@@ -103,7 +104,7 @@ const StaffMessagesPage: React.FC = () => {
   const loaded = useMessagingStore((s) => s.loaded)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const [classes, setClasses] = useState<ClassPayload[]>([])
-  const [activeTermName, setActiveTermName] = useState<string | undefined>()
+  const [activeTerms, setActiveTerms] = useState<string[]>([])
   const allClasses = canAny(user, ['messages.all', 'announcements.school'])
 
   useEffect(() => {
@@ -122,10 +123,10 @@ const StaffMessagesPage: React.FC = () => {
       .catch(() => setClasses([]))
     getTermsBySchool(user.school)
       .then((res) => {
-        if (!cancelled) setActiveTermName(res.data?.find((t) => t.isActive)?.name)
+        if (!cancelled) setActiveTerms(activeTermNames(res.data ?? []))
       })
       .catch(() => {
-        if (!cancelled) setActiveTermName(undefined)
+        if (!cancelled) setActiveTerms([])
       })
     return () => {
       cancelled = true
@@ -154,7 +155,7 @@ const StaffMessagesPage: React.FC = () => {
         <div className={`${PAGE_GUTTER} flex w-full flex-1 flex-col gap-4 pb-5 pt-1 lg:min-h-0`}>
 
           <Suspense fallback={<div className="h-[520px] lg:h-auto lg:min-h-[420px] lg:flex-1 rounded-2xl border border-slate-200/70 bg-white" />}>
-            <StaffMessagesBody classes={classes} activeTermName={activeTermName} role={role} />
+            <StaffMessagesBody classes={classes} activeTerms={activeTerms} role={role} />
           </Suspense>
         </div>
       </main>

@@ -5,6 +5,8 @@ import React, { useState } from 'react'
 import Modal from '../../shared/modal'
 import { useUserStore } from '@/store/useUserStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
+import TermGradesField from '../TermGradesField'
 import { createTerm } from '@/services/termService'
 import type { TermPayload } from '@/services/types/term'
 import {
@@ -23,12 +25,15 @@ interface TermAddModalProps {
   isOpen: boolean
   onClose: () => void
   onAdd: (newTerm: TermPayload) => void
+  /** The high school has terms of its own. */
+  split: boolean
 }
 
 const TermAddModal: React.FC<TermAddModalProps> = ({
   isOpen,
   onClose,
   onAdd,
+  split,
 }) => {
   const user = useUserStore((state) => state.user)
   const showNotification = useNotificationStore((state) => state.showNotification)
@@ -38,9 +43,11 @@ const TermAddModal: React.FC<TermAddModalProps> = ({
     academicYear: '',
     startDate: '',
     endDate: '',
-    isActive: false
+    isActive: false,
+    highSchool: false,
   })
   const [loading, setLoading] = useState(false)
+  const hasHighSchool = useSchoolGrades().topGrade !== null || (split && formData.highSchool)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -71,7 +78,8 @@ const TermAddModal: React.FC<TermAddModalProps> = ({
         academicYear: formData.academicYear.trim(),
         startDate: formData.startDate,
         endDate: formData.endDate,
-        isActive: formData.isActive
+        isActive: formData.isActive,
+        ...(hasHighSchool && { highSchool: formData.highSchool }),
       }
 
       const res = await createTerm(payload)
@@ -85,7 +93,7 @@ const TermAddModal: React.FC<TermAddModalProps> = ({
       }
     } catch (err) {
       console.error('Error creating term:', err)
-      showNotification('Error creating term', 'error')
+      showNotification(err instanceof Error && err.message ? err.message : 'Error creating term', 'error')
     } finally {
       setLoading(false)
     }
@@ -97,7 +105,8 @@ const TermAddModal: React.FC<TermAddModalProps> = ({
       academicYear: '',
       startDate: '',
       endDate: '',
-      isActive: false
+      isActive: false,
+      highSchool: false,
     })
   }
 
@@ -166,6 +175,10 @@ const TermAddModal: React.FC<TermAddModalProps> = ({
             </Field>
           </FieldRow>
 
+          {hasHighSchool && (
+            <TermGradesField id="term-grades" value={formData.highSchool} split={split} onChange={(highSchool) => setFormData(prev => ({ ...prev, highSchool }))} />
+          )}
+
           {/* Making a term active is a school-wide switch, not a field-level
               detail, so it gets its own surface rather than sitting in the flow. */}
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-cyan-100 bg-cyan-50/60 p-3.5 transition-colors hover:bg-cyan-50">
@@ -179,7 +192,7 @@ const TermAddModal: React.FC<TermAddModalProps> = ({
             <span className="text-sm">
               <span className="font-medium text-slate-800">Set as the active term</span>
               <span className="mt-0.5 block text-xs text-slate-500">
-                A school has one active term at a time.
+                {formData.highSchool ? 'Grades 9 to 12 have one active term at a time.' : split ? 'The other grades have one active term at a time.' : 'A school has one active term at a time.'}
               </span>
             </span>
           </label>

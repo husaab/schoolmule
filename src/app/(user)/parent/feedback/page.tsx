@@ -27,6 +27,7 @@ import Spinner from '@/components/Spinner'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import { PARENT_SELECT_TRIGGER } from '@/components/parent/TermPicker'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import { termsForGrade } from '@/lib/terms'
 import { LEARNING_SKILLS, SKILL_KEY } from '@/lib/courseMarks'
 
 const Chip: React.FC<{ label: string; value: string }> = ({ label, value }) => (
@@ -267,7 +268,7 @@ const TermNameFilter: React.FC<{
   useEffect(() => {
     if (!user?.school) return
     getTermsBySchool(user.school)
-      .then((res) => setNames((res.data || []).map((t) => t.name)))
+      .then((res) => setNames(termsForGrade(res.data || []).map((t) => t.name)))
       .catch(() => {})
   }, [user?.school, selectedYearId])
 

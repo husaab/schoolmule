@@ -16,6 +16,7 @@ import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import { useCourses } from '@/hooks/useCourses'
 import { classCourseLine } from '@/lib/courses'
 import { isSecondaryGrade } from '@/lib/grades'
+import { termsForGrade } from '@/lib/terms'
 import ClassCourseField, { type ClassCourseChoice } from '@/components/highSchool/ClassCourseField'
 import { wordsOf } from '@/components/highSchool/words'
 import {
@@ -66,6 +67,10 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
   const [editCourse, setEditCourse] = useState<ClassCourseChoice>({ courseId: null, span: 'semester' })
   const highSchool = isSecondaryGrade(editGrade)
   const { courses, failed: coursesFailed } = useCourses(isEditing && highSchool)
+  // The grade's own terms, and the one the class is in (it may not have been moved over).
+  const own = termsForGrade(terms, editGrade)
+  const termChoices = terms.filter((t) => own.includes(t) || t.termId === classData.termId)
+  const chosenTermId = termChoices.some((t) => t.termId === editTermId) ? editTermId : ''
   const allYear = editCourse.courseId !== null && editCourse.span === 'full_year'
 
   const { subject, grade, teacherName, termName } = classData
@@ -86,7 +91,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
       editSubject.trim() === '' ||
       editGrade === '' ||
       editTeacherId.trim() === '' ||
-      editTermId.trim() === ''
+      chosenTermId === ''
     ) {
       showNotification('All fields are required', 'error')
       return
@@ -98,7 +103,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
       return
     }
 
-    const selectedTerm = terms.find((t) => t.termId === editTermId)
+    const selectedTerm = terms.find((t) => t.termId === chosenTermId)
     if (!selectedTerm) {
       showNotification('Selected term not found', 'error')
       return
@@ -282,7 +287,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                 ) : (
                   <select
                     required
-                    value={editTermId}
+                    value={chosenTermId}
                     disabled={allYear}
                     onChange={(e) => setEditTermId(e.target.value)}
                     className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-black bg-slate-50 focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all cursor-pointer"
@@ -290,7 +295,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                     <option value="" disabled>
                       Select term
                     </option>
-                    {terms.map((t) => (
+                    {termChoices.map((t) => (
                       <option key={t.termId} value={t.termId}>
                         {t.name} ({t.academicYear})
                       </option>

@@ -24,6 +24,7 @@ import { getTermsBySchool } from '@/services/termService'
 import { currentPeriod } from '@/lib/courseMarks'
 import { isSecondaryGrade } from '@/lib/grades'
 import { COMMENTS_IN, MARKS_LOCKED, localDateISO, type CommentsStatus, type RawReport, type ReadinessWords } from '@/lib/reportRoster'
+import { termsForGrade } from '@/lib/terms'
 
 export type ReportType = 'progress_report' | 'report_card'
 
@@ -77,7 +78,8 @@ const elementary = {
   periods: async (school: string): Promise<ReportPeriod[]> => {
     const res = await getTermsBySchool(school)
     if (res.status !== 'success') return []
-    return res.data.map((t) => ({ id: t.termId, name: t.name, isActive: t.isActive }))
+    // A high school's own terms have no elementary students in them.
+    return termsForGrade(res.data).map((t) => ({ id: t.termId, name: t.name, isActive: t.isActive }))
   },
 }
 

@@ -44,7 +44,7 @@ export default function NewYearWizard() {
   const [classesMode, setClassesMode] = useState<'duplicate' | 'skip'>('duplicate')
   const [excludedClasses, setExcludedClasses] = useState<Set<string>>(new Set())
   // Step 4 — terms & extras
-  const [terms, setTerms] = useState<{ name: string; startDate: string; endDate: string }[]>([])
+  const [terms, setTerms] = useState<{ name: string; startDate: string; endDate: string; highSchool?: boolean }[]>([])
   const [copyPlanner, setCopyPlanner] = useState(true)
   const [copyCalendar, setCopyCalendar] = useState(false)
 
@@ -54,7 +54,7 @@ export default function NewYearWizard() {
         if (res.status === 'success') {
           setPreview(res.data)
           setTerms(res.data.terms.map((t) => ({
-            name: t.name, startDate: t.proposedStartDate, endDate: t.proposedEndDate,
+            name: t.name, startDate: t.proposedStartDate, endDate: t.proposedEndDate, ...(t.highSchool && { highSchool: true }),
           })))
           // propose next year's label from the source label, e.g. 2025-2026 -> 2026-2027
           const m = res.data.sourceYear.label.match(/^(\d{4})-(\d{4})$/)
@@ -344,6 +344,7 @@ export default function NewYearWizard() {
               <h3 className="text-sm font-medium text-slate-900 mb-2">Terms for the new year</h3>
               {terms.map((t, i) => (
                 <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-2">
+                  {terms.some((x) => x.highSchool) && <p className="-mb-2 text-xs text-slate-500 sm:col-span-4">{t.highSchool ? 'Grades 9 to 12' : 'Up to Grade 8'}</p>}
                   <input value={t.name} onChange={(e) => setTerms((p) => p.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} className={inputCls} />
                   <input type="date" value={t.startDate} onChange={(e) => setTerms((p) => p.map((x, j) => j === i ? { ...x, startDate: e.target.value } : x))} className={inputCls} />
                   <input type="date" value={t.endDate} onChange={(e) => setTerms((p) => p.map((x, j) => j === i ? { ...x, endDate: e.target.value } : x))} className={inputCls} />

@@ -13,6 +13,7 @@ import {
   getAnalyticsTermComparison,
   getAnalyticsClassesHealth,
 } from '@/services/analyticsService'
+import { joinHealth, joinSnapshots } from '@/lib/dashboardTerms'
 import {
   OverviewData,
   ClassData,
@@ -105,11 +106,13 @@ export function useAnalyticsStudent(
   )
 }
 
-export function useAnalyticsSnapshot(termId: string | null): HookState<SnapshotData> {
+/** `also`: the term the high school has of its own, joined in (lib/dashboardTerms). */
+export function useAnalyticsSnapshot(termId: string | null, also: string | null = null): HookState<SnapshotData> {
+  const read = (id: string) => getAnalyticsSnapshot(id).then((r) => r.data)
   return useFetch<SnapshotData>(
     Boolean(termId),
-    termId ? () => getAnalyticsSnapshot(termId).then((r) => r.data) : null,
-    [termId]
+    termId ? () => (also ? Promise.all([read(termId), read(also)]).then(([main, high]) => joinSnapshots(main, high)) : read(termId)) : null,
+    [termId, also]
   )
 }
 
@@ -127,12 +130,17 @@ export function useAnalyticsTermComparison(
   )
 }
 
-/** `mine`: only your own classes, even when you see every class (see getAnalyticsClassesHealth). */
-export function useAnalyticsClassesHealth(termId: string | null, opts: { mine?: boolean } = {}): HookState<ClassesHealthData> {
+/**
+ * `mine`: only your own classes, even when you see every class (see
+ * getAnalyticsClassesHealth). `also`: as in useAnalyticsSnapshot.
+ */
+export function useAnalyticsClassesHealth(termId: string | null, opts: { mine?: boolean; also?: string | null } = {}): HookState<ClassesHealthData> {
   const mine = opts.mine === true
+  const also = opts.also ?? null
+  const read = (id: string) => getAnalyticsClassesHealth(id, { mine }).then((r) => r.data)
   return useFetch<ClassesHealthData>(
     Boolean(termId),
-    termId ? () => getAnalyticsClassesHealth(termId, { mine }).then((r) => r.data) : null,
-    [termId, mine]
+    termId ? () => (also ? Promise.all([read(termId), read(also)]).then(([main, high]) => joinHealth(main, high)) : read(termId)) : null,
+    [termId, also, mine]
   )
 }

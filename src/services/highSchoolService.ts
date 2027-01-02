@@ -7,7 +7,7 @@ import apiClient, { ApiError, handleSessionFailure, isApiError } from './apiClie
 import { refusalText } from '@/lib/readOnly'
 import type { CommentsStatus } from '@/lib/reportRoster'
 import type {
-  Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
+  Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, LeftBehindTerm, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
   PriorCreditInput, RecordCorrection, RecordDetails, ReportingPeriod, ReportingPeriodInput, RequirementId, Transcript, TranscriptIssue,
 } from './types/highSchool'
 
@@ -22,6 +22,15 @@ export const saveHighSchoolSettings = async (body: HighSchoolSettingsInput) =>
 
 export const requestCreditAuthority = async () =>
   (await apiClient<Envelope<HighSchoolSettings>>(`${base}/credit-request`, { method: 'POST', expected: [400, 409] })).data
+
+// ── Terms of its own (lib/terms.ts) ──
+
+/** The school's other terms that still hold high school classes or reporting periods. */
+export const getLeftBehindTerms = async () => (await apiClient<Envelope<{ terms: LeftBehindTerm[] }>>(`${base}/terms/left-behind`)).data.terms
+
+/** Moves them, marks and all, to one of the high school's own terms. */
+export const moveHighSchoolTerm = async (fromTermId: string, toTermId: string) =>
+  (await apiClient<Envelope<{ classes: number; periods: number; from: string; to: string }>>(`${base}/terms/move-over`, { method: 'POST', body: { fromTermId, toTermId }, expected: [400, 409] })).data
 
 // ── Courses ──
 

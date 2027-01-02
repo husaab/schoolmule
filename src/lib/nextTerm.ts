@@ -9,6 +9,7 @@
 
 import { gradeChip, gradeKey, gradeRank } from './classGradeSections'
 import type { NextTermApplyRequest, NextTermInfo, NextTermNewClass, NextTermPlan, NextTermPreview, NextTermReason, NextTermResult } from '@/services/types/nextTerm'
+import { termsForGrade } from '@/lib/terms'
 
 export const count = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`
 
@@ -34,9 +35,13 @@ export function gradesPhrase(grades: string[]): string {
 export const longDay = (day: string) =>
   new Date(`${day.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-CA', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })
 
-/** Terms that have one before them in the list and aren't over: the ones that can be prepared. */
-export function preparableTermIds(terms: { termId: string; startDate: string; endDate: string }[], today: string): string[] {
-  return [...terms]
+/**
+ * Terms that have one before them in the list and aren't over: the ones that
+ * can be prepared. Not a high school's own: its courses start over with other
+ * students.
+ */
+export function preparableTermIds(terms: { termId: string; startDate: string; endDate: string; highSchool?: boolean }[], today: string): string[] {
+  return termsForGrade(terms)
     .sort((a, b) => a.startDate.localeCompare(b.startDate))
     .slice(1)
     .filter((t) => t.endDate.slice(0, 10) >= today)

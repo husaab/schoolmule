@@ -11,7 +11,8 @@ export interface TermPayload {
   startDate: string;           // ISO date string (YYYY-MM-DD)
   endDate: string;             // ISO date string (YYYY-MM-DD)
   academicYear: string;        // e.g., "2024-2025"
-  isActive: boolean;           // Only one active term per school
+  isActive: boolean;           // Only one active term per school (and one more where the high school has its own)
+  highSchool?: boolean;        // Only for Grades 9 to 12; the other terms are then for the other grades (lib/terms.ts)
   createdAt: string;           // ISO datetime string
   updatedAt?: string;          // ISO datetime string
   schoolName?: string;         // Human-readable school name (from JOIN)
@@ -28,6 +29,7 @@ export interface CreateTermRequest {
   endDate: string;             // YYYY-MM-DD format
   academicYear: string;        // e.g., "2024-2025"
   isActive?: boolean;          // Defaults to false
+  highSchool?: boolean;        // Only for Grades 9 to 12
 }
 
 /**
@@ -39,6 +41,7 @@ export interface UpdateTermRequest {
   endDate: string;
   academicYear: string;
   isActive?: boolean;
+  highSchool?: boolean;        // Left out: as it was
 }
 
 /**

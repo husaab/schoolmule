@@ -199,6 +199,6 @@ describe('filters and grouping', () => {
     expect(filterCards(cards, { ...base, subject: 'Science' }, { isAdmin: true }).map((c) => c.classId)).toEqual(['g5s', 'g8s'])
     expect(filterCards(cards, { ...base, grade: '5' }, { isAdmin: true }).map((c) => c.classId)).toEqual(['g5s', 'g5m'])
     expect(filterCards(cards, { ...base, teacher: 'u2' }, { isAdmin: true }).map((c) => c.classId)).toEqual(['g5s', 'g5m', 'g8s'])
-    expect(filterCards(cards, { ...base, term: 'active' }, { isAdmin: false, activeTermName: 'Term 1' }).map((c) => c.classId)).toEqual(['jk', 'g5s', 'g8s'])
+    expect(filterCards(cards, { ...base, term: 'active' }, { isAdmin: false, activeTerms: 'Term 1' }).map((c) => c.classId)).toEqual(['jk', 'g5s', 'g8s'])
   })
 })

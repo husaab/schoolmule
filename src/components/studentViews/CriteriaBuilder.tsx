@@ -8,6 +8,7 @@ import type {
   CrossTermAggregation,
 } from '@/services/types/studentView'
 import type { TermPayload } from '@/services/types/term'
+import { termOptionLabel } from '@/lib/terms'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 
 interface Props {
@@ -148,7 +149,7 @@ export default function CriteriaBuilder({
                       : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  {t.name}
+                  {termOptionLabel(t)}
                 </button>
               )
             })}

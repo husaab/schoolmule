@@ -6,6 +6,7 @@ import { useSchoolYearStore, useSelectedYear } from '@/store/useSchoolYearStore'
 import { getTermsBySchool } from '@/services/termService'
 import { TermPayload } from '@/services/types/term'
 import SearchableSelect from '@/components/ui/SearchableSelect'
+import { termsOfGrades } from '@/lib/terms'
 
 /** Trigger styling shared by the parent portal's filter dropdowns (stone/amber). */
 export const PARENT_SELECT_TRIGGER =
@@ -18,10 +19,12 @@ interface TermPickerProps {
   includeAll?: boolean
   /** The year's terms once loaded, for pages that need to know which one is active. */
   onTermsLoaded?: (terms: TermPayload[]) => void
+  /** The grades of the children on the page, for a school whose high school has terms of its own. */
+  grades?: readonly (string | number | null)[]
 }
 
 /** Small term selector for parent pages. */
-const TermPicker: React.FC<TermPickerProps> = ({ value, onChange, includeAll = true, onTermsLoaded }) => {
+const TermPicker: React.FC<TermPickerProps> = ({ value, onChange, includeAll = true, onTermsLoaded, grades }) => {
   const user = useUserStore((s) => s.user)
   const [terms, setTerms] = useState<TermPayload[]>([])
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId) // term list is year-scoped server-side
@@ -45,7 +48,7 @@ const TermPicker: React.FC<TermPickerProps> = ({ value, onChange, includeAll = t
       value={value}
       onChange={onChange}
       options={[
-        ...terms.map((t) => ({ value: t.termId, label: t.name })),
+        ...termsOfGrades(terms, grades).map((t) => ({ value: t.termId, label: t.name })),
         ...(includeAll ? [{ value: 'all', label: 'All terms' }] : []),
       ]}
       allLabel={selectedYear && !selectedYear.isActive ? 'Default term' : 'Current term'}

@@ -22,6 +22,8 @@ interface HeadlineTilesProps {
   /** yyyy-MM-dd, for the attendance deep link. */
   today: string
   termId: string | null
+  /** Which term the average is for, where two are on. */
+  termName?: string
   previousTermName: string | null
   /** True while the term is still being resolved, before analytics can start. */
   pending: boolean
@@ -43,6 +45,7 @@ const HeadlineTiles: React.FC<HeadlineTilesProps> = ({
   summary,
   today,
   termId,
+  termName,
   previousTermName,
   pending,
   overview,
@@ -78,7 +81,7 @@ const HeadlineTiles: React.FC<HeadlineTilesProps> = ({
           delta={delta}
           sub={
             overview.data?.school.stats
-              ? `median ${overview.data.school.stats.median.toFixed(1)}%`
+              ? `${termName ? `${termName} · ` : ''}median ${overview.data.school.stats.median.toFixed(1)}%`
               : !pending && !overview.loading && avgShown == null
                 ? NO_GRADED_WORK
                 : undefined

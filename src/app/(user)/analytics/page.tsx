@@ -38,6 +38,7 @@ import AtRiskWatchlist from './_components/ai/AtRiskWatchlist'
 import AiReportComposer from './_components/ai/AiReportComposer'
 import PageHeader, { PAGE_GUTTER, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import { DocumentTextIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { activeTermFor } from '@/lib/terms'
 
 const AnalyticsContent: React.FC = () => {
   const user = useUserStore((s) => s.user)
@@ -64,7 +65,7 @@ const AnalyticsContent: React.FC = () => {
 
   useEffect(() => {
     if (!params.termId && terms.length > 0) {
-      const active = terms.find((t) => t.isActive) ?? terms[0]
+      const active = activeTermFor(terms) ?? terms[0]
       params.setParams({ termId: active.termId })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

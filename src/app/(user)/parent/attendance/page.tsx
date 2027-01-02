@@ -6,7 +6,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from '@heroicons/react/24/outline'
-import { ChildLite } from '@/store/useSelectedChildStore'
+import { ChildLite, useVisibleChildren } from '@/store/useSelectedChildStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { getChildAttendance } from '@/services/parentPortalService'
 import { ChildAttendance } from '@/services/types/parentPortal'
@@ -210,6 +210,7 @@ const ParentAttendanceContent: React.FC = () => {
   // filter memory all restore it.
   const { get, setParams } = useFilterParams()
   const termId = get('termId')
+  const visibleChildren = useVisibleChildren()
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
 
   // A term from one year is meaningless in another — snap back to the
@@ -230,6 +231,7 @@ const ParentAttendanceContent: React.FC = () => {
           value={termId}
           onChange={(next) => setParams({ termId: next || null })}
           includeAll={false}
+          grades={visibleChildren.map((c) => c.grade)}
         />
       </ParentFilterBar>
 

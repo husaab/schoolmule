@@ -5,6 +5,8 @@
 // that isn't the current one fills the wrong report without noticing. This
 // says when that's the case, and what to show.
 
+import { activeTermFor } from '@/lib/terms'
+
 interface TermLike {
   termId: string
   name: string
@@ -13,6 +15,7 @@ interface TermLike {
   endDate: string
   academicYear: string
   isActive: boolean
+  highSchool?: boolean
 }
 
 export interface ClassTermNotice {
@@ -39,7 +42,7 @@ export function classTermNotice(
 ): ClassTermNotice | null {
   if (!classTermId) return null
   const own = terms.find((t) => t.termId === classTermId)
-  const current = terms.find((t) => t.isActive)
+  const current = activeTermFor(terms)
   if (!own || !current || own.termId === current.termId) return null
   if (own.academicYear !== current.academicYear) return null
   return {

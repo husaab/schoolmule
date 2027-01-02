@@ -31,6 +31,8 @@ export type RolloverPreviewTerm = {
   endDate: string;
   proposedStartDate: string;
   proposedEndDate: string;
+  /** Only for Grades 9 to 12. */
+  highSchool?: boolean;
 };
 
 export type RolloverPreview = {
@@ -45,7 +47,7 @@ export type RolloverPreview = {
 export type RolloverRequest = {
   students: { mode: 'rollover' | 'skip'; excludeStudentIds: string[]; gradeOverrides: Record<string, string> };
   classes: { mode: 'duplicate' | 'skip'; excludeClassIds: string[] };
-  terms: { name: string; startDate: string; endDate: string }[];
+  terms: { name: string; startDate: string; endDate: string; highSchool?: boolean }[];
   copyPlanner: boolean;
   copyCalendar: boolean;
 };

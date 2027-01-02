@@ -12,6 +12,7 @@ import type { ClassPayload } from '@/services/types/class'
 import { getTeachersBySchool } from '@/services/teacherService'
 import type { TeacherPayload } from '@/services/types/teacher'
 import { getTermsBySchool } from '@/services/termService'
+import { activeTermFor, termsForGrade } from '@/lib/terms'
 import type { TermPayload } from '@/services/types/term'
 import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
@@ -62,6 +63,9 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
   const [terms, setTerms] = useState<TermPayload[]>([])
   const [loadingTeachers, setLoadingTeachers] = useState<boolean>(false)
   const [loadingTerms, setLoadingTerms] = useState<boolean>(false)
+  // The grade's own terms; one picked before the grade was may not be among them.
+  const termChoices = termsForGrade(terms, grade)
+  const chosenTerm = termChoices.some((t) => t.termId === termId) ? termId : ''
   const [submitting, setSubmitting] = useState(false)
 
   // When the modal opens (and user.school is known), fetch teachers and terms
@@ -118,7 +122,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
     e.preventDefault()
 
     const allYear = course.courseId !== null && course.span === 'full_year'
-    if (grade === '' || subject.trim() === '' || teacherId === '' || (termId === '' && !allYear)) {
+    if (grade === '' || subject.trim() === '' || teacherId === '' || (chosenTerm === '' && !allYear)) {
       showNotification('Grade, subject, teacher, and term are required', 'error')
       return
     }
@@ -134,7 +138,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
     }
 
     // A class that runs all year starts in the term that is on, and moves by itself.
-    const selectedTerm = allYear ? (terms.find((t) => t.isActive) ?? terms[0]) : terms.find((t) => t.termId === termId)
+    const selectedTerm = allYear ? (activeTermFor(terms, grade) ?? termChoices[0]) : terms.find((t) => t.termId === chosenTerm)
     if (!selectedTerm) {
       showNotification('Selected term not found', 'error')
       return
@@ -253,7 +257,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                     id="class-term"
                     required={course.span === 'semester'}
                     disabled={course.courseId !== null && course.span === 'full_year'}
-                    value={course.courseId !== null && course.span === 'full_year' ? 'year' : termId}
+                    value={course.courseId !== null && course.span === 'full_year' ? 'year' : chosenTerm}
                     onChange={(e) => setTermId(e.target.value)}
                     className={selectClass}
                   >
@@ -261,7 +265,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                       Select term
                     </option>
                     {course.courseId !== null && course.span === 'full_year' && <option value="year">The whole year</option>}
-                    {terms.map((t) => (
+                    {termChoices.map((t) => (
                       <option key={t.termId} value={t.termId}>
                         {t.name} ({t.academicYear})
                       </option>

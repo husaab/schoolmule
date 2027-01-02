@@ -1,18 +1,19 @@
 'use client'
 
-// Resolves the active term as an id (useUserStore only holds the term's
-// name) plus the term that came before it, so the dashboard can ask
+// Resolves what is on now as term ids (useUserStore only holds the term's
+// name), each with the term that came before it, so the dashboard can ask
 // analytics for a term-over-term delta without the user picking anything.
-// Same seeding rule as the analytics page: the active term, else the first.
+// Usually one; two where the high school has terms of its own
+// (lib/dashboardTerms).
 
 import { useEffect, useMemo, useState } from 'react'
+import { termsNow, type TermNow } from '@/lib/dashboardTerms'
 import { getTermsBySchool } from '@/services/termService'
 import type { TermPayload } from '@/services/types/term'
 
 export interface DashboardTerms {
-  activeTerm: TermPayload | null
-  /** The most recent term that started before the active one, if any. */
-  previousTerm: TermPayload | null
+  /** The school's own first; empty without terms. */
+  now: TermNow[]
   loading: boolean
 }
 
@@ -43,13 +44,5 @@ export function useDashboardTerms(
     }
   }, [school, selectedYearId]) // the year header scopes which terms come back
 
-  return useMemo(() => {
-    const activeTerm = terms.find((t) => t.isActive) ?? terms[0] ?? null
-    const previousTerm = activeTerm
-      ? (terms
-          .filter((t) => t.termId !== activeTerm.termId && t.startDate < activeTerm.startDate)
-          .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null)
-      : null
-    return { activeTerm, previousTerm, loading }
-  }, [terms, loading])
+  return useMemo(() => ({ now: termsNow(terms), loading }), [terms, loading])
 }

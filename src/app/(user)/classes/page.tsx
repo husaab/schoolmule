@@ -47,6 +47,7 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useSchoolYearStore, useSelectedYear } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 import { can, isTeachingStaff } from '@/lib/permissions'
+import { activeTermNames, activeTermsLabel } from '@/lib/terms'
 
 interface LoadResult {
   /** Which year and archived setting the answer is for. */
@@ -140,7 +141,6 @@ function ClassesHomeContent() {
       live = false
     }
   }, [school, selectedYearId]) // refetch when the selected school year changes
-  const activeTerm = terms.find((t) => t.isActive)
 
   // ───── Filters ─────
   const allCards = data?.classes ?? []
@@ -162,7 +162,7 @@ function ClassesHomeContent() {
     grade: '',
     term,
   }
-  const filterOpts = { isAdmin, activeTermName: activeTerm?.name }
+  const filterOpts = { isAdmin, activeTerms: activeTermNames(terms) }
   const shown = filterByGrade(filterCards(pool, filterValues, filterOpts), grade)
   const shownActive = shown.filter((c) => !c.archivedAt)
   const hasFilters = !!(grade || filterValues.subject || filterValues.teacher)
@@ -276,10 +276,9 @@ function ClassesHomeContent() {
       <main className="lg:ml-sidebar pt-page-top min-h-screen bg-white">
         <ClassesHomeHeader
           title={isAdmin ? 'All classes' : 'Your classes'}
-          summary={homeSummary(termLabel(term, activeTerm?.name), shownActive)}
+          summary={homeSummary(termLabel(term, activeTermsLabel(terms)), shownActive)}
           term={term}
           terms={terms}
-          activeTerm={activeTerm}
           onTermChange={(v) => setParams({ term: v === 'active' ? null : v })}
           view={view}
           onViewChange={(v) => setParams({ view: v === 'cards' ? null : v })}

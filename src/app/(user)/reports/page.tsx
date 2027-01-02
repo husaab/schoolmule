@@ -16,6 +16,7 @@ import { getTermsBySchool } from '@/services/termService'
 import { getProgressReportsByTermAndSchool } from '@/services/progressReportService'
 import { normalizeReport, type RawReport } from '@/lib/reportRoster'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
+import { activeTermFor } from '@/lib/terms'
 
 const PLANNED = ['Attendance summaries for a class or date range', 'Class overview with the grade spread', 'Grade trends across the year']
 
@@ -39,7 +40,7 @@ function useActiveTermStatus(): TermStatus | null {
     ;(async () => {
       try {
         const terms = await getTermsBySchool(school)
-        const active = terms.status === 'success' ? terms.data.find((t) => t.isActive) : undefined
+        const active = terms.status === 'success' ? activeTermFor(terms.data) : undefined
         if (!active) return
         const res = await getProgressReportsByTermAndSchool(active.name, school)
         if (cancelled || res.status !== 'success') return

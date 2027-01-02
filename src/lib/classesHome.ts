@@ -14,7 +14,7 @@ import type {
   ToReviewRow,
 } from '@/services/types/classroom'
 import type { GradeValue } from '@/lib/schoolUtils'
-import { filterClasses, type ClassListFilterValues } from '@/lib/classListFilters'
+import { filterClasses, type ActiveTerms, type ClassListFilterValues } from '@/lib/classListFilters'
 import { torontoDateKey } from '@/lib/studentAccounts'
 import { gradeKey, sectionLabel } from '@/lib/classGradeSections'
 
@@ -182,7 +182,7 @@ export const cardAsClassPayload = (card: ClassCard, school: string): ClassPayloa
 export function filterCards(
   cards: ClassCard[],
   values: ClassListFilterValues,
-  opts: { isAdmin: boolean; activeTermName?: string },
+  opts: { isAdmin: boolean; activeTerms?: ActiveTerms },
 ): ClassCard[] {
   const kept = new Set(filterClasses(cards.map((c) => cardAsClassPayload(c, '')), values, opts).map((c) => c.classId))
   return cards.filter((c) => kept.has(c.classId))

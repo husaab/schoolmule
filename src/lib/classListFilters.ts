@@ -16,6 +16,10 @@ export interface ClassListFilterValues {
   term: string
 }
 
+/** The name of the term that is on, or of both where the high school has its own (lib/terms.ts activeTermNames). */
+export type ActiveTerms = string | readonly string[] | undefined
+const namesOf = (terms: ActiveTerms): readonly string[] => (typeof terms === 'string' ? [terms] : terms ?? [])
+
 /** Lead teacher plus co-teachers, as {id, name}. */
 export const classTeachers = (c: ClassPayload): { id: string; name: string }[] => {
   const list = c.teacherId ? [{ id: c.teacherId, name: c.teacherName || 'Unnamed teacher' }] : []
@@ -48,16 +52,18 @@ export const knownOrAll = (value: string, known: string[]): string => (value && 
 export const filterClasses = (
   classes: ClassPayload[],
   f: ClassListFilterValues,
-  { isAdmin, activeTermName }: { isAdmin: boolean; activeTermName?: string },
-): ClassPayload[] =>
-  classes.filter((c) => {
+  { isAdmin, activeTerms }: { isAdmin: boolean; activeTerms?: ActiveTerms },
+): ClassPayload[] => {
+  const now = namesOf(activeTerms)
+  return classes.filter((c) => {
     if (f.subject && c.subject !== f.subject) return false
     if (isAdmin && f.teacher && !classTeachers(c).some((t) => t.id === f.teacher)) return false
     if (f.grade && String(c.grade) !== f.grade) return false
-    if (f.term === 'active') return activeTermName ? c.termName === activeTermName : true
+    if (f.term === 'active') return now.length ? now.includes(c.termName) : true
     if (f.term !== 'all') return c.termName === f.term
     return true
   })
+}
 
 /**
  * The classes a picker should offer: the active term's (a class exists once
@@ -66,21 +72,22 @@ export const filterClasses = (
  */
 export const currentTermClasses = (
   classes: ClassPayload[],
-  activeTermName: string | undefined,
+  activeTerms: ActiveTerms,
   keepClassId?: string,
-): ClassPayload[] =>
-  activeTermName
-    ? classes.filter((c) => c.termName === activeTermName || c.classId === keepClassId)
-    : classes
+): ClassPayload[] => {
+  const now = namesOf(activeTerms)
+  return now.length ? classes.filter((c) => now.includes(c.termName) || c.classId === keepClassId) : classes
+}
 
 /**
  * Picker options labelled "Subject · Gr N". Another term's class gets its
  * term name; two sections that would still read the same get the teacher.
  */
-export const classPickerOptions = (classes: ClassPayload[], activeTermName?: string): SearchableOption[] => {
+export const classPickerOptions = (classes: ClassPayload[], activeTerms?: ActiveTerms): SearchableOption[] => {
+  const now = namesOf(activeTerms)
   const base = (c: ClassPayload) =>
     `${c.subject}${c.grade != null ? ` · Gr ${c.grade}` : ''}` +
-    (activeTermName && c.termName !== activeTermName && c.termName ? ` · ${c.termName}` : '')
+    (now.length && c.termName && !now.includes(c.termName) ? ` · ${c.termName}` : '')
   const counts = new Map<string, number>()
   for (const c of classes) counts.set(base(c), (counts.get(base(c)) ?? 0) + 1)
   return classes

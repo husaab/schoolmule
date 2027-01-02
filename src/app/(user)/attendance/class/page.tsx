@@ -16,6 +16,7 @@ import { useFilterParams } from '@/hooks/useFilterParams';
 import { getTermsBySchool } from '@/services/termService';
 import { TermPayload } from '@/services/types/term';
 import { currentTermClasses } from '@/lib/classListFilters';
+import { activeTermNames } from '@/lib/terms';
 import SearchableSelect from '@/components/ui/SearchableSelect';
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 import GroupHeading from '@/components/shared/GroupHeading'
@@ -70,8 +71,7 @@ const ClassAttendanceDashboardContent = () => {
       .finally(() => setTermsLoaded(true));
   }, [user?.school, selectedYearId]); // term list is year-scoped server-side
 
-  const activeTerm = terms.find((t) => t.isActive);
-  const termClasses = currentTermClasses(classes, activeTerm?.name);
+  const termClasses = currentTermClasses(classes, activeTermNames(terms));
 
   const availableGrades = useSchoolGrades().options;
 

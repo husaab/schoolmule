@@ -56,6 +56,7 @@ import SubjectHeadingsTab from '@/components/report-designer/SubjectHeadingsTab'
 import CommentRulesTab from '@/components/report-designer/CommentRulesTab';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer/ConfirmDialog';
 import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
+import { termsForGrade } from '@/lib/terms';
 
 const DOC_LABEL: Record<DocType, string> = { progress_report: 'Progress report', report_card: 'Report card' };
 const gradeName = (g: string, short = false) => (g === 'JK' || g === 'SK' ? g : short ? `Gr ${g}` : `Grade ${g}`);
@@ -661,7 +662,7 @@ function FieldsTab() {
     if (!user?.school) return;
     getTermsBySchool(user.school)
       .then((r) => {
-        const names = [...new Set((r.data ?? []).map((t: { name: string }) => t.name))];
+        const names = [...new Set(termsForGrade(r.data ?? []).map((t) => t.name))];
         setSchoolTerms(names.length ? names : ['Term 1', 'Term 2']);
       })
       .catch(() => setSchoolTerms(['Term 1', 'Term 2']));

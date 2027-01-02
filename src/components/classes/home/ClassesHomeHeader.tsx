@@ -10,6 +10,7 @@ import Segmented from '@/components/shared/Segmented'
 import PageHeader, { headerPrimary } from '@/components/shell/PageHeader'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import type { TermPayload } from '@/services/types/term'
+import { activeTermsLabel, termOptionLabel } from '@/lib/terms'
 
 export type ClassesView = 'cards' | 'list'
 
@@ -21,7 +22,6 @@ interface ClassesHomeHeaderProps {
   /** 'active' | 'all' | a term name (the `term` URL filter). */
   term: string
   terms: TermPayload[]
-  activeTerm?: TermPayload
   onTermChange: (term: string) => void
   view: ClassesView
   onViewChange: (view: ClassesView) => void
@@ -39,16 +39,16 @@ export default function ClassesHomeHeader({
   summary,
   term,
   terms,
-  activeTerm,
   onTermChange,
   view,
   onViewChange,
   onAdd,
 }: ClassesHomeHeaderProps) {
+  const active = activeTermsLabel(terms)
   const termOptions = [
-    { value: 'active', label: activeTerm ? `Active term (${activeTerm.name})` : 'Active term' },
+    { value: 'active', label: active ? `Active term (${active})` : 'Active term' },
     { value: 'all', label: 'All terms' },
-    ...terms.map((t) => ({ value: t.name, label: t.name })),
+    ...terms.map((t) => ({ value: t.name, label: termOptionLabel(t) })),
   ]
 
   return (

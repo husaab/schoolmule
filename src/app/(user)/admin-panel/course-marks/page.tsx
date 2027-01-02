@@ -27,6 +27,7 @@ import type { MarkSheetStatus, PeriodClass, ReportingPeriod } from '@/services/t
 import type { TermPayload } from '@/services/types/term'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
+import { termsForGrade } from '@/lib/terms'
 
 const SETTINGS = '/admin-panel/school-settings'
 const COURSES = '/admin-panel/courses'
@@ -54,7 +55,7 @@ function CourseMarks() {
   useEffect(() => { if (topGrade) void load() }, [load, topGrade])
   useEffect(() => {
     if (!topGrade || !school) return
-    getTermsBySchool(school).then((r) => setTerms(r.data ?? []), () => undefined)
+    getTermsBySchool(school).then((r) => setTerms(termsForGrade(r.data ?? [], '9')), () => undefined)
   }, [topGrade, school])
 
   const wanted = filters.get('period')
