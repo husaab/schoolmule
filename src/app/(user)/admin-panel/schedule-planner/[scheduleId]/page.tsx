@@ -22,11 +22,20 @@ import {
   publishSchedule,
 } from '@/services/schedulePlannerService'
 import type {
+  GenerateExplanation,
   PlannerConfig,
   ScheduleSession,
-  SolverDiagnostic,
 } from '@/services/types/schedulePlanner'
+import { appSetup, applySetup } from '@/services/timetableService'
+import { keptAccountsNote } from '@/lib/timetable/applyNotes'
 import WeeklyGrid, { type GridSession } from '@/components/schedulePlanner/WeeklyGrid'
+import GenerateFailurePanel, { type GenerateFailure } from '@/components/schedulePlanner/GenerateFailurePanel'
+import { setupFrom } from '@/components/schedulePlanner/plannerFlowService'
+import { usePlannerSwap } from '@/components/schedulePlanner/usePlannerSwap'
+import { errorMessage } from '@/components/timetableGenerator/service'
+import { RESULT } from '@/components/timetableGenerator/copy'
+import { missedLines, optionHeading, planFix, preferencesLine } from '@/lib/plannerResults'
+import { toneStyle } from '@/lib/timetable/swapUi'
 import PrintMenu from '@/components/schedulePlanner/PrintMenu'
 import SessionEditorModal, {
   type SessionDraft,
@@ -37,6 +46,8 @@ import { withBellTimes } from '@/lib/bellTimes'
 import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
 import {
   ArrowPathIcon,
+  ArrowsRightLeftIcon,
+  ArrowUturnLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ExclamationTriangleIcon,
@@ -84,7 +95,12 @@ const ScheduleWorkspacePage = () => {
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
   const [numCandidates, setNumCandidates] = useState(20)
-  const [diagnostics, setDiagnostics] = useState<SolverDiagnostic[] | null>(null)
+  // The last generate that didn't work, in plain words (Nothing fits, busy, an error).
+  const [failure, setFailure] = useState<GenerateFailure | null>(null)
+  const [busyFix, setBusyFix] = useState<string | null>(null)
+  const [fixError, setFixError] = useState<string | null>(null)
+  // The failure whose fix was saved: its fixes are about a setup that is gone, so none applies again.
+  const [fixUsedFor, setFixUsedFor] = useState<GenerateFailure | null>(null)
   const [scheduleName, setScheduleName] = useState('')
   const [currentScheduleId, setCurrentScheduleId] = useState<string | null>(isNew ? null : scheduleId)
   const [scheduleStatus, setScheduleStatus] = useState<'draft' | 'published' | null>(null)
@@ -102,6 +118,10 @@ const ScheduleWorkspacePage = () => {
   } | null>(null)
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
+
+  // Swapping two lessons, each swap checked by the planner. Off while editing by hand.
+  const [swapMode, setSwapMode] = useState(false)
+  const swapper = usePlannerSwap(swapMode)
 
   // Load config + (existing draft or clean slate)
   useEffect(() => {
@@ -128,7 +148,9 @@ const ScheduleWorkspacePage = () => {
             if (nextConfig) nextConfig = withBellTimes(nextConfig, own)
           }
         } else {
-          reset()
+          // "Open in Schedule Planner" on the describe page hands its options over in the store.
+          const fromDescribe = new URLSearchParams(window.location.search).get('from') === 'describe'
+          if (!fromDescribe || useSchedulePlannerStore.getState().candidates.length === 0) reset()
           setScheduleName('')
         }
         if (nextConfig) setConfig(nextConfig)
@@ -357,7 +379,9 @@ const ScheduleWorkspacePage = () => {
     }
     const baseScheduleId = opts?.baseScheduleId
     setGenerating(true)
-    setDiagnostics(null)
+    setFailure(null)
+    setFixError(null)
+    swapper.forget()
     try {
       const pinnedSessions = workingSessions
         .filter((s) => pinnedKeys.has(sessionKey(s)))
@@ -387,13 +411,44 @@ const ScheduleWorkspacePage = () => {
           'success'
         )
       } else {
-        setDiagnostics(outcome.failure?.diagnostics ?? [{ code: 'ERROR', message: outcome.message }])
+        setFailure(outcome)
         showNotification(outcome.message, 'error')
       }
     } catch (err) {
       showNotification(err instanceof Error ? err.message : 'Error generating schedules', 'error')
     } finally {
       setGenerating(false)
+    }
+  }
+
+  // "Use this fix": the fix is a change to the setup the explanation was worked out against
+  // (explanation.base). It is moved onto the planner's setup as it is now (GET /setup), saved
+  // (POST /apply-setup), and then the timetable is generated again. Once saved, that failure's fixes
+  // can't be used again: a second press would apply the same change twice.
+  const handleUseFix = async (fix: GenerateExplanation['fixes'][number]) => {
+    const explained = failure
+    if (!explained || busyFix || generating || swapper.checking || fixUsedFor === explained) return
+    setBusyFix(fix.id)
+    setFixError(null)
+    try {
+      const current = setupFrom(await appSetup())
+      if (!current) throw new Error('no setup')
+      const next = planFix(fix.patch, explained.explanation?.base, current)
+      if (!next) {
+        setFixError('This fix no longer fits your planner. Generate again to get new fixes.')
+        return
+      }
+      const applied = await applySetup(next)
+      setFixUsedFor(explained)
+      const keptNote = keptAccountsNote(applied.keptByAccount)
+      showNotification(keptNote ? `Used the fix: ${fix.title}. ${keptNote}` : `Used the fix: ${fix.title}`, 'success', keptNote ? 8000 : undefined)
+      const configRes = await getPlannerConfig()
+      if (configRes.status === 'success') setConfig(configRes.data)
+      await handleGenerate()
+    } catch (err) {
+      setFixError(errorMessage(err))
+    } finally {
+      setBusyFix(null)
     }
   }
 
@@ -497,7 +552,13 @@ const ScheduleWorkspacePage = () => {
 
   // Manual mode swaps pinning for editing on the shared grid; outside it the
   // grid keeps its original read-only-plus-pinning behaviour.
-  const gridEditingProps = manualMode
+  const gridEditingProps = swapMode && !manualMode
+    ? {
+        onSessionClick: swapper.pick,
+        selectedIds: new Set(swapper.selected ? [swapper.selected] : []),
+        clickHint: swapper.selected ? 'click to swap with the picked lesson' : 'click to pick it for a swap',
+      }
+    : manualMode
     ? {
         onSlotClick: handleSlotClick,
         onSessionClick: (id: string) => {
@@ -550,7 +611,7 @@ const ScheduleWorkspacePage = () => {
                 </div>
                 <button
                   onClick={() => handleGenerate()}
-                  disabled={generating}
+                  disabled={generating || swapper.checking || !!busyFix}
                   className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-white text-sm font-medium rounded-lg hover:bg-accent-strong transition disabled:opacity-50 cursor-pointer"
                 >
                   {generating ? (
@@ -580,7 +641,12 @@ const ScheduleWorkspacePage = () => {
                 )}
 
                 <button
-                  onClick={() => setManualMode((on) => !on)}
+                  onClick={() => {
+                    swapper.forget()
+                    setSwapMode(false)
+                    setManualMode((on) => !on)
+                  }}
+                  disabled={swapper.checking}
                   title="Place, move and resize sessions by hand instead of generating them"
                   className={`flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium rounded-lg border transition cursor-pointer ${
                     manualMode
@@ -591,6 +657,31 @@ const ScheduleWorkspacePage = () => {
                   <PencilSquareIcon className="h-4 w-4" />
                   {manualMode ? 'Editing by hand' : 'Build manually'}
                 </button>
+
+                {workingSessions.length > 0 && (
+                  <button
+                    onClick={() => {
+                      if (swapMode) swapper.forget()
+                      setManualMode(false)
+                      setSwapMode(!swapMode)
+                    }}
+                    disabled={swapper.checking || hasOwnBellTimes}
+                    aria-pressed={swapMode}
+                    title={
+                      hasOwnBellTimes
+                        ? 'This copy has its own bell times, so a swap can’t be checked against them. Edit it by hand instead.'
+                        : 'Click one lesson, then another, to swap them. Each swap is checked against your rules.'
+                    }
+                    className={`flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium rounded-lg border transition cursor-pointer disabled:opacity-50 ${
+                      swapMode
+                        ? 'bg-accent text-white border-accent hover:bg-accent-strong'
+                        : 'border-gray-300 text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <ArrowsRightLeftIcon className="h-4 w-4" />
+                    {swapMode ? 'Swapping lessons' : 'Swap lessons'}
+                  </button>
+                )}
 
                 {manualMode && (
                   <button
@@ -626,7 +717,7 @@ const ScheduleWorkspacePage = () => {
 
                 <button
                   onClick={handleSave}
-                  disabled={saving || workingSessions.length === 0}
+                  disabled={saving || swapper.checking || workingSessions.length === 0}
                   className="px-4 py-1.5 border border-cyan-600 text-cyan-700 text-sm font-medium rounded-lg hover:bg-cyan-50 transition disabled:opacity-50 cursor-pointer"
                 >
                   {saving ? 'Saving…' : 'Save draft'}
@@ -643,17 +734,41 @@ const ScheduleWorkspacePage = () => {
                 )}
               </div>
 
-              {/* Infeasibility diagnostics */}
-              {diagnostics && (
-                <div className="mb-4 border border-red-200 bg-red-50 rounded-lg p-4">
-                  <h3 className="text-sm font-semibold text-red-800 mb-1">
-                    No valid schedule exists with the current setup:
-                  </h3>
-                  <ul className="list-disc ml-5 text-sm text-red-700 space-y-0.5">
-                    {diagnostics.map((d, i) => (
-                      <li key={i}>{d.message}</li>
-                    ))}
-                  </ul>
+              {/* A generate that didn't work: why, and how to fix it */}
+              {failure && (
+                <GenerateFailurePanel
+                  failure={failure}
+                  onTryAgain={() => handleGenerate()}
+                  onUseFix={(fix) => void handleUseFix(fix)}
+                  // A swap waiting for its check too: Try again forgets the swap list, which would keep a
+                  // swap that was never checked.
+                  busy={generating || swapper.checking || !!busyFix}
+                  busyFix={busyFix}
+                  fixError={fixError}
+                  used={fixUsedFor === failure}
+                />
+              )}
+
+              {/* Swapping lessons: what the last swap did, and Undo */}
+              {swapMode && !manualMode && (
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <div
+                    aria-live="polite"
+                    className={`flex min-h-10 flex-1 items-center rounded-[10px] px-3 text-sm font-medium ${toneStyle(swapper.line?.tone ?? 'info')}`}
+                  >
+                    {swapper.line?.text ?? 'Click a lesson, then the one to swap it with. Each swap is checked against your rules.'}
+                    {!swapper.line && <span className="sr-only"> {RESULT.keys}</span>}
+                  </div>
+                  {swapper.canUndo && (
+                    <button
+                      type="button"
+                      onClick={swapper.undo}
+                      disabled={swapper.checking}
+                      className="flex min-h-10 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
+                    >
+                      <ArrowUturnLeftIcon className="h-4 w-4" /> Undo swap
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -687,18 +802,26 @@ const ScheduleWorkspacePage = () => {
               {candidates.length > 0 && (
                 <div className="flex items-center gap-3 mb-3">
                   <button
-                    onClick={() => selectCandidate(activeCandidateIndex - 1)}
-                    disabled={activeCandidateIndex === 0}
+                    onClick={() => {
+                      swapper.forget()
+                      selectCandidate(activeCandidateIndex - 1)
+                    }}
+                    disabled={activeCandidateIndex === 0 || swapper.checking}
+                    aria-label="Previous option"
                     className="p-1 rounded hover:bg-gray-100 disabled:opacity-30 cursor-pointer"
                   >
                     <ChevronLeftIcon className="h-5 w-5" />
                   </button>
                   <span className="text-sm font-medium">
-                    Option {activeCandidateIndex + 1} of {candidates.length}
+                    {optionHeading(activeCandidateIndex, candidates[activeCandidateIndex]?.title, candidates.length)}
                   </span>
                   <button
-                    onClick={() => selectCandidate(activeCandidateIndex + 1)}
-                    disabled={activeCandidateIndex >= candidates.length - 1}
+                    onClick={() => {
+                      swapper.forget()
+                      selectCandidate(activeCandidateIndex + 1)
+                    }}
+                    disabled={activeCandidateIndex >= candidates.length - 1 || swapper.checking}
+                    aria-label="Next option"
                     className="p-1 rounded hover:bg-gray-100 disabled:opacity-30 cursor-pointer"
                   >
                     <ChevronRightIcon className="h-5 w-5" />
@@ -708,10 +831,26 @@ const ScheduleWorkspacePage = () => {
                       generated in {(meta.elapsedMs / 1000).toFixed(1)}s
                     </span>
                   )}
-                  <span className="flex items-center gap-1 text-xs text-gray-500 ml-auto">
-                    <MapPinIcon className="h-3.5 w-3.5" />
-                    Click a session to pin it, then regenerate to explore around your pins.
-                  </span>
+                  {!swapMode && !manualMode && (
+                    <span className="flex items-center gap-1 text-xs text-gray-500 ml-auto">
+                      <MapPinIcon className="h-3.5 w-3.5" />
+                      Click a session to pin it, then regenerate to explore around your pins.
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* How many of the Prefer rules this option keeps, and which it missed */}
+              {candidates.length > 0 && preferencesLine(candidates[activeCandidateIndex]?.metrics?.preferences) && (
+                <div className="mb-3 text-sm text-gray-700">
+                  <p className="font-medium">{preferencesLine(candidates[activeCandidateIndex]?.metrics?.preferences)}</p>
+                  {missedLines(candidates[activeCandidateIndex]?.metrics?.preferences).length > 0 && (
+                    <ul className="mt-1 ml-5 list-disc space-y-0.5 text-gray-600">
+                      {missedLines(candidates[activeCandidateIndex]?.metrics?.preferences).map((line, i) => (
+                        <li key={i}>Missed: {line}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
 
@@ -787,7 +926,7 @@ const ScheduleWorkspacePage = () => {
                 </div>
               ) : (
                 !generating &&
-                !diagnostics && (
+                !failure && (
                   <div className="text-center py-16 text-gray-400">
                     <SparklesIcon className="h-10 w-10 mx-auto mb-3" />
                     <p className="text-sm">

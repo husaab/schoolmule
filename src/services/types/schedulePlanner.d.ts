@@ -60,6 +60,17 @@ export interface CourseRequirement {
   assignedTeacherId?: string | null;
   candidateTeacherIds: string[];
   requiredRoomId?: string | null;
+  /**
+   * The class groups one session of this course is for. More than one is a
+   * combined lesson (every group at once). The first is the owning group, the
+   * same as classGroupId. Absent on older answers: just classGroupId.
+   */
+  classGroupIds?: string[];
+  /**
+   * Split lessons: courses with the same name here run at the same time and may
+   * overlap within a group ("Band" and "Choir" for Grade 7). Null for none.
+   */
+  parallelGroup?: string | null;
 }
 
 export interface ClassGroup {
@@ -104,6 +115,51 @@ export interface PeriodRule {
   minPerWeek: number;
 }
 
+/** The kinds of planner rule (the setup's kinds; see src/lib/timetable/types.ts). */
+export type PlannerRuleKind =
+  | 'window'
+  | 'availability'
+  | 'spread'
+  | 'consecutive'
+  | 'load'
+  | 'same_time'
+  | 'order'
+  | 'avoid_after';
+
+/** Who or what a planner rule is about, in the planner's own ids. Empty or absent means everyone. */
+export interface PlannerRuleTarget {
+  teacherIds?: string[];
+  classGroupIds?: string[];
+  courseIds?: string[];
+  roomIds?: string[];
+}
+
+/**
+ * A Must or Prefer rule of the new kinds (GET/POST/PATCH/DELETE /rules). The
+ * params are the setup's for each kind, with a window's day as an ISO weekday
+ * (`day`, 1 = Monday) and lesson ids as course ids.
+ */
+export interface PlannerRule {
+  ruleId: string;
+  kind: PlannerRuleKind;
+  strength: 'must' | 'prefer';
+  /** Prefer only; 10 when absent. */
+  weight?: number | null;
+  target: PlannerRuleTarget;
+  params: Record<string, unknown>;
+  source?: { quote: string; file?: string; page?: number } | { assumed: string } | null;
+  text?: string | null;
+}
+
+export interface PlannerRuleInput {
+  kind: PlannerRuleKind;
+  strength: 'must' | 'prefer';
+  weight?: number;
+  target: PlannerRuleTarget;
+  params: Record<string, unknown>;
+  text?: string;
+}
+
 export interface PlannerConfig {
   settings: PlannerSettings;
   teachers: PlannerTeacher[];
@@ -128,12 +184,22 @@ export interface ScheduleSession {
   pinned: boolean;
 }
 
+/** How many Prefer rules an option keeps, and the ones it missed. */
+export interface CandidatePreferences {
+  kept: number;
+  total: number;
+  missed: { ruleId: string; text?: string; count: number }[];
+}
+
 export interface ScheduleCandidate {
   candidateIndex: number;
+  /** What sets this option apart, such as "Fewest gaps". */
+  title?: string;
   sessions: ScheduleSession[];
   metrics?: {
     teacherLoadStdDev: number;
     avgGapMinutesPerClass: number;
+    preferences?: CandidatePreferences;
   };
 }
 
@@ -157,13 +223,33 @@ export interface GenerateResult {
   meta: GenerateMeta;
 }
 
+/** A setup change in JSON-pointer steps (src/lib/timetable/types.ts SetupPatch). */
+export type PlannerSetupPatch = { op: 'add' | 'replace' | 'remove'; path: string; value?: unknown }[];
+
+/** Why nothing fits, and fixes the backend checked before offering them. */
+export interface GenerateExplanation {
+  causes: {
+    text: string;
+    numbers?: { needed: number; available: number; neededLabel?: string; availableLabel?: string };
+  }[];
+  fixes: { id: string; title: string; detail: string; patch: PlannerSetupPatch }[];
+  /**
+   * The setup document the explanation was worked out against. A fix's patch points into it by
+   * position, so it is moved onto the planner's setup as it is now (rebasePatch) before it is applied.
+   * Missing from an older backend.
+   */
+  base?: unknown;
+}
+
 export interface GenerateFailureData {
-  phase: 'preSolve' | 'search';
+  /** 'internal': the answers failed the final check (SOLVER_ORACLE_MISMATCH). */
+  phase: 'preSolve' | 'search' | 'internal';
   diagnostics: SolverDiagnostic[];
   partial: {
     placedSessions: ScheduleSession[];
     unplaced: { courseId: string; courseName: string; sessionIndex: number; classGroupId: string }[];
   } | null;
+  explanation?: GenerateExplanation;
 }
 
 export interface PinnedSessionInput {
@@ -294,10 +380,25 @@ export interface RetimeRequest {
 
 /** Materialized session (published schedule; used by widget + public page) */
 export interface PublishedSession {
+  /**
+   * This row's own id. The class views (/school-schedule, the share link) send
+   * a combined lesson once per class, each copy with its own sessionId.
+   */
   sessionId: string;
+  /**
+   * The published lesson behind the row, the same on every copy of a combined
+   * lesson. Rows from before combined lessons have none: the row is the lesson
+   * (lib/combinedLessons.ts).
+   */
+  lessonId?: string;
   scheduleId: string;
+  /** The row's class: on a combined lesson's copy, the class that copy is for. */
   classGroupId?: string | null;
   classGroupName: string;
+  /** Every class the lesson is for, the lesson's own first; one for an ordinary lesson. */
+  classGroupIds?: string[];
+  /** Their names, in the same order. */
+  classGroupNames?: string[];
   courseName: string;
   plannerTeacherId?: string | null;
   teacherUserId?: string | null;
