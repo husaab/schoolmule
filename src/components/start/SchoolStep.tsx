@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import LogoPicker, { type LogoChoice } from '@/components/branding/LogoPicker'
 import { cleanSchoolName } from '@/lib/observeSchools'
 import {
-  defaultLinkName, linkNameError, linkNameStatus, LOGO_AGAIN, refusedNameText, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startSchoolYear,
+  asksForPassword, defaultLinkName, isPasswordRefusal, linkNameError, linkNameStatus, LOGO_AGAIN, refusedNameText, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startPasswordError, startSchoolYear,
   type LinkNameAnswer, type SchoolDraft, type SchoolProblems,
 } from '@/lib/schoolStart'
 import { isApiError } from '@/services/apiClient'
@@ -14,6 +14,7 @@ import LinkNameField from './LinkNameField'
 import {
   type Failure, FailureNote, failureOf, fieldClass, FieldError, labelClass, linkClass, StepHeading, SubmitButton, TermsLinks,
 } from './parts'
+import StartPassword, { focusPassword } from './StartPassword'
 
 export type NewSchool = Omit<CreateSchoolRequest, 'ticket' | 'acceptTerms'>
 
@@ -26,6 +27,10 @@ interface Props {
   /** One was picked, and a refresh lost it. */
   logoLost: boolean
   onLogo: (choice: LogoChoice) => void
+  /** A code proved the email, so the account needs a password. */
+  needsPassword: boolean
+  password: string
+  onPassword: (password: string) => void
   creating: boolean
   /** Makes the school and leaves the page; throws when it is refused. */
   onCreate: (school: NewSchool) => Promise<void>
@@ -80,18 +85,26 @@ function Chip({ id, type, name, checked, onChange, className, children }: {
 
 // Where to put someone when a part of the form is missing, in the form's order.
 const FIELDS: [keyof SchoolProblems, string][] = [
-  ['name', 'start-school'], ['linkName', 'start-link'], ['grades', 'start-grade-JK'], ['sizeBand', 'start-size-under_50'], ['terms', 'start-terms'],
+  ['name', 'start-school'], ['linkName', 'start-link'], ['grades', 'start-grade-JK'], ['sizeBand', 'start-size-under_50'], ['password', 'start-password'], ['terms', 'start-terms'],
 ]
 
 /** Step 2: what the school is called and roughly what it looks like. */
 export default function SchoolStep({
-  email, ticket, draft, onChange: saveDraft, logo, logoLost, onLogo, creating, onCreate, onDifferentEmail, onRefused,
+  email, ticket, draft, onChange: saveDraft, logo, logoLost, onLogo, needsPassword, password, onPassword, creating, onCreate, onDifferentEmail, onRefused,
 }: Props) {
   const [agreed, setAgreed] = useState(false)
   const [tried, setTried] = useState(false)
   const [nameLeft, setNameLeft] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const year = useMemo(() => startSchoolYear(new Date()), [])
+
+  // Whether its field is here, and whether they opened it themselves. It stays once it is, whatever is typed.
+  const [asking, setAsking] = useState<'no' | 'yes' | 'opened'>(() => (asksForPassword(needsPassword, password) ? 'yes' : 'no'))
+  // What the server said about the password. It can also be the one to say that one is needed.
+  const [refusedPassword, setRefusedPassword] = useState<Failure | null>(null)
+  const [needed, setNeeded] = useState(needsPassword)
+  // Once the field is drawn and the form works again.
+  useEffect(() => { if (refusedPassword && !creating) focusPassword() }, [refusedPassword, creating])
 
   // A refusal is about what was sent, so it goes once something changes.
   const onChange = (patch: Partial<SchoolDraft>) => {
@@ -105,7 +118,8 @@ export default function SchoolStep({
   const link = linkNameStatus(linkName, answer)
   // Said as soon as the server answers, not only once they press Create.
   const refusedName = refusedNameText(draft.name, answer)
-  const allProblems = (): SchoolProblems => ({ ...schoolProblems(draft, link, agreed), ...(refusedName && { name: refusedName }) })
+  const wrongPassword = asking === 'no' ? null : startPasswordError(password, needed)
+  const allProblems = (): SchoolProblems => ({ ...schoolProblems(draft, link, agreed), ...(refusedName && { name: refusedName }), ...(wrongPassword && { password: wrongPassword }) })
   const problems: SchoolProblems = tried ? allProblems() : refusedName ? { name: refusedName } : {}
 
   const submit = async (e: FormEvent) => {
@@ -113,6 +127,7 @@ export default function SchoolStep({
     if (creating) return
     setTried(true)
     setFailure(null)
+    setRefusedPassword(null)
     const wrong = allProblems()
     const first = FIELDS.find(([field]) => wrong[field])
     if (first || !draft.sizeBand) {
@@ -121,10 +136,15 @@ export default function SchoolStep({
       return
     }
     try {
-      await onCreate({ schoolName: cleanSchoolName(draft.name), linkName, grades: draft.grades, sizeBand: draft.sizeBand })
+      await onCreate({ schoolName: cleanSchoolName(draft.name), linkName, grades: draft.grades, sizeBand: draft.sizeBand, ...(password && { password }) })
     } catch (err) {
       if (onRefused(err)) return
       const next = failureOf(err)
+      if (isPasswordRefusal(next.code)) {
+        if (next.code === 'PASSWORD_NEEDED') setNeeded(true)
+        setAsking('yes')
+        return setRefusedPassword(next)
+      }
       setFailure(next)
       // Someone took it a moment ago.
       if (next.code === 'LINK_TAKEN') {
@@ -215,6 +235,21 @@ export default function SchoolStep({
         </div>
 
         <p className="text-sm text-slate-600">School year {year} · Built for Ontario schools, JK to Grade 8</p>
+
+        {asking !== 'no' ? (
+          <StartPassword
+            label="Password"
+            lead={needed ? 'Choose a password for your account.' : 'So you can also sign in with your email.'}
+            optional={!needed}
+            email={email}
+            value={password}
+            onChange={(next) => { setRefusedPassword(null); onPassword(next) }}
+            error={refusedPassword?.text ?? problems.password}
+            autoFocus={asking === 'opened'}
+          />
+        ) : !needed && (
+          <button type="button" onClick={() => setAsking('opened')} className={`${linkClass} cursor-pointer text-sm`}>Add a password too</button>
+        )}
 
         <div>
           <label htmlFor="start-terms" className="flex cursor-pointer items-start gap-3 text-sm text-slate-700">

@@ -3,11 +3,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { trackEvent } from '@/components/marketing/film/filmEvents'
-import { CODE_LENGTH, emptyCode } from '@/lib/schoolStart'
+import { CODE_LENGTH, emptyCode, startPasswordError } from '@/lib/schoolStart'
 import { requestCode, verifyCode } from '@/services/schoolSignupService'
 import type { CodeSent, SignupProof } from '@/services/types/schoolSignup'
 import CodeInput from './CodeInput'
 import { type Failure, FailureNote, failureOf, linkClass, StepHeading, SubmitButton } from './parts'
+import StartPassword, { focusPassword } from './StartPassword'
 
 interface Props {
   fullName: string
@@ -15,6 +16,9 @@ interface Props {
   signupId: string
   /** When another code may be sent (ms). */
   resendAt: number | null
+  /** Chosen here, and sent with the school. */
+  password: string
+  onPassword: (password: string) => void
   onCodeSent: (sent: CodeSent) => void
   onProven: (proof: SignupProof) => void
   onDifferentEmail: () => void
@@ -47,14 +51,16 @@ function SendAgain({ resendAt, sending, disabled, onSend }: { resendAt: number |
   )
 }
 
-/** Step 1b: type the code from the email. */
-export default function CodeStep({ fullName, email, signupId, resendAt, onCodeSent, onProven, onDifferentEmail, onRefused }: Props) {
+/** Step 1b: type the code from the email, and choose a password. */
+export default function CodeStep({ fullName, email, signupId, resendAt, password, onPassword, onCodeSent, onProven, onDifferentEmail, onRefused }: Props) {
   const [boxes, setBoxes] = useState(emptyCode)
   // A fresh set of boxes, back in the first one, after a wrong or a new code.
   const [round, setRound] = useState(0)
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [resent, setResent] = useState(false)
+  const [tried, setTried] = useState(false)
+  const wrongPassword = startPasswordError(password, true)
 
   const startAgain = () => {
     setBoxes(emptyCode())
@@ -64,9 +70,12 @@ export default function CodeStep({ fullName, email, signupId, resendAt, onCodeSe
   const check = async (e: FormEvent) => {
     e.preventDefault()
     setResent(false)
+    setTried(true)
     const code = boxes.join('')
     if (code.length < CODE_LENGTH) return setFailure({ code: null, text: 'Type all 6 digits of the code.' })
     setFailure(null)
+    // Before the code is used up: once it is, this step is over.
+    if (wrongPassword) return focusPassword()
     setBusy('checking')
     try {
       onProven(await verifyCode({ signupId, code }))
@@ -124,6 +133,7 @@ export default function CodeStep({ fullName, email, signupId, resendAt, onCodeSe
       />
 
       <FailureNote failure={failure} />
+      <StartPassword label="Choose a password" email={email} value={password} onChange={onPassword} error={tried ? wrongPassword : null} />
       <SubmitButton busy={busy === 'checking'} busyLabel="Checking…" disabled={busy !== null}>Continue</SubmitButton>
 
       <p className="text-sm text-slate-600">
