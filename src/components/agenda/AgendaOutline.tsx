@@ -311,7 +311,7 @@ function QuotesEditor({
         value={value}
         onChange={(e) => { setValue(e.target.value); setDirty(true); }}
         rows={3}
-        placeholder={'"To acquire knowledge is binding upon all Muslims…" —PROPHET MUHAMMAD(S)'}
+        placeholder={'"Every day is a chance to learn something new."'}
         className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-accent"
       />
       {dirty && (

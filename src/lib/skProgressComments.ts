@@ -1,9 +1,12 @@
 // src/lib/skProgressComments.ts
 // The SK progress report's "Strengths/Next Steps for Improvement" rows, as on
-// Al Haadi's paper template. They are saved as SK progress-report comments
+// Al Haadi's paper template; a school with the neutral wording has the six that
+// aren't about the faith (skProgressRows). They are saved as SK progress-report comments
 // keyed by `key` (sk_progress_report_comments.section_type), and the PDF
 // prints them in this order: schoolmule-backend's
-// templates/alHaadiProgressReportSKTemplate.js keeps the same list.
+// templates/kindergartenProgressComments.js keeps the same list and rule.
+
+import type { ReportWording } from '@/reportkit/types'
 
 /** Which rated standards a row's AI comment is written from. */
 interface RowSource {
@@ -17,6 +20,8 @@ export interface SKProgressCommentRow {
   key: string
   label: string
   caption?: string
+  /** Only for a school with the Islamic wording, or where something is already written in it. */
+  islamic?: boolean
   sources: RowSource[]
 }
 
@@ -30,12 +35,20 @@ export const SK_PROGRESS_COMMENT_ROWS: readonly SKProgressCommentRow[] = [
   { key: 'mathematics', label: 'Mathematics', sources: [{ subject: 'math' }] },
   { key: 'science', label: 'Science', sources: [{ subject: 'science' }] },
   { key: 'social_studies', label: 'Social Studies', sources: [{ subject: 'social' }] },
-  { key: 'quran', label: 'Quran', sources: [{ subject: 'quran', standard: /surah|quran|participation/i }] },
-  { key: 'arabic', label: 'Arabic', sources: [{ subject: 'arabic', standard: /arabic|participation/i }] },
-  { key: 'islamic_studies', label: 'Islamic Studies', sources: [{ subject: 'islamic' }] },
+  { key: 'quran', label: 'Quran', islamic: true, sources: [{ subject: 'quran', standard: /surah|quran|participation/i }] },
+  { key: 'arabic', label: 'Arabic', islamic: true, sources: [{ subject: 'arabic', standard: /arabic|participation/i }] },
+  { key: 'islamic_studies', label: 'Islamic Studies', islamic: true, sources: [{ subject: 'islamic' }] },
   { key: 'creativity', label: 'Creativity', sources: [{ subject: 'creativ' }] },
   { key: 'french', label: 'French', sources: [{ subject: 'french' }] },
 ]
+
+/**
+ * The rows a teacher writes, which are the ones that print. A row something is
+ * saved in always shows, whatever the wording, and stays while it is being
+ * cleared (`comments` holds only what was saved or typed).
+ */
+export const skProgressRows = (wording: ReportWording, comments: Record<string, string | null | undefined> = {}): SKProgressCommentRow[] =>
+  SK_PROGRESS_COMMENT_ROWS.filter((row) => wording === 'islamic' || !row.islamic || typeof comments[row.key] === 'string')
 
 interface SubjectLike {
   name: string

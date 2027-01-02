@@ -165,14 +165,14 @@ export default function SubjectHeadingsTab() {
                   className={inputClass}
                   value={subject.name}
                   maxLength={80}
-                  placeholder="e.g. Quran"
+                  placeholder="e.g. Science"
                   aria-label="Printed as"
                   onChange={(e) => setSubject(i, j, { name: e.target.value })}
                 />
                 <input
                   className={inputClass}
                   value={subject.classes}
-                  placeholder={subject.name ? `Classes named ${subject.name}` : 'e.g. Quran, Quran Teaching'}
+                  placeholder={subject.name ? `Classes named ${subject.name}` : 'e.g. Science, Science Lab'}
                   aria-label="Class names"
                   onChange={(e) => setSubject(i, j, { classes: e.target.value })}
                 />

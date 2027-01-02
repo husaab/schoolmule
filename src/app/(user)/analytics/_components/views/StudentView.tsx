@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { format } from 'date-fns'
 import {
   ChartBarIcon,
   ClipboardDocumentCheckIcon,
@@ -15,6 +14,7 @@ import {
 import { StudentData, StudentClassBreakdown, AssessmentCellStatus } from '@/services/types/analytics'
 import { UseAnalyticsParams } from '../../_hooks/useAnalyticsParams'
 import { computeAtRiskScore, coverageTitle, notYetGradedOf, shortCoverage } from '@/lib/analyticsUtils'
+import { showDay } from '@/lib/calendarDay'
 import StatCard from '../StatCard'
 import TermComparisonChart from '@/components/analytics/charts/TermComparisonChart'
 import { useStudentProfile } from '@/hooks/useStudentProfile'
@@ -312,7 +312,7 @@ const StudentView: React.FC<StudentViewProps> = ({ student, params, aiPanel }) =
                   <li key={`${m.classId}-${m.assessmentId}`} className="py-2.5 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-800 truncate">{m.assessmentName}</p>
-                      <p className="text-xs text-slate-500">{m.subject}{m.assessmentDate ? ` · ${format(new Date(m.assessmentDate), 'MMM d')}` : ''}</p>
+                      <p className="text-xs text-slate-500">{m.subject}{m.assessmentDate ? ` · ${showDay(m.assessmentDate, { month: 'short', day: 'numeric' })}` : ''}</p>
                     </div>
                     {m.weightPoints != null && (
                       <span className="text-xs font-semibold text-amber-600 whitespace-nowrap">{m.weightPoints} pts</span>

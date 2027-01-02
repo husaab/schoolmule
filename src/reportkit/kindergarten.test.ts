@@ -95,7 +95,7 @@ describe('skills table group styles', () => {
   });
 
   it('lays side-by-side groups out on the given columns with their own row height and text size', () => {
-    const data = sampleReportData('SK', 'progress_report');
+    const data = sampleReportData('SK', 'progress_report', 'islamic');
     const rows = tableRows(
       { ...base, sideBySide: [['Arabic and Quran', 'French']], pairColumns: [29.9, 8.2, 39.4, 22.5], pairRowHeight: 31, pairStyle: { fontSize: 12.67 } },
       ctxFor(data),
@@ -123,7 +123,7 @@ describe('comments table look', () => {
       rowHeight: 53.33,
       showEmptyRows: true,
     };
-    const rows = tableRows(block, ctxFor(sampleReportData('SK', 'progress_report')));
+    const rows = tableRows(block, ctxFor(sampleReportData('SK', 'progress_report', 'islamic')));
     expect(rows).toHaveLength(9);
     expect(rows[0].html).toContain('<tr style="height:53.33px">');
     expect(rows[0].html).toContain('background:#d0cece');
@@ -234,7 +234,8 @@ describe('JK and SK progress defaults', () => {
 
   it('sample data carries each grade’s comment rows', () => {
     expect(sampleReportData('JK', 'progress_report').comments.map((c) => c.label)).toEqual(['Academic achievement', 'Socio-emotional development']);
-    expect(sampleReportData('SK', 'progress_report').comments).toHaveLength(9);
+    expect(sampleReportData('SK', 'progress_report', 'islamic').comments).toHaveLength(9);
+    expect(sampleReportData('SK', 'progress_report').comments.map((c) => c.label)).toEqual(['Language Arts', 'Mathematics', 'Science', 'Social Studies', 'Creativity', 'French']);
     expect(sampleReportData('SK', 'report_card').comments).toEqual([]);
     expect(sampleReportData('JK', 'progress_report').skills.map((g) => g.name)).toContain('Gross Motor Skills');
   });

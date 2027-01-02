@@ -38,6 +38,8 @@ import {
 } from '@/services/reportTemplateService';
 import type { PreviewStudent, ReportTemplateSummary, ReportTemplateVersion } from '@/services/types/reportTemplate';
 import { SAMPLE_OPTIONS, sampleReportData, type SampleKey } from '@/reportkit/sample';
+import { wordingOf } from '@/lib/reportWording';
+import { useUserStore } from '@/store/useUserStore';
 import { validateTemplate } from '@/reportkit/validate';
 import { GRADES } from '@/reportkit/format';
 import type { ReportData } from '@/reportkit/types';
@@ -113,7 +115,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
           notify(e instanceof Error ? e.message : "Couldn't load that student's report", 'error');
           return;
         }
-        data = sampleReportData(target.key, docType);
+        data = sampleReportData(target.key, docType, wordingOf(useUserStore.getState().user));
       }
       store.getState().setPreview(target, data);
     },

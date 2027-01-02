@@ -2,6 +2,7 @@
 // here derives display data from the API payloads; nothing re-computes a
 // grade, which only ever comes from the backend's one grade engine.
 
+import { showDay } from '@/lib/calendarDay'
 import type { AssessmentScoreCell, StudentData } from '@/services/types/analytics'
 import type { AttendanceDay, AttendanceStatus, ProfileTerm } from '@/services/types/studentProfile'
 
@@ -239,9 +240,7 @@ export const relationLabel = (relation: string | null | undefined): string =>
  * midnight) shown without timezone drift: Oct 1 stays Oct 1 in Toronto.
  */
 export function formatDay(value: string | null | undefined, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }): string {
-  const m = value ? /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value)) : null
-  if (!m) return '—'
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, opts)
+  return showDay(value, opts)
 }
 
 /** A moment in time (timestamptz), shown as the viewer's local date. */

@@ -1,4 +1,4 @@
-import type { DocType, TemplateDoc } from '../types';
+import type { DocType, ReportWording, TemplateDoc } from '../types';
 import { jkProgressTemplate } from './jkProgress';
 import { skProgressTemplate } from './kindergartenProgress';
 import { kindergartenReportCardTemplate } from './kindergartenReportCard';
@@ -19,6 +19,8 @@ export interface DefaultTemplateDef {
   docType: DocType;
   /** Grades this default prints for when nothing else is assigned. */
   grades: string[];
+  /** Prints by itself only for schools with this wording; left out = for every school. */
+  wording?: ReportWording;
   build: () => TemplateDoc;
 }
 
@@ -34,18 +36,28 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
   {
     key: 'progress-sk',
     name: 'SK progress report',
-    description: 'Senior Kindergarten (Letter): the student grid with the E/G/S/NI/NA key, learning skills by subject, then the nine Strengths/Next Steps rows and signatures.',
+    description: 'Senior Kindergarten (Letter): the student grid with the E/G/S/NI/NA key, learning skills by subject, then the Strengths/Next Steps rows and signatures.',
     docType: 'progress_report',
     grades: ['SK'],
     build: () => skProgressTemplate(),
   },
   {
-    key: 'progress-standard',
+    key: 'progress-standard-neutral',
     name: 'Progress report',
-    description: 'Grades 1–8: work habits, behaviour and overall per subject as coloured tiles, core standards and teacher comments.',
+    description: 'Grades 1–8: work habits and behaviour per subject as coloured tiles, curriculum expectations and teacher comments.',
     docType: 'progress_report',
     grades: GRADES_1_TO_8,
-    build: () => progressStandardTemplate(),
+    wording: 'neutral',
+    build: () => progressStandardTemplate('neutral'),
+  },
+  {
+    key: 'progress-standard',
+    name: 'Progress report (Islamic school)',
+    description: 'Grades 1–8: the same report with Islamic conduct and manners in its legend, and core standards per subject.',
+    docType: 'progress_report',
+    grades: GRADES_1_TO_8,
+    wording: 'islamic',
+    build: () => progressStandardTemplate('islamic'),
   },
   {
     key: 'report-card-standard',
@@ -82,6 +94,11 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     build: () => kindergartenReportCardTemplate('SK'),
   },
 ];
+
+/** The built-in a grade prints with when the school has assigned none: the first that fits its wording. */
+export function defaultTemplateFor(docType: DocType, grade: string, wording: ReportWording): DefaultTemplateDef | null {
+  return DEFAULT_TEMPLATES.find((d) => d.docType === docType && d.grades.includes(grade) && (!d.wording || d.wording === wording)) ?? null;
+}
 
 export function defaultTemplate(key: string): TemplateDoc | null {
   return DEFAULT_TEMPLATES.find((d) => d.key === key)?.build() ?? null;

@@ -208,7 +208,7 @@ const SetupTab: React.FC<Props> = ({ setup, onChange, reload, notify }) => {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-slate-500">Families = families with a child in the teacher’s report-card classes this term, or their homeroom. Classes left off report cards (like Salaat) don’t count.</p>
+          <p className="mt-2 text-xs text-slate-500">Families = families with a child in the teacher’s report-card classes this term, or their homeroom. Classes left off report cards (like Assembly) don’t count.</p>
         </section>
       </div>
 

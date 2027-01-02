@@ -1,4 +1,4 @@
-import type { CanvasBlock, ColumnsBlock, SignaturesBlock, SubjectCardsBlock, TableBlock, TableCellDef, TemplateDoc, TextBlock, TextStyle } from '../types';
+import type { CanvasBlock, ColumnsBlock, ReportWording, SignaturesBlock, SubjectCardsBlock, TableBlock, TableCellDef, TemplateDoc, TextBlock, TextStyle } from '../types';
 import { HONOUR, MARGIN, WIDTH, honourHeading, honourKept, honourPageTop, honourSubjectBar, honourTitleBand } from './honourRoll';
 import { SCALES } from './scales';
 import { block, cell, cornerLogo, rect, resetIds, template, text, zone } from './kit';
@@ -7,12 +7,17 @@ import { block, cell, cornerLogo, rect, resetIds, template, text, zone } from '.
  * The grades 1–8 progress report in the Honour Roll look (see honourRoll.ts):
  * the logo in the page's corner, the centred school name, the title band, the student grid, the
  * school's assessment legend (the E/G/S/N scale, learning skills & work habits,
- * student behaviour & Islamic conduct), then one card per subject (work
+ * student behaviour & conduct), then one card per subject (work
  * habits and behaviour as tiles, core standards, the teacher's comment) and a footer
  * with the principal's signature and the school stamp.
+ *
+ * 'islamic' is the legend Al Haadi sent, word for word. 'neutral' is the same
+ * report for any other school: conduct and manners without the faith, and
+ * curriculum expectations in place of Core Standards, which Ontario doesn't have.
  */
-export function progressStandardTemplate(): TemplateDoc {
+export function progressStandardTemplate(wording: ReportWording): TemplateDoc {
   resetIds();
+  const islamic = wording === 'islamic';
   const scale = SCALES.honourRoll;
 
   const center = { align: 'center' as const, lineHeight: 1.4 };
@@ -54,7 +59,7 @@ export function progressStandardTemplate(): TemplateDoc {
 
   // The school's own legend (Al Haadi sent it, 2026-11-16): the E/G/S/N scale,
   // what each learning skill and work habit means, and what behaviour and
-  // Islamic conduct cover. The letters wear the colours the subject cards use.
+  // conduct cover. The letters wear the colours the subject cards use.
   const levelOf = (code: string) => scale.levels.find((l) => l.code === code)!;
   const scaleKey = block<TableBlock>({
     type: 'table',
@@ -111,7 +116,9 @@ export function progressStandardTemplate(): TemplateDoc {
     ['Respect & Kindness', 'Speaks politely, shows kindness, and respects teachers and peers.'],
     ['Honesty & Integrity', 'Tells the truth, acts fairly, and takes responsibility for mistakes.'],
     ['Self-Discipline', 'Follows school rules, controls emotions, and makes positive choices.'],
-    ['Islamic Manners (Akhlaq)', 'Demonstrates humility, patience, forgiveness, and good manners.'],
+    islamic
+      ? ['Islamic Manners (Akhlaq)', 'Demonstrates humility, patience, forgiveness, and good manners.']
+      : ['Courtesy & Manners', 'Demonstrates patience, courtesy, and good manners.'],
     ['Respect for Others', 'Respects personal boundaries, differences, and others’ belongings.'],
     ['Positive Conduct', 'Uses appropriate language, avoids disruptions, and promotes a peaceful environment.'],
   ]);
@@ -129,7 +136,7 @@ export function progressStandardTemplate(): TemplateDoc {
     rows: 'current',
     showTeacher: true,
     showCoreStandards: true,
-    coreStandardsLabel: 'Core Standards Progress:',
+    coreStandardsLabel: islamic ? 'Core Standards Progress:' : 'Curriculum Expectations:',
     goalsLabel: 'Expectations/Goals:',
     // The school's subject headings (Report templates → Subject headings).
     sectionBar: {
@@ -230,7 +237,9 @@ export function progressStandardTemplate(): TemplateDoc {
       studentBox,
       honourKept('Assessment Legend', honourHeading('ASSESSMENT LEGEND', 180, 12.5, 6), scaleKey, 16),
       honourKept('Learning Skills & Work Habits', honourHeading('LEARNING SKILLS & WORK HABITS', 290, 12.5, 6), learningSkills, 16),
-      honourKept('Student Behaviour & Islamic Conduct', honourHeading('STUDENT BEHAVIOUR & ISLAMIC CONDUCT', 350, 12.5, 6), behaviour, 22),
+      islamic
+        ? honourKept('Student Behaviour & Islamic Conduct', honourHeading('STUDENT BEHAVIOUR & ISLAMIC CONDUCT', 350, 12.5, 6), behaviour, 22)
+        : honourKept('Student Behaviour & Conduct', honourHeading('STUDENT BEHAVIOUR & CONDUCT', 280, 12.5, 6), behaviour, 22),
       // Kept with the first card: never left alone at the foot of page 1.
       honourHeading('Progress by Subject', 190, 15, 8, { keepWithNext: true }),
       cards,
