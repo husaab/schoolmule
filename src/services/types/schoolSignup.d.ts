@@ -45,6 +45,8 @@ export interface CreateSchoolRequest {
   grades: string[]
   sizeBand: SizeBand
   acceptTerms: true
+  /** Needed when a code proved the email (400 PASSWORD_NEEDED, PASSWORD_WEAK); with Google it may be left out. */
+  password?: string
 }
 
 /** What a sign-in returns: the founder is signed in to the new school. */

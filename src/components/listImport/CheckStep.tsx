@@ -6,14 +6,13 @@
 // at the school or in the lists, they are checked again, in one press.
 
 import { Fragment } from 'react'
-import Link from 'next/link'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary, PAGE_LEAD } from '@/components/shell/PageHeader'
-import { IMPORT_KINDS, alreadyHere, importBlocker, isUnread, kindLabel, lookToo, problemAdvice, problemTotals, splitProblems, type LookList } from '@/lib/listImport'
-import type { ImportCheck, ImportProblem, ImportSheet } from '@/services/types/listImport'
+import { IMPORT_KINDS, alreadyHere, importBlocker, isUnread, kindLabel, lookToo, problemTotals, splitProblems } from '@/lib/listImport'
+import type { ImportCheck, ImportSheet } from '@/services/types/listImport'
+import { HeldBack, WorthALook, listId } from './CheckProblems'
 import ClassPlan from './ClassPlan'
 import NewPeople from './NewPeople'
-import ProblemList from './ProblemList'
 import Said from './Said'
 import SheetNotes from './SheetNotes'
 import StepTitle from './StepTitle'
@@ -23,8 +22,6 @@ const number = (n: number) => n.toLocaleString('en-CA')
 const cell = 'px-3 py-2.5 text-right tabular-nums'
 const heading = 'px-3 py-2 text-right font-medium'
 const quietLink = 'cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
-/** Where the line above the button goes. */
-const listId = (list: LookList) => `import-${list}`
 const ADMINS_SHOWN = 20
 
 interface Props {
@@ -45,20 +42,16 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
   const { counts, problems, newStudents, newStudentsTotal, newStaff, newStaffTotal, admins, adminsTotal, classPlan, classPlanTotal, enrolSummary } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
   const blocker = outdated ? null : importBlocker(check, sheets)
-  const { blocking, notes, leftOut, unsure, whoIsWho, people, withoutValue, others } = splitProblems(problems)
+  const { notes } = splitProblems(problems)
   const totals = problemTotals(check)
   const alsoLook = outdated ? [] : lookToo(totals)
   const firstAdmins = useFirst(admins, adminsTotal, ADMINS_SHOWN)
-  const somethingNew = !blocking.length && kinds.some((k) => counts[k].create > 0)
 
   const wayBack = (
     <button type="button" disabled={busy !== null} onClick={onBack} className={`${quietLink} disabled:cursor-not-allowed disabled:opacity-60`}>
       Back to what we found
     </button>
   )
-  const advice = (list: ImportProblem[], rowsComeIn = false) => problemAdvice(list, sheets, rowsComeIn).map(({ text, goBack, sheetId = '' }) => (
-    <p key={`${sheetId} ${text}`}><Said>{text}</Said>{goBack && <> {wayBack}</>}</p>
-  ))
 
   return (
     <>
@@ -118,18 +111,7 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
       {classPlan.length > 0 && <ClassPlan classes={classPlan} total={classPlanTotal} />}
 
       {/* Before the button, so nobody brings the rest in without seeing these. */}
-      {blocking.length > 0 && (
-        <ProblemList title="What needs fixing first" count={blocking.length} problems={blocking} sheets={sheets}>
-          <p>Nothing can come in until this is fixed.</p>
-          {advice(blocking)}
-        </ProblemList>
-      )}
-      {totals.leftOut > 0 && (
-        <ProblemList title="Left out" count={totals.leftOut} problems={leftOut} sheets={sheets} few={10}>
-          <p>These rows don’t come in.{somethingNew && ' The rest still do.'}</p>
-          {advice(leftOut)}
-        </ProblemList>
-      )}
+      <HeldBack check={check} sheets={sheets} wayBack={wayBack} />
 
       {/* Beside the button that was just pressed: the top of the page can be far up. */}
       {changes && !outdated && (
@@ -167,37 +149,7 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
           : blocker && <p id="import-blocker" className="min-w-0 break-words text-sm text-slate-600">{blocker}</p>}
       </div>
 
-      {totals.unsure > 0 && (
-        <ProblemList id={listId('unsure')} title="Already here, but we weren’t sure" count={totals.unsure} problems={unsure} sheets={sheets}>
-          <p>
-            These rows count as already here, so they don’t come in. If one of them is a different child, add them by hand in{' '}
-            <Link href="/students" className="font-medium text-accent hover:text-accent-strong">Students</Link>.
-          </p>
-        </ProblemList>
-      )}
-      {totals.whoIsWho > 0 && (
-        <ProblemList id={listId('whoIsWho')} title="Make sure of these students" count={totals.whoIsWho} problems={whoIsWho} sheets={sheets}>
-          <p>Each line says what happens. If your file is wrong, fix it there and drop it in again. If your school’s record is wrong, correct it in Students and check again.</p>
-          {advice(whoIsWho, true)}
-        </ProblemList>
-      )}
-      {totals.people > 0 && (
-        <ProblemList id={listId('people')} title="Make sure of these people" count={totals.people} problems={people} sheets={sheets}>
-          <p>These rows come in, each with a new account.</p>
-        </ProblemList>
-      )}
-      {totals.withoutValue > 0 && (
-        <ProblemList id={listId('withoutValue')} title="Comes in without this value" count={totals.withoutValue} atLeast={totals.atLeast} problems={withoutValue} sheets={sheets}>
-          <p>These rows come in. Only what is listed here is left blank.</p>
-          {advice(withoutValue, true)}
-        </ProblemList>
-      )}
-      {totals.others > 0 && (
-        <ProblemList id={listId('others')} title="Other notes" count={totals.others} problems={others} sheets={sheets} />
-      )}
-      {totals.all > problems.length && (
-        <p className="mt-4 text-sm text-slate-600">Showing the first {problems.length} of {number(totals.all)}. Fix some of them and check again to see the rest.</p>
-      )}
+      <WorthALook check={check} sheets={sheets} wayBack={wayBack} />
     </>
   )
 }

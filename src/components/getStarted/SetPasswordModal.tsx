@@ -1,7 +1,7 @@
 'use client'
 
-// Get started → Choose a password, for a founder who joined with Google or an
-// email code. The same save as Settings (components/settings/usePasswordForm).
+// Get started → Choose a password, for a founder who has none: they joined with
+// Google, or with an email code before /start asked for one (2027-01-02). The same save as Settings (components/settings/usePasswordForm).
 
 import { KeyIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'

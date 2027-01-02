@@ -6,10 +6,10 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-import { canUndo, doneProblems, failureText, importTime, invitesLine, invitingLine, listCounts, rowsIn, summaryLine } from '@/lib/listImport'
+import { canUndo, doneProblems, failureText, importTime, invitesLine, invitingLine, listCounts, summaryLine } from '@/lib/listImport'
 import { getBatch, sendBatchInvites } from '@/services/listImportService'
 import type { ImportBatch, UndoneResult } from '@/services/types/listImport'
-import ProblemList from './ProblemList'
+import DoneProblems from './DoneProblems'
 import SheetNotes from './SheetNotes'
 import StepTitle from './StepTitle'
 import UndoneNote from './UndoneNote'
@@ -37,8 +37,7 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
   const made = summaryLine(created)
   const toInvite = batch.invitesPending ?? 0
   const { lists, totals } = useMemo(() => doneProblems(batch.summary), [batch.summary])
-  const { leftOut, unsure, notes, whoIsWho, people, withoutValue, others } = lists
-  const kept = Boolean(batch.summary?.leftOut?.problems)
+  const { notes } = lists
   const nothingSaid = !totals.leftOut && !totals.unsure && !notes.length
 
   const invite = async () => {
@@ -92,35 +91,7 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
         </section>
       )}
 
-      {/* The first 200 of each are kept, for 30 days; how many there were, for good. */}
-      {kept && totals.leftOut > 0 && (
-        <ProblemList title="Left out" count={totals.leftOut} problems={leftOut} sheets={batch.sheets} kept={rowsIn(leftOut)}>
-          <p>Put right what is listed here and bring the file in again. Whoever is already here isn’t added twice. You can also add them by hand.</p>
-        </ProblemList>
-      )}
-
-      {kept && totals.unsure > 0 && (
-        <ProblemList title="Already here, but we weren’t sure" count={totals.unsure} problems={unsure} sheets={batch.sheets} kept={unsure.length}>
-          <p>These rows didn’t come in. If one of them is a different child, add them by hand in Students.</p>
-        </ProblemList>
-      )}
-
-      {kept && totals.whoIsWho > 0 && (
-        <ProblemList title="Make sure of these students" count={totals.whoIsWho} problems={whoIsWho} sheets={batch.sheets} kept={rowsIn(whoIsWho)}>
-          <p>Each line says what was done. If something isn’t right, correct it in Students.</p>
-        </ProblemList>
-      )}
-      {kept && totals.people > 0 && (
-        <ProblemList title="Make sure of these people" count={totals.people} problems={people} sheets={batch.sheets} kept={people.length}>
-          <p>Each of them came in with a new account. If someone has two now, archive one of them in Users.</p>
-        </ProblemList>
-      )}
-      {kept && totals.withoutValue > 0 && (
-        <ProblemList title="Came in without this value" count={totals.withoutValue} atLeast={totals.atLeast} problems={withoutValue} sheets={batch.sheets} kept={withoutValue.length}>
-          <p>These rows came in. Only what is listed here was left blank, and you can add it by hand.</p>
-        </ProblemList>
-      )}
-      {kept && totals.others > 0 && <ProblemList title="Other notes" count={totals.others} problems={others} sheets={batch.sheets} kept={others.length} />}
+      <DoneProblems batch={batch} />
 
       <section aria-labelledby="undo-import" className="mt-10 max-w-3xl border-t border-line pt-5">
         <h3 id="undo-import" className="font-display text-lg font-semibold text-slate-900">Not what you wanted?</h3>

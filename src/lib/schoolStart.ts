@@ -8,6 +8,7 @@
 // reserved is the server's to say.
 
 import { cleanSchoolName, codeFromName, SCHOOL_NAME_MAX, SCHOOL_NAME_MIN } from '@/lib/observeSchools'
+import { passwordDraftError } from '@/lib/passwordSettings'
 import type { CodeSent, LinkNameCheck, SignupProof, SizeBand } from '@/services/types/schoolSignup'
 
 // ── Choices ────────────────────────────────────────────────────────────────
@@ -107,6 +108,10 @@ export interface SchoolDraft {
   sizeBand: SizeBand | null
 }
 
+/** How they proved their email. A code makes an account that needs a password; Google's may have one. */
+export type ProvenBy = 'code' | 'google'
+
+/** What a refresh brings back. Never the password: StartFlow has it, in memory. */
 export interface StartProgress {
   step: StartStep
   fullName: string
@@ -117,6 +122,7 @@ export interface StartProgress {
   resendAt: number | null
   /** Proof of the email, for the school step. Never put it in an address. */
   ticket: string | null
+  provenBy: ProvenBy | null
   school: SchoolDraft
   /** A logo was picked. A refresh keeps this but can't keep the file. */
   logoPicked: boolean
@@ -129,23 +135,26 @@ export const blankProgress = (): StartProgress => ({
   signupId: null,
   resendAt: null,
   ticket: null,
+  provenBy: null,
   school: { name: '', linkName: null, grades: [...START_GRADES], sizeBand: null },
   logoPicked: false,
 })
 
 export const codeSent = (p: StartProgress, sent: CodeSent, now: number): StartProgress =>
-  ({ ...p, step: 'code', signupId: sent.signupId, resendAt: now + sent.resendInSeconds * 1000, ticket: null })
+  ({ ...p, step: 'code', signupId: sent.signupId, resendAt: now + sent.resendInSeconds * 1000, ticket: null, provenBy: null })
 
-export const emailProven = (p: StartProgress, proof: SignupProof): StartProgress =>
-  ({ ...p, step: 'school', ticket: proof.ticket, email: proof.email, fullName: proof.fullName, signupId: null, resendAt: null })
+export const emailProven = (p: StartProgress, proof: SignupProof, provenBy: ProvenBy): StartProgress =>
+  ({ ...p, step: 'school', ticket: proof.ticket, provenBy, email: proof.email, fullName: proof.fullName, signupId: null, resendAt: null })
 
 /** A different email, or a proof that ran out: what was typed stays. */
 export const backToAccount = (p: StartProgress): StartProgress =>
-  ({ ...p, step: 'account', signupId: null, resendAt: null, ticket: null })
+  ({ ...p, step: 'account', signupId: null, resendAt: null, ticket: null, provenBy: null })
 
 // ── What a refresh brings back ─────────────────────────────────────────────
 
 const PROGRESS_KEY = 'sm.schoolStart'
+// The only fields that are ever written down, here and inside `school`.
+const KEPT = [...Object.keys(blankProgress()), ...Object.keys(blankProgress().school)]
 
 // Kept for this tab only. Private windows and blocked storage throw on touch.
 function tabStorage(): Storage | null {
@@ -172,6 +181,7 @@ function readProgress(raw: string | null): StartProgress | null {
     signupId: textOrNull(saved.signupId),
     resendAt: typeof saved.resendAt === 'number' ? saved.resendAt : null,
     ticket: textOrNull(saved.ticket),
+    provenBy: saved.provenBy === 'code' || saved.provenBy === 'google' ? saved.provenBy : null,
     school: {
       name: text(saved.school?.name),
       linkName: textOrNull(saved.school?.linkName),
@@ -194,7 +204,7 @@ export function loadProgress(): StartProgress | null {
 
 export function saveProgress(progress: StartProgress): void {
   try {
-    tabStorage()?.setItem(PROGRESS_KEY, JSON.stringify(progress))
+    tabStorage()?.setItem(PROGRESS_KEY, JSON.stringify(progress, KEPT))
   } catch {
     // Storage is full or blocked: the flow still works, a refresh starts over.
   }
@@ -222,7 +232,33 @@ export function accountProblems({ fullName, email }: { fullName: string; email: 
   }
 }
 
-export type SchoolProblems = { name?: string; linkName?: string; grades?: string; sizeBand?: string; terms?: string }
+/**
+ * What is wrong with the password, by the rule and in the words of Settings;
+ * null when nothing is, or none is needed. Only spaces is no password, though
+ * one may have them: it is sent just as it was typed.
+ */
+export function startPasswordError(password: string, required: boolean): string | null {
+  if (!password && !required) return null
+  const newPassword = password.trim() ? password : ''
+  return passwordDraftError('set', { oldPassword: '', newPassword, confirmPassword: newPassword })
+}
+
+/**
+ * Whether the school step shows the password's field as it opens: when one is
+ * needed and a refresh lost it, and when one that isn't needed was typed before
+ * (they went back and used Google), so that nothing unseen is ever sent.
+ */
+export const asksForPassword = (needed: boolean, password: string): boolean => (needed ? startPasswordError(password, true) !== null : password !== '')
+
+/**
+ * Whether an account that was made from here has a password. By the way in as
+ * well as by what is typed: a refresh loses the password, and nobody gets an
+ * account with a code and without one.
+ */
+export const choseAPassword = ({ step, provenBy }: Pick<StartProgress, 'step' | 'provenBy'>, password: string): boolean =>
+  step === 'code' || provenBy === 'code' || password !== ''
+
+export type SchoolProblems = { name?: string; linkName?: string; grades?: string; sizeBand?: string; password?: string; terms?: string }
 
 export const LINK_NAME_REFUSED = {
   taken: 'Another school already uses that link name. Choose a different one.',
@@ -255,8 +291,8 @@ export function schoolProblems(draft: SchoolDraft, link: LinkNameStatus, agreed:
 
 // ── Refusals ───────────────────────────────────────────────────────────────
 
-// TOO_MANY, BAD_NAME and BAD_INPUT have several reasons: the server's own
-// words say which, so they are left out on purpose.
+// TOO_MANY, BAD_NAME, BAD_INPUT and PASSWORD_WEAK have several reasons: the
+// server's own words say which, so they are left out on purpose.
 const ERROR_TEXT: Record<string, string> = {
   EMAIL_FAILED: "We couldn't send the email just now. Try again in a minute.",
   CODE_WRONG: "That code isn't right. Check the email and try again.",
@@ -266,9 +302,14 @@ const ERROR_TEXT: Record<string, string> = {
   ACCOUNT_EXISTS: 'You already have a SchoolMule account. Sign in instead.',
   SIGNUPS_CLOSED: "We're not taking new schools online right now. Book a demo and we'll set you up.",
   SIGNUPS_FULL: "We've reached today's limit for new schools. Try again tomorrow, or book a demo.",
+  // The server's says more, for a page from before there was a place for one.
+  PASSWORD_NEEDED: 'Choose a password for your account.',
   TICKET_EXPIRED: "It's been a while, so please confirm your email again. What you typed is still here.",
   LINK_TAKEN: LINK_NAME_REFUSED.taken,
 }
+
+/** Refusals about the password, which are said at its field. */
+export const isPasswordRefusal = (code: string | null): boolean => code === 'PASSWORD_NEEDED' || code === 'PASSWORD_WEAK'
 
 /** Beside "What you typed is still here", and at the logo field: the file is the one thing a refresh loses. */
 export const LOGO_AGAIN = 'Pick your logo again.'
