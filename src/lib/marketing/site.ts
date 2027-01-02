@@ -115,6 +115,6 @@ export const PAGE_UPDATED: Record<(typeof MARKETING_PAGES)[number] | '/privacy' 
   '/demo': '2026-12-30',
   '/contact': '2026-10-25',
   '/timetable-generator': '2026-12-29',
-  '/privacy': '2026-12-29',
+  '/privacy': '2027-01-02',
   '/terms': '2026-10-25',
 }
