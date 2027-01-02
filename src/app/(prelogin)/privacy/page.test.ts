@@ -26,6 +26,11 @@ describe('the privacy policy’s AI section', () => {
     expect(aiSection).toContain('We keep a copy of the lists in SchoolMule for 30 days, so an import can be finished or undone.')
   })
 
+  it('says what a described form sends', () => {
+    expect(aiSection).toContain("their words, the school's name and the grades it teaches are sent to OpenAI")
+    expect(aiSection).toContain('No student information is added.')
+  })
+
   it('claims contact details are never sent only for the features it names', () => {
     expect(aiSection).toContain('For these, only what the feature needs is sent, never passwords or contact details.')
   })

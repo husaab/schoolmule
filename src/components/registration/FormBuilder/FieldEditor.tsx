@@ -40,7 +40,7 @@ const fieldTypeLabels: Record<FieldType, string> = {
 
 /** What the instructions box is for, and an example, where it matters most. */
 const HELP: Partial<Record<FieldType, { label: string; placeholder: string }>> = {
-  file: { label: 'Instructions', placeholder: 'e.g. A photo of both sides of the health card' },
+  file: { label: 'Instructions', placeholder: 'e.g. A PDF or a clear photo of the last report card' },
   signature: { label: 'What they are signing', placeholder: 'e.g. I have read the field trip rules and my child may take part.' },
 };
 

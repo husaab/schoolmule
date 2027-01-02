@@ -145,6 +145,36 @@ export interface RegistrationFormWithFields extends RegistrationForm {
   seatCounts?: SeatCounts | null;
 }
 
+// ─── Starting a form, and handing it out ────────────────────────────
+
+/** A ready-made form, or one drafted from a description. Nothing is saved until somebody uses it. */
+export interface FormStarter {
+  /** 'family-details', 'trip-permission'…; 'described' for a draft. */
+  key: string;
+  name: string;
+  /** One line on what it is for. */
+  line: string;
+  title: string;
+  /** What the school should know before it uses it. Never shown to families. */
+  readFirst: string;
+  /** HTML, as the builder's description. */
+  description: string;
+  fields: Omit<FormField, 'fieldId' | 'sortOrder' | 'payment' | 'seats'>[];
+  /** On a draft: the ready-made form it was made from, and what to look at first. */
+  basedOn?: string | null;
+  checks?: string[];
+}
+
+/** A published form's link, its QR code and a note to send with it. */
+export interface FormShare {
+  title: string;
+  /** '/maple/family-details' */
+  path: string;
+  url: string;
+  svg: string;
+  note: string;
+}
+
 // ─── Files and signatures ───────────────────────────────────────────
 
 /** A file a family sent. Opened through a short link asked for each time. */

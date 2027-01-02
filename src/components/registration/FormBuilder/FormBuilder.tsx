@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
   arrayMove,
 } from '@dnd-kit/sortable';
-import type { FormField, FieldType, RegistrationFormWithFields, WhenFull } from '@/services/types/registration';
+import type { FormField, FieldType, FormStarter, RegistrationFormWithFields, WhenFull } from '@/services/types/registration';
 import type { LiveTaxRate } from '@/services/types/payments';
 import FieldCard from './FieldCard';
 import FieldEditor from './FieldEditor';
@@ -27,11 +27,16 @@ import { useNotificationStore } from '@/store/useNotificationStore';
 import * as registrationService from '@/services/registrationService';
 import { prepareUploads, uploadSizeLabel } from '@/lib/uploadPrep';
 import { defaultPaymentConfig } from '@/lib/paymentField';
-import { admissionsQuestions, formLimitsProblem, hasSeats, parseSeats } from '@/lib/formSeats';
-import { gradeLabel } from '@/lib/studentAccounts';
-import { useSchoolGrades } from '@/hooks/useSchoolGrades';
+import { formLimitsProblem, hasSeats, parseSeats } from '@/lib/formSeats';
+import { blanksLeft, isUnnamed, slugFromTitle, starterFields } from '@/lib/formStart';
+import { useUserStore } from '@/store/useUserStore';
+import FormGallery from '../Start/FormGallery';
+import StarterModal from '../Start/StarterModal';
+import ShareFormModal from '../Share/ShareFormModal';
+import Modal from '@/components/shared/modal';
+import { ModalBody, ModalHeader } from '@/components/shared/modalKit';
 import Link from 'next/link';
-import { CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { CreditCardIcon, ExclamationTriangleIcon, ShareIcon } from '@heroicons/react/24/outline';
 import dynamic from 'next/dynamic';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
@@ -48,6 +53,9 @@ export default function FormBuilder({ form, onSaved }: Props) {
   // Form metadata state
   const [title, setTitle] = useState(form.title);
   const [slug, setSlug] = useState(form.slug);
+  // A form started blank takes its link name from the title until somebody types one.
+  const [slugFollows, setSlugFollows] = useState(form.status === 'draft' && isUnnamed(form.slug));
+  const schoolSlug = useUserStore((s) => s.user?.schoolSlug) || 'your-school';
   const [description, setDescription] = useState(form.description || '');
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
@@ -58,7 +66,6 @@ export default function FormBuilder({ form, onSaved }: Props) {
   const [seatsTotal, setSeatsTotal] = useState(form.seatsTotal ? String(form.seatsTotal) : '');
   const [whenFull, setWhenFull] = useState<WhenFull>(form.whenFull ?? 'waitlist');
   const limitsProblem = formLimitsProblem({ opensOn, closesOn, seats: seatsTotal });
-  const grades = useSchoolGrades();
 
   // Fields state
   const [fields, setFields] = useState<FormField[]>(form.fields || []);
@@ -70,6 +77,11 @@ export default function FormBuilder({ form, onSaved }: Props) {
 
   // Save state
   const [saving, setSaving] = useState(false);
+
+  // Starting an empty form from a ready-made one, and handing a published one out.
+  const [choosing, setChoosing] = useState(false);
+  const [starter, setStarter] = useState<FormStarter | null>(null);
+  const [sharing, setSharing] = useState<'published' | 'asked' | null>(null);
 
   // Whether the school can take card payments, and its tax rates (for the payment field); null until known.
   const [paymentsOnline, setPaymentsOnline] = useState<boolean | null>(null);
@@ -135,9 +147,20 @@ export default function FormBuilder({ form, onSaved }: Props) {
     setEditorOpen(true);
   }, [fields, showNotification]);
 
-  const startWithAdmissions = () => setFields(admissionsQuestions(grades.codes.map(gradeLabel)).map((q, i) => ({
-    fieldId: crypto.randomUUID(), placeholder: null, helpText: null, options: null, payment: null, ...q, sortOrder: i,
-  })));
+  const changeTitle = (text: string) => {
+    setTitle(text);
+    if (slugFollows) setSlug(slugFromTitle(text));
+  };
+
+  /** Fills in this empty form; Save keeps it. */
+  const fillFrom = async (chosen: FormStarter) => {
+    setFields(starterFields(chosen, () => crypto.randomUUID()));
+    setDescription(chosen.description);
+    if (slugFollows) changeTitle(chosen.title);
+    setStarter(null);
+    setChoosing(false);
+  };
+  const blanks = blanksLeft({ title, description, fields });
 
   const editField = useCallback((fieldId: string) => {
     const field = fields.find((f) => f.fieldId === fieldId);
@@ -254,6 +277,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
       showNotification('Title and URL slug are required', 'error');
       return;
     }
+    if (newStatus === 'published' && blanks.length > 0) {
+      showNotification(`Still blank: ${blanks.join(', ')}`, 'error');
+      return;
+    }
     if (limitsProblem) {
       showNotification(limitsProblem, 'error');
       return;
@@ -272,6 +299,7 @@ export default function FormBuilder({ form, onSaved }: Props) {
           : 'Form moved back to draft.',
         'success'
       );
+      if (newStatus === 'published') setSharing('published');
       onSaved();
     } catch (error) {
       showNotification(error instanceof Error ? error.message : 'Error changing status', 'error');
@@ -302,6 +330,15 @@ export default function FormBuilder({ form, onSaved }: Props) {
               className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors"
             >
               Publish
+            </button>
+          )}
+          {form.status === 'published' && (
+            <button
+              type="button"
+              onClick={() => setSharing('asked')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-fill px-4 py-2 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-200"
+            >
+              <ShareIcon className="h-4 w-4" aria-hidden="true" />Share
             </button>
           )}
           {form.status === 'published' && (
@@ -351,7 +388,7 @@ export default function FormBuilder({ form, onSaved }: Props) {
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => changeTitle(e.target.value)}
                 placeholder="e.g. Registration Form For Returning Students 2026-2027"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
               />
@@ -364,12 +401,12 @@ export default function FormBuilder({ form, onSaved }: Props) {
               </label>
               <div className="flex items-center gap-0">
                 <span className="px-3 py-2 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg text-sm text-slate-500 whitespace-nowrap">
-                  schoolmule.ca/your-school/
+                  schoolmule.ca/{schoolSlug}/
                 </span>
                 <input
                   type="text"
                   value={slug}
-                  onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-'))}
+                  onChange={(e) => { setSlugFollows(false); setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-')); }}
                   placeholder="returning-student-registration-2026"
                   className="flex-1 px-3 py-2 border border-slate-300 rounded-r-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 />
@@ -456,6 +493,17 @@ export default function FormBuilder({ form, onSaved }: Props) {
             {limitsProblem && <p role="alert" className="text-sm text-rose-600">{limitsProblem}</p>}
           </div>
 
+          {/* Blanks a ready-made form leaves to the school */}
+          {blanks.length > 0 && (
+            <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-amber-500" />
+              <div>
+                <p className="font-medium">Fill these in before you publish</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">{blanks.map((b) => <li key={b}>{b}</li>)}</ul>
+              </div>
+            </div>
+          )}
+
           {/* What a form that asks for payment still needs */}
           {hasPayment && (!hasEmail || (paymentsOnline === false && !paymentField?.payment?.allowOffline)) && (
             <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -487,9 +535,9 @@ export default function FormBuilder({ form, onSaved }: Props) {
 
             {fields.length === 0 ? (
               <div className="text-center py-12 text-slate-400">
-                <p className="text-sm text-slate-500">No fields yet. Choose a field type to add one, or start from a ready form.</p>
-                <button type="button" onClick={startWithAdmissions} className="mt-4 min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                  Start with an admissions form
+                <p className="text-sm text-slate-500">No fields yet. Choose a field type to add one, or start from a ready-made form.</p>
+                <button type="button" onClick={() => setChoosing(true)} className="mt-4 min-h-10 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                  Start from a ready-made form
                 </button>
               </div>
             ) : (
@@ -543,6 +591,15 @@ export default function FormBuilder({ form, onSaved }: Props) {
         taxRates={taxRates}
         seatsElsewhere={fields.find((f) => f.fieldId !== editingField?.fieldId && hasSeats(f))?.label ?? null}
       />
+
+      <Modal isOpen={choosing && !starter} onClose={() => setChoosing(false)} closeOnEscape size="2xl" fullScreenOnMobile maxHeightClass="max-h-[100dvh] sm:max-h-[88vh]" ariaLabel="Start from a ready-made form">
+        <ModalHeader title="Start from a ready-made form" />
+        <ModalBody>
+          <FormGallery onPick={setStarter} onBlank={() => setChoosing(false)} />
+        </ModalBody>
+      </Modal>
+      <StarterModal starter={starter} onClose={() => setStarter(null)} onUse={fillFrom} />
+      <ShareFormModal formId={sharing ? form.formId : null} justPublished={sharing === 'published'} onClose={() => setSharing(null)} />
     </div>
   );
 }

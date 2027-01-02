@@ -1,6 +1,5 @@
 // src/lib/formSeats.ts
-// Seats and days on a form, as the office sets and reads them, and the
-// admissions form a school can start from. Pure; the app has a copy.
+// Seats and days on a form, as the office sets and reads them. Pure; the app has a copy.
 import type { FieldType, FormField, RegistrationForm, SeatCounts } from '@/services/types/registration'
 import { showDay } from './calendarDay'
 
@@ -64,21 +63,4 @@ export function formLimitsProblem(d: { opensOn: string; closesOn: string; seats:
   const seats = parseSeats(d.seats)
   if (seats === undefined) return SEATS_PROBLEM
   return seats === 0 ? 'A form needs at least one seat. To stop taking responses, close it.' : null
-}
-
-// ─── A form to start from ─────────────────────────────────────────────
-
-type Starter = Pick<FormField, 'fieldType' | 'label' | 'isRequired'> & Partial<FormField>
-/** The questions of an admissions form, for a school to change. `grades`: the names of the grades it has. */
-export function admissionsQuestions(grades: string[]): Starter[] {
-  return [
-    { fieldType: 'text', label: 'Child’s full name', isRequired: true, perChild: true },
-    { fieldType: 'date', label: 'Date of birth', isRequired: true, perChild: true },
-    { fieldType: 'select', label: 'Grade applying for', isRequired: true, perChild: true, options: grades },
-    { fieldType: 'text', label: 'Current school', isRequired: false, perChild: true },
-    { fieldType: 'textarea', label: 'Medical or allergy notes', isRequired: false, perChild: true },
-    { fieldType: 'guardians', label: 'Parents and guardians', isRequired: true },
-    { fieldType: 'textarea', label: 'Home address', isRequired: true },
-    { fieldType: 'textarea', label: 'Anything else we should know?', isRequired: false },
-  ]
 }

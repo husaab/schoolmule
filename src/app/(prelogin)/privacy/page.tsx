@@ -184,6 +184,12 @@ export default function PrivacyPolicyPage() {
         import can be finished or undone.
       </p>
       <p>
+        When staff describe a form they need, their words, the school&apos;s name and the grades
+        it teaches are sent to OpenAI through the same API to draft the questions. No student
+        information is added. The draft is shown to them first, and nothing is saved until they
+        choose to use it.
+      </p>
+      <p>
         Muley is an assistant that school staff, and parents and guardians where their school
         switches it on for families, can ask about their classes or their children and about where
         things are in SchoolMule. It answers with the person&apos;s own access: a parent sees only

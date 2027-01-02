@@ -7,14 +7,19 @@ import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import StatusBadge from '@/components/registration/FormBuilder/StatusBadge';
+import FormGallery from '@/components/registration/Start/FormGallery';
+import StarterModal from '@/components/registration/Start/StarterModal';
+import ShareFormModal from '@/components/registration/Share/ShareFormModal';
+import Modal from '@/components/shared/modal';
+import { ModalBody, ModalHeader } from '@/components/shared/modalKit';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import * as registrationService from '@/services/registrationService';
 import { openWords } from '@/lib/formSeats';
 import { todayIso } from '@/lib/paymentRequests';
-import type { RegistrationForm } from '@/services/types/registration';
+import type { FormStarter, RegistrationForm } from '@/services/types/registration';
 import {
   PlusIcon,
-  DocumentTextIcon,
+  ShareIcon,
   TrashIcon,
   ArrowRightIcon,
 } from '@heroicons/react/24/outline';
@@ -25,6 +30,11 @@ export default function RegistrationFormsPage() {
   const showNotification = useNotificationStore((s) => s.showNotification);
   const [forms, setForms] = useState<RegistrationForm[]>([]);
   const [loading, setLoading] = useState(true);
+  // The New form window, the starter being looked over, and the form being handed out.
+  const [choosing, setChoosing] = useState(false);
+  const [starter, setStarter] = useState<FormStarter | null>(null);
+  const [making, setMaking] = useState(false);
+  const [sharing, setSharing] = useState<string | null>(null);
 
   const fetchForms = useCallback(async () => {
     try {
@@ -41,13 +51,20 @@ export default function RegistrationFormsPage() {
     fetchForms();
   }, [fetchForms]);
 
-  const handleCreate = async () => {
+  const startBlank = async () => {
+    setMaking(true);
     try {
       const res = await registrationService.createForm({ title: 'Untitled Form' });
       router.push(`/admin-panel/forms/${res.data.formId}`);
     } catch (error) {
       showNotification(error instanceof Error ? error.message : 'Error creating form', 'error');
+      setMaking(false);
     }
+  };
+
+  const startFrom = async (chosen: FormStarter) => {
+    const form = await registrationService.startForm(chosen);
+    router.push(`/admin-panel/forms/${form.formId}`);
   };
 
   const handleDelete = async (formId: string) => {
@@ -70,9 +87,9 @@ export default function RegistrationFormsPage() {
           title="Forms"
           back={<AdminBackLink />}
           primary={(
-            <button type="button" onClick={handleCreate} className={headerPrimary}>
+            <button type="button" onClick={() => setChoosing(true)} className={headerPrimary}>
               <PlusIcon className="h-4 w-4" />
-              New Form
+              New form
             </button>
           )}
         />
@@ -86,21 +103,11 @@ export default function RegistrationFormsPage() {
             </div>
           )}
 
-          {/* Empty State */}
+          {/* No form yet: the ways to start one, right here */}
           {!loading && forms.length === 0 && (
-            <div className="text-center py-20">
-              <DocumentTextIcon className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-slate-700 mb-1">No forms yet</h3>
-              <p className="text-sm text-slate-500 mb-6">
-                Create your first registration form to start collecting submissions from parents.
-              </p>
-              <button
-                onClick={handleCreate}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-xl transition-colors"
-              >
-                <PlusIcon className="w-4 h-4" />
-                Create First Form
-              </button>
+            <div className="max-w-3xl">
+              <p className="mb-6 text-sm text-slate-600">Make a form, send families its link, and see every answer here. Nothing is sent until you publish it.</p>
+              <FormGallery onPick={setStarter} onBlank={() => void startBlank()} busy={making} />
             </div>
           )}
 
@@ -137,6 +144,16 @@ export default function RegistrationFormsPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      {form.status === 'published' && (
+                        <button
+                          type="button"
+                          onClick={() => setSharing(form.formId)}
+                          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-accent transition-colors hover:bg-fill hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                          <ShareIcon className="h-4 w-4" aria-hidden="true" />
+                          Share<span className="sr-only"> {form.title}</span>
+                        </button>
+                      )}
                       {form.status === 'draft' && (
                         <button
                           onClick={() => handleDelete(form.formId)}
@@ -159,6 +176,15 @@ export default function RegistrationFormsPage() {
           )}
         </div>
       </main>
+
+      <Modal isOpen={choosing && !starter} onClose={() => setChoosing(false)} closeOnEscape size="2xl" fullScreenOnMobile maxHeightClass="max-h-[100dvh] sm:max-h-[88vh]" ariaLabel="New form">
+        <ModalHeader title="New form" />
+        <ModalBody>
+          <FormGallery onPick={setStarter} onBlank={() => void startBlank()} busy={making} />
+        </ModalBody>
+      </Modal>
+      <StarterModal starter={starter} onClose={() => setStarter(null)} onUse={startFrom} />
+      <ShareFormModal formId={sharing} onClose={() => setSharing(null)} />
     </>
   );
 }

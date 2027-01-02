@@ -33,6 +33,9 @@ interface Props {
   existing?: AnnouncementDetail | null
   /** Create mode: preselect this class. */
   presetClassId?: string
+  /** Create mode: words to start from, e.g. the note that goes with a form. */
+  presetTitle?: string
+  presetBody?: string
   onSaved: (detail: AnnouncementDetail) => void
 }
 
@@ -59,7 +62,7 @@ const replyToLine = (sender: AnnouncementSender) => {
  * The recipient summary comes from /preview so a teacher sees, before
  * posting, who will be emailed and who has no account.
  */
-const AnnouncementComposerModal: React.FC<Props> = ({ isOpen, onClose, tone, mode, existing, presetClassId, onSaved }) => {
+const AnnouncementComposerModal: React.FC<Props> = ({ isOpen, onClose, tone, mode, existing, presetClassId, presetTitle = '', presetBody = '', onSaved }) => {
   const showNotification = useNotificationStore((s) => s.showNotification)
   const bump = useMessagingStore((s) => s.bump)
   const [targets, setTargets] = useState<AnnouncementTargets | null>(null)
@@ -100,8 +103,8 @@ const AnnouncementComposerModal: React.FC<Props> = ({ isOpen, onClose, tone, mod
       setScope('class')
       setClassId(presetClassId ?? '')
       setGrade('')
-      setTitle('')
-      setBody('')
+      setTitle(presetTitle)
+      setBody(presetBody)
       setPinnedUntil('')
       setKeepAttachments([])
       setStudentIds([])
@@ -111,7 +114,7 @@ const AnnouncementComposerModal: React.FC<Props> = ({ isOpen, onClose, tone, mod
     setPreview(null)
     setPreviewOpen(false)
     setPreviewTo(myEmail)
-  }, [isOpen, mode, existing, presetClassId, resetFiles, myEmail])
+  }, [isOpen, mode, existing, presetClassId, presetTitle, presetBody, resetFiles, myEmail])
 
   // What may I post to, and where do replies land? (Both modes: the sender line shows on edit too.)
   useEffect(() => {

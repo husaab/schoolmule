@@ -11,6 +11,9 @@ import type {
   CreateFormBody,
   UpdateFormBody,
   FormField,
+  FormShare,
+  FormStarter,
+  RegistrationForm,
   SubmissionFilters,
 } from './types/registration';
 import type { ApiEnvelope } from './types/finance';
@@ -70,6 +73,32 @@ export const upsertFields = (formId: string, fields: Partial<FormField>[]) =>
     method: 'PUT',
     body: { fields },
   });
+
+// ─── Starting a form, and handing it out ────────────────────────────
+
+/** The ready-made forms, with the school's own grades in them. */
+export const getFormTemplates = async (): Promise<FormStarter[]> =>
+  (await apiClient<{ status: string; data: FormStarter[] }>('/registration/form-templates')).data;
+
+/** A draft from a few words, written by AI. Nothing is saved. */
+export const describeForm = async (description: string): Promise<FormStarter> =>
+  (await apiClient<{ status: string; data: FormStarter }>('/registration/form-drafts', { method: 'POST', body: { description } })).data;
+
+/** Saves a starter as the school's own draft. Without its questions it would be an empty form, so that one is taken away again. */
+export const startForm = async (starter: Pick<FormStarter, 'title' | 'description' | 'fields'>): Promise<RegistrationForm> => {
+  const { data: form } = await createForm({ title: starter.title, description: starter.description || undefined });
+  try {
+    await upsertFields(form.formId, starter.fields);
+  } catch (error) {
+    await deleteForm(form.formId).catch(() => {});
+    throw error;
+  }
+  return form;
+};
+
+/** A published form's link, QR code and note. */
+export const getFormShare = async (formId: string): Promise<FormShare> =>
+  (await apiClient<{ status: string; data: FormShare }>(`/registration/forms/${encodeURIComponent(formId)}/share`)).data;
 
 // ─── Submissions ────────────────────────────────────────────────────
 

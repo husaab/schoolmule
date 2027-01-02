@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { admissionsQuestions, formLimitsProblem, hasSeats, openWords, parseSeats, seatLines, seatsByOption, seatsSummary, seatWords } from './formSeats'
+import { formLimitsProblem, hasSeats, openWords, parseSeats, seatLines, seatsByOption, seatsSummary, seatWords } from './formSeats'
 
 describe('seats on a question', () => {
   it('reads a whole number, and a blank as no limit', () => {
@@ -40,11 +40,4 @@ describe('what the office reads', () => {
     expect(formLimitsProblem({ opensOn: '', closesOn: '', seats: '0' })).toMatch(/at least one/)
     expect(formLimitsProblem({ opensOn: '2027-03-01', closesOn: '2027-03-01', seats: '20' })).toBeNull()
   })
-})
-
-it('the ready admissions form asks about each child, then the family', () => {
-  const q = admissionsQuestions(['JK', 'Grade 1'])
-  expect(q.filter((f) => f.perChild).map((f) => f.label)).toContain('Grade applying for')
-  expect(q.find((f) => f.fieldType === 'select')?.options).toEqual(['JK', 'Grade 1'])
-  expect(q.filter((f) => f.fieldType === 'guardians')).toHaveLength(1)
 })
