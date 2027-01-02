@@ -246,12 +246,14 @@ const prefsQuery = (search: string) => {
   return set ? `?set=${set}` : ''
 }
 // A copied Media Library link does the same for staff, and so do "Open
-// SchoolMule" in a new school's welcome email and the button in a billing email.
+// SchoolMule" in a new school's welcome email, the button in a billing email
+// and "Open the incident" in the office's.
 const MEDIA_LINK_PATH = '/media-library/open'
+const NOTES_PATH = '/student-notes'
 // lib/billing BILLING_WEB_PATH, which can't be imported: the app copies this file and leaves that one out.
 const BILLING_LINK_PATH = '/billing'
 export const signInDetourFor = (path: string, search: string): string | null => {
-  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH && path !== GET_STARTED_PATH && path !== BILLING_LINK_PATH) return null
+  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH && path !== NOTES_PATH && path !== GET_STARTED_PATH && path !== BILLING_LINK_PATH) return null
   const query = path === PARENT_PREFS_PATH ? prefsQuery(search) : search
   const next = safeNextPath(`${path}${query}`)
   return next ? `/login?next=${encodeURIComponent(next)}` : null

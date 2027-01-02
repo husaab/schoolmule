@@ -191,7 +191,8 @@ export function useDebouncedParam(
         const { filters: f, draft: d, urlValue: u } = latest.current
         if (d === u) return
         setPushed(d)
-        f.setParams({ [key]: d })
+        // Another search is another list: page 3 of the old one may not be there.
+        f.setParams({ [key]: d, page: null })
       }, delay)
     },
     [key, delay],

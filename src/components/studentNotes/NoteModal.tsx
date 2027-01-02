@@ -3,7 +3,7 @@
 // One note or incident in full: who was in it, what happened, what families
 // were told, and what this person may do with it (the server says).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer/ConfirmDialog'
@@ -18,6 +18,7 @@ import { closeIncident, getNote, removeNote, reopenIncident } from '@/services/s
 import type { StudentNote } from '@/services/types/studentNotes'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import FamilyShare from './FamilyShare'
+import { leaveQuestion } from './NoteFormModal'
 import { StatusPill } from './NoteRow'
 
 interface NoteModalProps {
@@ -28,7 +29,8 @@ interface NoteModalProps {
   /** Opens on writing to the family. */
   sharing?: boolean
   onClose: () => void
-  onEdit: (note: StudentNote) => void
+  /** Left out while it can't be changed here (the form's lists aren't loaded). */
+  onEdit?: (note: StudentNote) => void
   /** Something about it changed: the list behind reads again. */
   onChanged: () => void
 }
@@ -40,7 +42,7 @@ const Part = ({ title, children }: { title: string; children: React.ReactNode })
   </section>
 )
 
-function Body({ noteId, known, sharing = false, onClose, onEdit, onChanged }: NoteModalProps & { noteId: string }) {
+function Body({ noteId, known, sharing = false, onClose, onEdit, onChanged, onDraft }: NoteModalProps & { noteId: string; onDraft: (studentId: string, unsaved: boolean) => void }) {
   const notify = useNotificationStore((s) => s.showNotification)
   const [note, setNote] = useState<StudentNote | null>(known ?? null)
   const [failure, setFailure] = useState<'gone' | 'error' | null>(null)
@@ -129,7 +131,7 @@ function Body({ noteId, known, sharing = false, onClose, onEdit, onChanged }: No
           <section>
             <h3 className="mb-2 text-sm font-semibold text-slate-900">Families</h3>
             <ul className="border-t border-line">
-              {note.students.map((s, i) => <FamilyShare key={s.studentId} note={note} student={s} writing={sharing && i === 0} onChanged={changed} />)}
+              {note.students.map((s, i) => <FamilyShare key={s.studentId} note={note} student={s} writing={sharing && i === 0} onChanged={changed} onDraft={onDraft} />)}
             </ul>
           </section>
         )}
@@ -142,7 +144,7 @@ function Body({ noteId, known, sharing = false, onClose, onEdit, onChanged }: No
       {(note.canChange || note.canClose) && (
         <ModalFooter>
           {note.canChange && <Button type="button" variant="secondary" disabled={busy} onClick={remove} className="mr-auto">Remove</Button>}
-          {note.canChange && <Button type="button" variant="secondary" disabled={busy} onClick={() => onEdit(note)}>Change</Button>}
+          {note.canChange && onEdit && <Button type="button" variant="secondary" disabled={busy} onClick={() => onEdit(note)}>Change</Button>}
           {note.canClose && <Button type="button" variant={note.status === 'open' ? 'primary' : 'secondary'} loading={busy} onClick={() => void setStatus()}>{note.status === 'open' ? 'Close incident' : 'Reopen'}</Button>}
         </ModalFooter>
       )}
@@ -152,9 +154,30 @@ function Body({ noteId, known, sharing = false, onClose, onEdit, onChanged }: No
 }
 
 export default function NoteModal(props: NoteModalProps) {
+  const { noteId, onClose, onEdit } = props
+  // Whose families are being written to: those words are not lost to a press beside the window.
+  const drafts = useRef(new Set<string>())
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  const go = (then: () => void) => {
+    drafts.current.clear()
+    then()
+  }
+  const leave = (then: () => void) => (drafts.current.size > 0 ? setConfirm(leaveQuestion(() => go(then))) : then())
   return (
-    <Modal isOpen={props.noteId !== null} onClose={props.onClose} size="lg" ariaLabel="Note">
-      {props.noteId && <Body key={props.noteId} {...props} noteId={props.noteId} />}
-    </Modal>
+    <>
+      <Modal isOpen={noteId !== null} onClose={() => leave(onClose)} size="lg" closeOnEscape ariaLabel="Note">
+        {noteId && (
+          <Body
+            key={noteId}
+            {...props}
+            noteId={noteId}
+            onClose={() => go(onClose)}
+            onEdit={onEdit && ((note) => leave(() => onEdit(note)))}
+            onDraft={(studentId, unsaved) => void (unsaved ? drafts.current.add(studentId) : drafts.current.delete(studentId))}
+          />
+        )}
+      </Modal>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
+    </>
   )
 }

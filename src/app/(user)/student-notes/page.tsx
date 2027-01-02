@@ -67,6 +67,12 @@ function NotesContent() {
   const list = answer?.list ?? null
   const pages = list ? Math.max(1, Math.ceil(list.total / list.pageSize)) : 1
 
+  // The last record of the last page was removed, or an old link names a page that is gone.
+  const past = !loading && list !== null && page > pages
+  useEffect(() => {
+    if (past) setParams({ page: pages > 1 ? String(pages) : null })
+  }, [past, pages, setParams])
+
   const [start, setStart] = useState<NoteStart | null>(null)
   const [settings, setSettings] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -129,7 +135,7 @@ function NotesContent() {
           <SearchField label="Search a name or words" value={search} onChange={setSearch} className="w-full sm:w-60" />
         </div>
 
-        {!list && loading ? (
+        {(!list && loading) || past ? (
           <div className="flex justify-center py-16"><Spinner size="lg" /></div>
         ) : !list ? (
           <EmptyState icon={ExclamationTriangleIcon} iconClassName="text-rose-400" title="The notes couldn't be loaded" description="Check your connection and try again." action={<button type="button" onClick={reload} className={headerButton}>Try again</button>} />

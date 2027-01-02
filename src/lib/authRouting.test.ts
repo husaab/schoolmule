@@ -493,6 +493,14 @@ describe("a parent email's portal link opened signed out", () => {
     expect(landingFor(parent(), nextOf(detour))).not.toContain('media-library')
   })
 
+  it('the office’s incident email opens that incident after sign-in, and nobody else’s', () => {
+    const detour = signInDetourFor('/student-notes', '?note=n1')
+    expect(nextOf(detour)).toBe('/student-notes?note=n1')
+    const admin: RouteUser = { id: 'a1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null }
+    expect(landingFor(admin, nextOf(detour))).toBe('/student-notes?note=n1')
+    expect(landingFor(parent(), nextOf(detour))).not.toContain('student-notes')
+  })
+
   it('a new school’s founder opens the welcome email’s button on another device, and signs in to Get started', () => {
     const detour = signInDetourFor('/get-started', '')
     expect(detour).toBe('/login?next=%2Fget-started')

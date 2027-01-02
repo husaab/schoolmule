@@ -28,6 +28,9 @@ interface NoteFormModalProps {
   onSaved: (note: StudentNote, share: boolean) => void
 }
 
+/** Asked before typed words are thrown away, here and in NoteModal. */
+export const leaveQuestion = (onConfirm: () => void): ConfirmRequest => ({ title: 'Leave without saving?', message: 'What you wrote here will be lost.', confirmLabel: 'Leave', tone: 'warning', onConfirm })
+
 const titleOf = (start: NoteStart): string =>
   'note' in start ? (start.note.kind === 'incident' ? 'Change incident' : 'Change note') : start.kind === 'incident' ? 'Report an incident' : 'Write a note'
 const withGrade = (s: { name: string; grade: string | null }) => (s.grade === null ? s.name : `${s.name} · Grade ${getGradeLabel(s.grade as GradeValue)}`)
@@ -54,7 +57,7 @@ function Form({ start, setup, onClose, onSaved, onTyped }: NoteFormModalProps & 
     setSaving(share ? 'share' : 'save')
     setProblem(null)
     try {
-      const saved = was ? await updateNote(was.noteId, draftOfForm(form)) : await createNote(draftOfForm(form))
+      const saved = was ? await updateNote(was, draftOfForm(form)) : await createNote(draftOfForm(form))
       notify(was ? 'Saved.' : incident ? 'The incident was reported.' : 'The note was saved.', 'success')
       onSaved(saved, share)
     } catch (e) {
@@ -159,7 +162,7 @@ function Form({ start, setup, onClose, onSaved, onTyped }: NoteFormModalProps & 
         {incident && !was && setup.tellOffice && <p className="text-sm text-slate-600">The office gets an email that an incident was reported, without names.</p>}
       </ModalBody>
       {/* Stays above the buttons: the form is longer than most screens. */}
-      {problem && <p role="alert" className="sticky bottom-[4.5rem] z-10 border-t border-rose-100 bg-rose-50 px-6 py-3 text-sm text-rose-900">{problem}</p>}
+      {problem && <p role="alert" className="sticky bottom-16 z-10 border-t border-rose-100 bg-rose-50 px-6 pb-5 pt-3 text-sm text-rose-900">{problem}</p>}
       <ModalFooter>
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
         {!was && setup.canShare && (
@@ -182,11 +185,11 @@ export default function NoteFormModal(props: NoteFormModalProps) {
   // A long report is not lost to a press beside the window.
   const leave = () => {
     if (!typed) return done()
-    setConfirm({ title: 'Leave without saving?', message: 'What you wrote here will be lost.', confirmLabel: 'Leave', tone: 'warning', onConfirm: done })
+    setConfirm(leaveQuestion(done))
   }
   return (
     <>
-      <Modal isOpen={start !== null} onClose={leave} size="lg" ariaLabel={start ? titleOf(start) : undefined}>
+      <Modal isOpen={start !== null} onClose={leave} size="lg" closeOnEscape ariaLabel={start ? titleOf(start) : undefined}>
         {start && (
           <Form
             {...props}

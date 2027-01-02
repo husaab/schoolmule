@@ -20,13 +20,19 @@ interface FamilyShareProps {
   /** Opens on the box to write in. */
   writing?: boolean
   onChanged: (note: StudentNote) => void
+  /** Whether there are words in the box that aren't saved. */
+  onDraft: (studentId: string, unsaved: boolean) => void
 }
 
-export default function FamilyShare({ note, student, writing = false, onChanged }: FamilyShareProps) {
+export default function FamilyShare({ note, student, writing = false, onChanged, onDraft }: FamilyShareProps) {
   const id = useId()
   const notify = useNotificationStore((s) => s.showNotification)
   const family = student.family
-  const [text, setText] = useState<string | null>(writing && !family ? '' : null)
+  const [text, setTyped] = useState<string | null>(writing && !family ? '' : null)
+  const setText = (next: string | null) => {
+    setTyped(next)
+    onDraft(student.studentId, Boolean(next?.trim()) && next !== family?.text)
+  }
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)

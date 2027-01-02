@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import PageSection from '@/components/shell/PageSection'
 import { useSchoolNotes } from '@/hooks/useSchoolNotes'
-import { noteDay, unreadNotes } from '@/lib/studentNotes'
+import { noteDay, readWords, unreadNotes } from '@/lib/studentNotes'
 import { markSchoolNoteSeen } from '@/services/studentNotesService'
 import type { SchoolNote } from '@/services/types/studentNotes'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -40,10 +40,11 @@ export default function SchoolNotes({ openId }: { openId: string | null }) {
     setBusy(n.noteId + n.rowId)
     try {
       await markSchoolNoteSeen(n)
-      reload()
     } catch (e) {
       notify(e instanceof Error ? e.message : 'That didn’t work. Please try again.', 'error')
     } finally {
+      // After a refusal too: the school may have changed the words.
+      reload()
       setBusy(null)
     }
   }
@@ -60,7 +61,7 @@ export default function SchoolNotes({ openId }: { openId: string | null }) {
             </p>
             <p className="mt-1 max-w-[68ch] whitespace-pre-line break-words text-slate-800">{n.text}</p>
             {n.seenAt ? (
-              <p className="mt-1.5 text-slate-500">You let the school know it was read.</p>
+              <p className="mt-1.5 text-slate-500">{readWords(n)}</p>
             ) : (
               <button
                 type="button"

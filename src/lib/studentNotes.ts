@@ -99,6 +99,8 @@ export const notesForChildren = (notes: readonly SchoolNote[], visible: readonly
   const ids = new Set(visible.map((c) => c.studentId))
   return notes.filter((n) => ids.has(n.studentId) || ids.has(n.rowId))
 }
+/** Under a note whose "Got it" was pressed: by this parent, or by another of the child's. */
+export const readWords = (n: Pick<SchoolNote, 'seenByMe'>): string => (n.seenByMe ? 'You let the school know it was read.' : 'Another guardian let the school know it was read.')
 export const unreadNotes = (notes: readonly SchoolNote[]): SchoolNote[] => notes.filter((n) => !n.seenAt)
 /** "The school wrote to you about Lina", "… about Lina and Adam" */
 export const unreadWords = (notes: readonly SchoolNote[]): string =>

@@ -18,7 +18,8 @@ export const listNotes = (filters: Partial<NoteFilters>, page = 1) => call<NoteP
 export const getStudentNotes = (studentId: string) => call<StudentNote[]>(`${PATH}/student/${studentId}`)
 export const getNote = (noteId: string) => call<StudentNote>(`${PATH}/${noteId}`)
 export const createNote = (draft: NoteDraft) => call<StudentNote>(PATH, 'POST', draft)
-export const updateNote = (noteId: string, draft: Partial<NoteDraft>) => call<StudentNote>(`${PATH}/${noteId}`, 'PATCH', draft)
+/** Refused (409 `CHANGED_SINCE`) when somebody else changed it since `was` was read. */
+export const updateNote = (was: Pick<StudentNote, 'noteId' | 'updatedAt'>, draft: NoteDraft) => call<StudentNote>(`${PATH}/${was.noteId}`, 'PATCH', { ...draft, updatedAt: was.updatedAt })
 export const removeNote = (noteId: string) => call<{ noteId: string }>(`${PATH}/${noteId}`, 'DELETE')
 export const closeIncident = (noteId: string) => call<StudentNote>(`${PATH}/${noteId}/close`, 'POST')
 export const reopenIncident = (noteId: string) => call<StudentNote>(`${PATH}/${noteId}/reopen`, 'POST')
@@ -51,4 +52,6 @@ export const downloadNotes = async (filters: Partial<NoteFilters>): Promise<void
 
 // ── Parents ──
 export const getSchoolNotes = () => call<SchoolNote[]>('/parent-portal/notes')
-export const markSchoolNoteSeen = (note: Pick<SchoolNote, 'noteId' | 'rowId'>) => call<{ seenAt: string }>(`/parent-portal/notes/${note.noteId}/${note.rowId}/seen`, 'POST')
+/** Says which words were read: refused (409 `WORDS_CHANGED`) when the school has changed them since. */
+export const markSchoolNoteSeen = (note: Pick<SchoolNote, 'noteId' | 'rowId' | 'sharedAt' | 'changedAt'>) =>
+  call<{ seenAt: string }>(`/parent-portal/notes/${note.noteId}/${note.rowId}/seen`, 'POST', { readAt: note.changedAt ?? note.sharedAt })

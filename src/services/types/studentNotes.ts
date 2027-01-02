@@ -122,5 +122,8 @@ export interface SchoolNote {
   from: string | null
   sharedAt: string
   changedAt: string | null
+  /** A guardian pressed "Got it" on these words… */
   seenAt: string | null
+  /** …and it was this one. */
+  seenByMe: boolean
 }

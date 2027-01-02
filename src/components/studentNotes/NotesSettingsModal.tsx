@@ -147,7 +147,7 @@ function Settings({ setup, onClose, onChanged }: NotesSettingsModalProps) {
 
 export default function NotesSettingsModal(props: NotesSettingsModalProps) {
   return (
-    <Modal isOpen={props.open} onClose={props.onClose} size="lg" ariaLabel="Notes and incidents settings">
+    <Modal isOpen={props.open} onClose={props.onClose} size="lg" closeOnEscape ariaLabel="Notes and incidents settings">
       {props.open && <Settings {...props} />}
     </Modal>
   )

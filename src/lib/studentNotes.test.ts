@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addableStudents, draftOfForm, formOfNote, isShared, namesInWords, newNoteForm, noteProblem, notesForChildren, noteTitle, offeredTypes, sharedWords, toldWords, unreadNotes, unreadWords, whenAndWhere, whoSees,
+  addableStudents, draftOfForm, formOfNote, isShared, namesInWords, newNoteForm, noteProblem, notesForChildren, noteTitle, offeredTypes, readWords, sharedWords, toldWords, unreadNotes, unreadWords, whenAndWhere, whoSees,
 } from './studentNotes'
 import type { SchoolNote, StudentNote } from '@/services/types/studentNotes'
 
@@ -68,13 +68,18 @@ describe('writing one', () => {
 })
 
 describe('a parent’s side', () => {
-  const note = (over: Partial<SchoolNote>): SchoolNote => ({ noteId: 'n1', rowId: 's1', studentId: 's1', childName: 'Lina Sample', day: '2027-01-02', text: 'Hi', from: null, sharedAt: '2027-01-02T15:00:00Z', changedAt: null, seenAt: null, ...over })
+  const note = (over: Partial<SchoolNote>): SchoolNote => ({ noteId: 'n1', rowId: 's1', studentId: 's1', childName: 'Lina Sample', day: '2027-01-02', text: 'Hi', from: null, sharedAt: '2027-01-02T15:00:00Z', changedAt: null, seenAt: null, seenByMe: false, ...over })
 
   it('shows one child’s notes, an older year’s included, or everybody’s', () => {
     const notes = [note({}), note({ noteId: 'n2', rowId: 'old', studentId: 's1' }), note({ noteId: 'n3', rowId: 's9', studentId: 's9' })]
     expect(notesForChildren(notes, [{ studentId: 's1' }], false).map((n) => n.noteId)).toEqual(['n1', 'n2'])
     expect(notesForChildren(notes, [{ studentId: 'old' }], false).map((n) => n.noteId)).toEqual(['n2'])
     expect(notesForChildren(notes, [], true)).toHaveLength(3)
+  })
+
+  it('says who let the school know', () => {
+    expect(readWords({ seenByMe: true })).toMatch(/^You let/)
+    expect(readWords({ seenByMe: false })).toMatch(/^Another guardian/)
   })
 
   it('names the children there is something new about, once each', () => {

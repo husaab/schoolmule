@@ -20,7 +20,7 @@ interface NotesTabProps {
 
 export default function NotesTab({ student }: NotesTabProps) {
   const { studentId } = student
-  const { setup } = useNotesSetup()
+  const { setup, failed: setupFailed, reload: reloadSetup } = useNotesSetup()
   const [notes, setNotes] = useState<StudentNote[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [round, setRound] = useState(0)
@@ -54,6 +54,12 @@ export default function NotesTab({ student }: NotesTabProps) {
       action={<div className="hidden gap-2 sm:flex">{buttons}</div>}
     >
       <div className="mb-4 flex flex-wrap gap-2 sm:hidden">{buttons}</div>
+      {setupFailed && !setup && (
+        <p className="mb-4 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900" role="status">
+          Writing isn&apos;t possible right now.{' '}
+          <button type="button" onClick={reloadSetup} className="cursor-pointer rounded font-medium underline focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">Try again</button>
+        </p>
+      )}
       {!notes && !failed ? (
         <div className="flex justify-center py-10"><Spinner size="lg" /></div>
       ) : !notes ? (

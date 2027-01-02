@@ -55,7 +55,7 @@ export default function NotesDesk({ setup, start, onStart, openId, onOpen, known
         known={known.find((n) => n.noteId === openId)}
         sharing={sharing !== null && sharing === openId}
         onClose={() => onOpen(null)}
-        onEdit={(note) => onStart({ note })}
+        onEdit={setup ? (note) => onStart({ note }) : undefined}
         onChanged={onChanged}
       />
       {setup && (
