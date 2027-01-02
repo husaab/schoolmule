@@ -105,9 +105,16 @@ describe('TEMPLATE_COPY', () => {
 })
 
 describe('fixed wording', () => {
-  it('keeps the privacy line exactly as approved', () => {
-    expect(PRIVACY_LINE).toBe("Your words and files are only used to build your timetable. Files are deleted once they're read.")
+  it('keeps the privacy line true: files leave SchoolMule once read (OpenAI may keep a request for 30 days)', () => {
+    expect(PRIVACY_LINE).toBe("Your words and files are only used to build your timetable. Files are deleted from SchoolMule once they're read.")
     expect(PRIVACY_LINE).not.toMatch(/train/i)
+  })
+
+  it("says what a deleted workspace takes with it, and never that nothing is kept (the email's free timetables count is)", () => {
+    expect(HOME.deleted).toBe('Your workspace is deleted, with your setup, everything you made and every name in it.')
+    expect(HOME.deleted).not.toMatch(/nothing/i)
+    expect(HOME.deleteAsk('timetable')).toBe("Delete your setup and every timetable you made here? This can't be undone.")
+    expect(HOME.deleteAsk('timetable')).not.toMatch(/nothing|everything about you|all your data/i)
   })
 
   it('counts in plain words', () => {

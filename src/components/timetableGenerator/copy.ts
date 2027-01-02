@@ -178,7 +178,7 @@ export const TEMPLATE_COPY: Record<Template, TemplateCopy> = {
 export const countOf = (n: number, one: string, many: string) => plural(n, one, many)
 
 /** Approved wording (spec 3): it makes no claim about training until the account's data settings are confirmed. */
-export const PRIVACY_LINE = "Your words and files are only used to build your timetable. Files are deleted once they're read."
+export const PRIVACY_LINE = "Your words and files are only used to build your timetable. Files are deleted from SchoolMule once they're read."
 
 export const ERRORS = {
   generic: "That didn't work. Check your connection and try again.",
@@ -704,7 +704,9 @@ export const HOME = {
   deleteYes: 'Delete everything',
   deleteNo: 'Keep it',
   deleting: 'Deleting',
-  deleted: 'Your workspace is deleted. Nothing of it is kept.',
+  // Not "nothing is kept": a scrambled form of the email stays, with how many free timetables it
+  // used, so the 3 can't be had twice (the privacy policy's timetable generator section says so).
+  deleted: 'Your workspace is deleted, with your setup, everything you made and every name in it.',
   failed: "Couldn't open that. Check your connection and try again.",
   expired: 'Your session ended. Sign in with your email to see your timetables.',
   signInLink: 'Sign in to see your timetables',
