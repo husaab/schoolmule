@@ -26,7 +26,7 @@ export interface DefaultTemplateSummary {
   description: string;
   docType: DocType;
   grades: string[];
-  /** Prints by itself only for schools with this wording; absent = for every school. */
+  /** The wording it was made for; the server lists a school its own. Absent = for every school. */
   wording?: ReportWording;
 }
 

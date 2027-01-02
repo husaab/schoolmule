@@ -19,7 +19,7 @@ export interface DefaultTemplateDef {
   docType: DocType;
   /** Grades this default prints for when nothing else is assigned. */
   grades: string[];
-  /** Prints by itself only for schools with this wording; left out = for every school. */
+  /** Offered to, and printed by itself for, only the schools with this wording; left out = every school. */
   wording?: ReportWording;
   build: () => TemplateDoc;
 }
@@ -52,8 +52,8 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
   },
   {
     key: 'progress-standard',
-    name: 'Progress report (Islamic school)',
-    description: 'Grades 1–8: the same report with Islamic conduct and manners in its legend, and core standards per subject.',
+    name: 'Progress report',
+    description: 'Grades 1–8: work habits and behaviour per subject as coloured tiles, Islamic conduct in the legend, core standards and teacher comments.',
     docType: 'progress_report',
     grades: GRADES_1_TO_8,
     wording: 'islamic',
