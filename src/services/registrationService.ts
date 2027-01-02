@@ -119,8 +119,9 @@ export const updateSubmissionAnswers = (submissionId: string, answers: Record<st
     body: { answers },
   });
 
-export const deleteSubmission = (submissionId: string) =>
-  apiClient<{ status: string; message: string }>(`/registration/submissions/${submissionId}`, {
+/** `family`: every child the family sent on the same form, not only this one. */
+export const deleteSubmission = (submissionId: string, family = false) =>
+  apiClient<{ status: string; message: string }>(`/registration/submissions/${submissionId}${family ? '?family=1' : ''}`, {
     method: 'DELETE',
   });
 

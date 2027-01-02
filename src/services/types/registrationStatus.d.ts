@@ -14,6 +14,8 @@ export interface SubmissionStatusDef {
   isBuiltin: boolean;
   /** What a freshly received submission gets. Exactly one per school. */
   isDefault: boolean;
+  /** A response with it takes a seat on a form with a limit. Waitlist and Archived take none. */
+  takesSeat?: boolean;
 }
 
 export interface StatusesResponse {

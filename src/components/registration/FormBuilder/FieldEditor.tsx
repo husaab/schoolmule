@@ -8,6 +8,7 @@ import Modal from '@/components/shared/modal';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import PaymentFieldEditor from './PaymentFieldEditor';
 import { defaultPaymentConfig, paymentConfigProblem } from '@/lib/paymentField';
+import { canHaveSeats, hasSeats, parseSeats, SEATS_PROBLEM, seatsByOption } from '@/lib/formSeats';
 
 interface Props {
   field: FormField | null;
@@ -18,6 +19,8 @@ interface Props {
   paymentsOnline?: boolean | null;
   /** The school's live tax rates (for a payment field); null while unknown. */
   taxRates?: LiveTaxRate[] | null;
+  /** The other question that has seats already: only one can. */
+  seatsElsewhere?: string | null;
 }
 
 const fieldTypeLabels: Record<FieldType, string> = {
@@ -32,6 +35,7 @@ const fieldTypeLabels: Record<FieldType, string> = {
   file: 'File Upload',
   checkbox: 'Tick Box',
   signature: 'Signature',
+  guardians: 'Parents and Guardians',
 };
 
 /** What the instructions box is for, and an example, where it matters most. */
@@ -46,12 +50,21 @@ export default function FieldEditor(props: Props) {
   return <FieldEditorForm key={props.field.fieldId} {...props} field={props.field} />;
 }
 
-function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null, taxRates = null }: Props & { field: FormField }) {
+function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null, taxRates = null, seatsElsewhere = null }: Props & { field: FormField }) {
   const [label, setLabel] = useState(field.label);
   const [placeholder, setPlaceholder] = useState(field.placeholder || '');
   const [isRequired, setIsRequired] = useState(field.isRequired);
   const [options, setOptions] = useState<string[]>(field.options || []);
   const [payment, setPayment] = useState<PaymentFieldConfig>(() => field.payment ?? defaultPaymentConfig());
+
+  // One signature stands for the whole form, so it is never asked for each child.
+  const canBeEach = field.fieldType !== 'signature';
+  const [perChild, setPerChild] = useState(Boolean(field.perChild));
+  // Seats beside each option, as typed.
+  const [limited, setLimited] = useState(hasSeats(field));
+  const [seatTexts, setSeatTexts] = useState<string[]>(() => (field.options ?? []).map((o) => (field.seats?.[o] === undefined ? '' : String(field.seats[o]))));
+  const offersSeats = canHaveSeats(field.fieldType);
+  const seatsProblem = offersSeats && limited && seatTexts.some((t) => parseSeats(t) === undefined);
 
   const [helpText, setHelpText] = useState(field.helpText || '');
   const isCheckbox = field.fieldType === 'checkbox';
@@ -59,7 +72,7 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
   const [isList, setIsList] = useState(Boolean(field.options?.length));
 
   const hasOptions = field.fieldType === 'select' || field.fieldType === 'radio' || (isCheckbox && isList);
-  const hasPlaceholder = !['payment', 'file', 'checkbox', 'signature'].includes(field.fieldType);
+  const hasPlaceholder = !['payment', 'file', 'checkbox', 'signature', 'guardians'].includes(field.fieldType);
   const listProblem = isCheckbox && isList && !options.some((o) => o.trim());
   const isPayment = field.fieldType === 'payment';
   const paymentProblem = isPayment ? paymentConfigProblem(payment) : null;
@@ -72,13 +85,19 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
       helpText: isPayment ? null : helpText.trim() || null,
       isRequired: isPayment ? false : isRequired,
       options: hasOptions ? options.filter(o => o.trim()) : null,
-      payment: isPayment ? { ...payment, items: payment.items.map((i) => ({ ...i, label: i.label.trim() })) } : null,
+      payment: isPayment ? { ...payment, siblingPercentOff: perChild ? payment.siblingPercentOff ?? 0 : 0, items: payment.items.map((i) => ({ ...i, label: i.label.trim() })) } : null,
+      perChild: canBeEach && perChild,
+      seats: offersSeats && limited ? seatsByOption(options, seatTexts) : null,
     });
     onClose();
   };
 
   const addOption = () => setOptions([...options, '']);
-  const removeOption = (index: number) => setOptions(options.filter((_, i) => i !== index));
+  const removeOption = (index: number) => {
+    setOptions(options.filter((_, i) => i !== index));
+    setSeatTexts(options.map((_, i) => seatTexts[i] ?? '').filter((_, i) => i !== index));
+  };
+  const typeSeats = (index: number, text: string) => setSeatTexts(options.map((_, i) => (i === index ? text : seatTexts[i] ?? '')));
   const updateOption = (index: number, value: string) => {
     const updated = [...options];
     updated[index] = value;
@@ -153,6 +172,11 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
                 Each signature is kept with the whole form as it read that day. Changing the form later never changes what was signed.
               </p>
             )}
+            {field.fieldType === 'guardians' && (
+              <p className="mt-1 text-xs text-slate-500">
+                Families add each person with their name, relation, email and phone. Accepting the child puts them on the student’s file.
+              </p>
+            )}
             {field.fieldType === 'file' && (
               <p className="mt-1 text-xs text-slate-500">Families can add any number of files: PDFs, photos, Word, Excel and similar.</p>
             )}
@@ -193,7 +217,28 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
         </div>
         )}
 
-        {isPayment && <PaymentFieldEditor config={payment} onChange={setPayment} online={paymentsOnline} taxRates={taxRates} />}
+        {canBeEach && (
+          <div className="flex items-start gap-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={perChild}
+              aria-labelledby="field-per-child"
+              onClick={() => setPerChild(!perChild)}
+              className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${perChild ? 'bg-cyan-600' : 'bg-slate-200'}`}
+            >
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${perChild ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
+            <div>
+              <p id="field-per-child" className="text-sm text-slate-700">Ask for each child</p>
+              <p className="text-xs text-slate-500">
+                {isPayment ? 'Each child has their own items, all on one payment.' : 'Lets a family add brothers and sisters on the same form.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {isPayment && <PaymentFieldEditor perChild={perChild} config={payment} onChange={setPayment} online={paymentsOnline} taxRates={taxRates} />}
 
         {/* Options (for select, radio and a tick list) */}
         {hasOptions && (
@@ -208,9 +253,23 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
                     value={option}
                     onChange={(e) => updateOption(index, e.target.value)}
                     placeholder={`Option ${index + 1}`}
-                    className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    aria-label={`Option ${index + 1}`}
+                    className="min-w-0 flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                   />
+                  {offersSeats && limited && (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={seatTexts[index] ?? ''}
+                      onChange={(e) => typeSeats(index, e.target.value)}
+                      placeholder="No limit"
+                      aria-label={`Seats for ${option || `option ${index + 1}`}`}
+                      aria-invalid={parseSeats(seatTexts[index] ?? '') === undefined}
+                      className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 aria-invalid:border-rose-400"
+                    />
+                  )}
                   <button
+                    aria-label={`Remove option ${index + 1}`}
                     onClick={() => removeOption(index)}
                     className="p-1.5 text-slate-400 hover:text-rose-500 transition-colors"
                   >
@@ -226,6 +285,26 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
                 Add option
               </button>
             </div>
+            {offersSeats && (
+              <div className="mt-4">
+                <label className={`flex items-start gap-2.5 text-sm text-slate-700 ${seatsElsewhere ? 'opacity-60' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={limited}
+                    disabled={Boolean(seatsElsewhere) && !limited}
+                    onChange={(e) => setLimited(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                  />
+                  <span>Limit the seats</span>
+                </label>
+                <p className="ml-6 mt-0.5 text-xs text-slate-500">
+                  {seatsElsewhere && !limited
+                    ? `“${seatsElsewhere}” has seats already. Only one question can.`
+                    : 'Type how many children fit in each option. Leave one blank for no limit.'}
+                </p>
+                {seatsProblem && <p role="alert" className="ml-6 mt-1 text-sm text-rose-600">{SEATS_PROBLEM}</p>}
+              </div>
+            )}
           </div>
         )}
 
@@ -243,7 +322,7 @@ function FieldEditorForm({ field, isOpen, onClose, onSave, paymentsOnline = null
           </button>
           <button
             onClick={handleSave}
-            disabled={!label.trim() || Boolean(paymentProblem) || listProblem}
+            disabled={!label.trim() || Boolean(paymentProblem) || listProblem || seatsProblem}
             className="px-4 py-2 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Save Field

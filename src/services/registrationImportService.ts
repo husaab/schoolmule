@@ -9,6 +9,7 @@ import type {
   UndoInfoResponse,
   UndoImportResponse,
 } from './types/registrationImport';
+import type { AcceptDone, AcceptOptions, AcceptPreview, AcceptRequest } from './types/registrationAccept';
 
 // ─── Field mapping ──────────────────────────────────────────────────
 
@@ -44,6 +45,16 @@ export const executeImport = (formId: string, body: ImportRequestBody) =>
     method: 'POST',
     body,
   });
+
+// ─── Accept ─────────────────────────────────────────────────────────
+
+/** What accepting these responses would do. Writes nothing. */
+export const previewAccept = (formId: string, body: AcceptRequest) =>
+  apiClient<{ status: string; data: AcceptPreview }>(`/registration/forms/${formId}/accept/preview`, { method: 'POST', body });
+
+/** Makes the students, and marks the responses accepted. Emails nobody: `invite` says whom the page may invite next. */
+export const acceptResponses = (formId: string, body: AcceptRequest & { options: AcceptOptions }) =>
+  apiClient<{ status: string; data: AcceptDone }>(`/registration/forms/${formId}/accept`, { method: 'POST', body });
 
 // ─── Undo ───────────────────────────────────────────────────────────
 

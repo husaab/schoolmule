@@ -9,6 +9,8 @@ export interface UploadItem {
   /** This page's own id for the row. */
   id: string
   fieldId: string
+  /** Whose answer it is on the page (slotOf in familyForm.ts): the question's id, or a child's and the question's. */
+  slot: string
   name: string
   size: number
   status: UploadStatus
