@@ -46,6 +46,13 @@ export const PUBLISHED_PRICES: SoftwarePrice[] = [
     published: 'Starts at US$125 a month, plus a one-time start-up fee.',
   },
   {
+    key: 'schoolcues',
+    name: 'SchoolCues',
+    href: 'https://www.schoolcues.com/canadian-schools',
+    how: 'By school size, paid yearly',
+    published: 'The plan with report cards: C$79 a month for up to 10 students on its Canadian page, and US$139 a month for 31 to 40 on its US one. Above 40, after a demo.',
+  },
+  {
     key: 'schoolinsight',
     name: 'SchoolInsight',
     href: 'https://www.teacherease.com/pricing.aspx',
@@ -110,6 +117,7 @@ export const YEARLY_COSTS: YearlyCost[] = [
   { key: 'montessori-compass', name: 'Montessori Compass, paid yearly', cost: (n) => n * 24 },
   { key: 'transparent-classroom', name: 'Transparent Classroom, 10 months', cost: (n) => usd(n * 2 * 10) },
   { key: 'gradelink', name: 'Gradelink, starting price', cost: (n) => (n === 40 ? usd(125 * 12) : null), from: true },
+  { key: 'schoolcues', name: 'SchoolCues, US price', cost: (n) => (n === 40 ? usd(139 * 12) : null) },
   { key: 'sycamore', name: 'Sycamore', cost: (n) => usd(n * 4 * 12) },
 ]
 

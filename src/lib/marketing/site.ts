@@ -180,7 +180,7 @@ export const PAGE_UPDATED: Record<WebsitePage, string> = {
   '/about': '2027-01-02',
   '/demo': '2026-12-30',
   '/contact': '2026-10-25',
-  '/timetable-generator': '2026-12-29',
+  '/timetable-generator': '2027-01-02',
   '/privacy': '2027-01-02',
   '/terms': '2026-10-25',
 }

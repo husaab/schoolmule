@@ -25,7 +25,7 @@ export default function GuidesPage() {
               The rules, dates and prices a private school in Ontario has to look up sooner or later, in plain words, with a link to every source.
             </Lead>
           </div>
-          <LinkCards links={GUIDES.map((g) => ({ href: g.path, title: g.headline, text: g.card }))} />
+          <LinkCards links={[...GUIDES.map((g) => ({ href: g.path, title: g.headline, text: g.card })), TO.timetable]} />
         </Container>
       </section>
       <Section labelledBy="guides-compare-title" className="pt-0 sm:pt-0 lg:pt-4">

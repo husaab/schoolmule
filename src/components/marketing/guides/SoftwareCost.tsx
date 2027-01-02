@@ -5,7 +5,7 @@ import { TO } from './links'
 import type { Guide } from './types'
 
 const SHOWN = yearlyCosts(
-  'schoolinsight', 'dreamclass', 'schoolmule', 'quickschools', 'montessori-compass', 'transparent-classroom', 'gradelink', 'sycamore',
+  'schoolinsight', 'dreamclass', 'schoolmule', 'quickschools', 'montessori-compass', 'transparent-classroom', 'gradelink', 'schoolcues', 'sycamore',
 )
 
 function Body() {
@@ -32,7 +32,7 @@ function Body() {
         rows={PUBLISHED_PRICES.map((p) => [<A key={p.key} href={p.href}>{p.name}</A>, p.how, p.published])}
       />
       <P>
-        <A href="https://www.edsby.com/faqs/">Edsby</A> and <A href="https://mybrightwheel.com/pricing/">Brightwheel</A> ask you to contact them for a private school price.
+        <A href="https://www.edsby.com/faqs/">Edsby</A>, <A href="https://www.trymyschool.com/aboutus">MySchool</A> and <A href="https://mybrightwheel.com/pricing/">Brightwheel</A> ask you to contact them for a private school price.
       </P>
       <P>
         These products don’t all do the same job. The two Montessori ones are built around lesson records. Brightwheel is built for child care. Compare them on what you need first, and on price second.
@@ -40,10 +40,9 @@ function Body() {
 
       <Heading id="three-schools">What that means for three schools</Heading>
       <P>
-        This is one year at the published price, in Canadian dollars, before tax and set-up fees. US prices are changed at <A href={RATE_URL}>the Bank of Canada’s rate for December 31, 2026</A>, {USD_TO_CAD}.
+        This is one year at the published price, in Canadian dollars, before tax and set-up fees. US prices are changed at <A href={RATE_URL}>the Bank of Canada’s rate for December 31, 2026</A>, {USD_TO_CAD}. “Ask” means the company gives you a quote.
       </P>
       <DataTable
-        wide
         caption="One year’s published price for schools of 40, 100 and 200 students, in Canadian dollars"
         head={['', ...SCHOOL_SIZES.map((n) => `${n} students`)]}
         rows={SHOWN.map((c) => [c.name, ...SCHOOL_SIZES.map((n) => costText(c, n))])}
@@ -93,7 +92,7 @@ export const softwareCost: Guide = {
   description: 'What school software costs a school of 40, 100 or 200 students, from prices that vendors publish themselves. With the extras to ask about before you sign.',
   title: <>What school software costs <Accent className="text-brand-ink">a small school</Accent></>,
   headline: 'What school management software costs a small school in 2027',
-  lead: 'Published prices from eight companies, and the sums for schools of 40, 100 and 200 students.',
+  lead: 'Published prices from nine companies, and the sums for schools of 40, 100 and 200 students.',
   checked: 'Every price was read on the company’s own page on',
   card: TO.cost.text,
   og: { title: 'What school software costs', accent: 'a small school.', sub: 'Published prices, worked out for 40, 100 and 200 students.' },

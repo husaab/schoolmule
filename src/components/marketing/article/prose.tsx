@@ -40,32 +40,37 @@ export function Numbers({ children }: { children: ReactNode }) {
   return <ol className={cx(listClass, 'list-decimal marker:font-semibold')}>{children}</ol>
 }
 
-/** Scrolls sideways by itself on a phone, never the whole page. */
-export function DataTable({ caption, head, rows, wide }: { caption: string; head: ReactNode[]; rows: ReactNode[][]; wide?: boolean }) {
+/**
+ * A table that fits a phone. `wide` is for cells with sentences in them: on a
+ * phone each row becomes a card, with the column's name above each cell, so
+ * the last column is never off the screen. The roles say it is still a table
+ * (a browser forgets when its rows aren't laid out as rows). Without `wide` it
+ * stays a table of short cells, such as prices.
+ */
+export function DataTable({ caption, head, rows, wide }: { caption: string; head: string[]; rows: ReactNode[][]; wide?: boolean }) {
+  const cell = wide ? 'px-4 py-3 max-sm:block max-sm:px-5 max-sm:py-0' : 'px-4 py-3 max-sm:px-2.5 max-sm:first:pl-4'
   return (
-    <div
-      role="region"
-      aria-label={caption}
-      tabIndex={0}
-      className="mt-7 overflow-x-auto rounded-2xl ring-1 ring-hairline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
-    >
-      <table className={cx('w-full border-collapse text-left text-[0.98rem] leading-relaxed text-slate-700', wide ? 'min-w-[44rem]' : 'min-w-[30rem]')}>
+    <div className="mt-7 overflow-x-auto rounded-2xl bg-white ring-1 ring-hairline">
+      <table role="table" className={cx('w-full border-collapse text-left text-[0.98rem] leading-relaxed text-slate-700', wide ? 'max-sm:block' : 'max-sm:text-[0.92rem]')}>
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-mist text-ink">
-          <tr>
+        <thead role="rowgroup" className={cx('bg-mist text-ink', wide && 'max-sm:sr-only')}>
+          <tr role="row">
             {head.map((h, i) => (
-              <th key={i} scope="col" className="px-4 py-3 align-bottom font-semibold">{h}</th>
+              <th key={i} role="columnheader" scope="col" className={cx('align-bottom font-semibold', cell)}>{h}</th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup" className={cx(wide && 'max-sm:block')}>
           {rows.map((cells, r) => (
-            <tr key={r} className="border-t border-hairline">
-              {cells.map((cell, i) =>
+            <tr key={r} role="row" className={cx('border-t border-hairline', wide && 'max-sm:grid max-sm:gap-2.5 max-sm:py-5 max-sm:first:border-t-0')}>
+              {cells.map((c, i) =>
                 i === 0 ? (
-                  <th key={i} scope="row" className="px-4 py-3 align-top font-semibold text-ink">{cell}</th>
+                  <th key={i} role="rowheader" scope="row" className={cx('align-top font-semibold text-ink', cell, wide && 'max-sm:text-[1.05rem]')}>{c}</th>
                 ) : (
-                  <td key={i} className="px-4 py-3 align-top tabular-nums">{cell}</td>
+                  <td key={i} role="cell" className={cx('align-top tabular-nums', cell)}>
+                    {wide && <span aria-hidden className="block text-[0.85rem] font-medium text-slate-500 sm:hidden">{head[i]}</span>}
+                    {c}
+                  </td>
                 ),
               )}
             </tr>

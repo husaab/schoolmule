@@ -35,11 +35,9 @@ export default function ComparePage() {
       <Section tone="mist" labelledBy="compare-prices-title">
         <Container className="max-w-4xl">
           <H2 id="compare-prices-title">Published prices, side by side.</H2>
-          <div className="[&>div]:bg-white">
-            <YearTable keys={['dreamclass', 'gradelink', 'schoolmule', 'quickschools', 'sycamore']}>
-              Read on {longDate(PRICES_CHECKED)}. US prices are changed at <A href={RATE_URL}>the Bank of Canada’s rate for December 31, 2026</A>, {USD_TO_CAD}.
-            </YearTable>
-          </div>
+          <YearTable keys={['schoolinsight', 'dreamclass', 'schoolmule', 'quickschools', 'gradelink', 'sycamore']}>
+            Read on {longDate(PRICES_CHECKED)}. US prices are changed at <A href={RATE_URL}>the Bank of Canada’s rate for December 31, 2026</A>, {USD_TO_CAD}. “Ask” means the company gives you a quote.
+          </YearTable>
         </Container>
       </Section>
 

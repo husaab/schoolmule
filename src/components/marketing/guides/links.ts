@@ -21,7 +21,7 @@ export const TO = {
   cost: {
     href: '/guides/school-management-software-cost',
     title: 'What school software costs a small school',
-    text: 'Published prices from eight companies, for schools of 40, 100 and 200 students.',
+    text: 'Published prices from nine companies, for schools of 40, 100 and 200 students.',
   },
   compare: {
     href: '/compare',
@@ -37,6 +37,11 @@ export const TO = {
     href: '/for/private-schools',
     title: 'SchoolMule for private schools',
     text: 'What it does for a small Ontario school, and which schools it doesn’t suit.',
+  },
+  timetable: {
+    href: '/timetable-generator',
+    title: 'Free timetable generator',
+    text: 'Describe your week in your own words and get a timetable with no clashes, ready to print.',
   },
   pricing: {
     href: '/pricing',

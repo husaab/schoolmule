@@ -68,7 +68,14 @@ export default function MontessoriSchoolsPage() {
         />
       </SchoolHero>
 
-      <Section labelledBy="montessori-honest-title" className="pt-10 sm:pt-12 lg:pt-16">
+      <Section labelledBy="montessori-office-title" className="pt-10 sm:pt-12 lg:pt-16">
+        <Container>
+          <H2 id="montessori-office-title" className="mb-12 max-w-3xl">What it does for the office.</H2>
+          <Points items={OFFICE} />
+        </Container>
+      </Section>
+
+      <Section tone="mist" labelledBy="montessori-honest-title">
         <Container>
           <div className="grid max-w-3xl gap-5">
             <H2 id="montessori-honest-title">What SchoolMule doesn’t do.</H2>
@@ -87,13 +94,6 @@ export default function MontessoriSchoolsPage() {
             ]}
           />
           <p className="mt-4 text-[0.95rem] text-slate-600">Their prices were read on their own pages on {longDate(PRICES_CHECKED)}.</p>
-        </Container>
-      </Section>
-
-      <Section tone="mist" labelledBy="montessori-office-title">
-        <Container>
-          <H2 id="montessori-office-title" className="mb-12 max-w-3xl">What it does for the office.</H2>
-          <Points items={OFFICE} />
         </Container>
       </Section>
 
