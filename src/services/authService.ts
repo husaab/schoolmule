@@ -1,8 +1,9 @@
 // services/authService.ts
 import apiClient from './apiClient';
-import { LoginResponse, LoginRequest, RegisterRequest, RegisterResponse, GoogleAuthRequest, GoogleAuthResponse } from './types/auth';
+import { LoginResponse, LoginRequest, SignInAnswer, RegisterRequest, RegisterResponse, GoogleAuthRequest, GoogleAuthResponse } from './types/auth';
 import type { StudentRequestBody } from './types/studentRequest';
 import type { SchoolYear } from './types/schoolYear';
+import { keepDevice, rememberedDevices } from '@/lib/twoStepDevices';
 
 // Token management functions
 export const getToken = (): string | null => {
@@ -20,12 +21,27 @@ export const removeToken = (): void => {
   localStorage.removeItem('auth_token');
 };
 
-export const login = async (credentials: LoginRequest): Promise<LoginResponse> => {
-  return apiClient<LoginResponse>('/auth/login', {
+/**
+ * POST /auth/login. Answers the session, or `{ twoStep }`: a code is needed
+ * first (lib/twoStep asksForCode), which signInWithCode takes. `twoStep: true`
+ * says this client can ask for one; without it the server refuses.
+ */
+export const login = async (credentials: LoginRequest): Promise<SignInAnswer> => {
+  return apiClient<SignInAnswer>('/auth/login', {
     method: 'POST',
-    body: credentials,
+    body: { ...credentials, twoStep: true, devices: rememberedDevices() },
   });
 };
+
+/** POST /auth/two-step: the code after the password. Answers the session. */
+export const signInWithCode = async (answer: { ticket: string; code: string; remember: boolean }): Promise<LoginResponse> => {
+  const res = await apiClient<LoginResponse & { data: { device?: string } }>('/auth/two-step', { method: 'POST', body: answer });
+  if (res.data.device) keepDevice(res.data.device);
+  return res;
+};
+/** POST /auth/two-step/resend: another emailed code for the same sign-in. */
+export const resendSignInCode = (ticket: string) =>
+  apiClient<{ success: boolean; data: { email: string; minutes: number } }>('/auth/two-step/resend', { method: 'POST', body: { ticket } });
 
 /**
  * POST /auth/student-qr: sign in with a printed QR card (the token "Scan my card" read from it).

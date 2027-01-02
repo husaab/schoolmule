@@ -8,6 +8,9 @@ import { login } from '@/services/authService'
 import { isApiError } from '@/services/apiClient'
 import { startSession } from '@/services/sessionSync'
 import type { LoginResponse } from '@/services/types/auth'
+import type { SignInQuestion } from '@/services/types/twoStep'
+import SignInCode from '@/components/twoStep/SignInCode'
+import { asksForCode } from '@/lib/twoStep'
 import GoogleSignIn from '@/components/auth/GoogleSignIn'
 import StartLink from '@/components/marketing/StartLink'
 import { LOGIN_NOTICE_PARAM, loginNoticeFor } from '@/lib/loginNotice'
@@ -97,6 +100,10 @@ const features = [
 ]
 
 const LoginPage: FC = () => {
+  const finishSignIn = useFinishSignIn()
+  // The password was right, and a code is needed too (two-step sign-in).
+  const [question, setQuestion] = useState<SignInQuestion | null>(null)
+
   return (
     <div className="min-h-screen flex bg-slate-50">
       {/* Navigation Bar */}
@@ -144,30 +151,36 @@ const LoginPage: FC = () => {
 
         <div className="flex-1 flex items-start lg:items-center justify-center px-6 pt-20 pb-8 lg:py-6 lg:px-12 bg-slate-50">
             <div className="w-full max-w-md">
-              <div className="text-center lg:text-left mb-6">
-                <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 mb-2">
-                  Sign in to your account
-                </h2>
-                <p className="text-slate-600 text-sm lg:text-base">
-                  Enter your credentials to access your dashboard
-                </p>
-              </div>
+              {question ? (
+                <SignInCode question={question} onSignedIn={finishSignIn} onBack={() => setQuestion(null)} />
+              ) : (
+                <>
+                  <div className="text-center lg:text-left mb-6">
+                    <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 mb-2">
+                      Sign in to your account
+                    </h2>
+                    <p className="text-slate-600 text-sm lg:text-base">
+                      Enter your credentials to access your dashboard
+                    </p>
+                  </div>
 
-              <Suspense fallback={null}>
-                <LoginNotice />
-              </Suspense>
-              <LoginForm />
+                  <Suspense fallback={null}>
+                    <LoginNotice />
+                  </Suspense>
+                  <LoginForm onSignedIn={finishSignIn} onCodeNeeded={setQuestion} />
 
-              <p className="text-center mt-8 text-sm text-slate-600">
-                Don&apos;t have an account?{' '}
-                <Link href="/signup" className="text-cyan-600 hover:text-cyan-700 font-semibold">
-                  Sign up
-                </Link>{' '}
-                or{' '}
-                <StartLink from="login" variant="plain" className="text-cyan-600 hover:text-cyan-700 font-semibold">
-                  start your school
-                </StartLink>
-              </p>
+                  <p className="text-center mt-8 text-sm text-slate-600">
+                    Don&apos;t have an account?{' '}
+                    <Link href="/signup" className="text-cyan-600 hover:text-cyan-700 font-semibold">
+                      Sign up
+                    </Link>{' '}
+                    or{' '}
+                    <StartLink from="login" variant="plain" className="text-cyan-600 hover:text-cyan-700 font-semibold">
+                      start your school
+                    </StartLink>
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -175,8 +188,27 @@ const LoginPage: FC = () => {
   )
 }
 
-const LoginForm: FC = () => {
+// Password, code and Google sign-ins finish the same way.
+function useFinishSignIn() {
   const router = useRouter()
+  const showNotification = useNotificationStore(state => state.showNotification)
+  return (data: LoginResponse['data']) => {
+    const user = startSession(data)
+    showNotification('Logged in successfully', 'success')
+
+    // Same decision AuthGuard makes when it sees a signed-in user on
+    // /login, so the two navigations always agree.
+    const next = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null
+    router.replace(landingFor(user, next))
+  }
+}
+
+interface LoginFormProps {
+  onSignedIn: (data: LoginResponse['data']) => void
+  onCodeNeeded: (question: SignInQuestion) => void
+}
+
+const LoginForm: FC<LoginFormProps> = ({ onSignedIn, onCodeNeeded }) => {
   const showNotification = useNotificationStore(state => state.showNotification)
   const [showPassword, setShowPassword] = useState(false)
 
@@ -186,21 +218,11 @@ const LoginForm: FC = () => {
     formState: { errors, isSubmitting }
   } = useForm<LoginFormInputs>()
 
-  // Password and Google sign-ins finish the same way.
-  const finishSignIn = (data: LoginResponse['data']) => {
-    const user = startSession(data)
-    showNotification('Logged in successfully', 'success')
-
-    // Same decision AuthGuard makes when it sees a signed-in user on
-    // /login, so the two navigations always agree.
-    const next = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null
-    router.replace(landingFor(user, next))
-  }
-
   const onSubmit: SubmitHandler<LoginFormInputs> = async data => {
     try {
       const response = await login(data)
-      if (response.success) finishSignIn(response.data)
+      if (asksForCode(response.data)) onCodeNeeded(response.data.twoStep)
+      else if (response.success) onSignedIn(response.data)
     } catch (err) {
       showNotification(signInFailureMessage(err), 'error', signInFailureDuration(err))
     }
@@ -208,7 +230,7 @@ const LoginForm: FC = () => {
 
   return (
     <div className="space-y-5">
-      <GoogleSignIn intent="login" dividerLabel="or sign in with email" onSignedIn={finishSignIn} />
+      <GoogleSignIn intent="login" dividerLabel="or sign in with email" onSignedIn={onSignedIn} />
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* Email Field */}
         <div>

@@ -133,6 +133,9 @@ export interface LoginResponse {
   } & AccessClaims & SessionExtras;
 }
 
+/** A password sign-in's answer: the session, or the code that is needed first. */
+export type SignInAnswer = Omit<LoginResponse, 'data'> & { data: LoginResponse['data'] | { twoStep: import('./twoStep').SignInQuestion } };
+
 // The login payload, plus whether this request created the account (false
 // when a signup found an existing account and signed into it instead).
 // A login with no matching account fails with code GOOGLE_NO_ACCOUNT and

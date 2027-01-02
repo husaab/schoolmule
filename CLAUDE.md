@@ -377,6 +377,18 @@ One account per person. A TEACHER or ADMIN row linked to a current-year student 
 - **Admin preview**: `POST /api/admin/users/:id/impersonate { view? }` opens a dual-role teacher in either portal (`lib/previewViews.ts` decides which buttons the user modal offers). The preview token keeps `impersonator`, so it stays read-only. Switching views inside a preview (`services/viewSwitch.ts`) can't use `/auth/view` (preview tokens are refused on every POST); it re-calls the impersonate endpoint with the other view, sent with the parked admin token, and keeps the original `startedAt`.
 - **Rules**: in parent view a user never messages themself (`taughtByViewer` on parent grades hides "Ask the teacher"; the API refuses the thread). The admin link picker lists staff accounts too, marked as such.
 
+## Two-step sign-in (2027-01-02)
+
+A 6-digit code after the password, on a device SchoolMule doesn't know. Off for everybody until a person turns it on (Settings, staff and parents) or their school asks for it (School Settings → Signing in: nobody, administrators, all staff; full administrators). Design: `docs/superpowers/specs/2027-01-02-two-step-sign-in-design.md` in the workspace.
+
+- **Every way to open a session goes through `openSession`** (`schoolmule-backend/controllers/auth.controller.js`) and says how the person proved who they are: `proof: 'password' | 'email_link'` may still need a code, leaving it out means it doesn't (Google, Apple, a card, an invite, a code just typed). A new way to sign in must choose on purpose.
+- **`POST /auth/login` answers a session or `{ twoStep }`** (`asksForCode` in `lib/twoStep.ts`). The client sends `twoStep: true` to say it can ask; without it the server refuses (`TWO_STEP_UPDATE`), which is how an app from before this behaves. `signInWithCode` then opens the session.
+- **The code** is emailed (ten minutes, five tries, 20 wrong codes an hour), or comes from an authenticator app with ten recovery codes, shown once. Only keyed hashes are stored; an app's key is encrypted with `TWO_STEP_ENC_KEY`, and without that variable the app isn't offered. No email sent means nobody gets in; `TWO_STEP_SIGN_IN=off` on the server stops asking everywhere.
+- **Remembered devices** (30 days, never ticked already): `lib/twoStepDevices.ts` keeps the secrets, which open nothing without the password. A new password forgets them all, and so must any new way to set one (`forgetDevices`).
+- **Every change asks for a code first** (`components/twoStep/TwoStepDialog.tsx`), except forgetting a device. While the school asks, a person can change the method but not turn it off.
+- **A lost phone**: a recovery code, or a full administrator removes the app on Users (`RemoveApp`). The person is emailed.
+- Students and people still waiting to be let in are never asked. Migration: `two_step_sign_in_migration.sql`.
+
 ## Admins who also teach (2026-12-07)
 
 One account, one role. An ADMIN with `users.also_teaches` (Admin Panel → Users → Add/Edit user → "Also teaches") is **teaching staff** like every TEACHER: offered as a class lead, co-teacher and homeroom teacher, counted as a teacher, and given the teacher's own pages beside the school-wide ones. Teaching staff grants no permission; permissions stay with RBAC.

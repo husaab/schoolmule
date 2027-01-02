@@ -19,7 +19,8 @@ import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { landingFor, safeNextPath } from '@/lib/authRouting'
 import { emailLoginPlan, emailLoginSubject, readEmailLoginToken } from '@/lib/emailLogin'
-import { LOGIN_NOTICE_LINK_EXPIRED, LOGIN_NOTICE_PARAM } from '@/lib/loginNotice'
+import { LOGIN_NOTICE_LINK_EXPIRED, LOGIN_NOTICE_PARAM, LOGIN_NOTICE_TWO_STEP } from '@/lib/loginNotice'
+import { isApiError } from '@/services/apiClient'
 
 const EmailLoginPage = () => {
   const router = useRouter()
@@ -36,7 +37,8 @@ const EmailLoginPage = () => {
 
     const current = useUserStore.getState().user
     const hasToken = Boolean(getToken())
-    const toSignIn = `/login?next=${encodeURIComponent(next)}&${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_LINK_EXPIRED}`
+    const signInWith = (notice: string) => `/login?next=${encodeURIComponent(next)}&${LOGIN_NOTICE_PARAM}=${notice}`
+    const toSignIn = signInWith(LOGIN_NOTICE_LINK_EXPIRED)
     if (!token) {
       router.replace(hasToken ? next : toSignIn)
       return
@@ -57,13 +59,15 @@ const EmailLoginPage = () => {
         const user = startSession(res.data)
         router.replace(landingFor(user, next))
       })
-      .catch(() => {
+      .catch((err) => {
+        // The link still works, but this account wants a code from its app as well.
+        const wantsApp = isApiError(err) && err.code === 'TWO_STEP_SIGN_IN'
         if (hasToken) {
           // Keep the session that is open here; the link only failed to sign anyone in.
-          showNotification('That sign-in link has expired.', 'info')
+          showNotification(wantsApp ? err.message : 'That sign-in link has expired.', 'info')
           router.replace(next)
         } else {
-          router.replace(toSignIn)
+          router.replace(wantsApp ? signInWith(LOGIN_NOTICE_TWO_STEP) : toSignIn)
         }
       })
   }, [router, showNotification])

@@ -19,6 +19,7 @@ import { roleLabel } from '@/components/adminUsers/userDisplay';
 import SignatureCard from '@/components/settings/SignatureCard';
 import PhoneCard from '@/components/settings/PhoneCard';
 import PasswordCard from '@/components/settings/PasswordCard';
+import TwoStepCard from '@/components/twoStep/TwoStepCard';
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 
 // Writes the avatar or photo into the signed-in user, so the sidebar, navbar
@@ -230,6 +231,9 @@ const Settings = () => {
 
           {/* Password: change it, or set one after joining with Google or Apple */}
           <PasswordCard />
+
+          {/* A code after the password (not student logins) */}
+          {user.role !== 'STUDENT' && <TwoStepCard />}
 
           {/* Danger Zone: every account, the demo school's too (App Review signs in there). */}
           <div className="bg-white rounded-2xl shadow-sm border border-red-100 p-6">

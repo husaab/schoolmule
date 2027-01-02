@@ -10,6 +10,7 @@ import {
   SchoolUserDetails,
   UpdateSchoolUserRequest,
 } from './types/adminUser';
+import type { TwoStepMethod } from './types/twoStep';
 import type { PreviewView } from '@/lib/previewViews';
 
 // Admin-only. The backend scopes every call to the signed-in admin's school.
@@ -45,6 +46,10 @@ export const resendSchoolUserInvite = (userId: string) =>
   apiClient<{ status: string; message?: string }>(`/admin/users/${userId}/resend-invite`, {
     method: 'POST',
   });
+
+/** DELETE /admin/users/:id/two-step-app — full administrators: their phone is gone, they go back to emailed codes */
+export const removeTwoStepApp = (userId: string) =>
+  apiClient<AdminUserResponse<{ twoStep: TwoStepMethod | null }>>(`/admin/users/${userId}/two-step-app`, { method: 'DELETE' });
 
 /** PATCH /admin/users/:id */
 export const updateSchoolUser = (userId: string, payload: UpdateSchoolUserRequest) =>

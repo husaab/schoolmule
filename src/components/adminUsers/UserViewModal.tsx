@@ -32,6 +32,8 @@ import { RoleBadge, StatusBadge, TeachesChip, UserAvatar, accessRoleLabel, canIm
 import { AccessRoleChip } from '@/components/adminRoles/roleDisplay'
 import { useAccess } from '@/hooks/useAccess'
 import { telHref } from '@/lib/phone'
+import { methodWords } from '@/lib/twoStep'
+import RemoveApp from '@/components/twoStep/RemoveApp'
 
 interface UserViewModalProps {
   isOpen: boolean
@@ -179,7 +181,11 @@ const UserViewModal: React.FC<UserViewModalProps> = ({
             <Fact label="School access">{user.isVerifiedSchool ? 'Granted' : 'Not granted'}</Fact>
             <Fact label="Joined">{formatDate(user.createdAt)}</Fact>
             <Fact label="Last updated">{formatDate(user.lastModifiedAt)}</Fact>
+            {details && details.twoStep !== undefined && <Fact label="Two-step sign-in">{methodWords(details.twoStep)}</Fact>}
           </dl>
+          {details?.twoStep === 'app' && fullAdmin && !isSelf && (
+            <RemoveApp userId={user.userId} name={user.fullName || user.username} onRemoved={(twoStep) => setDetails((d) => d && { ...d, twoStep })} />
+          )}
         </section>
 
         {loading ? (

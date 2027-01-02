@@ -67,6 +67,8 @@ export interface SchoolUserDetails extends SchoolUser {
   children: { studentId: string; name: string; grade: string; relation: string | null }[];
   /** What must be reassigned before this account can be archived. */
   archiveBlockers: ArchiveBlockers;
+  /** Two-step sign-in: null when nobody asks them for a code. Absent on an older backend. */
+  twoStep?: import('./twoStep').TwoStepMethod | null;
 }
 
 export interface ArchiveBlockers {

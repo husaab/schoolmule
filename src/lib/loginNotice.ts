@@ -5,6 +5,8 @@ export const LOGIN_NOTICE_PARAM = 'notice'
 export const LOGIN_NOTICE_APPROVED = 'approved'
 // A parent email's one-tap sign-in link that no longer works (lib/emailLogin).
 export const LOGIN_NOTICE_LINK_EXPIRED = 'link'
+// The same link, for a parent with an authenticator app (403 TWO_STEP_SIGN_IN).
+export const LOGIN_NOTICE_TWO_STEP = 'two-step'
 // The school's account is paused (403 SCHOOL_SUSPENDED).
 export const LOGIN_NOTICE_SUSPENDED = 'suspended'
 // A founder's school was made but they couldn't be signed in (409 SCHOOL_READY_SIGN_IN from /start).
@@ -22,6 +24,7 @@ export interface LoginNotice {
 const NOTICES = new Map<string, LoginNotice>([
   [LOGIN_NOTICE_APPROVED, { tone: 'good', text: 'Your account has been approved. Please sign in again to continue.' }],
   [LOGIN_NOTICE_LINK_EXPIRED, { tone: 'good', text: 'That sign-in link has expired. Sign in to continue.' }],
+  [LOGIN_NOTICE_TWO_STEP, { tone: 'good', text: 'Your account uses an authenticator app. Sign in with your password to continue.' }],
   [LOGIN_NOTICE_SCHOOL_READY, { tone: 'good', text: 'Your school is ready. Check your email to sign in.' }],
   [LOGIN_NOTICE_SCHOOL_READY_PASSWORD, { tone: 'good', text: 'Your school is ready. Sign in with your email and password.' }],
   [

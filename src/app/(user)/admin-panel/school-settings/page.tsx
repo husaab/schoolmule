@@ -22,6 +22,7 @@ import SchoolLogoForm from '@/components/branding/SchoolLogoForm'
 import ChecklistAgain from '@/components/getStarted/ChecklistAgain'
 import SchoolYearsSection from '@/components/school-years/SchoolYearsSection'
 import HighSchoolCard from '@/components/highSchool/HighSchoolCard'
+import SchoolSignInCard from '@/components/twoStep/SchoolSignInCard'
 import LeftBehindTerms from '@/components/highSchool/terms/LeftBehindTerms'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import { splitTerms } from '@/lib/terms'
@@ -551,6 +552,8 @@ const SchoolSettingsPage = () => {
           <HighSchoolCard />
 
           <ClassroomSettingsCard />
+
+          <SchoolSignInCard />
 
           {/* The school's own fields on every student */}
           <StudentCustomFieldsCard />
