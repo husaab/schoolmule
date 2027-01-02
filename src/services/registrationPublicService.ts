@@ -1,22 +1,25 @@
-import type { PublicAnswer, PublicFormChildren, PublicFormResponse, PublicPaymentChoice, PublicSubmitResponse, UploadTicket } from './types/registration';
+import type { PublicAnswer, PublicChild, PublicFormChildren, PublicFormResponse, PublicPaymentChoice, PublicSeats, PublicSubmitResponse, UploadTicket } from './types/registration';
 import type { PublicPayment } from './types/payments';
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
 
 /**
- * Fetch a published form for public rendering (no auth required)
+ * Fetch a published form for public rendering (no auth required). `v=2` says
+ * this page knows guardians, several children and seats. One that takes no
+ * responses now throws a PublicFormError: NOT_OPEN_YET, CLOSED or FULL, with
+ * the form's `title` and `schoolName`.
  */
 export const getPublicForm = async (
   schoolSlug: string,
   formSlug: string
 ): Promise<PublicFormResponse> => {
   const response = await fetch(
-    `${baseURL}/registration/public/${encodeURIComponent(schoolSlug)}/${encodeURIComponent(formSlug)}`
+    `${baseURL}/registration/public/${encodeURIComponent(schoolSlug)}/${encodeURIComponent(formSlug)}?v=2`
   );
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({ message: 'Form not found' }));
-    throw new Error(errorBody.message || 'Form not found');
+    throw new PublicFormError(errorBody.message || 'Form not found', response.status, errorBody.code || null, errorBody.data);
   }
 
   return response.json();
@@ -46,11 +49,11 @@ export const getPublicFormChildren = async (schoolSlug: string, formSlug: string
   }
 };
 
-/** A form the server won't take as it is. `code`: FORM_CHANGED, FILES_GONE (`data.fileIds`), ALREADY_SENT (`data.payPath`), BUSY… */
+/** A form the server won't take as it is. `code`: FORM_CHANGED, FILES_GONE (`data.fileIds`), ALREADY_SENT (`data.payPath`), SEATS_CHANGED and FULL (`data.seats`, `data.waits`), BUSY… */
 export class PublicFormError extends Error {
   code: string | null;
   status: number;
-  data: { fileIds?: string[]; payPath?: string | null };
+  data: { fileIds?: string[]; payPath?: string | null; seats?: PublicSeats | null; waits?: boolean[]; title?: string; schoolName?: string };
   constructor(message: string, status: number, code: string | null, data: PublicFormError['data'] = {}) {
     super(message);
     this.name = 'PublicFormError';
@@ -81,8 +84,9 @@ export const removeUpload = (schoolSlug: string, formSlug: string, fileId: strin
   uploadRequest<void>(schoolSlug, formSlug, `/${encodeURIComponent(fileId)}/remove`, { secret });
 
 /**
- * Submit a public form (no auth required). With `studentId`, a signed-in
- * parent says which of their children it is for; the token goes with it.
+ * Submit a public form (no auth required). `answers` are the family's;
+ * `children` has each child's own (one on a form for one child). A signed-in
+ * parent says which of their children each is for; the token goes with it.
  */
 export const submitPublicForm = async (
   schoolSlug: string,
@@ -90,7 +94,7 @@ export const submitPublicForm = async (
   answers: Record<string, PublicAnswer>,
   honeypotFields: { website?: string; url?: string; homepage?: string } = {},
   payment: PublicPaymentChoice | null = null,
-  studentId: string | null = null,
+  children: PublicChild[] = [],
   wordingVersion: string | null = null
 ): Promise<PublicSubmitResponse> => {
   const token = authToken();
@@ -101,7 +105,7 @@ export const submitPublicForm = async (
     {
       method: 'POST',
       headers,
-      body: JSON.stringify({ answers, ...honeypotFields, ...(payment ? { payment } : {}), ...(studentId ? { studentId } : {}), ...(wordingVersion ? { wordingVersion } : {}) }),
+      body: JSON.stringify({ answers, ...honeypotFields, ...(payment ? { payment } : {}), ...(children.length ? { children } : {}), ...(wordingVersion ? { wordingVersion } : {}) }),
     }
   );
 

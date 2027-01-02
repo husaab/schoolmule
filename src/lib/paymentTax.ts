@@ -171,6 +171,36 @@ export function priceWithTax(config: PaymentFieldConfig | null | undefined, pick
   return linesWithTax(lines, taxModeOf(config?.taxMode))
 }
 
+export interface FamilyPrice {
+  /** What the family pays, all in one payment. */
+  family: PriceWithTax
+  /** Each child's own items, in order. Empty where the family picks once for everybody. */
+  each: { lines: { id: string; label: string; amountCents: number; fullCents: number }[]; percentOff: number }[]
+}
+
+/**
+ * What a family pays for several children. Only the ones who pay are given
+ * (nobody on a waitlist does). Where the payment is for each child, everything
+ * after the first child who pays has `siblingPercentOff` taken off.
+ */
+export function priceFamily(config: PaymentFieldConfig | null | undefined, { children, perChild, itemIds = [] }: { children: { itemIds: string[] }[]; perChild: boolean; itemIds?: string[] }): FamilyPrice {
+  const mode = taxModeOf(config?.taxMode)
+  if (!perChild || !config) return { family: children.length && config ? priceWithTax(config, itemIds) : linesWithTax([], mode), each: [] }
+  let somebodyPays = false
+  const taxed: TaxedLine[] = []
+  const each = children.map((child) => {
+    const percentOff = somebodyPays ? config.siblingPercentOff ?? 0 : 0
+    const lines = config.items.filter((i) => i.required || child.itemIds.includes(i.id)).map((i) => {
+      const amountCents = Math.round((i.amountCents * (100 - percentOff)) / 100)
+      if (amountCents > 0) taxed.push({ amountCents, tax: i.tax })
+      return { id: i.id, label: i.label, amountCents, fullCents: i.amountCents }
+    })
+    somebodyPays = somebodyPays || lines.some((l) => l.amountCents > 0)
+    return { lines, percentOff }
+  })
+  return { family: linesWithTax(taxed, mode), each }
+}
+
 /** Whether any item on a payment field names a tax rate. */
 export const fieldHasTax = (config: PaymentFieldConfig | null | undefined): boolean =>
   (config?.items ?? []).some((i) => Boolean(i.taxRateId || i.tax))

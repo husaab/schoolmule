@@ -5,7 +5,7 @@ import { deriveCustomField } from './importMapping'
 
 const rules = { maxBytes: 50 * 1024 * 1024, accept: ['.pdf', '.heic', '.docx'] }
 const item = (over: Partial<UploadItem>): UploadItem => ({
-  id: '1', fieldId: 'f', name: 'a.pdf', size: 1, status: 'done', progress: 1, error: null, canRetry: true, fileId: 'x', secret: 's', ...over,
+  id: '1', fieldId: 'f', slot: 'f', name: 'a.pdf', size: 1, status: 'done', progress: 1, error: null, canRetry: true, fileId: 'x', secret: 's', ...over,
 })
 
 describe('files on a form', () => {

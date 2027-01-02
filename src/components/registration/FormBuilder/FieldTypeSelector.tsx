@@ -13,6 +13,7 @@ import {
   PaperClipIcon,
   CheckIcon,
   PencilIcon,
+  UserGroupIcon,
 } from '@heroicons/react/24/outline';
 
 interface FieldTypeOption {
@@ -29,6 +30,7 @@ const FIELD_TYPES: FieldTypeOption[] = [
   { type: 'select', label: 'Dropdown', icon: ChevronDownIcon },
   { type: 'radio', label: 'Radio', icon: ListBulletIcon },
   { type: 'textarea', label: 'Long Text', icon: Bars3BottomLeftIcon },
+  { type: 'guardians', label: 'Guardians', icon: UserGroupIcon },
   { type: 'checkbox', label: 'Tick box', icon: CheckIcon },
   { type: 'file', label: 'File upload', icon: PaperClipIcon },
   { type: 'signature', label: 'Signature', icon: PencilIcon },
@@ -58,7 +60,7 @@ export default function FieldTypeSelector({ onAdd, hasPayment = false }: Props) 
             >
               <Icon className="w-4 h-4" />
               <span>{label}</span>
-              {(type === 'file' || type === 'checkbox' || type === 'signature') && <span className="ml-auto rounded-full bg-cyan-100 px-1.5 text-[10px] font-medium text-cyan-800">New</span>}
+              {type === 'guardians' && <span className="ml-auto rounded-full bg-cyan-100 px-1.5 text-[10px] font-medium text-cyan-800">New</span>}
             </button>
           );
         })}

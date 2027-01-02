@@ -27,6 +27,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
   const [formOpen, setFormOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [color, setColor] = useState<StatusColor>('cyan');
+  const [takesSeat, setTakesSeat] = useState(true);
 
   // Delete flow
   const [deleting, setDeleting] = useState<SubmissionStatusDef | null>(null);
@@ -50,6 +51,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
     setEditing(null);
     setLabel('');
     setColor('cyan');
+    setTakesSeat(true);
     setFormOpen(true);
   };
 
@@ -57,6 +59,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
     setEditing(s);
     setLabel(s.label);
     setColor(s.color);
+    setTakesSeat(s.takesSeat !== false);
     setFormOpen(true);
   };
 
@@ -87,10 +90,10 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
     setSaving(true);
     try {
       if (editing) {
-        await statusService.updateStatus(editing.statusId, label.trim(), color);
+        await statusService.updateStatus(editing.statusId, label.trim(), color, editing.isBuiltin ? undefined : takesSeat);
         showNotification('Status updated', 'success');
       } else {
-        await statusService.createStatus(label.trim(), color);
+        await statusService.createStatus(label.trim(), color, takesSeat);
         showNotification('Status created', 'success');
       }
       setFormOpen(false);
@@ -197,6 +200,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
                     built-in
                   </span>
                 )}
+                {s.takesSeat === false && <span title="On a form with a limit, these responses don’t take a seat">no seat</span>}
               </div>
 
               <div className="flex items-center gap-1 ml-auto">
@@ -234,7 +238,7 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
             <input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="e.g. Accepted"
+              placeholder="e.g. Interview booked"
               autoFocus
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
             />
@@ -260,6 +264,25 @@ export default function StatusManager({ onChanged }: { onChanged?: () => void })
               ))}
             </div>
           </div>
+
+          {editing?.isBuiltin ? (
+            <p className="text-sm text-slate-500">
+              On a form with limited seats, this status {takesSeat ? 'takes a seat.' : 'doesn’t take a seat.'}
+            </p>
+          ) : (
+            <label className="flex items-start gap-2.5 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={takesSeat}
+                onChange={(e) => setTakesSeat(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+              />
+              <span>
+                Takes a seat
+                <span className="block text-xs text-slate-500">On a form with limited seats. Untick it for a status like “Declined”.</span>
+              </span>
+            </label>
+          )}
 
           <div className="pt-1">
             <p className="text-xs text-slate-400 mb-1.5">Preview</p>

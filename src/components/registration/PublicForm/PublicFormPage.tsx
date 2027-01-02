@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import { getPublicForm } from '@/services/registrationPublicService';
+import { getPublicForm, PublicFormError } from '@/services/registrationPublicService';
 import PublicFormRenderer from '@/components/registration/PublicForm/PublicFormRenderer';
 import type { PublicFormData } from '@/services/types/registration';
-import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 
 // A school's public form (e.g. its registration form), at /<school>/<form>.
 // app/(public)/[schoolSlug]/[formSlug]/page.tsx renders it.
@@ -17,6 +17,8 @@ export default function PublicFormPage() {
   const [form, setForm] = useState<PublicFormData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The form is there, and takes no responses now: before its first day, after its last, or full.
+  const [notNow, setNotNow] = useState<{ title: string; schoolName: string; message: string } | null>(null);
 
   useEffect(() => {
     const fetchForm = async () => {
@@ -24,6 +26,9 @@ export default function PublicFormPage() {
         const res = await getPublicForm(schoolSlug, formSlug);
         setForm(res.data);
       } catch (err) {
+        if (err instanceof PublicFormError && err.code && ['NOT_OPEN_YET', 'CLOSED', 'FULL'].includes(err.code)) {
+          setNotNow({ title: err.data.title ?? 'This form', schoolName: err.data.schoolName ?? '', message: err.message });
+        }
         setError(err instanceof Error ? err.message : 'Form not found');
       } finally {
         setLoading(false);
@@ -39,6 +44,19 @@ export default function PublicFormPage() {
         <div className="text-center">
           <div className="animate-spin h-8 w-8 border-2 border-cyan-500 border-t-transparent rounded-full mx-auto mb-3" />
           <p className="text-sm text-slate-400">Loading form...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (notNow) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="max-w-md text-center">
+          <CalendarDaysIcon className="mx-auto mb-4 h-16 w-16 text-slate-300" />
+          <h1 className="text-xl font-bold text-slate-900">{notNow.title}</h1>
+          {notNow.schoolName && <p className="mt-1 text-sm text-slate-500">{notNow.schoolName}</p>}
+          <p className="mt-4 text-sm text-slate-700">{notNow.message}</p>
         </div>
       </div>
     );

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   PERCENT_PROBLEM, addedTaxParts, fieldHasTax, includedNote, ledgerShowsTax, linesWithTax, parsePercent, percentForServer,
-  percentInput, percentLabel, priceWithTax, rateChoices, rateLabel, taxBreakdown, taxFor, taxLineLabel, taxModeOf, taxNames,
+  percentInput, percentLabel, priceFamily, priceWithTax, rateChoices, rateLabel, taxBreakdown, taxFor, taxLineLabel, taxModeOf, taxNames,
   taxRateProblem,
 } from './paymentTax'
 import { alreadyOnFormChargeId, officePaymentProblem, priceRange, priceSummary, selectionTotal } from './paymentField'
@@ -289,5 +289,32 @@ describe('cash for a student who never submitted the form', () => {
     expect(alreadyOnFormChargeId({ code: 'HAS_PAYMENTS', data: { chargeId: 'c1' } })).toBeNull()
     expect(alreadyOnFormChargeId(new Error('nope'))).toBeNull()
     expect(alreadyOnFormChargeId(null)).toBeNull()
+  })
+})
+
+describe('priceFamily', () => {
+  const config = field({ siblingPercentOff: 10 })
+  const child = (...itemIds: string[]) => ({ itemIds })
+
+  it('takes the discount off every item after the first child who pays, then works out the tax', () => {
+    const { family, each } = priceFamily(config, { children: [child(), child('lunch')], perChild: true })
+    expect(each.map((c) => [c.percentOff, c.lines.map((l) => l.amountCents)])).toEqual([[0, [2500]], [10, [2250, 540]]])
+    expect(family.totalCents).toBe(2500 + 2250 + 540 + taxFor(2500 + 2250 + 540, 13000, 'added'))
+  })
+
+  it('a child who pays nothing leaves the full price to the next', () => {
+    const optional = field({ siblingPercentOff: 10, items: [{ id: 'book', label: 'Book', amountCents: 1000, required: false, taxRateId: null, tax: null }] })
+    expect(priceFamily(optional, { children: [child(), child('book'), child('book')], perChild: true }).each.map((c) => c.lines.map((l) => l.amountCents))).toEqual([[], [1000], [900]])
+  })
+
+  it('one price for the whole family, however many children, when it isn’t for each', () => {
+    const { family, each } = priceFamily(config, { children: [child(), child()], perChild: false, itemIds: ['book'] })
+    expect(each).toEqual([])
+    expect(family.totalCents).toBe(priceWithTax(config, ['book']).totalCents)
+  })
+
+  it('nothing to pay when everybody waits', () => {
+    expect(priceFamily(config, { children: [], perChild: true }).family.totalCents).toBe(0)
+    expect(priceFamily(config, { children: [], perChild: false }).family.totalCents).toBe(0)
   })
 })

@@ -6,16 +6,21 @@ import { CheckCircleIcon } from '@heroicons/react/24/outline';
 
 import { formatCents } from '@/lib/paymentField';
 import { taxBreakdown } from '@/lib/paymentTax';
+import { andList } from '@/lib/familyForm';
 import type { ChargeTax } from '@/services/types/payments';
 
 interface Props {
   schoolName: string;
   /** Set when the family chose to pay at the office. `taxes`: the tax in the total, when there is any. */
   payAtOffice?: { totalCents: number; payPath: string; taxes?: ChargeTax[] } | null;
+  /** The children it was for, on a family's form or where somebody waits for a place. */
+  sent?: { name: string; waiting: boolean }[];
 }
 
-export default function SuccessMessage({ schoolName, payAtOffice = null }: Props) {
+export default function SuccessMessage({ schoolName, payAtOffice = null, sent = [] }: Props) {
   const isLoggedIn = typeof window !== 'undefined' && !!localStorage.getItem('auth_token');
+  const placed = sent.filter((c) => !c.waiting).map((c) => c.name);
+  const waiting = sent.filter((c) => c.waiting).map((c) => c.name);
   const tax = payAtOffice ? taxBreakdown(payAtOffice.totalCents, payAtOffice.taxes) : null;
 
   return (
@@ -48,6 +53,12 @@ export default function SuccessMessage({ schoolName, payAtOffice = null }: Props
           Thank you for submitting your form. {schoolName} has received your submission
           and will review it shortly.
         </p>
+        {sent.length > 0 && (
+          <div className="mx-auto mb-6 max-w-md space-y-1 rounded-xl bg-slate-50 px-5 py-4 text-left text-sm text-slate-700">
+            {placed.length > 0 && <p>Received for {andList(placed)}.</p>}
+            {waiting.length > 0 && <p>{andList(waiting)} {waiting.length === 1 ? 'is' : 'are'} on the waitlist.</p>}
+          </div>
+        )}
         {payAtOffice && (
           <div className="mx-auto mb-6 max-w-md rounded-xl border border-cyan-100 bg-cyan-50 px-5 py-4 text-left">
             <p className="text-sm font-semibold text-cyan-900">Please pay {formatCents(payAtOffice.totalCents)} at the office</p>

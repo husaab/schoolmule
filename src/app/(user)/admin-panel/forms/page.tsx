@@ -9,6 +9,8 @@ import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import StatusBadge from '@/components/registration/FormBuilder/StatusBadge';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import * as registrationService from '@/services/registrationService';
+import { openWords } from '@/lib/formSeats';
+import { todayIso } from '@/lib/paymentRequests';
 import type { RegistrationForm } from '@/services/types/registration';
 import {
   PlusIcon,
@@ -121,9 +123,10 @@ export default function RegistrationFormsPage() {
                         </Link>
                         <StatusBadge status={form.status} />
                       </div>
-                      <div className="flex items-center gap-4 text-xs text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
                         <span>Created {new Date(form.createdAt).toLocaleDateString()}</span>
                         <span>/{form.slug}</span>
+                        {form.status === 'published' && openWords(form, todayIso()) && <span className="text-slate-600">{openWords(form, todayIso())}</span>}
                         {form.newSubmissionsCount > 0 && (
                           <span className="flex items-center gap-1 text-cyan-600 font-medium">
                             <span className="h-1.5 w-1.5 bg-cyan-500 rounded-full animate-pulse" />

@@ -17,6 +17,11 @@ import ImportedBadge from '@/components/registration/Import/ImportedBadge';
 import UndoImportModal from '@/components/registration/Import/UndoImportModal';
 import LinkSheetModal from '@/components/googleSheets/LinkSheetModal';
 import SheetSyncStatus from '@/components/googleSheets/SheetSyncStatus';
+import AcceptDialog from '@/components/registration/Accept/AcceptDialog';
+import SeatsPanel from '@/components/registration/Submissions/SeatsPanel';
+import DeleteResponseModal from '@/components/registration/Submissions/DeleteResponseModal';
+import GuardiansField from '@/components/registration/PublicForm/GuardiansField';
+import { ACCEPT_AT_ONCE, familyLine, isForNewStudents } from '@/lib/acceptForm';
 import Modal from '@/components/shared/modal';
 import { ChangedAfterSigning, DownloadAllButton, FileList, SignatureCard, useSubmissionFiles } from '@/components/registration/Submissions/SubmissionAttachments';
 import { TickBoxes } from '@/components/registration/PublicForm/FormField';
@@ -38,6 +43,8 @@ import type {
   SubmissionStatus,
   ImportState,
   PaymentState,
+  Guardian,
+  SeatCounts,
 } from '@/services/types/registration';
 import PaymentChip from '@/components/payments/PaymentChip';
 import { gradeLabel } from '@/lib/paymentRequests';
@@ -53,6 +60,7 @@ import {
   EyeIcon,
   TrashIcon,
   PencilIcon,
+  UserPlusIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   InboxStackIcon,
@@ -144,6 +152,7 @@ function FormSubmissionsContent() {
   // Submissions data
   const [submissions, setSubmissions] = useState<FormSubmission[]>([]);
   const [fields, setFields] = useState<FormField[]>([]);
+  const [seatCounts, setSeatCounts] = useState<SeatCounts | null>(null);
   const [pagination, setPagination] = useState<SubmissionPagination>({ total: 0, page: 1, limit: 25 });
 
   // Filters are derived from the URL (source of truth) rather than held in state.
@@ -228,6 +237,13 @@ function FormSubmissionsContent() {
   const [mappingOpen, setMappingOpen] = useState(false);
   const [undoSubmissionId, setUndoSubmissionId] = useState<string | null>(null);
 
+  // Accepting: the students are made, and the responses say Accepted.
+  const mayAccept = can(user, 'students');
+  const forNewStudents = useMemo(() => isForNewStudents(fields), [fields]);
+  const [accepting, setAccepting] = useState<string[] | null>(null);
+  const [setupVersion, setSetupVersion] = useState(0);
+  const [deleting, setDeleting] = useState<FormSubmission | null>(null);
+
   // Google Sheet link. `sheetRefreshKey` nudges the status pill to refetch
   // after the modal changes the link.
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
@@ -281,13 +297,21 @@ function FormSubmissionsContent() {
     return () => { live = false; };
   }, [linkedId, linkedFormId, showNotification]);
 
+  const openOther = (submissionId: string) => {
+    if (!form) return;
+    setIsEditing(false);
+    registrationService.getSubmission(form.formId, submissionId)
+      .then((res) => setDetailSubmission(res.data))
+      .catch(() => showNotification('That response isn’t here any more', 'error'));
+  };
+
   const closeDetail = () => {
     setDetailOpen(false);
     if (linkedId) setParams({ submission: null });
   };
 
   // Files, signatures and the payment are never edited here.
-  const editableAnswers = (sub: FormSubmission): Record<string, AnswerValue> => ({ ...sub.answers, ...sub.choices });
+  const editableAnswers = (sub: FormSubmission): Record<string, AnswerValue> => ({ ...sub.answers, ...sub.choices, ...sub.guardians });
 
   const startEditing = () => {
     if (!detailSubmission) return;
@@ -374,6 +398,7 @@ function FormSubmissionsContent() {
       setSubmissions(subsRes.data);
       setPagination(subsRes.pagination);
       setFields(formRes.data.fields);
+      setSeatCounts(formRes.data.seatCounts ?? null);
     } catch {
       showNotification('Error loading submissions', 'error');
     } finally {
@@ -444,27 +469,10 @@ function FormSubmissionsContent() {
     }
   };
 
-  const handleDelete = async (submissionId: string) => {
-    // Deleting a submission that was imported destroys the original answers and
-    // nulls the student's "imported from" link, so name the consequence rather
-    // than showing the same generic prompt used for an untouched submission.
-    const sub = submissions.find((s) => s.submissionId === submissionId);
-    const message = sub?.importedStudentId
-      ? `This submission was imported as ${sub.importedStudentName || 'a student'}. `
-        + 'Deleting it keeps the student but permanently removes these answers and the link between them.\n\n'
-        + 'Delete anyway?'
-      : 'Are you sure you want to delete this submission?';
-    if (!confirm(message)) return;
-    try {
-      await registrationService.deleteSubmission(submissionId);
-      closeDetail();
-      setDetailSubmission(null);
-      fetchSubmissions();
-      showNotification('Submission deleted', 'success');
-    } catch (err) {
-      // A response with a payment recorded is kept; the server says why.
-      showNotification(err instanceof Error && err.message ? err.message : 'Error deleting submission', 'error');
-    }
+  // Picking Accepted on an application offers the rest of it: the student, their family, their classes.
+  const pickStatus = (sub: FormSubmission, status: string) => {
+    if (status === 'accepted' && mayAccept && forNewStudents && !sub.importedStudentId) setAccepting([sub.submissionId]);
+    else void handleStatusChange(sub.submissionId, status);
   };
 
   const totalPages = Math.ceil(pagination.total / pagination.limit);
@@ -474,9 +482,19 @@ function FormSubmissionsContent() {
   const renderEditField = (field: FormField) => {
     if (field.fieldType === 'checkbox') {
       const current = editAnswers[field.fieldId];
-      const ticked = Array.isArray(current) ? current : current === 'Yes' ? ['Yes'] : [];
+      const ticked = Array.isArray(current) ? (current as string[]) : current === 'Yes' ? ['Yes'] : [];
       const set = (v: AnswerValue) => setEditAnswers((prev) => ({ ...prev, [field.fieldId]: v }));
       return <TickBoxes field={field} value={ticked} onChange={(v) => set(field.options?.length ? v : v.length ? 'Yes' : 'No')} />;
+    }
+    if (field.fieldType === 'guardians') {
+      const people = editAnswers[field.fieldId];
+      return (
+        <GuardiansField
+          idBase={`edit-${field.fieldId}`}
+          value={Array.isArray(people) ? (people as Guardian[]) : []}
+          onChange={(v) => setEditAnswers((prev) => ({ ...prev, [field.fieldId]: v }))}
+        />
+      );
     }
     const value = String(editAnswers[field.fieldId] ?? '');
     const onChange = (v: string) =>
@@ -599,6 +617,8 @@ function FormSubmissionsContent() {
             />
           </div>
 
+          <SeatsPanel counts={seatCounts} />
+
           {/* Filters + Sort */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 flex flex-col gap-4">
             <SubmissionFiltersComponent
@@ -665,11 +685,22 @@ function FormSubmissionsContent() {
                 </button>
                 <button
                   onClick={openImportSelected}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-accent hover:bg-accent-strong rounded-lg transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-white px-3 py-1.5 text-sm font-medium text-cyan-800 transition-colors hover:bg-cyan-100 cursor-pointer"
                 >
                   <ArrowDownTrayIcon className="w-4 h-4" />
-                  Import {selectedIds.size} selected
+                  Import only
                 </button>
+                {mayAccept && (
+                  <button
+                    onClick={() => setAccepting([...selectedIds])}
+                    disabled={selectedIds.size > ACCEPT_AT_ONCE}
+                    title={selectedIds.size > ACCEPT_AT_ONCE ? `Up to ${ACCEPT_AT_ONCE} at a time` : undefined}
+                    className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent-strong cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <UserPlusIcon className="h-4 w-4" />
+                    Accept {selectedIds.size}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -743,6 +774,9 @@ function FormSubmissionsContent() {
                         </td>
                         <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
                           {new Date(sub.submittedAt).toLocaleDateString('en-CA')}
+                          {familyLine(sub.family) && (
+                            <span title={familyLine(sub.family)!} className="mt-0.5 block max-w-[12rem] truncate text-xs text-slate-500">{familyLine(sub.family)}</span>
+                          )}
                           {sub.enteredByName && (
                             <span
                               title={`Entered by ${sub.enteredByName}`}
@@ -761,7 +795,7 @@ function FormSubmissionsContent() {
                           <select
                             value={sub.status}
                             onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => { e.stopPropagation(); handleStatusChange(sub.submissionId, e.target.value); }}
+                            onChange={(e) => { e.stopPropagation(); pickStatus(sub, e.target.value); }}
                             className={`text-xs font-medium px-2.5 py-1 rounded-full border-0 cursor-pointer ${statusBadgeClass(statusFor(sub.status)?.color)}`}
                           >
                             {/* A submission can hold a status an admin has since
@@ -795,6 +829,7 @@ function FormSubmissionsContent() {
                                 <PaymentChip status={sub.payment.status} offline={sub.payment.chosenMethod === 'offline'} disputeStatus={sub.payment.disputeStatus} />
                                 <span className="text-xs tabular-nums text-slate-600">{formatCents(sub.payment.amountCents)}</span>
                                 {sub.payment.lastPayment && <span className="text-xs text-slate-400">{paidWith(sub.payment.lastPayment)}</span>}
+                                {sub.family?.paidWith && <span className="text-xs text-slate-500">same payment as {sub.family.others.find((o) => o.submissionId === sub.family?.paidWith)?.name ?? 'the first child'}</span>}
                               </span>
                             ) : (
                               <span className="text-xs text-slate-400">Nothing to pay</span>
@@ -829,7 +864,7 @@ function FormSubmissionsContent() {
                               <PencilIcon className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={(e) => { e.stopPropagation(); handleDelete(sub.submissionId); }}
+                              onClick={(e) => { e.stopPropagation(); setDeleting(sub); }}
                               title="Delete"
                               className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                             >
@@ -903,6 +938,28 @@ function FormSubmissionsContent() {
         onChanged={() => setSheetRefreshKey((k) => k + 1)}
       />
 
+      {/* Accept, under the import setup it can open */}
+      <AcceptDialog
+        formId={form.formId}
+        submissionIds={accepting}
+        setupVersion={setupVersion}
+        onClose={() => setAccepting(null)}
+        onAccepted={() => { setSelectedIds(new Set()); closeDetail(); fetchSubmissions(); }}
+        onSetUp={() => setMappingOpen(true)}
+      />
+
+      <DeleteResponseModal
+        submission={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null);
+          closeDetail();
+          setDetailSubmission(null);
+          fetchSubmissions();
+          showNotification('Response deleted', 'success');
+        }}
+      />
+
       {/* Import field mapping */}
       <Modal
         isOpen={mappingOpen}
@@ -913,7 +970,7 @@ function FormSubmissionsContent() {
         {mappingOpen && (
           <FieldMappingEditor
             formId={form.formId}
-            onSaved={() => setMappingOpen(false)}
+            onSaved={() => { setMappingOpen(false); setSetupVersion((v) => v + 1); }}
             onCancel={() => setMappingOpen(false)}
           />
         )}
@@ -994,6 +1051,17 @@ function FormSubmissionsContent() {
               </p>
             )}
 
+            {detailSubmission.family && detailSubmission.family.others.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
+                <span className="text-xs font-semibold text-slate-500">On the same form</span>
+                {detailSubmission.family.others.map((o) => (
+                  <button key={o.submissionId} type="button" onClick={() => openOther(o.submissionId)} className="cursor-pointer font-medium text-cyan-700 hover:underline">
+                    {o.name}<span className="ml-1 font-normal text-slate-500">{statusFor(o.status)?.label ?? o.status}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {detailSubmission.payment && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                 <div className="flex items-center gap-2 text-sm text-slate-700">
@@ -1019,6 +1087,9 @@ function FormSubmissionsContent() {
                 This response is signed. The signature stays as it is, and anything you change here is marked as changed after signing.
               </p>
             )}
+            {isEditing && detailSubmission.family && (
+              <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">What you change here is for this child only. The other children on the form keep their answers.</p>
+            )}
             <DownloadAllButton submission={detailSubmission} />
 
             <div className="divide-y divide-slate-100">
@@ -1039,6 +1110,15 @@ function FormSubmissionsContent() {
                       ?? <p className="text-sm italic text-slate-400">Not signed</p>
                   ) : isEditing && field.fieldType !== 'payment' ? (
                     renderEditField(field)
+                  ) : detailSubmission.guardians?.[field.fieldId]?.length ? (
+                    <ul className="space-y-2 text-sm text-slate-900">
+                      {detailSubmission.guardians[field.fieldId].map((g, i) => (
+                        <li key={i}>
+                          <bdi className="font-medium">{g.name}</bdi>{g.relation && <span className="text-slate-500"> · {g.relation}</span>}
+                          <span className="block break-words text-slate-600">{[g.email, g.phone].filter(Boolean).join(' · ')}</span>
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
                     <p className="text-sm text-slate-900">
                       {detailSubmission.answers[field.fieldId] || <span className="text-slate-400 italic">No answer</span>}
@@ -1062,7 +1142,7 @@ function FormSubmissionsContent() {
             </div>
             </div>
 
-            <div className="sticky bottom-0 bg-white px-6 py-3 border-t border-slate-100 flex items-center justify-between">
+            <div className="sticky -bottom-px bg-white px-6 py-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
               {isEditing ? (
                 <>
                   <span />
@@ -1086,12 +1166,12 @@ function FormSubmissionsContent() {
               ) : (
                 <>
                   <button
-                    onClick={() => handleDelete(detailSubmission.submissionId)}
-                    className="px-4 py-2 text-sm font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                    onClick={() => setDeleting(detailSubmission)}
+                    className="mr-auto px-4 py-2 text-sm font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
                   >
                     Delete
                   </button>
-                  <div className="flex gap-2">
+                  <div className="contents">
                     <button
                       onClick={startEditing}
                       className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-600 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
@@ -1104,17 +1184,21 @@ function FormSubmissionsContent() {
                           handleStatusChange(detailSubmission.submissionId, 'reviewed');
                           closeDetail();
                         }}
-                        className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer"
+                        className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
+                          mayAccept && forNewStudents ? 'text-emerald-700 hover:bg-emerald-50' : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        }`}
                       >
                         Mark as {statusFor('reviewed')!.label}
                       </button>
                     )}
-                    <button
-                      onClick={closeDetail}
-                      className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors"
-                    >
-                      Close
-                    </button>
+                    {mayAccept && forNewStudents && !detailSubmission.importedStudentId && (
+                      <button
+                        onClick={() => setAccepting([detailSubmission.submissionId])}
+                        className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-strong cursor-pointer"
+                      >
+                        <UserPlusIcon className="h-4 w-4" /> Accept
+                      </button>
+                    )}
                   </div>
                 </>
               )}

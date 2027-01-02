@@ -14,12 +14,13 @@ import type {
 export const getStatuses = () =>
   apiClient<StatusesResponse>('/registration/statuses');
 
-export const createStatus = (label: string, color: StatusColor) =>
-  apiClient<StatusResponse>('/registration/statuses', { method: 'POST', body: { label, color } });
+/** `takesSeat`: whether a response with it takes a seat on a form that has a limit. */
+export const createStatus = (label: string, color: StatusColor, takesSeat: boolean) =>
+  apiClient<StatusResponse>('/registration/statuses', { method: 'POST', body: { label, color, takesSeat } });
 
-/** Only label and colour are editable — the key is immutable once submissions use it. */
-export const updateStatus = (statusId: string, label: string, color: StatusColor) =>
-  apiClient<StatusResponse>(`/registration/statuses/${statusId}`, { method: 'PUT', body: { label, color } });
+/** The key never changes once submissions use it. `takesSeat` is for the school's own statuses; the built-in ones have theirs. */
+export const updateStatus = (statusId: string, label: string, color: StatusColor, takesSeat?: boolean) =>
+  apiClient<StatusResponse>(`/registration/statuses/${statusId}`, { method: 'PUT', body: { label, color, takesSeat } });
 
 /** How many submissions use this status, so the delete dialog can warn first. */
 export const getStatusUsage = (statusId: string) =>

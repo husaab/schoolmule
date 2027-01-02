@@ -21,6 +21,8 @@ interface Props {
   online: boolean | null;
   /** The school's live tax rates; null while unknown. */
   taxRates?: LiveTaxRate[] | null;
+  /** Each child has their own items: what comes off for brothers and sisters can be set. */
+  perChild?: boolean;
 }
 
 const input =
@@ -31,7 +33,7 @@ const TAX_MODES: [TaxMode, string][] = [
   ['included', 'These prices already include tax'],
 ];
 
-export default function PaymentFieldEditor({ config, onChange, online, taxRates = null }: Props) {
+export default function PaymentFieldEditor({ config, onChange, online, taxRates = null, perChild = false }: Props) {
   // What is typed in each price box, so "25." can be typed on the way to "25.50".
   const [priceText, setPriceText] = useState<Record<string, string>>(
     () => Object.fromEntries(config.items.map((i) => [i.id, centsToInput(i.amountCents)])),
@@ -181,6 +183,30 @@ export default function PaymentFieldEditor({ config, onChange, online, taxRates 
           <p className="mt-3 text-xs text-slate-400">To add tax, set up your rates in Finance → Payments → Settings.</p>
         )}
       </div>
+
+      {perChild && (
+        <div>
+          <label htmlFor="payment-sibling-off" className="block text-sm font-medium text-slate-700">
+            Off for brothers and sisters <span className="font-normal text-slate-400">(optional)</span>
+          </label>
+          <div className="mt-1 flex items-center gap-2">
+            <div className="w-20">
+              <input
+                id="payment-sibling-off"
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
+                value={config.siblingPercentOff ? String(config.siblingPercentOff) : ''}
+                onChange={(e) => onChange({ ...config, siblingPercentOff: Number(e.target.value.replace(/\D/g, '')) })}
+                placeholder="0"
+                className={input}
+              />
+            </div>
+            <span className="text-sm text-slate-600">%</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">The first child pays the full price. This comes off everything for the others on the same form.</p>
+        </div>
+      )}
 
       <div>
         <span className="block text-sm font-medium text-slate-700">Ways to pay</span>

@@ -121,7 +121,7 @@ export function useFormUploads(schoolSlug: string, formSlug: string, rules: Uplo
     }
   }, [run])
 
-  const add = useCallback((fieldId: string, picked: File[]) => {
+  const add = useCallback((fieldId: string, picked: File[], slot: string = fieldId) => {
     if (!rules) return
     const rows = picked.map((file): UploadItem => {
       const id = crypto.randomUUID()
@@ -133,7 +133,7 @@ export function useFormUploads(schoolSlug: string, formSlug: string, rules: Uplo
         queue.current.push(id)
       }
       return {
-        id, fieldId, name: file.name, size: file.size, status: problem ? 'failed' : 'waiting', progress: 0, error: problem, canRetry: false, fileId: null, secret: null,
+        id, fieldId, slot, name: file.name, size: file.size, status: problem ? 'failed' : 'waiting', progress: 0, error: problem, canRetry: false, fileId: null, secret: null,
       }
     })
     setItems((all) => [...all, ...rows])

@@ -4,6 +4,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { FormField } from '@/services/types/registration';
 import { priceSummary } from '@/lib/paymentField';
+import { seatsSummary } from '@/lib/formSeats';
 import {
   Bars3Icon,
   PencilSquareIcon,
@@ -22,6 +23,7 @@ const fieldTypeLabels: Record<string, string> = {
   file: 'File upload',
   checkbox: 'Tick box',
   signature: 'Signature',
+  guardians: 'Guardians',
 };
 
 interface Props {
@@ -73,7 +75,7 @@ export default function FieldCard({ field, onEdit, onDelete }: Props) {
             <span className="text-red-500 text-xs font-bold">*</span>
           )}
         </div>
-        <div className="flex items-center gap-2 mt-0.5">
+        <div className="flex flex-wrap items-center gap-x-2 mt-0.5">
           <span className="text-xs text-slate-400">
             {fieldTypeLabels[field.fieldType] || field.fieldType}
           </span>
@@ -82,21 +84,25 @@ export default function FieldCard({ field, onEdit, onDelete }: Props) {
               ({field.options.length} options)
             </span>
           )}
+          {field.perChild && <span className="text-xs text-slate-500">· For each child</span>}
+          {seatsSummary(field.seats) && <span className="text-xs text-slate-500">· {seatsSummary(field.seats)}</span>}
           {field.fieldType === 'payment' && field.payment && (
-            <span className="text-xs text-slate-400">· {priceSummary(field.payment)}{field.payment.allowOffline ? ' · or at the office' : ''}</span>
+            <span className="text-xs text-slate-400">· {priceSummary(field.payment)}{field.payment.allowOffline ? ' · or at the office' : ''}{field.perChild && field.payment.siblingPercentOff ? ` · ${field.payment.siblingPercentOff}% off for siblings` : ''}</span>
           )}
         </div>
       </div>
 
       {/* Actions */}
-      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 transition-opacity">
         <button
+          aria-label={`Edit ${field.label || 'field'}`}
           onClick={() => onEdit(field.fieldId)}
           className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 transition-colors"
         >
           <PencilSquareIcon className="w-4 h-4" />
         </button>
         <button
+          aria-label={`Delete ${field.label || 'field'}`}
           onClick={() => onDelete(field.fieldId)}
           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
         >
