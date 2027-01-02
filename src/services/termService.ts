@@ -1,6 +1,7 @@
 // src/services/termService.ts
 
 import apiClient from './apiClient';
+import { showDay } from '@/lib/calendarDay';
 import {
   TermPayload,
   CreateTermRequest,
@@ -180,16 +181,13 @@ export const isTermCurrent = (term: TermPayload, date?: string): boolean => {
  * Helper function to format term date range for display
  */
 export const formatTermDateRange = (term: TermPayload): string => {
-  const startDate = new Date(term.startDate);
-  const endDate = new Date(term.endDate);
-  
   const options: Intl.DateTimeFormatOptions = { 
     month: 'short', 
     day: 'numeric', 
     year: 'numeric' 
   };
   
-  return `${startDate.toLocaleDateString('en-US', options)} - ${endDate.toLocaleDateString('en-US', options)}`;
+  return `${showDay(term.startDate, options, 'en-US')} - ${showDay(term.endDate, options, 'en-US')}`;
 };
 
 /**

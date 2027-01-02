@@ -8,6 +8,7 @@ import type { TeacherPayload } from '@/services/types/teacher'
 import type { TermPayload } from '@/services/types/term'
 import { useUserStore } from '@/store/useUserStore'
 import { useAccess } from '@/hooks/useAccess'
+import { showDay } from '@/lib/calendarDay'
 import { pickableTeachers } from '@/lib/classTeacherChoices'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { getGradeDisplayName, getGradeOptions, GradeValue } from '@/lib/schoolUtils'
@@ -186,14 +187,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                 <p className="text-slate-900 font-medium">{termName || 'Not assigned'}</p>
                 {currentTermData && (
                   <span className="text-sm text-slate-500">
-                    ({new Date(currentTermData.startDate).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric'
-                    })} - {new Date(currentTermData.endDate).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric'
-                    })})
+                    ({showDay(currentTermData.startDate, { month: 'short', day: 'numeric' }, 'en-US')} - {showDay(currentTermData.endDate, { month: 'short', day: 'numeric', year: 'numeric' }, 'en-US')})
                   </span>
                 )}
               </div>

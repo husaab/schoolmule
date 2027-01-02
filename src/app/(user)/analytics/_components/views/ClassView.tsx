@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { format } from 'date-fns'
 import {
   UserGroupIcon,
   ChartBarIcon,
@@ -14,6 +13,7 @@ import {
 import { ClassData, ClassStudentRow, AssessmentStatsRow } from '@/services/types/analytics'
 import { UseAnalyticsParams } from '../../_hooks/useAnalyticsParams'
 import { coverageTitle, notYetGradedOf, shortCoverage } from '@/lib/analyticsUtils'
+import { showDay } from '@/lib/calendarDay'
 import StatCard from '../StatCard'
 import HistogramChart from '@/components/analytics/charts/HistogramChart'
 import TrendLineChart from '../charts/TrendLineChart'
@@ -63,7 +63,7 @@ const ClassView: React.FC<ClassViewProps> = ({ classData, params, aiPanel }) => 
         </span>
       ),
     },
-    { key: 'date', label: 'Date', lowPriority: true, accessor: (a) => a.date, render: (a) => (a.date ? format(new Date(a.date), 'MMM d') : '—') },
+    { key: 'date', label: 'Date', lowPriority: true, accessor: (a) => a.date, render: (a) => showDay(a.date, { month: 'short', day: 'numeric' }) },
     { key: 'weightPoints', label: 'Weight', numeric: true, lowPriority: true, render: (a) => (a.weightPoints == null ? '—' : `${a.weightPoints} pts`) },
     {
       key: 'avg',
@@ -176,7 +176,7 @@ const ClassView: React.FC<ClassViewProps> = ({ classData, params, aiPanel }) => 
   ]
 
   const trendData = classData.trend.map((t) => ({
-    label: format(new Date(t.date), 'MMM d'),
+    label: showDay(t.date, { month: 'short', day: 'numeric' }),
     value: t.classAvgPct,
   }))
 

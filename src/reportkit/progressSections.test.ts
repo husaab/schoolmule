@@ -40,7 +40,7 @@ function ctxFor(data: ReportData): RenderCtx {
 const allBlocks = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.type === 'columns' ? [b, ...b.columns.flatMap((c) => allBlocks(c.blocks))] : [b]));
 /** The grades 1-8 progress report's own subject cards block. */
 const progressCards = (): SubjectCardsBlock =>
-  allBlocks(progressStandardTemplate().blocks).find((b) => b.type === 'subjectCards') as SubjectCardsBlock;
+  allBlocks(progressStandardTemplate('islamic').blocks).find((b) => b.type === 'subjectCards') as SubjectCardsBlock;
 
 const row = (name: string, change: Partial<SubjectRow> = {}): SubjectRow => ({
   id: name,

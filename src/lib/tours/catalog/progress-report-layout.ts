@@ -26,7 +26,7 @@ export default defineTour({
     kind: 'feature',
     from: '2026-11-22T05:00:00.000Z',
     title: 'Subject headings and goals on progress reports',
-    blurb: 'Group subjects under your own headings, and print a class like Salaat as a goals paragraph and a comment.',
+    blurb: 'Group subjects under your own headings, and print a class like Assembly as a goals paragraph and a comment.',
   },
   steps: [
     {
@@ -76,7 +76,7 @@ export default defineTour({
       where: { route: 'classes' },
       realAction: true,
       title: 'A class with no marks',
-      body: 'Now open a class like Salaat, which prints a goals paragraph and a comment instead of ratings.',
+      body: 'Now open a class like Assembly, which prints a goals paragraph and a comment instead of ratings.',
     },
     {
       id: 'settings-tab',
@@ -118,7 +118,7 @@ export default defineTour({
       target: 'classes.grid',
       where: { route: 'classes' },
       title: 'A class with no marks',
-      body: 'For a class like Salaat, tap its ⋮ menu → Class settings → On reports. Turn on Goals and comment only and write the goals paragraph. Teachers then pick a rating in Progress comments, and the comment fills in.',
+      body: 'For a class like Assembly, tap its ⋮ menu → Class settings → On reports. Turn on Goals and comment only and write the goals paragraph. Teachers then pick a rating in Progress comments, and the comment fills in.',
     },
   ],
 })

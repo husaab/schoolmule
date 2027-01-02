@@ -1,6 +1,6 @@
 // Report Template Designer API shapes (backend: routes/reportTemplates.routes.js).
 
-import type { DocType, ExtraFieldDef, ReportData, TemplateDoc } from '@/reportkit/types';
+import type { DocType, ExtraFieldDef, ReportData, ReportWording, TemplateDoc } from '@/reportkit/types';
 
 export interface PublishedVersionRef {
   versionId: string;
@@ -26,6 +26,8 @@ export interface DefaultTemplateSummary {
   description: string;
   docType: DocType;
   grades: string[];
+  /** The wording it was made for; the server lists a school its own. Absent = for every school. */
+  wording?: ReportWording;
 }
 
 export interface ReportTemplateListResponse {

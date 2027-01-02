@@ -5,6 +5,7 @@ import { clearFilterMemory, getFilterMemoryStorage } from '@/lib/filterMemory';
 import type { SchoolBilling } from '@/services/types/billing';
 import type { AvatarSpec } from '@/services/types/profile';
 import type { AccessRoleRef } from '@/lib/permissions';
+import type { ReportWording } from '@/reportkit/types';
 
 export type User = {
     id: string | null;
@@ -52,6 +53,8 @@ export type User = {
     schoolSlug?: string | null;
     schoolTrialEndsAt?: string | null;
     schoolSetupOpen?: boolean;
+    // How the school's built-in reports are worded (lib/reportWording).
+    schoolReportWording?: ReportWording;
     // The school's plan with SchoolMule (null: nothing to say about one).
     schoolBilling?: SchoolBilling | null;
 }

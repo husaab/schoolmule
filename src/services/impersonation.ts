@@ -78,6 +78,7 @@ export const startImpersonation = (
     schoolSlug: preview.schoolSlug ?? null,
     schoolTrialEndsAt: preview.schoolTrialEndsAt ?? null,
     schoolSetupOpen: preview.schoolSetupOpen,
+    schoolReportWording: preview.schoolReportWording,
     schoolBilling: preview.schoolBilling ?? null,
     // The previewed account's access, so menus and routing match what they
     // see. A preview is never a full admin (roles, "View as" and making
