@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import HeroDemoVideo from '@/components/landing/HeroDemoVideo'
+import { A } from '@/components/marketing/article/prose'
 import CtaBand from '@/components/marketing/CtaBand'
 import DemoLink from '@/components/marketing/DemoLink'
 import Faq, { type FaqItem } from '@/components/marketing/Faq'
@@ -272,6 +273,7 @@ export default function HomePage() {
             <p className="max-w-xl leading-relaxed text-slate-600">
               Report cards for Grades 1 to 8, skill-based report cards for JK and SK, and progress reports in the middle of the term.
             </p>
+            <TextLink href="/product/report-cards">How report cards are made</TextLink>
           </div>
           <div className="lg:order-1">
             <ReportSamples from="home" />
@@ -288,7 +290,7 @@ export default function HomePage() {
           </div>
           <FeatureRows features={OPERATIONS} />
           <p className="mt-8 max-w-3xl leading-relaxed text-slate-600">
-            Also: online forms and registration, tuition read from QuickBooks Online, analytics with a list of students to check in on, and a guided start to each new school year.
+            Also: <A href="/product/registration">online forms and registration</A>, tuition read from QuickBooks Online, analytics with a list of students to check in on, and a guided start to each new school year.
           </p>
           <TextLink href="/for/school-leaders" className="mt-5">
             How it works for school leaders

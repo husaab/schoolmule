@@ -86,7 +86,7 @@ function Body() {
         The fix is to keep marks in one place all term, and let the report card read from it. A careful person can do that with a spreadsheet and mail merge. Software does it for you.
       </P>
       <P>
-        SchoolMule is the one we make, for JK to Grade 8. Teachers keep marks and comments in a gradebook, and the school makes a whole class’s report cards at once, as PDFs with its own logo. Kindergarten is reported on skills, and subjects like Arabic or Bible sit beside Math. It makes its own report card, not the Ministry’s form, so look at the samples before you decide if it suits you.
+        SchoolMule is the one we make, for JK to Grade 8. Teachers keep marks and comments in a gradebook, and the school <A href="/product/report-cards">makes a whole class’s report cards at once</A>, as PDFs with its own logo. Kindergarten is reported on skills, and subjects like Arabic or Bible sit beside Math. It makes its own report card, not the Ministry’s form, so look at the samples before you decide if it suits you.
       </P>
       <div className="mt-10"><ReportSamples from="guide-report-cards" /></div>
       <StartBox from="guide-report-cards" title="Make one with your own class.">
@@ -115,6 +115,6 @@ export const reportCards: Guide = {
     { id: 'comments', label: 'Comments parents read' },
     { id: 'making-them', label: 'Making them' },
   ],
-  related: [TO.start, TO.cost, TO.privateSchools],
+  related: [TO.makeReportCards, TO.start, TO.cost],
   Body,
 }

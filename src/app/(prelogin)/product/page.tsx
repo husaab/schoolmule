@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import CtaBand from '@/components/marketing/CtaBand'
 import DemoLink from '@/components/marketing/DemoLink'
-import FeatureRows from '@/components/marketing/FeatureRows'
+import FeatureRows, { type Feature } from '@/components/marketing/FeatureRows'
 import FilmPlayer from '@/components/marketing/film/FilmPlayer'
 import WatchFilmButton from '@/components/marketing/film/WatchFilmButton'
 import { SampleData, Tray } from '@/components/marketing/frames'
 import JsonLd from '@/components/marketing/JsonLd'
 import StartLink from '@/components/marketing/StartLink'
-import { Accent, Container, H1, H2, Lead, Section } from '@/components/marketing/ui'
+import { Accent, Container, H1, H2, Lead, Section, TextLink } from '@/components/marketing/ui'
 import { CLASSROOM, COMMUNICATION, OPERATIONS, REPORTING } from '@/lib/marketing/features'
 import { breadcrumbSchema, filmSchema, pageMetadata, softwareSchema } from '@/lib/marketing/seo'
 import { CHAPTERS, formatTime, HERO_LOOP } from '@/lib/marketing/site'
@@ -22,11 +22,11 @@ export const metadata: Metadata = pageMetadata({
   path: '/product',
 })
 
-const GROUPS = [
-  { id: 'classroom', title: 'In the classroom', lead: 'Attendance, grades and classwork, ready for families the moment a teacher publishes.', features: CLASSROOM },
+const GROUPS: { id: string; title: string; lead: string; features: Feature[]; more?: { href: string; label: string } }[] = [
+  { id: 'classroom', title: 'In the classroom', lead: 'Attendance, grades and classwork, ready for families the moment a teacher publishes.', features: CLASSROOM, more: { href: '/product/gradebook', label: 'A closer look at the gradebook' } },
   { id: 'families', title: 'With families', lead: 'Private messages with context, announcements, and a short summary of each week.', features: COMMUNICATION },
-  { id: 'reports', title: 'Report cards', lead: 'Comments written in the gradebook, and a whole class printed at once.', features: REPORTING },
-  { id: 'office', title: 'In the office', lead: 'Timetables, staff hours, approvals and the rest of the running of the school.', features: OPERATIONS },
+  { id: 'reports', title: 'Report cards', lead: 'Comments written in the gradebook, and a whole class printed at once.', features: REPORTING, more: { href: '/product/report-cards', label: 'A closer look at report cards' } },
+  { id: 'office', title: 'In the office', lead: 'Timetables, staff hours, approvals and the rest of the running of the school.', features: OPERATIONS, more: { href: '/product/registration', label: 'Online registration, from the form to the student record' } },
 ]
 
 const NOT_YET = [
@@ -94,6 +94,7 @@ export default function ProductPage() {
               <Lead>{g.lead}</Lead>
             </div>
             <FeatureRows features={g.features} />
+            {g.more && <TextLink href={g.more.href} className="mt-8">{g.more.label}</TextLink>}
           </Container>
         </Section>
       ))}

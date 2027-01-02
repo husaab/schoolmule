@@ -11,6 +11,8 @@ export interface RoleJob {
   url?: string
   /** Phone screenshots go in a phone frame. */
   phone?: boolean
+  /** The page with more about it. */
+  more?: { href: string; label: string }
 }
 
 export interface RolePageData {
@@ -75,9 +77,10 @@ export const ROLE_PAGES: RolePageData[] = [
       {
         title: 'Report cards for a whole class at once',
         text: 'Teachers write their comments in the gradebook. You check them, make every report card in a class as a PDF with your logo, and email them to families.',
-        src: '/marketing/screens/admin-report-cards.jpg',
-        alt: 'Report cards for a class, ready to generate',
+        src: '/marketing/screens/report-cards-term.jpg',
+        alt: 'Term 1 report cards: how many are made, ready to email and emailed, for each grade',
         url: 'schoolmule.ca/report-cards',
+        more: { href: '/product/report-cards', label: 'How report cards are made' },
       },
       {
         title: 'Timetables from your rules, or by hand',
@@ -158,9 +161,10 @@ export const ROLE_PAGES: RolePageData[] = [
       {
         title: 'A gradebook that adds itself up',
         text: 'Weighted categories, Missing that counts as zero and Excused that never counts. It saves as you type and exports to Excel.',
-        src: '/marketing/screens/teacher-gradebook.jpg',
+        src: '/marketing/screens/gradebook-class.jpg',
         alt: 'The Grade 5 Math gradebook with projects, homework, quizzes and unit tests',
         url: 'schoolmule.ca/classes/grade-5-math',
+        more: { href: '/product/gradebook', label: 'A closer look at the gradebook' },
       },
       {
         title: 'Publish & Notify',

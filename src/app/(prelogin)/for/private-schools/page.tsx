@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import { LinkCards } from '@/components/marketing/article/ArticlePage'
 import { A, Bullets, DataTable } from '@/components/marketing/article/prose'
 import type { FaqItem } from '@/components/marketing/Faq'
@@ -20,12 +21,12 @@ export const metadata: Metadata = pageMetadata({
   path: '/for/private-schools',
 })
 
-const REPLACES: [string, string, string][] = [
-  ['Registration', 'PDF forms, printed, signed and typed in again', 'An online form with signatures. An accepted family becomes student records'],
+const REPLACES: [ReactNode, string, string][] = [
+  [<A key="registration" href="/product/registration">Registration</A>, 'PDF forms, printed, signed and typed in again', 'An online form with signatures. An accepted family becomes student records'],
   ['Student files', 'A cabinet and a spreadsheet', 'One record for each student: contacts, guardians, medical notes, classes'],
   ['Attendance', 'Paper sheets sent to the office', 'Taken by the teacher in a few taps, for the day or for each class'],
-  ['Marks', 'A spreadsheet for each teacher', 'A weighted gradebook for every class, all adding up the same way'],
-  ['Report cards', 'Copy and paste, for a weekend', 'A whole class at once, as PDFs with your logo'],
+  [<A key="marks" href="/product/gradebook">Marks</A>, 'A spreadsheet for each teacher', 'A weighted gradebook for every class, all adding up the same way'],
+  [<A key="reports" href="/product/report-cards">Report cards</A>, 'Copy and paste, for a weekend', 'A whole class at once, as PDFs with your logo'],
   ['Messages home', 'A group chat and personal phones', 'Private messages and announcements, with who has read them'],
   ['Timetable', 'A whiteboard', 'Built from your rules with no clashes, or placed by hand'],
   ['Staff hours', 'A sheet at the front desk', 'Check-ins, and hours for each pay period'],
@@ -71,7 +72,7 @@ export default function PrivateSchoolsPage() {
         lead="Attendance, marks, report cards, registration and every message home, in one system made for schools with under 300 students."
       >
         <HeroScreen
-          src="/marketing/screens/teacher-gradebook.jpg"
+          src="/marketing/screens/gradebook-class.jpg"
           alt="A Grade 5 Math gradebook with weighted categories and each student's average"
           url="schoolmule.ca/classes/grade-5-math"
         />

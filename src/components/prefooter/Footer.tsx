@@ -2,7 +2,7 @@ import { FC } from 'react'
 import Link from 'next/link'
 import Logo from '@/components/marketing/Logo'
 import StoreBadges from '@/components/marketing/StoreBadges'
-import { CONTACT_EMAIL, PRODUCT_LINKS, RESOURCE_LINKS, SCHOOL_LINKS } from '@/lib/marketing/site'
+import { CONTACT_EMAIL, FEATURE_LINKS, PRODUCT_LINKS, RESOURCE_LINKS, SCHOOL_LINKS } from '@/lib/marketing/site'
 import AccountColumn from './AccountColumn'
 import FooterColumn from './FooterColumn'
 
@@ -19,6 +19,7 @@ const COLUMNS = [
     title: 'Product',
     links: [
       ...PRODUCT_LINKS.map(({ href, label }) => ({ href, label })),
+      ...FEATURE_LINKS,
       { href: '/pricing', label: 'Pricing' },
       { href: '/timetable-generator', label: 'Free timetable generator' },
     ],

@@ -9,7 +9,7 @@ import { PhoneFrame, SampleData, ScreenFrame, Tray } from './frames'
 import JsonLd from './JsonLd'
 import StartLink from './StartLink'
 import StoreBadges from './StoreBadges'
-import { Accent, Container, cx, H1, H2, Lead, Pill, Section } from './ui'
+import { Accent, Container, cx, H1, H2, Lead, Pill, Section, TextLink } from './ui'
 import { SAME_MOMENT, type RolePageData } from '@/lib/marketing/roles'
 import { chapter, VIEW_COLOURS, type ViewKey } from '@/lib/marketing/site'
 import { breadcrumbSchema, filmSchema } from '@/lib/marketing/seo'
@@ -118,6 +118,7 @@ export default function RolePage({ data }: { data: RolePageData }) {
                     {job.title}
                   </h3>
                   <p className="max-w-md text-lg leading-relaxed text-slate-600">{job.text}</p>
+                  {job.more && <TextLink href={job.more.href} className="w-fit">{job.more.label}</TextLink>}
                 </div>
                 <div className={cx(i % 2 === 1 && 'lg:order-1', job.phone && 'justify-self-center')}>
                   {job.phone ? (

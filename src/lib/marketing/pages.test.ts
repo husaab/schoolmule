@@ -11,9 +11,10 @@ import ComparisonBody, { comparisonContents } from '@/components/marketing/compa
 import { GUIDES } from '@/components/marketing/guides'
 import { PLANS, formatPrice } from '@/lib/billing'
 import { isPublicFormPath } from '@/lib/authRouting'
+import { emptyBoxSums } from './emptyBox'
 import { highSchoolMessage } from './highSchoolMessage'
 import { TITLE_LIMIT } from './seo'
-import { MARKETING_PAGES, OPEN_PAGES, PAGE_UPDATED, RESOURCE_LINKS, SCHOOL_LINKS, longDate } from './site'
+import { FEATURE_LINKS, MARKETING_PAGES, OPEN_PAGES, PAGE_UPDATED, RESOURCE_LINKS, SCHOOL_LINKS, longDate } from './site'
 import { PUBLISHED_PRICES, USD_TO_CAD, YEARLY_COSTS, costText } from './softwarePrices'
 
 const PAGES: readonly string[] = [...MARKETING_PAGES, ...OPEN_PAGES]
@@ -46,7 +47,7 @@ describe('the website’s pages', () => {
     const made = readdirSync(path.join(APP, 'for')).filter((f) => f.endsWith('-schools')).map((f) => `/for/${f}`)
     expect(made.length).toBe(6)
     expect(made.filter((p) => !PAGES.includes(p))).toEqual([])
-    expect([...SCHOOL_LINKS, ...RESOURCE_LINKS].map((l) => l.href).filter((h) => !PAGES.includes(h))).toEqual([])
+    expect([...SCHOOL_LINKS, ...FEATURE_LINKS, ...RESOURCE_LINKS].map((l) => l.href).filter((h) => !PAGES.includes(h))).toEqual([])
   })
 
   it('a guide or a comparison is never read as a school’s own form', () => {
@@ -79,6 +80,40 @@ describe('guides and comparisons', () => {
       expect(body).toContain('We make SchoolMule.')
       expect(body).not.toMatch(/they don’t have|doesn’t have|the only|cheapest|the best/i)
     }
+  })
+})
+
+describe('pages about one part of SchoolMule, or one kind of school', () => {
+  const made = [...readdirSync(path.join(APP, 'product'), { withFileTypes: true })].filter((f) => f.isDirectory()).map((f) => `/product/${f.name}`)
+  const schools = readdirSync(path.join(APP, 'for')).filter((f) => f.endsWith('-schools')).map((f) => `/for/${f}`)
+
+  it('the menu has every page under /product', () => {
+    expect(FEATURE_LINKS.map((l) => l.href).sort()).toEqual(made.sort())
+  })
+
+  it.each([...made, ...schools])('%s: Google can show its title and description whole, its links work, and it has no dash', async (page) => {
+    const { default: Page, metadata } = await import(/* @vite-ignore */ path.join(APP, page, 'page.tsx'))
+    const title = typeof metadata.title === 'string' ? `${metadata.title} - SchoolMule` : metadata.title.absolute
+    expect(title.length).toBeLessThanOrEqual(TITLE_LIMIT)
+    expect(metadata.description.length).toBeGreaterThan(110)
+    expect(metadata.description.length).toBeLessThanOrEqual(160)
+    expect(metadata.alternates.canonical).toBe(`https://schoolmule.ca${page}`)
+
+    const body = html(createElement(Page))
+    expect(body.match(/<h1/g)).toHaveLength(1)
+    const missing = ourLinks(body).filter((h) => h !== '/start' && !PAGES.includes(h) && !existsSync(path.join(process.cwd(), 'public', h)))
+    expect(missing).toEqual([])
+    const pictures = [...body.matchAll(/url=(%2F[^&"]+)/g)].map((m) => decodeURIComponent(m[1]))
+    expect(pictures.filter((src) => !existsSync(path.join(process.cwd(), 'public', src)))).toEqual([])
+    expect(body.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]*>/g, ' ')).not.toMatch(/[—–]/)
+  })
+
+  it('what an empty box does to a mark, by hand', () => {
+    // Quizzes: (18 + 16) / 40 = 85%, or (18 + 16 + 0) / 60 = 56.7%.
+    // Term: 25 of quizzes, 15 × 90%, 20 × 85%, 40 × 80%.
+    expect(emptyBoxSums('blank')).toEqual({ quizzes: '85.0%', term: '83.8%' })
+    expect(emptyBoxSums('excused')).toEqual({ quizzes: '85.0%', term: '83.8%' })
+    expect(emptyBoxSums('missing')).toEqual({ quizzes: '56.7%', term: '76.7%' })
   })
 })
 

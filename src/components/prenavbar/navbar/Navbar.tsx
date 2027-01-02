@@ -1,5 +1,5 @@
 'use client'
-import { FC, useEffect, useId, useRef, useState } from 'react'
+import { FC, Fragment, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronDown, Menu, X } from 'lucide-react'
@@ -7,12 +7,13 @@ import Logo from '@/components/marketing/Logo'
 import DemoLink from '@/components/marketing/DemoLink'
 import StartLink from '@/components/marketing/StartLink'
 import { cx } from '@/components/marketing/ui'
-import { PRODUCT_LINKS, SCHOOL_LINKS, VIEW_COLOURS } from '@/lib/marketing/site'
+import { FEATURE_LINKS, PRODUCT_LINKS, SCHOOL_LINKS, VIEW_COLOURS } from '@/lib/marketing/site'
 import { useSignedInHome } from '@/components/marketing/useSignedInHome'
 
 // The website's navbar: a floating bar with the main call to action, "Start
 // your school", always in reach (on phones it tops the menu). Product opens a
-// menu with the overview first, then the four views, then the kinds of school.
+// menu with the overview first, then the four views, then the pages about one
+// part of SchoolMule and the kinds of school.
 //
 // Also used by the sign-in and sign-up pages, so it takes no props. A
 // signed-in visitor gets one way back to the app instead of Log in, Sign up,
@@ -23,6 +24,12 @@ const NAV = [
   { href: '/guides', label: 'Guides' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
+]
+
+// What is beside (and, on a phone, under) the overview and the four views.
+const MORE = [
+  { title: 'A closer look', links: [...FEATURE_LINKS, { href: '/timetable-generator', label: 'Timetable generator' }] },
+  { title: 'By school', links: SCHOOL_LINKS },
 ]
 
 const NavBar: FC = () => {
@@ -82,7 +89,7 @@ const NavBar: FC = () => {
     }
   }, [menuOpen])
 
-  const productActive = pathname === '/product' || pathname?.startsWith('/for/')
+  const productActive = pathname === '/product' || pathname?.startsWith('/product/') || pathname?.startsWith('/for/')
   const linkClass = (active: boolean) =>
     cx(
       'rounded-full px-3.5 py-2 text-[0.95rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30',
@@ -127,9 +134,9 @@ const NavBar: FC = () => {
             <div
               id={productId}
               hidden={!productOpen}
-              className="absolute left-0 top-[calc(100%+12px)] w-[34rem] origin-top-left rounded-[1.4rem] bg-white p-2 shadow-[0_24px_60px_-20px_rgba(11,19,36,0.35)] ring-1 ring-ink/[0.07]"
+              className="absolute left-0 top-[calc(100%+12px)] w-[44rem] origin-top-left rounded-[1.4rem] bg-white p-2 shadow-[0_24px_60px_-20px_rgba(11,19,36,0.35)] ring-1 ring-ink/[0.07]"
             >
-              <div className="grid grid-cols-[1.1fr_1fr] gap-1">
+              <div className="grid grid-cols-[1fr_1.35fr] gap-1">
                 <div className="grid gap-0.5">
                   {PRODUCT_LINKS.map((l) => (
                     <Link
@@ -149,14 +156,18 @@ const NavBar: FC = () => {
                     </Link>
                   ))}
                 </div>
-                <div className="grid content-start gap-2 rounded-[1.1rem] bg-mist p-4">
-                  <p className="text-sm font-medium text-slate-600">By school</p>
-                  {SCHOOL_LINKS.map((l) => (
-                    <Link key={l.href} href={l.href} onClick={() => setProductOpen(false)} className="font-semibold text-ink hover:text-brand-ink">
-                      {l.label}
-                    </Link>
+                <div className="grid grid-cols-2 content-start gap-x-5 gap-y-4 rounded-[1.1rem] bg-mist p-4">
+                  {MORE.map((group) => (
+                    <div key={group.title} className="grid content-start gap-2">
+                      <p className="text-sm font-medium text-slate-600">{group.title}</p>
+                      {group.links.map((l) => (
+                        <Link key={l.href} href={l.href} onClick={() => setProductOpen(false)} className="font-semibold text-ink hover:text-brand-ink">
+                          {l.label}
+                        </Link>
+                      ))}
+                    </div>
                   ))}
-                  <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  <p className="col-span-2 mt-1 text-sm leading-relaxed text-slate-600">
                     Made for small private schools in Ontario, JK to Grade 8.
                   </p>
                 </div>
@@ -244,12 +255,16 @@ const NavBar: FC = () => {
               {l.label}
             </Link>
           ))}
-          <p className="px-3 pb-1 pt-4 text-sm font-medium text-slate-600">By school</p>
-          {SCHOOL_LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className="mk-rise flex items-center gap-3 rounded-2xl px-3 py-3 text-lg font-semibold text-ink hover:bg-mist [animation-delay:220ms]">
-              <span aria-hidden className="size-2.5 rounded-full bg-slate-300" />
-              {l.label}
-            </Link>
+          {MORE.map((group) => (
+            <Fragment key={group.title}>
+              <p className="px-3 pb-1 pt-4 text-sm font-medium text-slate-600">{group.title}</p>
+              {group.links.map((l) => (
+                <Link key={l.href} href={l.href} className="mk-rise flex items-center gap-3 rounded-2xl px-3 py-3 text-lg font-semibold text-ink hover:bg-mist [animation-delay:220ms]">
+                  <span aria-hidden className="size-2.5 rounded-full bg-slate-300" />
+                  {l.label}
+                </Link>
+              ))}
+            </Fragment>
           ))}
           <div className="my-3 h-px bg-hairline" />
           {NAV.map((l) => (

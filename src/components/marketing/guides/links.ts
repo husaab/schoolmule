@@ -38,6 +38,26 @@ export const TO = {
     title: 'SchoolMule for private schools',
     text: 'What it does for a small Ontario school, and which schools it doesn’t suit.',
   },
+  gradebook: {
+    href: '/product/gradebook',
+    title: 'The gradebook',
+    text: 'Weighted categories, marks that save as you type, and what an empty box really means.',
+  },
+  makeReportCards: {
+    href: '/product/report-cards',
+    title: 'Report cards, a whole class at once',
+    text: 'Made from your teachers’ marks and comments, in your own design, and emailed home.',
+  },
+  registration: {
+    href: '/product/registration',
+    title: 'Online registration',
+    text: 'Your own form, one link for families, and a student record for each child you accept.',
+  },
+  spreadsheets: {
+    href: '/compare/google-classroom-and-spreadsheets',
+    title: 'SchoolMule, or Google Classroom and spreadsheets',
+    text: 'What each one does for a small school, and when the free way is enough.',
+  },
   timetable: {
     href: '/timetable-generator',
     title: 'Free timetable generator',

@@ -12,7 +12,8 @@ import StartLink from '../StartLink'
 import { SampleData, ScreenFrame } from '../frames'
 import { Container, H1, H2, Lead, Pill, Section, TextLink, cx } from '../ui'
 
-// The pieces a page for one kind of school is made of (app/(prelogin)/for/*-schools).
+// The pieces a page for one kind of school (app/(prelogin)/for/*-schools) or
+// one part of SchoolMule (app/(prelogin)/product/*) is made of.
 // The pieces repeat; what a page says must not. A page that would only swap one
 // kind of school's name for another shouldn't exist: give each its own sample,
 // its own questions, and one thing no other page has.
@@ -22,6 +23,8 @@ interface HeroProps {
   /** For the breadcrumb. */
   name: string
   path: WebsitePage
+  /** The page this one sits under, for the breadcrumb. */
+  under?: { name: string; path: WebsitePage }
   pill: string
   title: ReactNode
   lead: ReactNode
@@ -31,10 +34,10 @@ interface HeroProps {
   second?: ReactNode
 }
 
-export function SchoolHero({ from, name, path, pill, title, lead, children, second }: HeroProps) {
+export function SchoolHero({ from, name, path, under, pill, title, lead, children, second }: HeroProps) {
   return (
     <>
-      <JsonLd data={breadcrumbSchema([{ name, path }])} />
+      <JsonLd data={breadcrumbSchema([...(under ? [under] : []), { name, path }])} />
       <section aria-labelledby={`${from}-title`} className="bg-gradient-to-b from-mist via-white to-white pb-16 pt-28 sm:pb-24 sm:pt-36 lg:pt-40">
         <Container className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-14">
           <div className="grid justify-items-start gap-6">
