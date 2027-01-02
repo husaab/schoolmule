@@ -117,6 +117,20 @@ describe('pages about one part of SchoolMule, or one kind of school', () => {
   })
 })
 
+// The phone app shows these on its own product page and loads them from this
+// website, by these names (schoolmule-mobile src/lib/marketing/features.ts).
+// A phone with an older version keeps asking for them: change what is in a
+// picture, never its name.
+it('the pictures the installed app loads are still here', () => {
+  const screens = [
+    'admin-approvals', 'admin-calendar', 'admin-messages', 'admin-report-cards', 'admin-schedule', 'admin-staff', 'admin-users',
+    'parent-ask', 'parent-dashboard', 'parent-summary', 'student-feedback', 'student-quiz',
+    'teacher-attendance', 'teacher-gradebook', 'teacher-published', 'teacher-reply',
+  ].map((n) => `screens/${n}.jpg`)
+  const reports = ['report-card-grade5-p2', 'kindergarten-report'].map((n) => `reports/${n}.jpg`)
+  expect([...screens, ...reports].filter((f) => !existsSync(path.join(process.cwd(), 'public/marketing', f)))).toEqual([])
+})
+
 describe('what other software costs', () => {
   const row = (key: string) => YEARLY_COSTS.find((c) => c.key === key)!
   const sums = (key: string) => ([40, 100, 200] as const).map((n) => costText(row(key), n))
