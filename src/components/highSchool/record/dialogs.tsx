@@ -10,7 +10,7 @@ import { Button, Field, FieldRow, ModalBody, ModalFooter, ModalHeader, inputClas
 import { dayWords } from '@/lib/courseMarks'
 import { canWithdraw, correctionWords, priorDraft, priorInput, priorProblem, wholeMark } from '@/lib/highSchoolRecord'
 import {
-  addCommunityHours, addPriorCredit, decideLeaving, getCorrections, saveRecordDetails, setCountsAs, setRequirement, updateCommunityHours, updatePriorCredit,
+  addCommunityHours, addPriorCredit, decideLeaving, getCorrections, saveRecordDetails, setCountsAs, setRequirement, setTranscriptNotes, updateCommunityHours, updatePriorCredit,
 } from '@/services/highSchoolService'
 import type { CommunityHours, CourseAttempt, HighSchoolRecord, RecordCorrection, RequirementId } from '@/services/types/highSchool'
 import RecordDialog from './RecordDialog'
@@ -175,7 +175,7 @@ export function LeavingDialog({ data, attempt, onClose, onSaved }: DialogProps &
             ['withdrawn', 'A withdrawal', 'They left later than that. The transcript shows a W with the mark they had that day.'],
           ] as const).map(([id, title, note]) => (
             <label key={id} className="flex cursor-pointer items-start gap-3 text-sm">
-              <input type="radio" name="leaving" checked={as === id} onChange={() => setAs(id)} className="mt-0.5 h-4 w-4 cursor-pointer accent-cyan-600" />
+              <input type="radio" name="leaving" checked={as === id} onChange={() => setAs(id)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-cyan-600" />
               <span><span className="block font-medium text-slate-900">{title}</span><span className="block text-slate-500">{note}</span></span>
             </label>
           ))}
@@ -187,6 +187,33 @@ export function LeavingDialog({ data, attempt, onClose, onSaved }: DialogProps &
         <Field label="Mark that day" htmlFor="leaving-mark" required><input id="leaving-mark" inputMode="numeric" value={mark} onChange={(e) => setMark(e.target.value)} className={inputClass} /></Field>
       )}
       <Field label="Note" htmlFor="leaving-note" hint="For the office only."><input id="leaving-note" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className={inputClass} /></Field>
+    </RecordDialog>
+  )
+}
+
+/** What the transcript's Note column says beside a course, beyond what the course itself tells it. */
+export function NotesDialog({ data, attempt, onClose, onSaved }: DialogProps & { attempt: CourseAttempt }) {
+  const [notes, setNotes] = useState<string[]>(attempt.transcriptNotes)
+  // Extraordinary circumstances are only ever noted on a Grade 11 or 12 course.
+  const choices = Object.entries(data.options.notes).filter(([letter]) => letter !== 'S' || canWithdraw(attempt))
+  return (
+    <RecordDialog
+      title="Transcript note"
+      subtitle={nameOf(attempt)}
+      onClose={onClose}
+      onSaved={onSaved}
+      onSave={() => setTranscriptNotes(data.studentId, attempt.attemptId, notes)}
+    >
+      <fieldset className="space-y-2.5">
+        <legend className="mb-1.5 text-sm text-slate-600">Tick what applies. Its letter goes in the Note column.</legend>
+        {choices.map(([letter, meaning]) => (
+          <label key={letter} className="flex cursor-pointer items-start gap-3 text-sm text-slate-900">
+            <input type="checkbox" checked={notes.includes(letter)} onChange={(e) => setNotes((was) => (e.target.checked ? [...was, letter] : was.filter((n) => n !== letter)))} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-cyan-600" />
+            <span>{meaning} <span className="text-slate-500">({letter})</span></span>
+          </label>
+        ))}
+      </fieldset>
+      {canWithdraw(attempt) && <p className="text-sm text-slate-500">A parent, or a student who is 18, asks for the extraordinary circumstances note and the principal decides.</p>}
     </RecordDialog>
   )
 }
@@ -213,7 +240,7 @@ export function CountsAsDialog({ data, attempt, onClose, onSaved }: DialogProps 
       </Field>
       {slot && (
         <label className="flex cursor-pointer items-start gap-3 text-sm">
-          <input type="checkbox" checked={substitution} onChange={(e) => setSubstitution(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-cyan-600" />
+          <input type="checkbox" checked={substitution} onChange={(e) => setSubstitution(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-cyan-600" />
           <span>
             <span className="block font-medium text-slate-900">This is a substitution</span>
             <span className="block text-slate-500">The course replaces a compulsory one it isn’t made for. {used} of {allowed} used. The transcript says so.</span>
@@ -270,13 +297,13 @@ export function CorrectionsDialog({ attempt, onClose }: { attempt: CourseAttempt
   }, [attempt.attemptId])
   return (
     <Modal isOpen onClose={onClose} size="md">
-      <ModalHeader title="Corrections" subtitle={nameOf(attempt)} />
+      <ModalHeader title="What was changed" subtitle={nameOf(attempt)} />
       <ModalBody>
         {failed ? <p className="text-sm text-slate-600">They couldn’t be loaded. Close this and try again.</p> : !list ? <div className="flex justify-center py-8"><Spinner size="md" /></div> : (
           <ul className="divide-y divide-line">
             {list.map((c) => (
               <li key={c.changedAt} className="py-2.5 text-sm">
-                <p className="font-medium text-slate-900">{correctionWords(c.before, c.after) || 'The requirement it counts toward'}</p>
+                <p className="font-medium text-slate-900">{correctionWords(c.before, c.after)}</p>
                 <p className="text-slate-700">{c.reason}</p>
                 <p className="text-slate-500">{[c.changedBy, new Date(c.changedAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })].filter(Boolean).join(', ')}</p>
               </li>

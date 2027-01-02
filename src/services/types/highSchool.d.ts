@@ -235,7 +235,11 @@ export interface CourseAttempt {
   otherSchool: string | null
   reason: string | null
   locked: boolean
+  /** Every change after it was locked: the mark, what it counts toward, a transcript note. */
   corrections: number
+  markCorrected: boolean
+  /** Letters the office adds in the transcript's Note column. */
+  transcriptNotes: string[]
 }
 
 export type RequirementId = 'literacy' | 'financial_literacy' | 'online'
@@ -291,7 +295,68 @@ export interface HighSchoolRecord {
   progress: DiplomaProgress
   /** Courses the student left, until the office says what that was. */
   undecided: string[]
-  options: { slots: { id: string; label: string }[]; methods: Record<RequirementId, Record<string, string>> }
+  options: { slots: { id: string; label: string }[]; methods: Record<RequirementId, Record<string, string>>; notes: Record<string, string> }
+}
+
+// ── Transcripts ──
+
+export interface TranscriptRow {
+  year: string
+  month: string
+  level: string
+  title: string
+  code: string
+  mark: string
+  /** 1.00, 0 (failed), R (repeated) or W (withdrawn). */
+  credit: string
+  compulsory: string
+  note: string
+}
+export interface TranscriptContents {
+  version: number
+  /** Only on one that was issued. */
+  issuedOn?: string
+  student: { lastName: string; givenNames: string; oen: string; birthDate: string | null; enteredOn: string | null }
+  school: { name: string; number: string; boardName: string; boardNumber: string; principal: string }
+  rows: TranscriptRow[]
+  totals: { credits: string; compulsory: string }
+  boxes: Record<RequirementId | 'hours', { met: boolean; na: boolean }>
+  diploma: { name: string; on: string } | null
+}
+/** Another record that may be the same student's. */
+export interface LookalikeRecord {
+  recordId: string
+  studentId: string
+  name: string
+  grade: string | null
+  birthDate: string | null
+  year: string | null
+  courses: number
+}
+export interface TranscriptProblem {
+  code: string
+  message: string
+  others?: LookalikeRecord[]
+}
+export interface TranscriptIssue {
+  issueId: string
+  issuedTo: string
+  reason: string | null
+  issuedOn: string
+  issuedBy: string | null
+  /** It still says what the record says today. */
+  current: boolean
+}
+export interface Transcript {
+  mayIssue: boolean
+  why: string | null
+  contents: TranscriptContents
+  /** Sent back when issuing, so what is issued is what was looked at. */
+  stamp: string
+  problems: TranscriptProblem[]
+  /** Finished courses whose final marks aren't locked. */
+  waiting: string[]
+  issues: TranscriptIssue[]
 }
 
 export interface PriorCreditInput {

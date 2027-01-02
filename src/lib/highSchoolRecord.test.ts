@@ -5,7 +5,7 @@ import { attemptStatus, byYear, correctionWords, earnedWords, leftToDo, priorDra
 const attempt = (o: Partial<CourseAttempt> = {}): CourseAttempt => ({
   attemptId: 'a1', source: 'class', classId: 'c1', code: 'ENL1W', title: 'English', grade: '9', courseType: 'W', subjectArea: 'english', isMinistry: true, creditValue: 1, creditEarned: 1,
   online: false, span: 'semester', status: 'completed', startedOn: '2026-09-08', endedOn: '2027-01-31', completedOn: '2027-01-31', mark: 82, compulsoryCredits: null, countsAs: null,
-  substitution: false, otherSchool: null, reason: null, locked: true, corrections: 0, ...o,
+  substitution: false, otherSchool: null, reason: null, locked: true, corrections: 0, markCorrected: false, transcriptNotes: [], ...o,
 })
 const progress = (o: Partial<DiplomaProgress> = {}): DiplomaProgress => ({
   rules: { from: 2024, label: '', compulsory: 17 }, credits: { needed: 30, earned: 18, left: 12 }, compulsory: { needed: 17, left: 9, granted: 0, slots: [] },
@@ -35,7 +35,10 @@ describe('a course on the record', () => {
     expect(list.map((y) => [y.year, y.attempts.map((a) => a.attemptId)])).toEqual([['2026–2027', ['a1']], ['2024–2025', ['a2']]])
   })
   it('words a correction', () => {
-    expect(correctionWords({ mark: 48, status: 'failed', credit_earned: 0 }, { mark: 52, status: 'completed', credit_earned: 1 })).toBe('mark 48 to 52, credit 0 to 1')
+    expect(correctionWords({ mark: 48, status: 'failed', credit_earned: 0 }, { mark: 52, status: 'completed', credit_earned: 1 })).toBe('Mark 48 to 52, credit 0 to 1')
+    expect(correctionWords({ transcript_notes: '' }, { transcript_notes: 'F' })).toBe('Transcript note none to F')
+    expect(correctionWords({ counts_as: null }, { counts_as: 'arts' })).toBe('What it counts toward')
+    expect(correctionWords({ other_school: null }, { other_school: 'Example Secondary School' })).toBe('Its details')
   })
 })
 

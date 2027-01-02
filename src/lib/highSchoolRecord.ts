@@ -106,7 +106,11 @@ export const priorInput = (d: PriorDraft): PriorCreditInput => ({
     : { code: d.code.trim().toUpperCase(), mark: Number(d.mark), online: d.online, ...(d.grade && { grade: d.grade }), ...(d.credits.trim() && { credits: Number(d.credits) }) }),
 })
 
-const FIELD_WORDS: Record<string, string> = { mark: 'mark', credit_earned: 'credit', status: 'result', counts_as: 'requirement', substitution: 'substitution' }
-/** "mark 48 to 52, credit 0 to 1" from a correction. */
-export const correctionWords = (before: Record<string, unknown>, after: Record<string, unknown>): string =>
-  Object.keys(after).filter((k) => FIELD_WORDS[k] && k !== 'status').map((k) => `${FIELD_WORDS[k]} ${String(before[k] ?? 'none')} to ${String(after[k] ?? 'none')}`).join(', ')
+const CHANGED_WORDS = { mark: 'Mark', credit_earned: 'Credit', transcript_notes: 'Transcript note' }
+const valueWords = (v: unknown): string => (v === null || v === undefined || v === '' ? 'none' : String(v))
+/** "Mark 48 to 52, credit 0 to 1" from a change; what a course counts toward is only named. */
+export const correctionWords = (before: Record<string, unknown>, after: Record<string, unknown>): string => {
+  const said = Object.entries(CHANGED_WORDS).filter(([k]) => k in after).map(([k, name]) => `${name} ${valueWords(before[k])} to ${valueWords(after[k])}`)
+  if ('counts_as' in after || 'substitution' in after) said.push('What it counts toward')
+  return (said.length > 0 ? said : ['Its details']).map((s, i) => (i === 0 ? s : s[0].toLowerCase() + s.slice(1))).join(', ')
+}

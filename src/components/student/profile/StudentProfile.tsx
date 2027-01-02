@@ -293,7 +293,7 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
             )}
           </>
         ) : tab === 'high-school' ? (
-          <HighSchoolTab studentId={studentId} />
+          <HighSchoolTab studentId={studentId} onEditStudent={archived || !canManageStudent ? undefined : () => setModal('edit')} />
         ) : tab === 'attendance' ? (
           <AttendanceTab overview={overview} />
         ) : tab === 'reports' ? (

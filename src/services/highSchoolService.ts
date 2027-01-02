@@ -3,11 +3,12 @@
 // SchoolMule to confirm its Ontario credits, its courses, each reporting
 // period's marks, and each student's credits and diploma progress.
 
-import apiClient from './apiClient'
+import apiClient, { ApiError, handleSessionFailure, isApiError } from './apiClient'
+import { refusalText } from '@/lib/readOnly'
 import type { CommentsStatus } from '@/lib/reportRoster'
 import type {
   Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
-  PriorCreditInput, RecordCorrection, RecordDetails, ReportingPeriod, ReportingPeriodInput, RequirementId,
+  PriorCreditInput, RecordCorrection, RecordDetails, ReportingPeriod, ReportingPeriodInput, RequirementId, Transcript, TranscriptIssue,
 } from './types/highSchool'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -109,6 +110,8 @@ export const decideLeaving = (studentId: string, attemptId: string, body: { as: 
   changeRecord(`${student(studentId)}/courses/${attemptId}/leaving`, 'PUT', body)
 export const setCountsAs = (studentId: string, attemptId: string, body: { countsAs: string | null; substitution?: boolean; reason?: string }) =>
   changeRecord(`${student(studentId)}/courses/${attemptId}/counts-as`, 'PUT', body)
+export const setTranscriptNotes = (studentId: string, attemptId: string, notes: string[]) =>
+  changeRecord(`${student(studentId)}/courses/${attemptId}/transcript-notes`, 'PUT', { notes })
 export const addPriorCredit = (studentId: string, body: PriorCreditInput) => changeRecord(`${student(studentId)}/prior`, 'POST', body)
 export const updatePriorCredit = (studentId: string, attemptId: string, body: PriorCreditInput) => changeRecord(`${student(studentId)}/prior/${attemptId}`, 'PATCH', body)
 export const deletePriorCredit = (studentId: string, attemptId: string) => changeRecord(`${student(studentId)}/prior/${attemptId}`, 'DELETE')
@@ -119,3 +122,39 @@ export const deleteCommunityHours = (studentId: string, entryId: string) => chan
 export const setRequirement = (studentId: string, requirement: RequirementId, body: { how: string | null; metOn?: string | null; mark?: number | null; note?: string }) =>
   changeRecord(`${student(studentId)}/requirements/${requirement}`, 'PUT', body)
 export const getCorrections = async (attemptId: string) => (await apiClient<Envelope<{ corrections: RecordCorrection[] }>>(`${base}/corrections/${attemptId}`)).data.corrections
+
+// ── Transcripts: only for a school that can grant credits ──
+
+/** Null for a school that never could grant Ontario credits: it has no transcripts. */
+export const getTranscript = async (studentId: string): Promise<Transcript | null> => {
+  try {
+    return (await apiClient<Envelope<Transcript>>(`${base}/students/${studentId}/transcript`, { expected: [403, 404] })).data
+  } catch (err) {
+    if (isApiError(err) && err.status === 403) return null
+    throw err
+  }
+}
+/** 409 NOT_READY, or CHANGED when the record is no longer what `stamp` stands for. */
+export const issueTranscript = async (studentId: string, body: { issuedTo: string; reason?: string; stamp: string }) =>
+  (await apiClient<Envelope<TranscriptIssue>>(`${base}/students/${studentId}/transcripts`, { method: 'POST', body, expected: sheetRefusals })).data
+/** The same student: everything on the other record moves to this one, for good. */
+export const joinRecord = async (studentId: string, recordId: string) =>
+  (await apiClient<Envelope<Transcript>>(`${student(studentId)}/same-as/${recordId}`, { method: 'POST', expected: sheetRefusals })).data
+/** Somebody else: it isn't asked again. */
+export const keepRecordsApart = async (studentId: string, recordId: string) =>
+  (await apiClient<Envelope<Transcript>>(`${student(studentId)}/not-same-as/${recordId}`, { method: 'POST', expected: sheetRefusals })).data
+
+const fetchPdf = async (path: string, failed: string): Promise<Blob> => {
+  const token = typeof window === 'undefined' ? null : localStorage.getItem('auth_token')
+  const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}${path}`, { headers: { ...(token && { Authorization: `Bearer ${token}` }) } })
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    await handleSessionFailure(response.status, body, token)
+    throw new ApiError(refusalText(response.status, body) || `${failed}. Try again.`, { status: response.status, code: body?.code })
+  }
+  return response.blob()
+}
+
+/** An unofficial copy of the record as it is now, or an issued transcript for the Ministry's blank form. */
+export const transcriptPdf = (of: { studentId: string } | { issueId: string }): Promise<Blob> =>
+  fetchPdf('issueId' in of ? `${base}/transcripts/${of.issueId}/transcript.pdf` : `${base}/students/${of.studentId}/transcript.pdf`, 'The transcript couldn’t be printed')

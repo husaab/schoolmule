@@ -10,13 +10,15 @@ import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer
 import MenuButton, { type MenuItem } from '@/components/shared/MenuButton'
 import { Card, EmptyState } from '@/components/student/profile/ui'
 import { dayWords } from '@/lib/courseMarks'
-import { attemptStatus, byYear, earnedWords, leftToDo, progressLine, requirementOf, type AttemptTone } from '@/lib/highSchoolRecord'
+import { takesNotes } from '@/lib/transcript'
+import { attemptStatus, byYear, canWithdraw, earnedWords, leftToDo, progressLine, requirementOf, type AttemptTone } from '@/lib/highSchoolRecord'
 import { isApiError } from '@/services/apiClient'
 import { deleteCommunityHours, deletePriorCredit, getHighSchoolRecord } from '@/services/highSchoolService'
 import type { CommunityHours, CourseAttempt, HighSchoolRecord, RequirementId } from '@/services/types/highSchool'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { wordsOf } from '../words'
-import { CorrectionsDialog, CountsAsDialog, DetailsDialog, HoursDialog, LeavingDialog, PriorCreditDialog, RequirementDialog } from './dialogs'
+import { CorrectionsDialog, CountsAsDialog, DetailsDialog, HoursDialog, LeavingDialog, NotesDialog, PriorCreditDialog, RequirementDialog } from './dialogs'
+import TranscriptCard from './TranscriptCard'
 
 const TONE: Record<AttemptTone, string> = { good: 'bg-emerald-50 text-emerald-800', bad: 'bg-rose-50 text-rose-700', wait: 'bg-amber-50 text-amber-800', quiet: 'bg-slate-100 text-slate-700' }
 const iconButton =
@@ -28,7 +30,7 @@ type Open =
   | { kind: 'prior'; attempt: CourseAttempt | null }
   | { kind: 'hours'; entry: CommunityHours | null }
   | { kind: 'requirement'; id: RequirementId; label: string }
-  | { kind: 'leaving' | 'counts' | 'corrections'; attempt: CourseAttempt }
+  | { kind: 'leaving' | 'counts' | 'notes' | 'corrections'; attempt: CourseAttempt }
 
 const Meter = ({ done, needed, label }: { done: number; needed: number; label: string }) => (
   <div>
@@ -39,7 +41,13 @@ const Meter = ({ done, needed, label }: { done: number; needed: number; label: s
   </div>
 )
 
-export default function HighSchoolTab({ studentId, children }: { studentId: string; children?: (record: HighSchoolRecord) => ReactNode }) {
+interface HighSchoolTabProps {
+  studentId: string
+  /** Opens the student's own details (education number, birth date); left out for whoever can't change them. */
+  onEditStudent?: () => void
+}
+
+export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTabProps) {
   const notify = useNotificationStore((s) => s.showNotification)
   const [state, setState] = useState<{ studentId: string; data: HighSchoolRecord | null; none: boolean } | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
@@ -76,7 +84,8 @@ export default function HighSchoolTab({ studentId, children }: { studentId: stri
   const menuFor = (a: CourseAttempt): MenuItem[] => [
     ...(['left', 'withdrawn', 'void'].includes(a.status) ? [{ key: 'leaving', label: 'What leaving was…', onSelect: () => setOpen({ kind: 'leaving', attempt: a }) }] : []),
     ...(a.creditEarned > 0 && a.source !== 'equivalent' ? [{ key: 'counts', label: 'Counts toward…', onSelect: () => setOpen({ kind: 'counts', attempt: a }) }] : []),
-    ...(a.corrections > 0 ? [{ key: 'corrections', label: 'Corrections', onSelect: () => setOpen({ kind: 'corrections', attempt: a }) }] : []),
+    ...(takesNotes(a) ? [{ key: 'notes', label: 'Transcript note…', onSelect: () => setOpen({ kind: 'notes', attempt: a }) }] : []),
+    ...(a.corrections > 0 ? [{ key: 'corrections', label: 'What was changed', onSelect: () => setOpen({ kind: 'corrections', attempt: a }) }] : []),
     ...(a.source !== 'class' ? [
       { key: 'edit', label: 'Edit', icon: PencilSquareIcon, onSelect: () => setOpen({ kind: 'prior', attempt: a }) },
       { key: 'delete', label: 'Delete', icon: TrashIcon, danger: true, onSelect: () => remove('Delete these credits?', <><strong>{a.title}</strong> comes off {data.name}’s record.</>, () => deletePriorCredit(studentId, a.attemptId)) },
@@ -127,7 +136,7 @@ export default function HighSchoolTab({ studentId, children }: { studentId: stri
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-slate-900">{a.code && <span className="mr-2">{a.code}</span>}{a.title}</span>
                       <span className="block text-slate-500">
-                        {[earnedWords(a), fills && `${a.substitution ? 'Substituted for' : 'Counts as'} ${fills}`, a.otherSchool, a.corrections > 0 && 'Corrected'].filter(Boolean).join(' · ')}
+                        {[earnedWords(a), fills && `${a.substitution ? 'Substituted for' : 'Counts as'} ${fills}`, a.otherSchool, a.markCorrected && 'Mark corrected'].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     <span className={`w-12 text-right font-semibold tabular-nums text-slate-900 ${a.mark === null ? 'hidden sm:block' : ''}`}>{a.mark === null ? '' : `${a.mark}%`}</span>
@@ -199,7 +208,13 @@ export default function HighSchoolTab({ studentId, children }: { studentId: stri
         </div>
       </div>
 
-      {children?.(data)}
+      <TranscriptCard
+        data={data}
+        onDetails={() => setOpen({ kind: 'details' })}
+        onEditStudent={onEditStudent}
+        onLeaving={() => { const a = data.attempts.find((x) => x.status === 'left' && canWithdraw(x)); if (a) setOpen({ kind: 'leaving', attempt: a }) }}
+        onJoined={() => void load()}
+      />
 
       {open?.kind === 'details' && <DetailsDialog data={data} onClose={close} onSaved={saved} />}
       {open?.kind === 'prior' && <PriorCreditDialog data={data} attempt={open.attempt} onClose={close} onSaved={saved} />}
@@ -207,6 +222,7 @@ export default function HighSchoolTab({ studentId, children }: { studentId: stri
       {open?.kind === 'requirement' && <RequirementDialog data={data} requirement={open.id} label={open.label} onClose={close} onSaved={saved} />}
       {open?.kind === 'leaving' && <LeavingDialog data={data} attempt={open.attempt} onClose={close} onSaved={saved} />}
       {open?.kind === 'counts' && <CountsAsDialog data={data} attempt={open.attempt} onClose={close} onSaved={saved} />}
+      {open?.kind === 'notes' && <NotesDialog data={data} attempt={open.attempt} onClose={close} onSaved={saved} />}
       {open?.kind === 'corrections' && <CorrectionsDialog attempt={open.attempt} onClose={close} />}
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
