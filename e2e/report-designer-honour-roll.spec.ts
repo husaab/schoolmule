@@ -149,7 +149,7 @@ test('progress report: the tiles and the marks layout are editable', async ({ pa
   await customize(page, 'progress-standard', 'progress_report', `E2E honour progress ${RUN}`);
   await selectLayer(page, 'Subjects');
   await openSection(page, 'Card details');
-  const tile = () => frame(page).getByText('Work Habits').first().locator('xpath=following-sibling::div[1]');
+  const tile = () => frame(page).getByText('Work Habits', { exact: true }).first().locator('xpath=following-sibling::div[1]');
   await expect(tile()).toBeVisible();
   expect(await css(tile(), 'padding-top')).toBe('6px');
   expect(await css(tile(), 'border-top-left-radius')).toBe('0px');

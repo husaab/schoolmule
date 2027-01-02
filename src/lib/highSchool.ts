@@ -8,7 +8,6 @@ export const highSchoolInput = (s: HighSchoolSettings): HighSchoolSettingsInput 
   enabled: s.enabled,
   topGrade: s.topGrade ?? '12',
   ministrySchoolNumber: s.ministrySchoolNumber ?? '',
-  boardName: s.boardName ?? '',
   boardNumber: s.boardNumber ?? '',
   familiesSee: s.familiesSee ?? 'emailed',
 })

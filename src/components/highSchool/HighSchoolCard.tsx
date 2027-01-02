@@ -73,18 +73,15 @@ function Form({ settings, onSaved }: { settings: HighSchoolSettings; onSaved: (s
             </Field>
           </FieldRow>
           <FieldRow>
-            <Field label="School board" htmlFor="hs-board" hint="Leave blank for a private school.">
-              <input id="hs-board" value={form.boardName} onChange={(e) => set('boardName', e.target.value)} className={inputClass} />
-            </Field>
-            <Field label="Board number" htmlFor="hs-board-number">
+            <Field label="School board number" htmlFor="hs-board-number" hint="Leave blank for a private school. The board's name is in the school's details above.">
               <input id="hs-board-number" value={form.boardNumber} onChange={(e) => set('boardNumber', e.target.value)} className={inputClass} />
             </Field>
+            <Field label="Parents and students see final marks and credits" htmlFor="hs-families" hint={FAMILIES_SEE.find((f) => f.value === form.familiesSee)?.hint}>
+              <select id="hs-families" value={form.familiesSee} onChange={(e) => set('familiesSee', e.target.value as FamiliesSee)} className={selectClass}>
+                {FAMILIES_SEE.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </select>
+            </Field>
           </FieldRow>
-          <Field label="Parents and students see final marks and credits" htmlFor="hs-families" hint={FAMILIES_SEE.find((f) => f.value === form.familiesSee)?.hint}>
-            <select id="hs-families" value={form.familiesSee} onChange={(e) => set('familiesSee', e.target.value as FamiliesSee)} className={selectClass}>
-              {FAMILIES_SEE.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
-          </Field>
         </>
       )}
 

@@ -70,11 +70,12 @@ async function waitSaved(page: Page) {
 test('lists the SchoolMule designs with live thumbnails', async ({ page }) => {
   await page.goto('/admin-panel/report-templates');
   const defaults = page.getByTestId('default-list');
-  await expect(defaults.locator('[data-testid^="default-card-"]')).toHaveCount(7);
-  for (const key of ['progress-jk', 'progress-sk', 'progress-standard', 'report-card-standard', 'report-card-t1t2final', 'report-card-jk', 'report-card-sk']) {
+  await expect(defaults.locator('[data-testid^="default-card-"]')).toHaveCount(9);
+  for (const key of ['progress-jk', 'progress-sk', 'progress-standard', 'report-card-standard', 'report-card-t1t2final', 'report-card-jk', 'report-card-sk', 'report-card-high-provincial', 'report-card-high']) {
     await expect(page.getByTestId(`default-card-${key}`)).toBeVisible();
   }
-  // A thumbnail actually rendered pages inside its frame.
+  // A thumbnail actually rendered pages inside its frame (it draws once it is on screen).
+  await page.getByTestId('default-card-progress-sk').scrollIntoViewIfNeeded();
   const frame = page.getByTestId('default-card-progress-sk').frameLocator('iframe');
   await expect(frame.locator('.rk-page').first()).toBeVisible();
 });
@@ -86,11 +87,12 @@ test('customises the SK design and opens it in the designer', async ({ page }) =
   await page.getByTestId('create-template').click();
   await page.waitForURL(/\/admin-panel\/report-templates\/[0-9a-f-]{36}$/);
   templateId = page.url().split('/').pop()!;
-  await expect(page.getByTestId('page-count')).toHaveText(/3 pages · Letter/);
+  // The stamp under the signatures takes the sample onto a fourth page.
+  await expect(page.getByTestId('page-count')).toHaveText(/4 pages · Letter/);
   await expect(page.getByTestId('save-state')).toHaveText('Draft saved');
   // The real report pages render in the canvas frame, logo included (school asset).
   const frame = page.getByTestId('designer-canvas').frameLocator('iframe');
-  await expect(frame.locator('.rk-page')).toHaveCount(3);
+  await expect(frame.locator('.rk-page')).toHaveCount(4);
   await expect(frame.getByText('LEARNING SKILLS')).toBeVisible();
 });
 

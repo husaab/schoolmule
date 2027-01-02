@@ -21,7 +21,6 @@ export interface HighSchoolSettings {
   enabled: boolean
   topGrade: SecondaryGrade | null
   ministrySchoolNumber: string | null
-  boardName: string | null
   boardNumber: string | null
   familiesSee: FamiliesSee
   credits: { granted: boolean; requestedAt: string | null; periods: CreditPeriod[] }
@@ -31,7 +30,6 @@ export interface HighSchoolSettingsInput {
   enabled: boolean
   topGrade: SecondaryGrade
   ministrySchoolNumber: string
-  boardName: string
   boardNumber: string
   familiesSee: FamiliesSee
 }

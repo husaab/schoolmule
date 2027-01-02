@@ -3,14 +3,14 @@ import type { HighSchoolSettings } from '@/services/types/highSchool'
 import { creditStanding, highSchoolInput, highSchoolProblem } from './highSchool'
 
 const settings = (over: Partial<HighSchoolSettings> = {}): HighSchoolSettings => ({
-  enabled: true, topGrade: '12', ministrySchoolNumber: '123456', boardName: null, boardNumber: null, familiesSee: 'emailed',
+  enabled: true, topGrade: '12', ministrySchoolNumber: '123456', boardNumber: null, familiesSee: 'emailed',
   credits: { granted: false, requestedAt: null, periods: [] }, ...over,
 })
 
 describe('School Settings → High school', () => {
   it('opens on Grade 12 for a school that never chose', () => {
     expect(highSchoolInput(settings({ enabled: false, topGrade: null, ministrySchoolNumber: null }))).toEqual({
-      enabled: false, topGrade: '12', ministrySchoolNumber: '', boardName: '', boardNumber: '', familiesSee: 'emailed',
+      enabled: false, topGrade: '12', ministrySchoolNumber: '', boardNumber: '', familiesSee: 'emailed',
     })
   })
 
