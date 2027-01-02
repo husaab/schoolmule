@@ -94,9 +94,11 @@ export default function GeneratorFlow({
   const [building, setBuilding] = useState(false)
   const buildingRef = useRef(false)
   // What went wrong with the last build, and whether the backend said it didn't count.
-  const [problem, setProblem] = useState<{ text: string; notCounted: boolean } | null>(null)
+  // `paused`: a read-only school (inside SchoolMule). Its words as a plain notice, with no Try again.
+  const [problem, setProblem] = useState<{ text: string; notCounted: boolean; paused?: boolean } | null>(null)
   // Undo my change put the setup back here, but saving it (workspace or planner) didn't work.
-  const [undoNotSaved, setUndoNotSaved] = useState(false)
+  // Undo my change wasn't saved: false, or why not when the school is read-only (nothing to try again).
+  const [undoNotSaved, setUndoNotSaved] = useState<false | { paused: string | null }>(false)
   const [savingUndo, setSavingUndo] = useState(false)
   // Bumped by each build and each save of an Undo: an older save's answer is about a setup since saved again.
   const undoSaveSeq = useRef(0)
@@ -236,7 +238,7 @@ export default function GeneratorFlow({
     }
     // Busy, timeout or an error: say so where they are. After Save, that's back where they pressed build.
     if (stepRef.current === 'save') go(returnTo)
-    setProblem({ text: out.message, notCounted: saysNotCounted(out, mode) })
+    setProblem({ text: out.message, notCounted: saysNotCounted(out, mode), paused: out.paused })
   }
 
   const runBuild = async (request: BuildRequest = {}) => {
@@ -270,7 +272,7 @@ export default function GeneratorFlow({
       if (!rev.ok) {
         buildingRef.current = false
         setBuilding(false)
-        return setProblem({ text: rev.message, notCounted: false })
+        return setProblem({ text: rev.message, notCounted: false, paused: rev.paused })
       }
       changedHere = true
       req = { ...request, instruction: undefined }
@@ -302,7 +304,7 @@ export default function GeneratorFlow({
     const out = await saving
     if (seq !== undoSaveSeq.current) return
     setSavingUndo(false)
-    setUndoNotSaved(!!out && !out.ok)
+    setUndoNotSaved(out && !out.ok ? { paused: out.paused ? out.message : null } : false)
   }
 
   const undoChange = () => {
@@ -558,6 +560,8 @@ export default function GeneratorFlow({
       <div ref={banner} aria-live="polite" className="scroll-mt-28 print:hidden empty:hidden">
         {building && step !== 'save' ? (
           <p className="rounded-xl bg-cyan-50 px-4 py-3 text-[15px] text-cyan-800">{BUILDING.live(thing)}</p>
+        ) : problem?.paused ? (
+          <p role="status" className="rounded-xl bg-fill px-4 py-3 text-[15px] text-slate-700">{problem.text}</p>
         ) : problem ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-[15px] text-amber-900">
@@ -568,6 +572,10 @@ export default function GeneratorFlow({
               {BUILDING.tryAgain}
             </button>
           </div>
+        ) : undoNotSaved && undoNotSaved.paused ? (
+          <p role="status" className="rounded-xl bg-fill px-4 py-3 text-[15px] text-slate-700">
+            {NOTHING_FITS.undoNotSaved(isPublic)} {undoNotSaved.paused}
+          </p>
         ) : undoNotSaved ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-[15px] text-amber-900">{NOTHING_FITS.undoNotSaved(isPublic)}</p>

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const handleUnauthorized = vi.fn()
 vi.mock('./sessionExpiry', () => ({ handleUnauthorized, handleAccountNotVerified: vi.fn() }))
 vi.mock('./clientErrors', () => ({ reportClientEvent: vi.fn() }))
+const handleSchoolReadOnly = vi.fn()
+vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly, handleSavedWhileReadOnly: vi.fn() }))
 
 const memory = new Map<string, string>()
 const fetchMock = vi.fn()
@@ -18,6 +20,7 @@ const reply = (status: number, body: unknown) =>
 
 const service = await import('./timetableService')
 import { mapleSetup } from '@/test/timetableFixtures'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 const last = () => {
   const [url, init] = fetchMock.mock.calls.at(-1)!
@@ -273,6 +276,29 @@ describe('timetableService', () => {
     // Anything else is still thrown, for the screen to word.
     reply(400, { message: 'Paste up to 8,000 characters.' })
     await expect(service.appRead({ text: 't', template: 'school' })).rejects.toMatchObject({ status: 400 })
+  })
+
+  it("keeps the AI limit's code with its sentence, so a paused school's refusal can be a plain notice", async () => {
+    const off = { success: false, status: 'failed', code: 'AI_LIMIT_SCHOOL_PAUSED', message: "AI features aren't available at your school right now." }
+    reply(429, off)
+    expect(await service.appRead({ text: 't', template: 'school' })).toEqual({ rateLimited: true, code: off.code, message: off.message })
+    reply(429, off)
+    expect(await service.appRevise(mapleSetup(), 'No PE on Monday')).toEqual({ rateLimited: true, code: off.code, message: off.message })
+  })
+
+  it("a read-only school's refusal is thrown with main's one sentence and its code, and said once", async () => {
+    handleSchoolReadOnly.mockReset()
+    const refusal = { success: false, status: 'failed', code: 'SCHOOL_READ_ONLY', message: 'Words for an administrator.' }
+    const calls: (() => Promise<unknown>)[] = [
+      () => service.applySetup(mapleSetup()),
+      () => service.appCheckSwap({ sessions: [], a: 'x:0', b: 'y:0' }),
+      () => service.appRead({ text: 't', template: 'school' }),
+    ]
+    for (const call of calls) {
+      reply(402, refusal)
+      await expect(call()).rejects.toMatchObject({ status: 402, code: 'SCHOOL_READ_ONLY', message: READ_ONLY_MESSAGE })
+    }
+    expect(handleSchoolReadOnly).toHaveBeenCalledTimes(calls.length)
   })
 
   describe('applySetup answer', () => {

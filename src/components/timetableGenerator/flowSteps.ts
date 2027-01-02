@@ -21,9 +21,10 @@ export async function reviseHere(
   gen: GeneratorService,
   current: TimetableSetup,
   instruction: string,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true } | { ok: false; message: string; paused?: true }> {
   const rev = await gen.revise(current, instruction)
-  if (!rev.ok) return { ok: false, message: rev.message }
+  // A read-only school's AI is off: its words, with nothing to try again.
+  if (!rev.ok) return { ok: false, message: rev.message, ...(rev.paused ? { paused: true as const } : {}) }
   if (!store().applyPatch(rev.value.patch)) return { ok: false, message: store().error ?? ERRORS.generic }
   return { ok: true }
 }

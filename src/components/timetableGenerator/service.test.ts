@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/services/apiClient'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 import { ERRORS } from './copy'
 
 const tt = vi.hoisted(() => ({
@@ -42,6 +43,24 @@ describe('toOutcome', () => {
     const crash = new ApiError('Internal Server Error', { status: 500 })
     expect(await toOutcome(async () => { throw crash })).toEqual({ ok: false, message: ERRORS.generic })
     expect(await toOutcome(async () => { throw new TypeError('Failed to fetch') })).toEqual({ ok: false, message: ERRORS.generic })
+  })
+
+  it("a read-only school's refusal says so in main's one sentence, and is a plain notice", async () => {
+    // apiClient and apiUpload already put READ_ONLY_MESSAGE in place of the server's words for administrators.
+    const readOnly = new ApiError(READ_ONLY_MESSAGE, { status: 402, code: 'SCHOOL_READ_ONLY' })
+    expect(errorMessage(readOnly)).toBe(READ_ONLY_MESSAGE)
+    expect(await toOutcome(async () => { throw readOnly })).toEqual({ ok: false, paused: true, message: READ_ONLY_MESSAGE })
+  })
+
+  it("an AI refusal says the server's reason: a paused school's is a plain notice, a limit is not", async () => {
+    const off = "AI features aren't available at your school right now."
+    expect(await toOutcome(async () => ({ rateLimited: true, code: 'AI_LIMIT_SCHOOL_PAUSED', message: off })))
+      .toEqual({ ok: false, rateLimited: true, paused: true, message: off })
+    const today = "You've reached today's limit for AI features. It resets tomorrow."
+    expect(await toOutcome(async () => ({ rateLimited: true, code: 'AI_LIMIT_USER_DAILY', message: today })))
+      .toEqual({ ok: false, rateLimited: true, message: today })
+    // A limit that came some other way than a 429 still says the server's words.
+    expect(errorMessage(new ApiError(off, { status: 403, code: 'AI_LIMIT_SCHOOL_PAUSED' }))).toBe(off)
   })
 
   it('writes a message for anything', () => {

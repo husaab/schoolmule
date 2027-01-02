@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./sessionExpiry', () => ({ handleUnauthorized: vi.fn(), handleAccountNotVerified: vi.fn() }))
 vi.mock('./clientErrors', () => ({ reportClientEvent: vi.fn() }))
+const handleSchoolReadOnly = vi.fn()
+vi.mock('./schoolReadOnly', () => ({ handleSchoolReadOnly, handleSavedWhileReadOnly: vi.fn() }))
 
 const memory = new Map<string, string>()
 const fetchMock = vi.fn()
@@ -223,6 +225,20 @@ describe('generateSchedules', () => {
   it('turns a page that is not JSON into plain words', async () => {
     notJson(502)
     expect(await service.generateSchedules({})).toMatchObject({ ok: false, kind: 'error', message: "The timetable couldn't be made. Check your connection and try again." })
+  })
+
+  it("a read-only school's generate is a plain notice in main's one sentence, and the school is told once", async () => {
+    handleSchoolReadOnly.mockReset()
+    const body = { success: false, status: 'failed', code: 'SCHOOL_READ_ONLY', message: 'Words for an administrator.' }
+    fetchMock.mockResolvedValueOnce({
+      ok: false, status: 402, statusText: '', headers: { get: () => null },
+      json: async () => body,
+      clone: () => ({ json: async () => body }),
+    })
+    const { READ_ONLY_MESSAGE } = await import('@/lib/readOnly')
+    expect(await service.generateSchedules({})).toMatchObject({ ok: false, kind: 'readOnly', status: 402, message: READ_ONLY_MESSAGE, failure: null })
+    expect(handleSchoolReadOnly).toHaveBeenCalledTimes(1)
+    expect(service.readGenerateFailure(402, body)).toMatchObject({ kind: 'readOnly', message: READ_ONLY_MESSAGE })
   })
 
   it("keeps a 400's plain message (the setup is missing something)", async () => {

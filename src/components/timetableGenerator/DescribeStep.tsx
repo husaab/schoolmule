@@ -65,6 +65,8 @@ export default function DescribeStep({
   const [dragging, setDragging] = useState(false)
   const [reading, setReading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Inside SchoolMule, a read-only school's AI is off: said as a plain notice, and reading again won't help.
+  const [paused, setPaused] = useState(false)
 
   const pickTemplate = (next: Template) => {
     setTemplate(next)
@@ -90,7 +92,7 @@ export default function DescribeStep({
   }
 
   const read = async () => {
-    if (reading) return
+    if (reading || paused) return
     if (!text.trim() && !files.length) return setError(DESCRIBE.empty)
     if (text.length > MAX_TEXT) return setError(DESCRIBE.tooLong)
     setError(null)
@@ -98,7 +100,10 @@ export default function DescribeStep({
     setReading(true)
     const out = await svc.read({ text, template, files })
     setReading(false)
-    if (!out.ok) return setError(out.message)
+    if (!out.ok) {
+      setPaused(out.paused === true)
+      return setError(out.message)
+    }
     const result = out.value
     loadReadResult(result)
     trackTimetable('tt_read', result.setup.template, {
@@ -241,8 +246,8 @@ export default function DescribeStep({
             <button
               type="button"
               onClick={() => void read()}
-              disabled={reading}
-              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-[10px] bg-accent px-5.5 text-base font-medium text-on-accent transition-colors hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+              disabled={reading || paused}
+              className={`inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-[10px] bg-accent px-5.5 text-base font-medium text-on-accent transition-colors hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-70 ${paused ? 'disabled:cursor-not-allowed' : 'disabled:cursor-wait'}`}
             >
               {reading ? DESCRIBE.reading : DESCRIBE.read(copy.noun)}
               <ArrowRight className="size-[18px]" strokeWidth={1.8} aria-hidden />
@@ -250,7 +255,7 @@ export default function DescribeStep({
           </div>
         </div>
         <div aria-live="polite">
-          {error && <p role="alert" className="text-right text-sm text-rose-700">{error}</p>}
+          {error && <p role="alert" className={`text-right text-sm ${paused ? 'text-slate-600' : 'text-rose-700'}`}>{error}</p>}
         </div>
       </section>
 

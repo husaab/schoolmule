@@ -38,17 +38,19 @@ export const clearToken = () => setToken(null)
 export interface RateLimited {
   rateLimited: true
   message: string
+  /** The server's code, when it sent one: an AI limit (`AI_LIMIT_`), `AI_LIMIT_SCHOOL_PAUSED` at a read-only school. */
+  code?: string
 }
 
 export const isRateLimited = (v: unknown): v is RateLimited =>
   typeof v === 'object' && v !== null && (v as RateLimited).rateLimited === true
 
-/** A 429 becomes `{ rateLimited, message }`; every other error is still thrown. */
+/** A 429 becomes `{ rateLimited, message, code? }`; every other error is still thrown. */
 async function guard<T>(run: () => Promise<T>): Promise<T | RateLimited> {
   try {
     return await run()
   } catch (err) {
-    if (err instanceof ApiError && err.status === 429) return { rateLimited: true, message: err.message }
+    if (err instanceof ApiError && err.status === 429) return { rateLimited: true, message: err.message, ...(err.code ? { code: err.code } : {}) }
     throw err
   }
 }

@@ -98,6 +98,11 @@ describe('uncheckedSwapText: a swap that could not be checked', () => {
     expect(uncheckedSwapText({ rateLimited: true, message: 'Too many swaps at once. Wait a minute.' }, plain)).toBe('Too many swaps at once. Wait a minute.')
   })
 
+  it("says a read-only school's refusal in its own words", () => {
+    const readOnly = "SchoolMule is read-only for your school right now, so this wasn't saved."
+    expect(uncheckedSwapText({ paused: true, message: readOnly }, plain)).toBe(readOnly)
+  })
+
   it('says anything else plainly', () => {
     expect(uncheckedSwapText({ message: "That didn't work. Check your connection and try again." }, plain)).toBe(plain)
     expect(uncheckedSwapText({ rateLimited: true, message: '' }, plain)).toBe(plain)

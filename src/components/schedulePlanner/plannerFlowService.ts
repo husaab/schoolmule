@@ -12,7 +12,7 @@ import { isSetup, normalizeBuild, type BuildOutcome } from '@/lib/timetable/flow
 import type { TimetableSession, TimetableSetup } from '@/lib/timetable/types'
 import { BUILD_MESSAGES } from '@/components/timetableGenerator/copy'
 import type { FlowService } from '@/components/timetableGenerator/flowService'
-import { errorMessage, toOutcome } from '@/components/timetableGenerator/service'
+import { errorMessage, isPaused, toOutcome } from '@/components/timetableGenerator/service'
 
 export interface PlannerFlowDeps {
   applySetup: (setup: TimetableSetup) => Promise<unknown>
@@ -60,10 +60,12 @@ export function createPlannerFlowService(deps: PlannerFlowDeps): FlowService {
             BUILD_MESSAGES,
           )
         }
+        // A read-only school: its one sentence, with nothing to try again.
+        if (out.kind === 'readOnly') return { ok: false, reason: 'error', message: out.message, paused: true, ...named }
         // Busy keeps the backend's words and shows Try again; every other refusal says plainly why.
         return { ok: false, reason: out.kind === 'busy' ? 'busy' : 'error', message: out.message || BUILD_MESSAGES.error, ...named }
       } catch (err) {
-        return { ok: false, reason: 'error', message: errorMessage(err) }
+        return { ok: false, reason: 'error', message: errorMessage(err), ...(isPaused(err) ? { paused: true as const } : {}) }
       }
     },
     checkSwap: ({ sessions, a, b }) => toOutcome<SwapCheck>(() => deps.checkSwap({ sessions, a, b })),

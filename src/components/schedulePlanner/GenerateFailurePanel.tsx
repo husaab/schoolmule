@@ -3,7 +3,8 @@
 // What a generate that didn't work says on the schedule page, always in plain words. Nothing fits:
 // the explanation's causes (with their numbers as bars) and its fixes, each with "Use this fix".
 // Busy, a limit or an error: the message and Try again. The new scheduler not switched on: the
-// message alone, since trying again won't change it. An older answer: its list of reasons.
+// message alone, since trying again won't change it. A read-only school: its one sentence as a plain
+// notice, as SchoolMule says it everywhere. An older answer: its list of reasons.
 
 import React from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
@@ -102,6 +103,10 @@ const GenerateFailurePanel: React.FC<Props> = ({ failure, onTryAgain, onUseFix, 
         </section>
       </div>
     )
+  }
+
+  if (failure.kind === 'readOnly') {
+    return <p role="status" className="mb-4 rounded-lg bg-fill px-4 py-3 text-sm text-slate-700">{failure.message}</p>
   }
 
   const diagnostics = failure.kind === 'infeasible' ? failure.failure?.diagnostics ?? [] : []

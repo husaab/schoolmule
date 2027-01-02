@@ -3,6 +3,7 @@ import { ApiError } from '@/services/apiClient'
 import { createPlannerFlowService, type PlannerFlowDeps } from './plannerFlowService'
 import { mapleSessions, mapleSetup } from '@/test/timetableFixtures'
 import type { GenerateOutcome } from '@/services/schedulePlannerService'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 const meta = { requested: 3, returned: 2, elapsedMs: 1200, timedOut: false, seed: 1, warnings: [] }
 const planner = () => ({ ...mapleSetup(), people: [{ id: 'pt-1', name: 'Test Teacher' }, { id: 'pt-2', name: 'Other Teacher' }] })
@@ -115,6 +116,30 @@ describe("the planner's build", () => {
     const out = await createPlannerFlowService(d).build(mapleSetup(), {})
     expect(out).toMatchObject({ ok: false, reason: 'error', message: 'Grade 4 has a lesson with no teacher.' })
     expect(d.generate).not.toHaveBeenCalled()
+  })
+
+  it("at a read-only school, says main's one sentence as a plain notice, whether the save or the generate refused", async () => {
+    const readOnly = new ApiError(READ_ONLY_MESSAGE, { status: 402, code: 'SCHOOL_READ_ONLY' })
+    const refusedSave = deps(ok, { applySetup: vi.fn(async () => { throw readOnly }) })
+    expect(await createPlannerFlowService(refusedSave.d).build(mapleSetup(), {}))
+      .toEqual({ ok: false, reason: 'error', message: READ_ONLY_MESSAGE, paused: true })
+    expect(refusedSave.d.generate).not.toHaveBeenCalled()
+
+    const refusedGenerate = deps({ ok: false, kind: 'readOnly', status: 402, message: READ_ONLY_MESSAGE, failure: null })
+    expect(await createPlannerFlowService(refusedGenerate.d).build(mapleSetup(), {}))
+      .toMatchObject({ ok: false, reason: 'error', message: READ_ONLY_MESSAGE, paused: true })
+  })
+
+  it("a swap or Undo my change at a read-only school says main's one sentence", async () => {
+    const readOnly = new ApiError(READ_ONLY_MESSAGE, { status: 402, code: 'SCHOOL_READ_ONLY' })
+    const { d } = deps(ok, {
+      applySetup: vi.fn(async () => { throw readOnly }),
+      checkSwap: vi.fn(async () => { throw readOnly }),
+    })
+    const svc = createPlannerFlowService(d)
+    expect(await svc.checkSwap({ runId: '', optionIndex: 0, sessions: mapleSessions(), a: 'math:0', b: 'pe:0' }))
+      .toEqual({ ok: false, paused: true, message: READ_ONLY_MESSAGE })
+    expect(await svc.saveSetup!(mapleSetup())).toEqual({ ok: false, paused: true, message: READ_ONLY_MESSAGE })
   })
 
   it('checks a swap with the planner and reads its answer', async () => {

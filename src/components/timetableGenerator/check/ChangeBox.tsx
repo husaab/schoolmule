@@ -33,6 +33,8 @@ export default function ChangeBox({
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  // Inside SchoolMule, a read-only school's AI is off: said as a plain notice, and sending again won't help.
+  const [paused, setPaused] = useState(false)
   const [last, setLast] = useState<{ summary: string; after: TimetableSetup | null; undone: boolean } | null>(null)
   const [moved, setMoved] = useState(false)
   const sending = useRef(false)
@@ -40,8 +42,8 @@ export default function ChangeBox({
   const canUndo = !!last && !last.undone && last.after === setup
 
   const send = async () => {
-    // Cmd/Ctrl+Enter can fire again before the button shows it is busy.
-    if (sending.current) return
+    // Cmd/Ctrl+Enter can fire again before the button shows it is busy, or once it is off.
+    if (sending.current || paused) return
     const instruction = draft.trim()
     if (!instruction || !setup) return setMessage(CHANGE.empty)
     const sent = setup
@@ -52,7 +54,10 @@ export default function ChangeBox({
     const out = await service.revise(sent, instruction)
     sending.current = false
     setBusy(false)
-    if (!out.ok) return setMessage(out.message)
+    if (!out.ok) {
+      setPaused(out.paused === true)
+      return setMessage(out.message)
+    }
     // The reply's patch was written for the setup sent. Applied to another it could change the wrong things.
     if (useTimetableGeneratorStore.getState().setup !== sent) return setMoved(true)
     if (!applyPatch(out.value.patch)) return setMessage(useTimetableGeneratorStore.getState().error ?? ERRORS.generic)
@@ -80,13 +85,13 @@ export default function ChangeBox({
       <button
         type="button"
         onClick={() => void send()}
-        disabled={busy}
-        className="inline-flex min-h-11 cursor-pointer items-center self-start rounded-[10px] border border-accent bg-white px-4.5 text-[15px] font-medium text-accent transition-colors hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-wait disabled:opacity-60"
+        disabled={busy || paused}
+        className={`inline-flex min-h-11 cursor-pointer items-center self-start rounded-[10px] border border-accent bg-white px-4.5 text-[15px] font-medium text-accent transition-colors hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 ${paused ? 'disabled:cursor-not-allowed' : 'disabled:cursor-wait'}`}
       >
         {busy ? CHANGE.working : CHANGE.submit}
       </button>
       <div aria-live="polite" className="flex flex-col gap-2">
-        {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
+        {message && <p role="alert" className={`text-sm ${paused ? 'rounded-[10px] bg-fill px-3 py-2.5 text-slate-700' : 'text-rose-700'}`}>{message}</p>}
         {moved && (
           <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] bg-amber-50 px-3 py-2.5 text-sm leading-snug text-amber-900">
             <span className="flex-auto">{CHANGE.moved}</span>

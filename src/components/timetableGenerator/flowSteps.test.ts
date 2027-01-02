@@ -113,6 +113,21 @@ describe('Undo my change inside SchoolMule', () => {
   })
 })
 
+describe("a change in words at a read-only school", () => {
+  it("says the server's reason as a plain notice, and changes nothing", async () => {
+    const before = mapleSetup()
+    store().setMode('app')
+    store().setSetup(before)
+    const off = "AI features aren't available at your school right now."
+    const gen: GeneratorService = {
+      read: vi.fn(),
+      revise: vi.fn(async () => ({ ok: false as const, rateLimited: true as const, paused: true as const, message: off })),
+    }
+    expect(await reviseHere(gen, before, 'Add an art teacher')).toEqual({ ok: false, paused: true, message: off })
+    expect(store().setup).toEqual(before)
+  })
+})
+
 describe('a setup the free page’s backend changed', () => {
   it('goes in as one change, so Undo my change takes it back', () => {
     const before = mapleSetup()

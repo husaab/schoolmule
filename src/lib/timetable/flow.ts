@@ -80,6 +80,8 @@ export type BuildOutcome =
       notCounted?: true
       /** The free workspace's sign-in ended: ask for the email again. */
       expired?: true
+      /** Inside SchoolMule, the school is read-only: a plain notice, and trying again won't help. */
+      paused?: true
       /** The setup the backend tried (after a change in words, it saved its own). */
       setup?: TimetableSetup
     }

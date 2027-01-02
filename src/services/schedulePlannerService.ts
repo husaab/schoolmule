@@ -2,7 +2,7 @@
 // Admin Schedule Planner API (all endpoints are school-scoped by the JWT).
 
 import apiClient, { noteReadOnly } from './apiClient';
-import { refusalText } from '@/lib/readOnly';
+import { READ_ONLY_MESSAGE, isReadOnlyRefusal, refusalText } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import type {
   ApiResponse,
@@ -239,9 +239,10 @@ export const deletePlannerRule = async (ruleId: string): Promise<ApiResponse<unk
 /**
  * Why a generate gave no timetable. Each is said in plain words, never as the
  * raw error: busy (503) and internal can be tried again; needsCpsat can't until
- * the new scheduler is switched on; infeasible may carry an explanation.
+ * the new scheduler is switched on; infeasible may carry an explanation;
+ * readOnly (402 SCHOOL_READ_ONLY) can't until the school has a plan again.
  */
-export type GenerateFailureKind = 'infeasible' | 'busy' | 'needsCpsat' | 'internal' | 'rateLimited' | 'error';
+export type GenerateFailureKind = 'infeasible' | 'busy' | 'needsCpsat' | 'internal' | 'rateLimited' | 'readOnly' | 'error';
 
 export type GenerateOutcome =
   | { ok: true; result: GenerateResult }
@@ -262,6 +263,7 @@ export const GENERATE_MESSAGES: Record<GenerateFailureKind, string> = {
   needsCpsat: "This timetable needs the new scheduler. It isn't switched on yet.",
   internal: 'Something went wrong building this timetable. Try again, or change a rule.',
   rateLimited: 'Too many timetables at once. Wait a minute and try again.',
+  readOnly: READ_ONLY_MESSAGE,
   error: "The timetable couldn't be made. Check your connection and try again.",
 };
 
@@ -281,10 +283,13 @@ const explanationOf = (v: unknown): GenerateExplanation | undefined =>
 export function readGenerateFailure(status: number, body: unknown): Extract<GenerateOutcome, { ok: false }> {
   const b = isLoose(body) ? body : {};
   const data = isLoose(b.data) ? b.data : null;
+  const refusal = b as { code?: string | null; message?: string };
   // A read-only school's words are the same everywhere (lib/readOnly.ts).
-  const own = textOf(refusalText(status, b as { code?: string | null; message?: string }));
+  const own = textOf(refusalText(status, refusal));
   const fail = (kind: GenerateFailureKind, message: string, failure: GenerateFailureData | null = null) =>
     ({ ok: false as const, kind, status, message, failure });
+
+  if (isReadOnlyRefusal(status, refusal)) return fail('readOnly', GENERATE_MESSAGES.readOnly);
 
   const needsCpsat = [b.code, b.error, data?.code, data?.phase].includes('NEEDS_CPSAT') || codesOf(data).includes('NEEDS_CPSAT');
   if (needsCpsat) return fail('needsCpsat', GENERATE_MESSAGES.needsCpsat);
