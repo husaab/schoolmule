@@ -12,6 +12,7 @@ import {
 } from '@heroicons/react/24/outline'
 import StatCard from '@/app/(user)/analytics/_components/StatCard'
 import { coverageTitle, notYetGradedOf, shortCoverage } from '@/lib/analyticsUtils'
+import { isCourseGradebook, worthWords } from '@/lib/assessmentGroups'
 import { cellPct, fmtPct, formatDay, gradeText, orderAssessments, ordinal, subjectTermGrid, termDelta } from '@/lib/studentProfile'
 import type { StudentClassBreakdown, StudentData } from '@/services/types/analytics'
 import type { ProfileTerm, StudentOverview } from '@/services/types/studentProfile'
@@ -43,6 +44,7 @@ const GradesTab: React.FC<GradesTabProps> = ({ overview, term, detail, openClass
 
   const delta = termDelta(overview.terms, term?.termId ?? null)
   const notYetGraded = detail?.overall.notYetGradedCount ?? 0
+  const courses = new Set((detail?.classes ?? []).filter((c) => isCourseGradebook(c.assessmentScores)).map((c) => c.classId))
 
   return (
     <div className="space-y-6">
@@ -119,7 +121,7 @@ const GradesTab: React.FC<GradesTabProps> = ({ overview, term, detail, openClass
                         {m.assessmentDate ? ` · ${formatDay(m.assessmentDate)}` : ''}
                       </p>
                     </div>
-                    {m.weightPoints != null && <span className="whitespace-nowrap text-xs font-semibold text-amber-600">{m.weightPoints} pts</span>}
+                    {m.weightPoints != null && !courses.has(m.classId) && <span className="whitespace-nowrap text-xs font-semibold text-amber-600">{m.weightPoints} pts</span>}
                   </li>
                 ))}
               </ul>
@@ -189,6 +191,7 @@ const ClassGradeCard = ({
 }) => {
   const ref = useRef<HTMLDivElement | null>(null)
   const rows = useMemo(() => orderAssessments(cls.assessmentScores), [cls.assessmentScores])
+  const course = isCourseGradebook(cls.assessmentScores)
   const notYet = notYetGradedOf(cls)
 
   // Arriving from the overview (?class=) should land on the class itself.
@@ -258,7 +261,7 @@ const ClassGradeCard = ({
                         <tr key={cell.assessmentId} className="border-b border-slate-50">
                           <td colSpan={5} className="pb-1 pt-3 text-xs font-semibold text-slate-500">
                             {cell.name}
-                            {cell.weightPoints != null && <span className="ml-1.5 font-normal normal-case text-slate-400">· {cell.weightPoints} pts</span>}
+                            {cell.weightPoints != null && <span className="ml-1.5 font-normal normal-case text-slate-400">· {worthWords(cell, course)}</span>}
                           </td>
                         </tr>
                       )

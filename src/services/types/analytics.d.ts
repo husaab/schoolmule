@@ -189,6 +189,8 @@ export interface AssessmentScoreCell {
   score: number | null
   maxScore: number | null
   weightPoints?: number | null
+  /** On a high school course's category: its weight is a percent of the mark (lib/assessmentGroups worthWords). */
+  coursePart?: string
   /** Kept for older callers: always `status === 'excused'`. */
   isExcluded: boolean
   /** Resolved cell state — the only thing the UI should branch on. */

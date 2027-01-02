@@ -2,7 +2,8 @@
 // The class's Grades tab (D10, Teacher-Grades board): today's gradebook,
 // moved into the class. Sub-tabs in the URL (?sub=, Scores is the default):
 // Scores · Assessments & categories · Report card comments · Progress report
-// comments, with the autosave state beside them and, on Scores, the class at
+// comments (a high school course has Report card marks in place of both
+// comments), with the autosave state beside them and, on Scores, the class at
 // a glance. Create assessment and the ⋯ menu (publish history, and on Scores
 // message parents, export and row height) sit in the class's title row. Scores
 // and both kinds of comments autosave (D17); the pill shows all three, and a
