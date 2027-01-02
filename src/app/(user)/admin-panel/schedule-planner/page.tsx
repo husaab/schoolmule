@@ -1,7 +1,9 @@
 'use client'
 
 import React, { Suspense, useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ChatBubbleLeftEllipsisIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
@@ -17,6 +19,7 @@ import RoomsTab from '@/components/schedulePlanner/RoomsTab'
 import ClassGroupsTab from '@/components/schedulePlanner/ClassGroupsTab'
 import DayTemplatesTab from '@/components/schedulePlanner/DayTemplatesTab'
 import RulesTab from '@/components/schedulePlanner/RulesTab'
+import PeriodRulesTab from '@/components/schedulePlanner/PeriodRulesTab'
 import SchedulesTab from '@/components/schedulePlanner/SchedulesTab'
 import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
@@ -27,6 +30,7 @@ const TABS = [
   { key: 'classGroups', label: 'Classes & Courses' },
   { key: 'dayTemplates', label: 'School Hours & Blocks' },
   { key: 'rules', label: 'Rules' },
+  { key: 'periodRules', label: 'Period rules' },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
@@ -97,6 +101,23 @@ const SchedulePlannerContent = () => {
             generate options that satisfy your rules.
           </p>
 
+          <Link
+            href="/admin-panel/schedule-planner/describe"
+            className="mb-8 flex items-start gap-4 rounded-xl border border-line bg-white p-5 transition-colors hover:border-accent hover:bg-accent-soft/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <span className="flex size-10 flex-none items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <ChatBubbleLeftEllipsisIcon className="size-5" aria-hidden />
+            </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="font-display text-lg font-semibold text-slate-900">Describe your school</span>
+              <span className="text-sm text-slate-600">
+                Paste a paragraph or a file about your teachers, classes and hours. Check what was read, then make your timetable.
+              </span>
+            </span>
+          </Link>
+
+          <h2 className="mb-3 font-display text-lg font-semibold text-slate-900">Edit details</h2>
+
           {loading ? (
             <p className="text-gray-500">Loading…</p>
           ) : error ? (
@@ -146,7 +167,10 @@ const SchedulePlannerContent = () => {
                   />
                 )}
                 {activeTab === 'rules' && (
-                  <RulesTab
+                  <RulesTab config={config} onOpenPeriodRules={() => setParams({ tab: 'periodRules' })} />
+                )}
+                {activeTab === 'periodRules' && (
+                  <PeriodRulesTab
                     periodRules={config.periodRules ?? []}
                     teachers={config.teachers}
                     classGroups={config.classGroups}

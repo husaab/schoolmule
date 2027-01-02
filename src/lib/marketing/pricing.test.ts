@@ -86,7 +86,10 @@ describe('/pricing', () => {
   it('opens signed out, and every website page behaves the same', () => {
     const nobody = { id: null, role: null, isVerifiedEmail: false, isVerifiedSchool: false }
     expect(resolveRedirect('/pricing', { hasToken: false, user: nobody })).toBeNull()
-    expect(MARKETING_PAGES.filter((p) => !WEBSITE_PATHS.includes(p))).toEqual([])
+    // The free timetable generator is a tool, not a way in: someone signed in may use it too, so it never sends them home.
+    const forSignedInToo: string[] = ['/timetable-generator']
+    expect(MARKETING_PAGES.filter((p) => !WEBSITE_PATHS.includes(p) && !forSignedInToo.includes(p))).toEqual([])
+    expect(WEBSITE_PATHS.filter((p) => forSignedInToo.includes(p))).toEqual([])
     expect(MARKETING_PAGES.map((p) => p.split('/')[1]).filter((s) => s && !isWebsiteSection(s))).toEqual([])
   })
 })

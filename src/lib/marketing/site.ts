@@ -100,6 +100,7 @@ export const MARKETING_PAGES = [
   '/about',
   '/demo',
   '/contact',
+  '/timetable-generator',
 ] as const
 
 // When each page's words last changed, for the sitemap's <lastmod>. Google
@@ -117,6 +118,7 @@ export const PAGE_UPDATED: Record<(typeof MARKETING_PAGES)[number] | '/privacy' 
   '/about': '2026-10-26',
   '/demo': '2026-12-30',
   '/contact': '2026-10-25',
-  '/privacy': '2026-12-29',
+  '/timetable-generator': '2026-12-29',
+  '/privacy': '2027-01-02',
   '/terms': '2026-10-25',
 }
