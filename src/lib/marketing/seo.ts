@@ -1,13 +1,21 @@
 import type { Metadata } from 'next'
-import { CHAPTERS, CONTACT_EMAIL, FILM, FOUNDER, SITE_URL } from './site'
+import { APP_STORE_URL, CHAPTERS, CONTACT_EMAIL, FILM, FOUNDER, GOOGLE_PLAY_URL, SITE_URL } from './site'
 
 // Per-page metadata for the marketing website. Each page gets its own
 // canonical (the root layout used to point every page at the homepage) and
 // shares the Open Graph image its route generates (opengraph-image.tsx).
+//
+// The root layout adds " - SchoolMule" to a title. Google cuts a title off at
+// about 60 characters and shows the site's name above it anyway, so a long
+// title goes without.
+const BRAND = ' - SchoolMule'
+export const TITLE_LIMIT = 60
+const ownTitle = (title: string, path: string) => path === '/' || title.length + BRAND.length > TITLE_LIMIT
+
 export function pageMetadata({ title, description, path }: { title: string; description: string; path: string }): Metadata {
   const url = `${SITE_URL}${path === '/' ? '' : path}`
   return {
-    title: path === '/' ? { absolute: title } : title,
+    title: ownTitle(title, path) ? { absolute: title } : title,
     description,
     alternates: { canonical: url },
     openGraph: { title, description, url, siteName: 'SchoolMule', type: 'website', locale: 'en_CA' },
@@ -40,6 +48,8 @@ export const organizationSchema = {
   email: CONTACT_EMAIL,
   founder: { '@type': 'Person', name: FOUNDER.name },
   areaServed: { '@type': 'AdministrativeArea', name: 'Ontario, Canada' },
+  // Pages elsewhere that are ours.
+  sameAs: [APP_STORE_URL, GOOGLE_PLAY_URL],
 }
 
 // No rating: the site shows none. The pages that show the prices add them (lib/marketing/pricing pricedSoftwareSchema).
@@ -49,10 +59,10 @@ export const softwareSchema = {
   name: 'SchoolMule',
   applicationCategory: 'BusinessApplication',
   applicationSubCategory: 'School management software',
-  operatingSystem: 'Web browser',
+  operatingSystem: 'Web browser, iOS, Android',
   url: SITE_URL,
   description:
-    'School management for independent schools: attendance, gradebook, report cards and parent messaging, with a view for the office, teachers, parents and students.',
+    'School management software for small private schools in Ontario: attendance, gradebook, report cards and parent messaging, with a view for the office, teachers, parents and students.',
   publisher: { '@id': ORG_ID },
 }
 
@@ -77,6 +87,25 @@ export function filmSchema(pagePath: string) {
       endOffset: c.end,
       url: `${page}#t=${c.start}`,
     })),
+  }
+}
+
+/** A guide or a comparison. `updated` is the page's own date (PAGE_UPDATED). */
+export function articleSchema({ title, description, path, updated }: { title: string; description: string; path: string; updated: string }) {
+  const url = `${SITE_URL}${path}`
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description,
+    mainEntityOfPage: url,
+    url,
+    image: [`${SITE_URL}${FILM.poster}`],
+    datePublished: '2027-01-02',
+    dateModified: updated,
+    inLanguage: 'en-CA',
+    author: { '@type': 'Organization', '@id': ORG_ID, name: 'SchoolMule', url: SITE_URL },
+    publisher: { '@id': ORG_ID },
   }
 }
 
