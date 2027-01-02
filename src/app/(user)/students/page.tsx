@@ -5,6 +5,7 @@ import Navbar from '../../../components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AssignHomeroomModal from '@/components/student/homeroom/AssignHomeroomModal';
 import StudentAddModal from '@/components/student/add/studentAddModal';
+import ImportStudentsModal from '@/components/student/import/ImportStudentsModal';
 import StudentDeleteModal from '@/components/student/delete/studentDeleteModal';
 import RecentlyDeletedStudents from '@/components/student/delete/RecentlyDeletedStudents';
 import StudentEditModal from '@/components/student/edit/studentEditModal';
@@ -15,7 +16,7 @@ import { StudentPayload } from '@/services/types/student';
 import { useUserStore } from '@/store/useUserStore';
 import { effectiveStaffRole } from '@/lib/permissions';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
-import { ArchiveBoxArrowDownIcon, ArrowUturnLeftIcon, ChatBubbleLeftRightIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PencilIcon, PlusIcon, TrashIcon, UserGroupIcon, UserIcon } from '@heroicons/react/24/outline';
+import { ArchiveBoxArrowDownIcon, ArrowUpTrayIcon, ArrowUturnLeftIcon, ChatBubbleLeftRightIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PencilIcon, PlusIcon, TrashIcon, UserGroupIcon, UserIcon } from '@heroicons/react/24/outline';
 import { useRouter } from 'next/navigation';
 import StudentNameLink from '@/components/student/profile/StudentNameLink';
 import Avatar from '@/components/avatar/Avatar';
@@ -33,6 +34,8 @@ import PageHeader, { PAGE, PAGE_BODY, headerButton, headerPrimary } from '@/comp
 import { gradeChips } from '@/lib/gradeChips';
 import { getGradeNumericValue, getGradeLabel } from '@/lib/schoolUtils';
 import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams';
+import { useListImportOn } from '@/hooks/useListImportOn';
+import { IMPORT_STUDENTS_PARAM } from '@/lib/studentListImport';
 
 type StudentsView = 'active' | 'archived' | 'deleted';
 const VIEWS: { id: StudentsView; label: string }[] = [
@@ -50,7 +53,7 @@ const contactOf = (student: StudentPayload): string | null =>
 
 const StudentsContent = () => {
 
-    const filters = useFilterParams();
+    const filters = useFilterParams({ transient: [IMPORT_STUDENTS_PARAM] });
   const { get, setParams } = filters;
     const [students, setStudents] = useState<StudentPayload[]>([]);
     const [loading, setLoading] = useState(true);
@@ -64,6 +67,10 @@ const StudentsContent = () => {
     const showDeleted = get('deleted') === '1';
     const showArchived = !showDeleted && get('archived') === '1';
     const [showAddModal, setShowAddModal] = useState(false);
+    // Full admins, where the server reads lists. Open is in the URL, so a link can open it.
+    const offersImport = useListImportOn();
+    const importing = offersImport && get(IMPORT_STUDENTS_PARAM) === '1';
+    const setImporting = (open: boolean) => setParams({ [IMPORT_STUDENTS_PARAM]: open ? '1' : null });
     const [deleteTarget, setDeleteTarget] = useState<StudentPayload | null>(null);
     const [editStudent, setEditStudent] = useState<StudentPayload | null>(null);
     const [archiveTarget, setArchiveTarget] = useState<StudentPayload | null>(null);
@@ -158,6 +165,12 @@ const StudentsContent = () => {
                 <PageHeader
                     title="Students"
                     meta={!showDeleted && !loading && !error ? `${students.length} ${view}` : undefined}
+                    actions={view === 'active' && offersImport && (
+                        <button type="button" onClick={() => setImporting(true)} className={headerButton}>
+                            <ArrowUpTrayIcon className="h-4 w-4" aria-hidden="true" />
+                            Import students
+                        </button>
+                    )}
                     primary={view === 'active' && (
                         <button type="button" onClick={() => setShowAddModal(true)} className={headerPrimary}>
                             <PlusIcon className="h-4 w-4" aria-hidden="true" />
@@ -223,7 +236,8 @@ const StudentsContent = () => {
                             <EmptyState
                                 icon={UserGroupIcon}
                                 title={showArchived ? 'No archived students' : 'No students yet'}
-                                description={showArchived ? 'Students you archive are kept here.' : 'Add your first student to get started.'}
+                                description={showArchived ? 'Students you archive are kept here.' : offersImport ? 'Import the list you already have, or add students one at a time.' : 'Add your first student to get started.'}
+                                action={!showArchived && offersImport && <button type="button" onClick={() => setImporting(true)} className={headerButton}>Import students</button>}
                             />
                         ) : (
                             <EmptyState
@@ -356,6 +370,8 @@ const StudentsContent = () => {
                     onClose={() => setShowAddModal(false)}
                     onAdd={() => loadStudents()}
                 />
+
+                <ImportStudentsModal isOpen={importing} onClose={() => setImporting(false)} onChanged={loadStudents} />
 
                 {editStudent && (
                     <StudentEditModal
