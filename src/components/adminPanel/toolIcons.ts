@@ -61,6 +61,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   plan: CreditCardIcon,
   course: AcademicCapIcon,
   marks: ClipboardDocumentCheckIcon,
+  log: ClipboardDocumentListIcon,
 }
 
 /** The small square behind a tool's icon. */

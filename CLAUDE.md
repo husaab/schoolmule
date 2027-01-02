@@ -117,7 +117,17 @@ The office's log of who came in late, left early and came back: Attendance → A
 ### Audit, AI usage and asset history (2026-11-26)
 
 #### audit_log
-- **Purpose**: who changed what, and what it was before. Append-only; written only through `schoolmule-backend/services/audit/auditLog.js` (`record()` never throws). First writers: school asset replace, delete and restore. `changes` holds ids, labels and values only, never an education number or a contact detail.
+- **Purpose**: who changed what, and what it was before. Append-only; written only through `schoolmule-backend/services/audit/auditLog.js` (`record()` never throws). `changes` holds ids, labels and values only, never an education number or a contact detail. `actor_name` keeps who did it after their account is deleted.
+
+#### Activity log (2027-01-02)
+What a school's full administrators read of `audit_log`, and who signed in: Admin Panel → Activity log (`/admin-panel/activity`, `GET /api/activity`, `/filters`, `/sign-ins`). Web: `components/activity/`, rules and words in `lib/activityLog.ts` (the app has a copy). Design: `docs/superpowers/specs/2027-01-02-activity-log-design.md` in the workspace.
+
+- **A new kind of change a person can save should write a line**: `activity.log(req, { action, entityType, entityId, summary, changes })` from `schoolmule-backend/services/activity/log.js`, after the save, in plain words ("Archived Adam Haddad"). Put the action in `services/activity/kinds.js`, under the heading it is listed by, or under `OURS` when it is SchoolMule's own doing from Observe, which a school doesn't see; a unit test fails otherwise.
+- **The log never fails a save.** Anything read only for it goes through `activity.look()`. Contact details, medical notes, addresses, the education number and staff notes are `hidden` fields: that they changed is kept, never the value.
+- **Marks and kindergarten ratings save by themselves**, so `services/activity/marks.js` keeps one line per person and class for 15 minutes, with each mark's first value and its last, written after the answer. Draft scores on unpublished turn-in work aren't marks.
+- **Muley records its own changes**; its requests carry `X-Muley-Save`, so the route doesn't write them twice.
+- **Days and times come from the server in the school's time zone** (`day`, `time`); the page never works one out.
+- **Sign-ins** are `login_events`, kept 90 days: who, when, what kind of device and failed tries on the school's accounts, never an address or an IP.
 
 #### ai_usage_daily
 - **Primary Key**: (user_id, day, feature)

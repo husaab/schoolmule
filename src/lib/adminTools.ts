@@ -41,6 +41,7 @@ export const ADMIN_TOOL_ICONS = [
   'plan',
   'course',
   'marks',
+  'log',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -171,6 +172,11 @@ const META: Record<string, ToolMeta> = {
     description: 'Design report cards and progress reports, and pick which prints for each grade.',
     keywords: ['report cards', 'progress reports', 'designer', 'layout'],
     icon: 'document',
+  },
+  '/admin-panel/activity': {
+    description: 'Who changed a mark, a student, an account or a setting, what it was before, and who signed in.',
+    keywords: ['audit log', 'history', 'who changed', 'sign-ins', 'logins', 'failed sign-ins', 'changes', 'security'],
+    icon: 'log',
   },
   '/admin-panel/muley': {
     description: 'Every change Muley prepared: who asked, who saved or undid it, and what changed.',
