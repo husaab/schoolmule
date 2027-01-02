@@ -8,10 +8,12 @@
 
 import type React from 'react'
 import {
+  AcademicCapIcon,
   ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
+  ClipboardDocumentCheckIcon,
   ClockIcon,
   CreditCardIcon,
   ChatBubbleOvalLeftEllipsisIcon,
@@ -33,7 +35,7 @@ import {
 import { canOpenPath, type AccessUser } from '@/lib/permissions'
 
 /** Tools the server can have switched off, or that not every school has. Not known yet counts as off. */
-export type PanelFeatures = { listImport?: boolean; billing?: boolean }
+export type PanelFeatures = { listImport?: boolean; billing?: boolean; highSchool?: boolean }
 
 export type PanelLink = {
   href: string
@@ -77,6 +79,14 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
       { href: '/admin-panel/report-templates', label: 'Report Templates', icon: DocumentTextIcon },
       { href: '/admin-panel/certificate-templates', label: 'Certificate Templates', icon: TrophyIcon },
       { href: '/admin-panel/muley', label: 'Muley activity', icon: SparklesIcon },
+    ],
+  },
+  {
+    // Only where the school switched on Grades 9 to 12.
+    label: 'High school',
+    items: [
+      { href: '/admin-panel/courses', label: 'Courses', icon: AcademicCapIcon, feature: 'highSchool' },
+      { href: '/admin-panel/course-marks', label: 'Course marks', icon: ClipboardDocumentCheckIcon, feature: 'highSchool' },
     ],
   },
   {

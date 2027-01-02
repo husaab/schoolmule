@@ -5,6 +5,10 @@
 // assessment keeps its points; the category it joins grows by them and the
 // one it leaves shrinks by them (removed when emptied), so the class stays at
 // 100 (backend: services/classroom/assessmentStructure.js).
+//
+// A class of a high school course is different: its categories are the parts of
+// the course's mark and never change what they count. Work always sits inside
+// one of them, and its weight only compares it with the other work there.
 
 import type { AssessmentPayload } from '@/services/types/assessment'
 
@@ -16,15 +20,36 @@ export interface CountsTowardOption {
   label: string
 }
 
+/** The usual weight of a piece of work in a high school course. */
+export const USUAL_WEIGHT = 10
+
+/** The class teaches a high school course, so its categories come from it. */
+export const isCourseGradebook = (all: readonly { coursePart?: string }[]): boolean => all.some((a) => a.coursePart)
+/** The category new work starts in. */
+export const classworkOf = (all: readonly AssessmentPayload[]): string => all.find((a) => a.coursePart === 'classwork')?.assessmentId ?? ON_ITS_OWN
+
 // The API sends points as text ("90.00"); drop the trailing zeros.
 const pointsOf = (a: AssessmentPayload): number => Number(a.weightPoints || 0)
 const pts = (n: number): string => String(Math.round(n * 100) / 100)
 
 const byListOrder = (x: AssessmentPayload, y: AssessmentPayload) => (x.sortOrder || 0) - (y.sortOrder || 0)
 
+interface Worth {
+  isParent: boolean
+  coursePart?: string
+  weightPoints?: number | null
+  weightPercent?: number | null
+}
+/** What a column counts: "65% of the mark" or "weight 10" in a high school course's class, "15 pts" in any other. */
+export const worthWords = (a: Worth, course: boolean): string => {
+  const n = pts(Number(a.weightPoints || a.weightPercent || 0))
+  return a.coursePart ? `${n}% of the mark` : course ? `weight ${n}` : `${n} pts`
+}
+
 /** "On its own", then every category with its points, in list order. */
 export function countsTowardOptions(all: AssessmentPayload[]): CountsTowardOption[] {
   const categories = all.filter((a) => a.isParent).sort(byListOrder)
+  if (isCourseGradebook(all)) return categories.map((c) => ({ value: c.assessmentId, label: `${c.name} (${pts(pointsOf(c))}% of the mark)` }))
   return [
     { value: ON_ITS_OWN, label: 'On its own' },
     ...categories.map((c) => ({ value: c.assessmentId, label: `${c.name} (${pts(pointsOf(c))} pts)` })),
@@ -42,6 +67,7 @@ export function moveSummary(all: AssessmentPayload[], a: AssessmentPayload, targ
   const find = (id: string) => all.find((x) => x.assessmentId === id)
   const parts: string[] = []
   const to = target ? find(target) : undefined
+  if (to?.coursePart) return `${a.name} will count in ${to.name}, ${pts(pointsOf(to))}% of the mark. Its marks go with it.`
   if (to) {
     const before = pointsOf(to)
     parts.push(`${a.name} keeps its ${pts(points)} points inside ${to.name}, which goes from ${pts(before)} to ${pts(before + points)} points.`)

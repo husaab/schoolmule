@@ -22,6 +22,7 @@ import GradebookWorkspace from '@/components/gradebook/workspace/GradebookWorksp
 import JKGradebookWorkspace from '@/components/gradebook/workspace/JKGradebookWorkspace'
 import SKGradebookWorkspace from '@/components/gradebook/workspace/SKGradebookWorkspace'
 import ReportCardCommentsWorkspace from '@/components/gradebook/workspace/ReportCardCommentsWorkspace'
+import ClassMarksTab from '@/components/highSchool/marks/ClassMarksTab'
 import ProgressCommentsWorkspace from '@/components/gradebook/workspace/ProgressCommentsWorkspace'
 import AssessmentsSection from '@/components/assessments/section/AssessmentsSection'
 import PublishHistoryModal from '@/components/gradebook/publish/PublishHistoryModal'
@@ -29,7 +30,7 @@ import { useScoreAutosave, type AutosaveStatus } from '@/hooks/useScoreAutosave'
 import { useCommentAutosave } from '@/hooks/useCommentAutosave'
 import { useCommentRules } from '@/hooks/useCommentRules'
 import { useFilterParams } from '@/hooks/useFilterParams'
-import { classHref, GRADES_SUB_IDS, newItemHref, parseGradesSub, type GradesSub } from '@/lib/classroomRoutes'
+import { classHref, gradesSubsFor, newItemHref, parseGradesSub, type GradesSub } from '@/lib/classroomRoutes'
 import { isJK, isSK } from '@/lib/schoolUtils'
 import { getClassById } from '@/services/classService'
 import type { ClassPayload } from '@/services/types/class'
@@ -41,6 +42,7 @@ const SUB_LABELS: Record<GradesSub, string> = {
   setup: 'Assessments & categories',
   'report-comments': 'Report card comments',
   'progress-comments': 'Progress report comments',
+  'course-marks': 'Report card marks',
 }
 
 // The pill's one state for several queues: any failure first, then any save in progress.
@@ -58,7 +60,7 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
   const showNotification = useNotificationStore((s) => s.showNotification)
   const filters = useFilterParams({ remember: false })
   const { setParams } = filters
-  const sub = parseGradesSub(filters.get('sub'))
+  const askedSub = parseGradesSub(filters.get('sub'))
   const addRequested = filters.get('add') === '1'
   // ?focus={assessmentId} (Classwork rows, Create assessment, the grading
   // view's Back): transient, dropped once the Scores grid has shown it.
@@ -85,6 +87,8 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
     load()
   }, [load])
   const classData = loaded?.classId === classId ? loaded.data : null
+  const subs = gradesSubsFor(Boolean(classData?.course))
+  const sub = !classData || subs.includes(askedSub) ? askedSub : 'scores'
   const loadError = loaded?.classId === classId ? loaded.error : null
 
   // The same queues the score grid, its windows and the comment sub-tabs
@@ -158,8 +162,8 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    const i = GRADES_SUB_IDS.indexOf(sub)
-    const next = GRADES_SUB_IDS[(i + (e.key === 'ArrowRight' ? 1 : GRADES_SUB_IDS.length - 1)) % GRADES_SUB_IDS.length]
+    const i = subs.indexOf(sub)
+    const next = subs[(i + (e.key === 'ArrowRight' ? 1 : subs.length - 1)) % subs.length]
     selectSub(next)
     window.requestAnimationFrame(() => document.getElementById(`grades-sub-${next}`)?.focus())
   }
@@ -217,7 +221,7 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
           onKeyDown={onTabKey}
           className="flex max-w-full overflow-x-auto rounded-lg bg-fill p-0.5"
         >
-          {GRADES_SUB_IDS.map((id) => {
+          {subs.map((id) => {
             const on = id === sub
             return (
               <button
@@ -239,7 +243,8 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <SavedPill status={pillStatus} failedCount={failedCount} onRetry={retryAll} onDiscard={discardAll} />
+          {/* A mark sheet has its own. */}
+          {(sub !== 'course-marks' || pillStatus !== 'saved') && <SavedPill status={pillStatus} failedCount={failedCount} onRetry={retryAll} onDiscard={discardAll} />}
           {/* The score grid's own line: how many students, and the class average. */}
           <div ref={setGlance} className="empty:hidden" />
         </div>
@@ -257,6 +262,9 @@ export default function GradesTab({ classId, data }: ClassTabProps) {
           />
         )}
         {sub === 'setup' && <AssessmentsSection classId={classId} openAdd={addRequested} onAddOpened={clearAdd} />}
+        {sub === 'course-marks' && (
+          <ClassMarksTab classId={classId} classData={classData} periodId={filters.get('period')} onPeriod={(period) => setParams({ period })} />
+        )}
         {sub === 'report-comments' && (
           <ReportCardCommentsWorkspace
             classId={classId}

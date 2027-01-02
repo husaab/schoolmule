@@ -55,6 +55,8 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
   const [terms, setTerms] = useState<TermPayload[]>([])
   const [loadingData, setLoadingData] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  // In the same grade it teaches the same high school course, to other students.
+  const keepsCourse = Boolean(sourceClass.course) && grade === sourceClass.grade
 
   // Fetch teachers and terms on open, then pre-fill fields
   useEffect(() => {
@@ -182,7 +184,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
               </li>
               <li className="flex gap-2">
                 <span aria-hidden="true">·</span>
-                <span>The full student roster</span>
+                <span>{keepsCourse ? `The course, ${sourceClass.course?.code}. You choose its students.` : 'The full student roster'}</span>
               </li>
               <li className="flex gap-2">
                 <span aria-hidden="true">·</span>

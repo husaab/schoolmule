@@ -16,6 +16,7 @@ import TotalPointsBanner from './TotalPointsBanner'
 import type { AssessmentMutation } from './useAssessmentForm'
 import { mergeAssessmentMutation } from '@/lib/assessmentMutation'
 import GroupHeading from '@/components/shared/GroupHeading'
+import { isCourseGradebook } from '@/lib/assessmentGroups'
 
 interface AssessmentsSectionProps {
   classId: string
@@ -117,6 +118,8 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
     .filter((a) => !a.parentAssessmentId)
     .reduce((sum, a) => sum + Number(a.weightPoints || a.weightPercent || 0), 0)
 
+  // A high school course's class: the course says what its categories count.
+  const course = isCourseGradebook(assessments)
   const editingBusy = rowMode.kind !== 'view' || composerOpen
 
   return (
@@ -124,7 +127,7 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
       {/* Section Header */}
       <GroupHeading
         label="Assessments"
-        count={`${assessments.filter((a) => !a.parentAssessmentId).length} total`}
+        count={`${assessments.filter((a) => (course ? !a.coursePart : !a.parentAssessmentId)).length} total`}
         collapsed={isCollapsed}
         onToggle={() => setIsCollapsed((prev) => !prev)}
         className="px-4"
@@ -162,12 +165,19 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
           </div>
 
           {/* Total Points Banner */}
-          <TotalPointsBanner totalPoints={totalPoints} />
+          {course ? (
+            <p className="border-b border-line px-6 py-3 text-sm text-slate-600">
+              The course sets how the mark is made up, so the parts below always add up to 100%. Add your work inside them.
+            </p>
+          ) : (
+            <TotalPointsBanner totalPoints={totalPoints} />
+          )}
 
           {/* Add composer */}
           {composerOpen && (
             <div className="px-6 pt-6">
               <AssessmentInlineForm
+                key={course ? 'course' : 'class'}
                 mode="add"
                 classId={classId}
                 allAssessments={assessments}
@@ -249,6 +259,7 @@ const AssessmentsSection: React.FC<AssessmentsSectionProps> = ({ classId, onMuta
                     key={a.assessmentId}
                     assessment={a}
                     childAssessments={childAssessments}
+                    course={course}
                     onEdit={() => {
                       setRowMode({ kind: 'editing', assessmentId: a.assessmentId })
                       setComposerOpen(false)

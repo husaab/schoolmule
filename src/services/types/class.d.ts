@@ -1,6 +1,7 @@
 // src/services/types/class.ts
 
 import { GradeValue } from "@/lib/schoolUtils";
+import type { ClassCourse } from "./highSchool";
 
 /**
  * An additional teacher assigned to a class
@@ -27,6 +28,8 @@ export interface ClassPayload {
   createdAt:    string;
   lastModifiedAt: string;
   additionalTeachers: AdditionalTeacher[];
+  /** The high school course it teaches; null or left out on every other class. */
+  course?: ClassCourse | null;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   classHref,
   classItemHref,
   isClassTab,
+  gradesSubsFor,
   isGradesSub,
   legacyEditRedirect,
   legacyGradebookRedirect,
@@ -172,5 +173,8 @@ describe('grades sub-tabs', () => {
     expect(parseGradesSub('')).toBe('scores')
     expect(parseGradesSub(null)).toBe('scores')
     expect(parseGradesSub('nope')).toBe('scores')
+    // A high school course has its mark sheet where other classes have comments.
+    expect(gradesSubsFor(false)).toEqual(['scores', 'setup', 'report-comments', 'progress-comments'])
+    expect(gradesSubsFor(true)).toEqual(['scores', 'setup', 'course-marks'])
   })
 })

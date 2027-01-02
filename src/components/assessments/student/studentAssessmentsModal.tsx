@@ -18,6 +18,7 @@ import { useModifiedMarks } from '@/components/assessments/scores/useModifiedMar
 import { isEffectivelyModified } from '@/lib/modifiedMark'
 import StatusControl from '@/components/assessments/scores/StatusControl'
 import { pillClass } from '@/components/assessments/scores/ScoreCell'
+import { isCourseGradebook, worthWords } from '@/lib/assessmentGroups'
 import { rowNote, type RowNoteTone } from './rowNotes'
 
 interface Assessment {
@@ -29,6 +30,7 @@ interface Assessment {
   isParent: boolean
   parentAssessmentId?: string | null
   date?: string | null
+  coursePart?: string
 }
 
 interface StudentScore {
@@ -274,6 +276,7 @@ export default function StudentAssessmentsModal({
   // unsaved edits merged over the saved rows. Drafts are not grades: a draft,
   // or a value typed into a column that keeps drafts, never counts (the
   // grid's rule), so the totals here match what is published.
+  const course = isCourseGradebook(assessments)
   const engineAssessments: EngineAssessment[] = assessments.map((a) => ({
     assessment_id: a.assessmentId,
     weight_points: a.weightPoints || a.weightPercent || 0,
@@ -356,7 +359,7 @@ export default function StudentAssessmentsModal({
         <div className="flex-1">
           <div className="font-medium">{assessment.name}</div>
           <div className="text-sm text-gray-600">
-            Worth: {assessment.weightPoints || assessment.weightPercent} pts | Out of: {assessment.maxScore}
+            Worth: {worthWords(assessment, course)} | Out of: {assessment.maxScore}
           </div>
           {assessment.date && (
             <div className="text-xs text-gray-500">Date: {new Date(assessment.date).toLocaleDateString()}</div>
@@ -457,7 +460,7 @@ export default function StudentAssessmentsModal({
                       </div>
                       <div className="text-right">
                         <div className="text-sm text-blue-800">
-                          Worth: {group.parent.weightPoints || group.parent.weightPercent} points
+                          Worth: {worthWords(group.parent, course)}
                         </div>
                         {group.parent.date && (
                           <div className="text-xs text-blue-600">

@@ -114,6 +114,7 @@ import ClassStatsModal from '@/components/gradebook/classStats/ClassStatsModal'
 import { useStatsExclusions } from '@/hooks/useStatsExclusions'
 import { classAverage as poolAverage, leftOutIndex, leftOutOfClassCount, leftOutSummary, statusLine, toggledColumn } from '@/lib/classStats'
 import type { StatsLeftOutControl } from '@/components/assessments/scores/StatusControl'
+import { isCourseGradebook, worthWords } from '@/lib/assessmentGroups'
 import { readGridDensity, writeGridDensity, type GridDensity } from '@/lib/gradesLayout'
 
 interface GradebookWorkspaceProps {
@@ -221,6 +222,8 @@ export default function GradebookWorkspace({
 
   const [students, setStudents] = useState<StudentPayload[]>([])
   const [assessments, setAssessments] = useState<AssessmentPayload[]>([])
+  // A high school course's class: work has a weight among the others, not points of the final grade.
+  const course = isCourseGradebook(assessments)
   const [scoresMatrix, setScoresMatrix] = useState<ScoreRow[]>([])
 
   // Child assessments (category) window
@@ -929,8 +932,8 @@ export default function GradebookWorkspace({
                 </th>
                 {displayedAssessments.map((a) => {
                                   const detail = a.isParent
-                    ? `out of ${pointsOf(a)}`
-                    : `out of ${Number(a.maxScore || 100)} · ${pointsOf(a)} pts`
+                    ? a.coursePart ? worthWords(a, course) : `out of ${pointsOf(a)}`
+                    : `out of ${Number(a.maxScore || 100)} · ${worthWords(a, course)}`
                   return (
                     <th
                       key={a.assessmentId}

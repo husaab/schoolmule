@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   'classes.manage',
   'analytics',
   'report_cards',
+  // Grades 9 to 12: lock and correct final marks, credits and diploma progress, transcripts.
+  'high_school_records',
   'students',
   'users',
   'attendance.daily',
@@ -184,7 +186,7 @@ const NEEDS = (...anyOf: Permission[]): Rule => ({ kind: 'permission', anyOf })
 const TEACHING_OR = (...anyOf: Permission[]): Rule => ({ kind: 'permission', anyOf, orTeaching: true })
 
 /** Any one of these opens the Admin Panel overview, which then lists only the cards the user can open. */
-export const ADMIN_PANEL_KEYS: readonly Permission[] = ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all']
+export const ADMIN_PANEL_KEYS: readonly Permission[] = ['users', 'school_setup', 'scheduling', 'bells', 'forms', 'shop', 'messages.all', 'high_school_records']
 
 export type RouteRule = {
   path: string
@@ -252,6 +254,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/school-assets', rule: NEEDS('school_setup') },
   { path: '/admin-panel/certificate-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/attendance-reasons', rule: NEEDS('school_setup') },
+  // Grades 9 to 12. The pages say so where the school hasn't switched them on.
+  { path: '/admin-panel/courses', rule: NEEDS('school_setup', 'classes.manage') },
+  { path: '/admin-panel/course-marks', rule: NEEDS('school_setup', 'high_school_records') },
   { path: '/admin-panel/bells', rule: NEEDS('bells') },
   { path: '/admin-panel/report-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/schedule-planner', rule: NEEDS('scheduling') },

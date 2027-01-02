@@ -16,7 +16,7 @@ const labels = (user: AccessUser) => adminPanelNavFor(user).groups.map((g) => [g
 
 describe('adminPanelNavFor', () => {
   it('gives a full admin everything, Roles included', () => {
-    const nav = adminPanelNavFor(fullAdmin)
+    const nav = adminPanelNavFor(fullAdmin, { highSchool: true })
     expect(nav.show).toBe(true)
     expect(nav.overview).toBe(true)
     expect(nav.groups.flatMap((g) => g.items.map((i) => i.href))).toContain('/admin-panel/roles')
@@ -50,6 +50,16 @@ describe('adminPanelNavFor', () => {
     expect(setup(fullAdmin, false)).not.toContain('Plan and billing')
     expect(setup(fullAdmin)).not.toContain('Plan and billing')
     expect(setup(officeStaffTestUser, true)).not.toContain('Plan and billing')
+  })
+
+  it('has High school only where the school switched on Grades 9 to 12, for whoever runs its part', () => {
+    const tools = (user: AccessUser, highSchool?: boolean) => adminPanelNavFor(user, { highSchool }).groups.find((g) => g.label === 'High school')?.items.map((i) => i.label) ?? null
+    expect(tools(fullAdmin)).toBeNull()
+    expect(tools(fullAdmin, false)).toBeNull()
+    expect(tools(fullAdmin, true)).toEqual(['Courses', 'Course marks'])
+    expect(tools(restricted(['classes.manage']), true)).toEqual(['Courses'])
+    expect(tools(restricted(['high_school_records']), true)).toEqual(['Course marks'])
+    expect(tools(teacher, true)).toBeNull()
   })
 
   it('the sign-up page is for whoever manages users', () => {

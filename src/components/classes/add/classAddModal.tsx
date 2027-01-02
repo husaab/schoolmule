@@ -15,6 +15,11 @@ import { getTermsBySchool } from '@/services/termService'
 import type { TermPayload } from '@/services/types/term'
 import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
+import { useCourses } from '@/hooks/useCourses'
+import { classNameFor } from '@/lib/courses'
+import { isSecondaryGrade } from '@/lib/grades'
+import ClassCourseField, { type ClassCourseChoice } from '@/components/highSchool/ClassCourseField'
+import { wordsOf } from '@/components/highSchool/words'
 import {
   Button,
   Field,
@@ -26,6 +31,8 @@ import {
   selectClass,
 } from '../../shared/modalKit'
 import { BookOpenIcon } from '@heroicons/react/24/outline'
+
+const NO_COURSE: ClassCourseChoice = { courseId: null, span: 'semester' }
 
 interface ClassAddModalProps {
   isOpen: boolean
@@ -43,6 +50,11 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
 
   const [grade, setGrade] = useState<GradeValue | ''>('')
   const [subject, setSubject] = useState('')
+  // Grades 9 to 12: the course it teaches, which names it and doesn't enroll a whole grade.
+  const [course, setCourse] = useState<ClassCourseChoice>(NO_COURSE)
+  const highSchool = isSecondaryGrade(grade)
+  const { courses, failed: coursesFailed } = useCourses(isOpen && highSchool)
+  const [namedBy, setNamedBy] = useState('')
   const [teacherId, setTeacherId] = useState<string>('')
   const [termId, setTermId] = useState<string>('')
   const [autoEnroll, setAutoEnroll] = useState(true)
@@ -105,7 +117,8 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (grade === '' || subject.trim() === '' || teacherId === '' || termId === '') {
+    const allYear = course.courseId !== null && course.span === 'full_year'
+    if (grade === '' || subject.trim() === '' || teacherId === '' || (termId === '' && !allYear)) {
       showNotification('Grade, subject, teacher, and term are required', 'error')
       return
     }
@@ -120,7 +133,8 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
       return
     }
 
-    const selectedTerm = terms.find((t) => t.termId === termId)
+    // A class that runs all year starts in the term that is on, and moves by itself.
+    const selectedTerm = allYear ? (terms.find((t) => t.isActive) ?? terms[0]) : terms.find((t) => t.termId === termId)
     if (!selectedTerm) {
       showNotification('Selected term not found', 'error')
       return
@@ -135,6 +149,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
       termId:      selectedTerm.termId,
       termName:    selectedTerm.name,
       autoEnroll,
+      ...(course.courseId && { courseId: course.courseId, courseSpan: course.span }),
     }
 
     setSubmitting(true)
@@ -154,6 +169,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
           createdAt:      raw.createdAt,
           lastModifiedAt: raw.lastModifiedAt,
           additionalTeachers: raw.additionalTeachers ?? [],
+          course: raw.course ?? null,
         }
 
         onAdd(newClass)
@@ -166,6 +182,8 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
         // Reset fields
         setGrade('')
         setSubject('')
+        setCourse(NO_COURSE)
+        setNamedBy('')
         setTeacherId('')
         setTermId('')
         setAutoEnroll(true)
@@ -174,7 +192,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
       }
     } catch (err) {
       console.error('Error creating class:', err)
-      showNotification('Error creating class', 'error')
+      showNotification(wordsOf(err, 'Error creating class'), 'error')
     } finally {
       setSubmitting(false)
     }
@@ -209,7 +227,14 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                     id="class-grade"
                     required
                     value={grade}
-                    onChange={(e) => setGrade(e.target.value as GradeValue)}
+                    onChange={(e) => {
+                      setGrade(e.target.value as GradeValue)
+                      if (course.courseId) {
+                        setCourse(NO_COURSE)
+                        setAutoEnroll(true)
+                        if (subject === namedBy) setSubject('')
+                      }
+                    }}
                     className={selectClass}
                   >
                     <option value="" disabled>
@@ -226,14 +251,16 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                 <Field label="Term" htmlFor="class-term" required>
                   <select
                     id="class-term"
-                    required
-                    value={termId}
+                    required={course.span === 'semester'}
+                    disabled={course.courseId !== null && course.span === 'full_year'}
+                    value={course.courseId !== null && course.span === 'full_year' ? 'year' : termId}
                     onChange={(e) => setTermId(e.target.value)}
                     className={selectClass}
                   >
                     <option value="" disabled>
                       Select term
                     </option>
+                    {course.courseId !== null && course.span === 'full_year' && <option value="year">The whole year</option>}
                     {terms.map((t) => (
                       <option key={t.termId} value={t.termId}>
                         {t.name} ({t.academicYear})
@@ -243,7 +270,29 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                 </Field>
               </FieldRow>
 
-              <Field label="Subject" htmlFor="class-subject" required>
+              {highSchool && (
+                <ClassCourseField
+                  id="class-course"
+                  grade={grade}
+                  courses={courses}
+                  failed={coursesFailed}
+                  value={course}
+                  onChange={(choice, picked) => {
+                    if (choice.courseId !== course.courseId) {
+                      setAutoEnroll(!picked)
+                      // A name somebody typed stays.
+                      if (!subject.trim() || subject === namedBy) {
+                        const name = picked ? classNameFor(picked) : ''
+                        setSubject(name)
+                        setNamedBy(name)
+                      }
+                    }
+                    setCourse(choice)
+                  }}
+                />
+              )}
+
+              <Field label={highSchool ? 'Class name' : 'Subject'} htmlFor="class-subject" required>
                 <input
                   id="class-subject"
                   required
@@ -289,7 +338,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                       : `Enroll every ${getGradeDisplayName(grade)} student`}
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-500">
-                    You can adjust the roster anytime from the class.
+                    {course.courseId ? 'Leave this off to choose the students from the class. Someone already taking the course is left out.' : 'You can adjust the roster anytime from the class.'}
                   </span>
                 </span>
               </label>

@@ -10,6 +10,7 @@
 
 import type { ReactNode } from 'react'
 import { NEW_CATEGORY, ON_ITS_OWN, countsSummary, weightNote } from '@/lib/countsToward'
+import { isCourseGradebook } from '@/lib/assessmentGroups'
 import { categoryOptionLabel, columnOptionLabel, STANDALONE_MESSAGE, type ItemFormErrors, type ItemFormValues } from '@/lib/itemForm'
 import type { CategoryOption, ColumnOption } from '@/services/types/classwork'
 import { CardTitle, FIELD_INPUT, FIELD_SELECT, FormCard, fieldId } from './formParts'
@@ -21,8 +22,8 @@ interface CountsTowardSelectProps {
   onChange: (categoryId: string) => void
   /** Offers "On its own" in the list (the assessment form; an assignment or quiz has a radio for it). */
   onOwn?: () => void
-  /** "New category…": opens the window that makes one. */
-  onNewCategory: () => void
+  /** "New category…": opens the window that makes one. Left out where the categories come from a high school course. */
+  onNewCategory?: () => void
   error?: string
   disabled?: boolean
   compact?: boolean
@@ -41,7 +42,7 @@ export function CountsTowardSelect({ categories, value, onChange, onOwn, onNewCa
       aria-invalid={error ? true : undefined}
       onChange={(e) => {
         // "New category…" is an action: the list stays on what it showed until one is made.
-        if (e.target.value === NEW_CATEGORY) onNewCategory()
+        if (e.target.value === NEW_CATEGORY) onNewCategory?.()
         else if (e.target.value === ON_ITS_OWN) onOwn?.()
         else onChange(e.target.value)
       }}
@@ -54,7 +55,7 @@ export function CountsTowardSelect({ categories, value, onChange, onOwn, onNewCa
         </option>
       ))}
       {onOwn && <option value={ON_ITS_OWN}>On its own</option>}
-      <option value={NEW_CATEGORY}>New category…</option>
+      {onNewCategory && <option value={NEW_CATEGORY}>New category…</option>}
     </select>
   )
 }
@@ -177,6 +178,8 @@ export default function GradebookLinkField({
   const category = categories.find((c) => c.assessmentId === values.categoryId)
   const column = columns.find((c) => c.assessmentId === values.columnId)
   const noCategories = categories.length === 0
+  // In a high school course everything counts inside one of the course's own parts.
+  const course = isCourseGradebook(categories)
   const categoryOff = disabled || kindergarten || standalone
   const ownOff = disabled || kindergarten
   const columnOff = disabled || kindergarten || columns.length === 0
@@ -227,7 +230,7 @@ export default function GradebookLinkField({
                 categories={categories}
                 value={values.categoryId}
                 onChange={(categoryId) => set({ categoryId })}
-                onNewCategory={onNewCategory}
+                onNewCategory={course ? undefined : onNewCategory}
                 error={errors.categoryId}
                 compact
                 ariaLabel="Category"
@@ -245,7 +248,7 @@ export default function GradebookLinkField({
           </span>
         </label>
 
-        <label className={`flex items-start gap-2.5 text-sm ${ownOff ? 'text-slate-400' : 'cursor-pointer text-slate-800'}`}>
+        {!course && <label className={`flex items-start gap-2.5 text-sm ${ownOff ? 'text-slate-400' : 'cursor-pointer text-slate-800'}`}>
           <input
             type="radio"
             name="gradebook-mode"
@@ -273,7 +276,7 @@ export default function GradebookLinkField({
               </>
             )}
           </span>
-        </label>
+        </label>}
 
         <label className={`flex items-start gap-2.5 text-sm ${columnOff ? 'text-slate-400' : 'cursor-pointer text-slate-800'}`}>
           <input

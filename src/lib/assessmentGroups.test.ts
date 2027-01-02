@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssessmentPayload } from '@/services/types/assessment'
-import { ON_ITS_OWN, canBecomeCategory, countsTowardOptions, moveSummary } from './assessmentGroups'
+import { ON_ITS_OWN, canBecomeCategory, classworkOf, countsTowardOptions, isCourseGradebook, moveSummary, worthWords } from './assessmentGroups'
 import { replaceAllMutation } from './assessmentMutation'
 
 const a = (id: string, name: string, o: Partial<AssessmentPayload> = {}): AssessmentPayload => ({
@@ -86,5 +86,27 @@ describe('replaceAllMutation', () => {
   it('takes the server list as the new truth: every row updated, rows it no longer has deleted', () => {
     const next = [{ ...r1, parentAssessmentId: null }, participating]
     expect(replaceAllMutation([reading, r1, participating], next)).toEqual({ updated: next, deletedIds: ['r'] })
+  })
+})
+
+describe('a class of a high school course', () => {
+  const classwork = a('cw', 'Classwork', { isParent: true, weightPoints: 65, maxScore: null, sortOrder: 1, coursePart: 'classwork' })
+  const exam = a('ex', 'Final exam', { isParent: true, weightPoints: 20, maxScore: null, sortOrder: 4, coursePart: 'exam' })
+  const essay = a('es', 'Essay', { parentAssessmentId: 'cw' })
+  const course = [classwork, exam, essay]
+
+  it('is known by its categories, and new work starts in Classwork', () => {
+    expect([isCourseGradebook(course), isCourseGradebook(all), isCourseGradebook([])]).toEqual([true, false, false])
+    expect([classworkOf(course), classworkOf(all)]).toEqual(['cw', ON_ITS_OWN])
+  })
+  it('never offers work a place outside the parts of the mark', () => {
+    expect(countsTowardOptions(course)).toEqual([{ value: 'cw', label: 'Classwork (65% of the mark)' }, { value: 'ex', label: 'Final exam (20% of the mark)' }])
+  })
+  it('says a move changes no weights', () => {
+    expect(moveSummary(course, essay, 'ex')).toBe('Essay will count in Final exam, 20% of the mark. Its marks go with it.')
+    expect(moveSummary(course, essay, 'cw')).toBeNull()
+  })
+  it('words what a column counts', () => {
+    expect([worthWords(exam, true), worthWords(essay, true), worthWords(participating, false)]).toEqual(['20% of the mark', 'weight 10', '10 pts'])
   })
 })

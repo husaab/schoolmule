@@ -39,17 +39,19 @@ export const ADMIN_TOOL_ICONS = [
   'qr',
   'import',
   'plan',
+  'course',
+  'marks',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
-export type AdminToolGroupKey = 'people' | 'setup' | 'planning' | 'formsFinance' | 'product'
+export type AdminToolGroupKey = 'people' | 'setup' | 'highSchool' | 'planning' | 'formsFinance' | 'product'
 
 /** The Shop tool opens Orders; before slice 3 it opened Products. */
 export const SHOP_TOOL_HREF = '/admin-panel/shop/orders'
 export const SHOP_TOOL_OLD_HREF = '/admin-panel/shop/products'
 
 /** The group's hue: it marks which group a tool is in, never whether something is wrong. */
-export type AdminToolTone = 'cyan' | 'violet' | 'indigo' | 'teal' | 'slate'
+export type AdminToolTone = 'cyan' | 'violet' | 'sky' | 'indigo' | 'teal' | 'slate'
 
 export type AdminTool = {
   href: string
@@ -150,6 +152,16 @@ const META: Record<string, ToolMeta> = {
     keywords: ['absence', 'absent', 'late', 'excused', 'unexcused', 'sick'],
     icon: 'tag',
   },
+  '/admin-panel/courses': {
+    description: 'The courses you teach in Grades 9 to 12, their credits, and how each mark is made up.',
+    keywords: ['course codes', 'ministry codes', 'credits', 'high school', 'secondary', 'mark weights', 'exam weight'],
+    icon: 'course',
+  },
+  '/admin-panel/course-marks': {
+    description: 'Reporting periods for Grades 9 to 12, whose marks are in, and locking the final ones.',
+    keywords: ['midterm', 'final marks', 'reporting periods', 'lock marks', 'submit marks', 'high school', 'credits', 'report card marks'],
+    icon: 'marks',
+  },
   '/admin-panel/certificate-templates': {
     description: 'Design the certificates printed from Student Views, in your school’s colours.',
     keywords: ['certificates', 'awards', 'honour roll', 'certificate design'],
@@ -190,6 +202,7 @@ const META: Record<string, ToolMeta> = {
 const NAV_GROUP_KEYS: Record<string, { key: AdminToolGroupKey; tone: AdminToolTone }> = {
   People: { key: 'people', tone: 'cyan' },
   'School setup': { key: 'setup', tone: 'violet' },
+  'High school': { key: 'highSchool', tone: 'sky' },
   Planning: { key: 'planning', tone: 'indigo' },
 }
 

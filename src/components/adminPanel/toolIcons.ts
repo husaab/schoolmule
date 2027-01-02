@@ -4,11 +4,13 @@
 
 import type React from 'react'
 import {
+  AcademicCapIcon,
   ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
   ChatBubbleOvalLeftEllipsisIcon,
+  ClipboardDocumentCheckIcon,
   ClipboardDocumentListIcon,
   ClockIcon,
   CogIcon,
@@ -57,12 +59,15 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   qr: QrCodeIcon,
   import: ArrowUpTrayIcon,
   plan: CreditCardIcon,
+  course: AcademicCapIcon,
+  marks: ClipboardDocumentCheckIcon,
 }
 
 /** The small square behind a tool's icon. */
 export const TONE_CHIP: Record<AdminToolTone, string> = {
   cyan: 'bg-cyan-50 text-cyan-700',
   violet: 'bg-violet-50 text-violet-700',
+  sky: 'bg-sky-50 text-sky-700',
   indigo: 'bg-indigo-50 text-indigo-700',
   teal: 'bg-teal-50 text-teal-700',
   slate: 'bg-slate-100 text-slate-600',

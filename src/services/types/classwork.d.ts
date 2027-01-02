@@ -4,6 +4,7 @@
 // counts on an item come from Task 15.
 
 import type { ItemKind } from './classroom'
+import type { CoursePart } from './highSchool'
 import type { QuizRelease, QuizSettings } from './quiz'
 
 export type { ItemKind } from './classroom'
@@ -59,6 +60,8 @@ export interface CategoryOption {
   name: string
   weightPoints: number
   childCount: number
+  /** A part of a high school course's mark: what it counts comes from the course. */
+  coursePart?: CoursePart
 }
 
 /** A gradebook column an assignment or quiz may fill. */

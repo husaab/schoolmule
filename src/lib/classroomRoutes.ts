@@ -7,10 +7,14 @@
 export type ClassTab = 'stream' | 'classwork' | 'grades' | 'people' | 'settings'
 
 /** The Grades tab's sub-tabs (?sub=…, Scores is the default). */
-export type GradesSub = 'scores' | 'setup' | 'report-comments' | 'progress-comments'
+export type GradesSub = 'scores' | 'setup' | 'report-comments' | 'progress-comments' | 'course-marks'
 
 /** The Grades sub-tabs in bar order; Scores is the default (omitted from URLs). */
-export const GRADES_SUB_IDS: readonly GradesSub[] = ['scores', 'setup', 'report-comments', 'progress-comments']
+export const GRADES_SUB_IDS: readonly GradesSub[] = ['scores', 'setup', 'report-comments', 'progress-comments', 'course-marks']
+
+/** A high school course reports marks, learning skills and a comment together, on its mark sheet; every other class has the two kinds of comments. */
+export const gradesSubsFor = (hasCourse: boolean): readonly GradesSub[] =>
+  GRADES_SUB_IDS.filter((id) => (hasCourse ? id !== 'report-comments' && id !== 'progress-comments' : id !== 'course-marks'))
 
 export const isGradesSub = (value: string | null | undefined): value is GradesSub =>
   !!value && (GRADES_SUB_IDS as readonly string[]).includes(value)

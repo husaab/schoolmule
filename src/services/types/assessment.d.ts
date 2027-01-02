@@ -1,5 +1,7 @@
 // src/services/types/assessment.ts
 
+import type { CoursePart } from './highSchool'
+
 /**
  * Represents a single assessment (marking-scheme item) as returned by the API
  */
@@ -16,6 +18,8 @@ export interface AssessmentPayload {
   maxScore?:          number | null
   weightPoints?:      number | null
   date?:              string | null
+  /** The part of a high school course's mark this category is. Its weight comes from the course. */
+  coursePart?:        CoursePart
 }
 
 /**

@@ -88,7 +88,7 @@ export const FormSection = ({
 interface FieldProps {
   label: string
   htmlFor?: string
-  hint?: string
+  hint?: React.ReactNode
   required?: boolean
   children: React.ReactNode
 }

@@ -15,7 +15,7 @@ import type {
   CreateAssessmentRequest,
 } from '@/services/types/assessment'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { ON_ITS_OWN, canBecomeCategory } from '@/lib/assessmentGroups'
+import { ON_ITS_OWN, USUAL_WEIGHT, canBecomeCategory, classworkOf, isCourseGradebook } from '@/lib/assessmentGroups'
 import { replaceAllMutation } from '@/lib/assessmentMutation'
 import { maxChangesOf, type MaxChange, type MaxChangeMode } from '@/lib/maxChange'
 import { SCORES_ABOVE_MAX } from '@/lib/scoresAboveMax'
@@ -71,17 +71,19 @@ export function useAssessmentForm({
   onSuccess,
 }: UseAssessmentFormArgs) {
   const showNotification = useNotificationStore((s) => s.showNotification)
+  // A high school course's class: work goes inside the course's categories, and weighs 10 unless changed.
+  const course = isCourseGradebook(allAssessments)
 
   const [name, setName] = useState('')
   // Kept as strings so clearing an input doesn't snap to 0
-  const [weightPoints, setWeightPoints] = useState<string>('')
+  const [weightPoints, setWeightPoints] = useState<string>(course && mode === 'add' ? String(USUAL_WEIGHT) : '')
   const [maxScore, setMaxScore] = useState<string>('')
   // Once the teacher edits max score directly, stop mirroring weight points into it
   const [maxScoreTouched, setMaxScoreTouched] = useState(false)
   const [date, setDate] = useState<string>('')
   const [isParent, setIsParent] = useState(false)
   // Where it counts: ON_ITS_OWN or a category id (edit only, not for a category).
-  const [countsToward, setCountsToward] = useState<string>(ON_ITS_OWN)
+  const [countsToward, setCountsToward] = useState<string>(course && mode === 'add' ? classworkOf(allAssessments) : ON_ITS_OWN)
   const [childrenData, setChildrenData] = useState<ChildDraft[]>([])
   const [childPointsError, setChildPointsError] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
@@ -132,7 +134,7 @@ export function useAssessmentForm({
 
   // Editing an assessment that counts on its own, with "multiple" ticked.
   const converting = mode === 'edit' && !!assessment && !assessment.isParent && isParent
-  const canConvert = mode === 'edit' && !!assessment && canBecomeCategory(assessment) && countsToward === ON_ITS_OWN
+  const canConvert = !course && mode === 'edit' && !!assessment && canBecomeCategory(assessment) && countsToward === ON_ITS_OWN
 
   // "Make this a multiple assessment" while editing: the assessment itself is
   // the first item (its scores stay with it), worth its current points.
@@ -153,7 +155,7 @@ export function useAssessmentForm({
 
   // Validate child points against parent points
   useEffect(() => {
-    if (isParent && activeChildren.length > 0 && weightPoints) {
+    if (!course && isParent && activeChildren.length > 0 && weightPoints) {
       const parentPoints = parseFloat(weightPoints) || 0
       const totalChildPoints = activeChildren.reduce(
         (sum, child) => sum + (parseFloat(child.weightPoints) || 0),
@@ -174,7 +176,7 @@ export function useAssessmentForm({
     } else {
       setChildPointsError('')
     }
-  }, [isParent, activeChildren, weightPoints])
+  }, [course, isParent, activeChildren, weightPoints])
 
   const addChild = () => {
     setChildrenData((prev) => [
@@ -182,7 +184,7 @@ export function useAssessmentForm({
       {
         assessmentId: nextTempId(),
         name: mode === 'add' ? `${name.trim() || 'Assessment'} ${prev.length + 1}` : '',
-        weightPoints: '0',
+        weightPoints: course ? String(USUAL_WEIGHT) : '0',
         maxScore: '100',
         sortOrder: prev.length + 1,
         date, // parent's date as default
@@ -210,8 +212,9 @@ export function useAssessmentForm({
 
   const distributeEqually = () => {
     const parentPoints = parseFloat(weightPoints) || 0
-    const equalPoints =
-      activeChildren.length > 0 ? (parentPoints / activeChildren.length).toFixed(2) : '0'
+    const equalPoints = course
+      ? String(USUAL_WEIGHT)
+      : activeChildren.length > 0 ? (parentPoints / activeChildren.length).toFixed(2) : '0'
     setChildrenData((prev) =>
       prev.map((child) => (child.toDelete ? child : { ...child, weightPoints: equalPoints }))
     )
@@ -276,6 +279,7 @@ export function useAssessmentForm({
       maxScore: isParent ? null : Number(maxScore),
       date: date || null,
       isParent,
+      ...(course && { parentAssessmentId: countsToward }),
       ...(isParent && {
         childCount: activeChildren.length,
         childrenData: activeChildren.map((child, index) => ({
@@ -483,12 +487,13 @@ export function useAssessmentForm({
   }
 
   return {
+    course,
     // field state
     name, setName,
     weightPoints,
     setWeightPointsMirrored: (value: string) => {
       setWeightPoints(value)
-      if (!maxScoreTouched) setMaxScore(value)
+      if (!maxScoreTouched && !course) setMaxScore(value)
     },
     maxScore,
     setMaxScoreTouchedValue: (value: string) => {

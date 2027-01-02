@@ -12,6 +12,11 @@ import { pickableTeachers } from '@/lib/classTeacherChoices'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
+import { useCourses } from '@/hooks/useCourses'
+import { classCourseLine } from '@/lib/courses'
+import { isSecondaryGrade } from '@/lib/grades'
+import ClassCourseField, { type ClassCourseChoice } from '@/components/highSchool/ClassCourseField'
+import { wordsOf } from '@/components/highSchool/words'
 import {
   AcademicCapIcon,
   CalendarDaysIcon,
@@ -57,6 +62,10 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
   const [editGrade, setEditGrade] = useState<GradeValue | ''>('')
   const [editTeacherId, setEditTeacherId] = useState<string>('')
   const [editTermId, setEditTermId] = useState<string>('')
+  const [editCourse, setEditCourse] = useState<ClassCourseChoice>({ courseId: null, span: 'semester' })
+  const highSchool = isSecondaryGrade(editGrade)
+  const { courses, failed: coursesFailed } = useCourses(isEditing && highSchool)
+  const allYear = editCourse.courseId !== null && editCourse.span === 'full_year'
 
   const { subject, grade, teacherName, termName } = classData
 
@@ -66,6 +75,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
     setEditGrade(classData.grade)
     setEditTeacherId(classData.teacherId)
     setEditTermId(classData.termId || '')
+    setEditCourse({ courseId: classData.course?.courseId ?? null, span: classData.course?.span ?? 'semester' })
     setIsEditing(true)
   }
 
@@ -101,6 +111,8 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
         teacherId:   selectedTeacher.userId,
         termId:      selectedTerm.termId,
         termName:    selectedTerm.name,
+        // Left out while the class has no course and isn't given one.
+        ...((classData.course || editCourse.courseId) && { courseId: editCourse.courseId, ...(editCourse.courseId && { courseSpan: editCourse.span }) }),
       }
       const res = await updateClass(classData.classId, payload)
       if (res.status === 'success') {
@@ -117,6 +129,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
           createdAt:      updatedRaw.createdAt,
           lastModifiedAt: updatedRaw.lastModifiedAt,
           additionalTeachers: updatedRaw.additionalTeachers ?? [],
+          course:         updatedRaw.course ?? null,
         })
         showNotification('Class updated successfully', 'success')
         setIsEditing(false)
@@ -125,7 +138,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
       }
     } catch (err) {
       console.error('Error updating class:', err)
-      showNotification('Error updating class', 'error')
+      showNotification(wordsOf(err, 'Error updating class'), 'error')
     }
   }
 
@@ -181,8 +194,14 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
               <p className="text-xs font-medium text-slate-500 mb-1">Teacher</p>
               <p className="text-slate-900 font-medium">{teacherName || '-'}</p>
             </div>
+            {classData.course && (
+              <div className="p-4 bg-slate-50 rounded-xl">
+                <p className="text-xs font-medium text-slate-500 mb-1">Course</p>
+                <p className="text-slate-900 font-medium">{classCourseLine(classData.course)}</p>
+              </div>
+            )}
             <div className="p-4 bg-slate-50 rounded-xl md:col-span-2">
-              <p className="text-xs font-medium text-slate-500 mb-1">Term</p>
+              <p className="text-xs font-medium text-slate-500 mb-1">{classData.course?.span === 'full_year' ? 'Term now' : 'Term'}</p>
               <div className="flex items-center gap-2">
                 <CalendarDaysIcon className="h-4 w-4 text-slate-400" />
                 <p className="text-slate-900 font-medium">{termName || 'Not assigned'}</p>
@@ -219,7 +238,11 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                 <select
                   required
                   value={editGrade}
-                  onChange={(e) => setEditGrade(e.target.value as GradeValue)}
+                  onChange={(e) => {
+                    setEditGrade(e.target.value as GradeValue)
+                    // Another grade can't teach the same course.
+                    setEditCourse((c) => ({ ...c, courseId: null }))
+                  }}
                   className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-black bg-slate-50 focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all cursor-pointer"
                 >
                   <option value="" disabled>
@@ -266,6 +289,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                   <select
                     required
                     value={editTermId}
+                    disabled={allYear}
                     onChange={(e) => setEditTermId(e.target.value)}
                     className="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-black bg-slate-50 focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all cursor-pointer"
                   >
@@ -281,6 +305,22 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                 )}
               </div>
             </div>
+            {highSchool && (
+              <ClassCourseField
+                id="edit-class-course"
+                grade={editGrade}
+                courses={courses}
+                failed={coursesFailed}
+                value={editCourse}
+                currentId={classData.course?.courseId}
+                onChange={setEditCourse}
+              />
+            )}
+            {classData.course && !editCourse.courseId && (
+              <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+                Without {classData.course.code}, this class stops counting toward its credits. Its work and marks stay.
+              </p>
+            )}
           </form>
         )}
       </div>

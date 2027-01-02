@@ -38,7 +38,7 @@ export function scoreExample(max: number): string | null {
 export interface CountsSummaryInput {
   mode: GradebookMode
   /** The category picked (mode 'category'). */
-  category: Pick<CategoryOption, 'assessmentId' | 'name' | 'weightPoints' | 'childCount'> | null
+  category: Pick<CategoryOption, 'assessmentId' | 'name' | 'weightPoints' | 'childCount' | 'coursePart'> | null
   /** "Marked out of" and "Worth", as typed. */
   maxScore: string
   weightPoints: string
@@ -75,6 +75,10 @@ export function countsSummary({ mode, category, maxScore, weightPoints, current 
     return lines
   }
   const worth = `${category.name} is worth ${share}% of the final grade`
+  if (category.coursePart) {
+    lines.push(`${worth}, as the course says. The work in it counts equally unless you change a weight in ${CATEGORIES_PLACE}.`)
+    return lines
+  }
   if (current && current.categoryId === category.assessmentId) {
     const count = Math.max(category.childCount, 1)
     const own = current.weightPoints != null ? ` This one carries ${num(current.weightPoints)}%.` : ''

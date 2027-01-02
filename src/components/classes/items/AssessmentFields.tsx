@@ -18,6 +18,7 @@ import { CountsSummary, CountsTowardSelect, OutOfInput, WorthInput, WorthNote } 
 import StudentsSeePreview from './StudentsSeePreview'
 import { CheckboxRow, FIELD_INPUT, FormCard, LabeledField, TopicField, fieldId, type ItemFieldsProps } from './formParts'
 import { CATEGORIES_PLACE, ON_ITS_OWN, countsSummary } from '@/lib/countsToward'
+import { isCourseGradebook } from '@/lib/assessmentGroups'
 import { TITLE_MAX, isCalendarDate } from '@/lib/itemForm'
 
 const READ_ONLY = 'rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[15px] text-slate-700'
@@ -27,6 +28,8 @@ export default function AssessmentFields(props: ItemFieldsProps) {
   // Its saved column counts on its own (it stays there), or "On its own" is the choice made here.
   const onItsOwn = standalone || values.gradebookMode === 'standalone'
   const category = onItsOwn ? undefined : categories.find((c) => c.assessmentId === values.categoryId)
+
+  const course = isCourseGradebook(categories)
 
   const summary = !kindergarten
     ? countsSummary({
@@ -80,8 +83,8 @@ export default function AssessmentFields(props: ItemFieldsProps) {
           categories={categories}
           value={onItsOwn ? ON_ITS_OWN : values.categoryId}
           onChange={(categoryId) => set({ gradebookMode: 'category', categoryId })}
-          onOwn={() => set({ gradebookMode: 'standalone' })}
-          onNewCategory={props.onNewCategory}
+          onOwn={course ? undefined : () => set({ gradebookMode: 'standalone' })}
+          onNewCategory={course ? undefined : props.onNewCategory}
           error={errors.categoryId}
         />
       </LabeledField>

@@ -43,7 +43,7 @@ const AdminPanelPage = () => {
   const notify = useNotificationStore((s) => s.showNotification)
 
   const listImport = useListImportOn()
-  const groups = useMemo(() => adminToolsFor(user, { listImport, billing: billingPageShows(user) }), [user, listImport])
+  const groups = useMemo(() => adminToolsFor(user, { listImport, billing: billingPageShows(user), highSchool: Boolean(user.highSchool) }), [user, listImport])
   const overview = useAdminOverview()
   // While another school year loads, keep the last year's answer on screen.
   const data = overview.data ?? overview.previous

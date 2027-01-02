@@ -49,6 +49,13 @@ describe('countsSummary', () => {
     ).toEqual(['Midterm is worth 20% of the final grade. This one carries 20%.'])
   })
 
+  it('a part of a high school course keeps its share, and nothing shrinks', () => {
+    const classwork = { ...midterm(4, 65), name: 'Classwork', coursePart: 'classwork' as const }
+    const said = 'Classwork is worth 65% of the final grade, as the course says. The work in it counts equally unless you change a weight in Grades → Assessments & categories.'
+    expect(countsSummary({ mode: 'category', category: classwork, maxScore: '', weightPoints: '' })).toEqual([said])
+    expect(countsSummary({ mode: 'category', category: classwork, maxScore: '', weightPoints: '', current: { categoryId: CAT, weightPoints: 10 } })).toEqual([said])
+  })
+
   it('moving in from another category is a new place', () => {
     expect(
       countsSummary({ mode: 'category', category: midterm(1), maxScore: '', weightPoints: '', current: { categoryId: 'other', weightPoints: 5 } })[0],

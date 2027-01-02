@@ -16,6 +16,7 @@ import {
 } from "./types/student";
 import { GradeValue } from "@/lib/schoolUtils";
 import type { UpsertDraftRow } from "./types/grading";
+import type { CourseSpan } from "./types/highSchool";
 
 /**
  * Fetch all classes for a given school
@@ -64,6 +65,12 @@ export const getClassesByTeacher = async (
   );
 };
 
+/** The high school course a class is given. On a change, null takes it away and a key left out keeps it. */
+interface ClassCourseInput {
+  courseId?: string | null;
+  courseSpan?: CourseSpan;
+}
+
 /**
  * Create a new class
  * @param classData
@@ -77,8 +84,8 @@ export const getClassesByTeacher = async (
 export const createClass = async (
   classData: Omit<
     ClassPayload,
-    "classId" | "createdAt" | "lastModifiedAt" | "additionalTeachers"
-  > & { autoEnroll?: boolean }
+    "classId" | "createdAt" | "lastModifiedAt" | "additionalTeachers" | "course"
+  > & { autoEnroll?: boolean } & ClassCourseInput
 ): Promise<CreateClassResponse> => {
   const body = {
     school:      classData.school,
@@ -89,6 +96,7 @@ export const createClass = async (
     termId:      classData.termId,
     termName:    classData.termName,
     autoEnroll:  classData.autoEnroll ?? true,
+    ...(classData.courseId && { courseId: classData.courseId, courseSpan: classData.courseSpan }),
   };
   return apiClient<CreateClassResponse>(`/classes`, {
     method: "POST",
@@ -117,8 +125,8 @@ export const getClassesByTeacherId = async (
 export const updateClass = async (
   id: string,
   updateData: Partial<
-    Omit<ClassPayload, "classId" | "createdAt" | "lastModifiedAt">
-  >
+    Omit<ClassPayload, "classId" | "createdAt" | "lastModifiedAt" | "course">
+  > & ClassCourseInput
 ): Promise<ClassResponse> => {
   // Convert our camelCase -> snake_case as expected by backend
   const body: Record<string, unknown> = {};
@@ -129,6 +137,8 @@ export const updateClass = async (
   if (updateData.teacherId   !== undefined) body.teacherId   = updateData.teacherId;
   if (updateData.termId !== undefined)     body.termId = updateData.termId;
   if (updateData.termName !== undefined)   body.termName = updateData.termName;
+  if (updateData.courseId !== undefined)   body.courseId = updateData.courseId;
+  if (updateData.courseSpan !== undefined) body.courseSpan = updateData.courseSpan;
 
   return apiClient<ClassResponse>(`/classes/${id}`, {
     method: "PATCH",

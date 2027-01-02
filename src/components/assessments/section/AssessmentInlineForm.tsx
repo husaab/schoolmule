@@ -43,7 +43,9 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
     form.isParent && (!form.weightPoints || parseFloat(form.weightPoints) <= 0)
   // Regrouping is for an existing assessment that isn't a category.
   const regroupable = mode === 'edit' && !!assessment && !assessment.isParent
-  const towardOptions = regroupable ? countsTowardOptions(allAssessments) : []
+  // A part of a high school course's mark: its name and what it counts come from the course.
+  const part = assessment?.coursePart ? assessment : null
+  const towardOptions = regroupable || (form.course && mode === 'add') ? countsTowardOptions(allAssessments) : []
   const summary = regroupable && assessment ? moveSummary(allAssessments, assessment, form.countsToward) : null
   // An item inside a category: its points are set from the category's own Edit.
   const category = assessment?.parentAssessmentId
@@ -63,15 +65,35 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
           <input
             required
             value={form.name}
+            disabled={Boolean(part)}
             onChange={(e) => form.setName(e.target.value)}
             className={fieldClass}
             placeholder="e.g. Midterm Exam"
-            autoFocus
+            autoFocus={!part}
           />
         </div>
 
         {/* Points toward final grade */}
-        {category ? (
+        {part ? (
+          <p className="self-end text-sm text-slate-600 sm:col-span-2">
+            {Number(part.weightPoints) || 0}% of the mark, set by the course. A weight below only compares one piece of work with the others here.
+          </p>
+        ) : form.course ? (
+          <div>
+            <label htmlFor="assessment-weight" className="block text-sm font-medium text-slate-700 mb-1.5">Weight</label>
+            <input
+              id="assessment-weight"
+              type="number"
+              required
+              value={form.weightPoints}
+              onChange={(e) => form.setWeightPointsMirrored(e.target.value)}
+              className={fieldClass}
+              min={0}
+              step={0.01}
+            />
+            <p className="text-xs text-slate-500 mt-1">Compared with the other work in the same part. 10 is usual; 20 counts twice as much.</p>
+          </div>
+        ) : category ? (
           <div>
             <p className="block text-sm font-medium text-slate-700 mb-1.5">Points toward final grade</p>
             <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-700">
@@ -124,7 +146,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
         )}
 
         {/* Date */}
-        <div>
+        <div className={part ? 'hidden' : ''}>
           <label className="block text-sm font-medium text-slate-700 mb-1.5">
             Assessment Date
           </label>
@@ -141,7 +163,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
       </div>
 
       {/* Counts toward: on its own, or inside a category (a multiple assessment) */}
-      {regroupable && towardOptions.length > 1 && !form.converting && (
+      {towardOptions.length > 1 && !form.converting && (
         <div>
           <label htmlFor="assessment-counts-toward" className="block text-sm font-medium text-slate-700 mb-1.5">
             Counts toward
@@ -159,14 +181,15 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
             ))}
           </select>
           <p className={`text-xs mt-1 ${summary ? 'text-cyan-800' : 'text-slate-500'}`}>
-            {summary ??
-              'Choose a category (a multiple assessment) to move it inside one. It keeps its points, so grades stay the same.'}
+            {summary ?? (form.course
+              ? 'The part of the course’s mark it belongs to.'
+              : 'Choose a category (a multiple assessment) to move it inside one. It keeps its points, so grades stay the same.')}
           </p>
         </div>
       )}
 
       {/* Multiple-assessment toggle: when adding, or for an assessment that counts on its own */}
-      {(mode === 'add' || form.canConvert) && (
+      {((mode === 'add' && !form.course) || form.canConvert) && (
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
@@ -216,7 +239,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
                   onClick={form.distributeEqually}
                   className="px-3 py-1.5 text-xs font-medium text-cyan-700 border border-cyan-200 rounded-lg hover:bg-cyan-50 cursor-pointer transition-colors"
                 >
-                  Distribute points equally
+                  {form.course ? 'Count all equally' : 'Distribute points equally'}
                 </button>
               )}
             </div>
@@ -236,6 +259,7 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
                   index={index}
                   onChange={form.updateChild}
                   onRemove={form.removeChild}
+                  unit={form.course ? 'weight' : 'pts'}
                   canRemove={!(form.converting && child.assessmentId === assessment?.assessmentId)}
                 />
               ))}
@@ -255,8 +279,9 @@ const AssessmentInlineForm: React.FC<AssessmentInlineFormProps> = ({
           )}
 
           <p className="text-xs text-slate-500">
-            Individual points should total the multiple assessment points. Each individual
-            assessment also needs a maximum score (how many points it is out of).
+            {form.course
+              ? 'Each one also needs a maximum score (how many points it is out of).'
+              : 'Individual points should total the multiple assessment points. Each individual assessment also needs a maximum score (how many points it is out of).'}
           </p>
         </div>
       )}

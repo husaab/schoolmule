@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ADMIN_TOOL_GROUPS, ADMIN_TOOL_ICONS, adminToolsFor, searchTools, toolScore, toolsMissingMeta } from './adminTools'
-import { ADMIN_PANEL_GROUPS } from './adminPanelNav'
+import { ADMIN_PANEL_GROUPS, type PanelFeatures } from './adminPanelNav'
 import { PERMISSIONS, TEACHER_DEFAULT, canOpenPath, type AccessUser } from './permissions'
 
 const OFFICE_STAFF = [
@@ -26,7 +26,7 @@ describe('the admin tool registry', () => {
   })
 
   it('adds the admin tools that live elsewhere in the sidebar', () => {
-    expect(ADMIN_TOOL_GROUPS.map((g) => g.label)).toEqual(['People', 'School setup', 'Planning', 'Forms & finance', 'Product'])
+    expect(ADMIN_TOOL_GROUPS.map((g) => g.label)).toEqual(['People', 'School setup', 'High school', 'Planning', 'Forms & finance', 'Product'])
     expect(allTools.map((t) => t.href)).toEqual(expect.arrayContaining(['/admin-panel/forms', '/finance/tuition', '/admin-panel/patch-notes']))
   })
 
@@ -47,16 +47,17 @@ describe('the admin tool registry', () => {
 
 describe('adminToolsFor', () => {
   it('gives a full admin every tool', () => {
-    expect(adminToolsFor(fullAdmin, { listImport: true, billing: true }).flatMap((g) => g.tools)).toHaveLength(allTools.length)
+    expect(adminToolsFor(fullAdmin, { listImport: true, billing: true, highSchool: true }).flatMap((g) => g.tools)).toHaveLength(allTools.length)
   })
 
   it('leaves out a tool the server has off, or hasn’t said is on', () => {
-    const hrefs = (features?: { listImport?: boolean; billing?: boolean }) => adminToolsFor(fullAdmin, features).flatMap((g) => g.tools.map((t) => t.href))
+    const hrefs = (features?: PanelFeatures) => adminToolsFor(fullAdmin, features).flatMap((g) => g.tools.map((t) => t.href))
     expect(hrefs({ listImport: true })).toContain('/admin-panel/import')
     expect(hrefs({ listImport: false })).not.toContain('/admin-panel/import')
     expect(hrefs({ billing: true })).toContain('/admin-panel/billing')
     expect(hrefs({ listImport: true })).not.toContain('/admin-panel/billing')
-    expect(hrefs()).toHaveLength(allTools.length - 2)
+    expect(hrefs({ highSchool: true })).toContain('/admin-panel/courses')
+    expect(hrefs()).toHaveLength(allTools.length - 4)
   })
 
   it('gives Office Staff their tools without Roles, Tuition or Patch Notes', () => {

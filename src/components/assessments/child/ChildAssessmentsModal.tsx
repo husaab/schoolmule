@@ -35,6 +35,7 @@ import GridLegend from '@/components/gradebook/GridLegend'
 import Avatar from '@/components/avatar/Avatar'
 import type { ScoreAutosave } from '@/hooks/useScoreAutosave'
 import { classItemHref } from '@/lib/classroomRoutes'
+import { worthWords } from '@/lib/assessmentGroups'
 import { categoryDot, draftCount, EMPTY_OVERLAY, overlayCell, withoutDraftColumns, type OverlayIndex } from '@/lib/gridOverlay'
 
 
@@ -175,7 +176,9 @@ const ChildAssessmentsModal: React.FC<ChildAssessmentsModalProps> = ({
     return sum + points
   }, 0)
   const parentPoints = Number(parentAssessment.weightPoints || parentAssessment.weightPercent || 0)
-  const pointsWarning = Math.abs(totalChildPoints - parentPoints) > 0.01
+  // In a high school course the work in a part only weighs against each other.
+  const course = Boolean(parentAssessment.coursePart)
+  const pointsWarning = !course && Math.abs(totalChildPoints - parentPoints) > 0.01
   // Judged by the children: the category's own flag stays stale after a
   // partial publish, and parents see whichever items are live.
   const summary = summarizePublication(parentAssessment, childAssessments, publications)
@@ -187,7 +190,7 @@ const ChildAssessmentsModal: React.FC<ChildAssessmentsModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} style="w-full max-w-6xl">
       <ModalHeader
         title={parentAssessment.name}
-        subtitle={`${parentPoints} points across ${childAssessments.length} individual assessment${childAssessments.length === 1 ? '' : 's'}`}
+        subtitle={course ? `${worthWords(parentAssessment, course)} · ${childAssessments.length} assessment${childAssessments.length === 1 ? '' : 's'}` : `${parentPoints} points across ${childAssessments.length} individual assessment${childAssessments.length === 1 ? '' : 's'}`}
         icon={Squares2X2Icon}
         actions={
           <SavedPill
@@ -246,7 +249,7 @@ const ChildAssessmentsModal: React.FC<ChildAssessmentsModalProps> = ({
                       <span className="flex flex-col items-center gap-0.5">
                         <span className="max-w-[160px] truncate text-sm font-semibold text-slate-700">{child.name}</span>
                         <span className="text-xs font-normal text-slate-500">
-                          {child.weightPoints || child.weightPercent || 0} pts · out of {Number(child.maxScore || 100)}
+                          {worthWords(child, course)} · out of {Number(child.maxScore || 100)}
                         </span>
                       </span>
                     )

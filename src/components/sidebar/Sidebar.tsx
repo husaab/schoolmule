@@ -146,7 +146,7 @@ const Sidebar = () => {
   const canReportCards = allowed('/report-cards');
   const hasToolsBlock = canGeneralAttendance || canClassAttendance || canReports || canStudentViews || canReportCards;
   const listImport = useListImportOn();
-  const adminPanel = adminPanelNavFor(user, { listImport, billing: billingPageShows(user) });
+  const adminPanel = adminPanelNavFor(user, { listImport, billing: billingPageShows(user), highSchool: Boolean(user.highSchool) });
   const showAdminPanel = adminPanel.show;
   // Parent–teacher meetings: Meetings (parents), My Meetings (teachers) and
   // the office's Meetings (Setup and the Meetings tab) appear only while there is
