@@ -8,6 +8,7 @@ import {
   ClipboardDocumentCheckIcon,
   ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline'
+import { useFamilyMark } from '@/hooks/useSchoolGrading'
 import { useSelectedChildStore } from '@/store/useSelectedChildStore'
 import { ChildSummary } from '@/services/types/parentPortal'
 import { gradeTextColor } from './childColors'
@@ -17,7 +18,7 @@ import ChildAvatar from './ChildAvatar'
  * Where each card link goes, with a one-line hint built from the numbers
  * already on the card so a parent knows what is waiting before they tap.
  */
-const navLinks = (s: ChildSummary, recentMarks: number) => {
+const navLinks = (s: ChildSummary, recentMarks: number, mark: (pct: number) => string) => {
   const missedDays = s.attendance ? s.attendance.totalDays - s.attendance.presentDays : null
   return [
     {
@@ -28,7 +29,7 @@ const navLinks = (s: ChildSummary, recentMarks: number) => {
         recentMarks > 0
           ? `Every mark by class · ${recentMarks} new this week`
           : s.overallAvg != null
-            ? `Every mark by class · ${s.overallAvg}% overall`
+            ? `Every mark by class · ${mark(s.overallAvg)} overall`
             : s.classCount > 0
               ? 'Every mark by class · nothing published yet'
               : 'Every mark by class',
@@ -61,6 +62,7 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
   recentMarks = 0,
 }) => {
   const selectChild = useSelectedChildStore((s) => s.selectChild)
+  const mark = useFamilyMark(summary.grade)
 
   return (
     <div className="h-full bg-white rounded-2xl border border-line p-6">
@@ -83,7 +85,7 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
             Overall average
           </p>
           <p className={`text-2xl font-bold ${gradeTextColor(summary.overallAvg)}`}>
-            {summary.overallAvg != null ? `${summary.overallAvg}%` : '—'}
+            {mark(summary.overallAvg)}
           </p>
           {/* How much of the term's work the number rests on. A null average
               with classes means nothing counts yet — never 0%. */}
@@ -139,7 +141,7 @@ const ChildOverviewCard: React.FC<{ summary: ChildSummary; recentMarks?: number 
           clear these leave the dashboard. Selecting the child first means the
           destination opens already filtered to them, not to "All children". */}
       <nav aria-label={`${summary.name} pages`} className="rounded-xl border border-stone-200 divide-y divide-stone-100 overflow-hidden">
-        {navLinks(summary, recentMarks).map(({ label, icon: Icon, path, hint }) => (
+        {navLinks(summary, recentMarks, mark).map(({ label, icon: Icon, path, hint }) => (
           <Link
             key={path}
             href={path}

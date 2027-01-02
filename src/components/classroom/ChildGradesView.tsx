@@ -11,7 +11,8 @@
 import ClassBannerHeader from '@/components/classroom/ClassBannerHeader'
 import GradeItemRow from '@/components/classroom/GradeItemRow'
 import { modifiedCountLine } from '@/lib/modifiedMark'
-import { classDetailLine, classNote, gradeLinkLabel, pctText, pickGradesClass } from '@/lib/classroomText'
+import { classDetailLine, classNote, familyPctText, gradeLinkLabel, pickGradesClass } from '@/lib/classroomText'
+import { useSchoolGrading } from '@/hooks/useSchoolGrading'
 import type { PersonLite } from '@/services/types/profile'
 import type { ChildClassGrades, ChildGrades, GradeItem } from '@/services/types/studentPortal'
 
@@ -34,12 +35,15 @@ interface ChildGradesViewProps {
   now?: Date
 }
 
+type PctText = (pct: number | null | undefined) => string
+
 const NOTE_INK = { new: 'text-indigo-800', missing: 'text-rose-700', plain: 'text-slate-500' }
 
-function PctBox({ cls }: { cls: ChildClassGrades }) {
+function PctBox({ cls, pctText }: { cls: ChildClassGrades; pctText: PctText }) {
+  const mark = pctText(cls.finalPct)
   return (
     <div className="flex flex-col items-end rounded-[14px] bg-white/90 px-3.5 py-2.5">
-      <span className="font-display text-[34px] font-semibold leading-none sm:text-[40px]">{pctText(cls.finalPct)}</span>
+      <span className={`font-display font-semibold leading-none ${mark.length > 6 ? 'text-[24px] sm:text-[28px]' : 'text-[34px] sm:text-[40px]'}`}>{mark}</span>
       <span className="text-[13px]">{cls.finalPct == null ? 'nothing graded yet' : 'from published grades'}</span>
       {cls.classAvg != null && <span className="mt-1 text-[12px]">Class average {pctText(cls.classAvg)}</span>}
       {(cls.modifiedCount ?? 0) > 0 && <span className="mt-1 text-[12px]">{modifiedCountLine(cls.modifiedCount ?? 0)}</span>}
@@ -52,11 +56,13 @@ function ClassList({
   selectedId,
   onSelect,
   now,
+  pctText,
 }: {
   classes: ChildClassGrades[]
   selectedId: string
   onSelect: (id: string) => void
   now: Date
+  pctText: PctText
 }) {
   return (
     <nav
@@ -103,6 +109,8 @@ export default function ChildGradesView({
   tone = 'student',
   now = new Date(),
 }: ChildGradesViewProps) {
+  const { grading } = useSchoolGrading()
+  const pctText: PctText = (pct) => familyPctText(pct, grades.grade, grading)
   if (!grades.usesMarks) {
     return <p className="rounded-[14px] bg-stone-50 p-[18px] text-[15px] leading-relaxed text-stone-700">{noMarksNote}</p>
   }
@@ -124,7 +132,7 @@ export default function ChildGradesView({
           identity={cls.identity}
           title={cls.subject}
           meta={classDetailLine(cls)}
-          actions={<PctBox cls={cls} />}
+          actions={<PctBox cls={cls} pctText={pctText} />}
         />
       ) : (
         <div className="flex flex-col gap-1 rounded-[14px] bg-stone-50 px-[18px] py-4">
@@ -165,7 +173,7 @@ export default function ChildGradesView({
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <ClassList classes={grades.classes} selectedId={cls.classId} onSelect={onSelectClass} now={now} />
+      <ClassList classes={grades.classes} selectedId={cls.classId} onSelect={onSelectClass} now={now} pctText={pctText} />
       <section className="min-w-0 flex-[999_1_520px] basis-full md:basis-[520px]">{detail}</section>
     </div>
   )

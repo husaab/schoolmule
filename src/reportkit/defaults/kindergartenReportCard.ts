@@ -1,4 +1,6 @@
 import type { Block, LearningSkillsBlock, SignaturesBlock, SkillsTableBlock, SpacerBlock, TableBlock, TableRowDef, TemplateDoc, TextBlock } from '../types';
+import { marksFor, ratingScaleFor, startingGrading } from '../grading';
+import type { SchoolGrading } from '../grading';
 import { SCALES } from './scales';
 import { block, cell, cornerLogo, resetIds, template, text, zone } from './kit';
 
@@ -23,10 +25,13 @@ const WIDTH = 794 - 2 * MARGIN;
  * the teacher's signature slot shows the teacher's signature (it showed the
  * principal's), and the "N | Page" guess is a real "Page X of Y".
  */
-export function kindergartenReportCardTemplate(grade: 'JK' | 'SK'): TemplateDoc {
+export function kindergartenReportCardTemplate(grade: 'JK' | 'SK', grading: SchoolGrading = startingGrading()): TemplateDoc {
   resetIds();
   const jk = grade === 'JK';
-  const scale = jk ? SCALES.jkCard : SCALES.skCard;
+  const scale = ratingScaleFor(grading, grade, 'report_card');
+  // The JK card never explained BG, DV and NI. A school's own ratings are new to
+  // its families, so they get the key the SK card has.
+  const showKey = scale.levels.length > 0 && (!jk || JSON.stringify(scale.levels) !== JSON.stringify(SCALES.jkCard.levels));
 
   const firstHeader = zone(125, [
     text(
@@ -110,8 +115,8 @@ export function kindergartenReportCardTemplate(grade: 'JK' | 'SK'): TemplateDoc 
     ],
   });
 
-  // SK prints its rating scale under the school details.
-  const skScale = block<TableBlock>({
+  // The rating scale, under the school details.
+  const ratingKey = block<TableBlock>({
     type: 'table',
     name: 'Rating scale',
     columns: [100],
@@ -126,7 +131,7 @@ export function kindergartenReportCardTemplate(grade: 'JK' | 'SK'): TemplateDoc 
         cells: [
           // No-break spaces (and a word joiner after the hyphen) keep each "code - label" together.
           cell(
-            scale.levels.map((l) => `**${l.code}**\u00a0-\u2060\u00a0${l.label.replace(/ /g, '\u00a0')}`).join('\u2003\u2003'),
+            scale.levels.map((l) => (l.label ? `**${l.code}**\u00a0-\u2060\u00a0${l.label.replace(/ /g, '\u00a0')}` : `**${l.code}**`)).join('\u2003\u2003'),
             { style: { lineHeight: 1.6 } },
           ),
         ],
@@ -235,9 +240,10 @@ export function kindergartenReportCardTemplate(grade: 'JK' | 'SK'): TemplateDoc 
     margin: { left: MARGIN, right: MARGIN, top: 0, bottom: 0 },
     theme: { fontFamily: 'Source Serif 4', fontSize: 13.33, color: DARK, borderColor: DARK, accent: BLUE },
     scales: jk ? [scale, SCALES.egsn] : [scale],
+    marks: marksFor(grading),
     firstHeader,
     header: zone(MARGIN, []),
     footer: pageFooter,
-    blocks: [studentTable, schoolTable, ...(jk ? [] : [skScale]), groups, ...learningSkills, ...signatures],
+    blocks: [studentTable, schoolTable, ...(showKey ? [ratingKey] : []), groups, ...learningSkills, ...signatures],
   });
 }

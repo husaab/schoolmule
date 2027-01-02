@@ -125,11 +125,20 @@ export interface MarkFormatRule {
   id: string;
   /** Grades this rule covers ('JK','SK','1'..'8'); empty/absent = all. */
   grades?: string[];
-  format: 'letter' | 'percent' | 'number';
-  decimals?: number; // percent/number
+  /** 'both' prints the letter, then the percentage in brackets. */
+  format: 'letter' | 'percent' | 'number' | 'both';
+  decimals?: number; // percent/number/both
+  /** These grades' own letters, when they aren't the document's. */
+  letterBands?: LetterBand[];
 }
 
 export interface MarkRules {
+  /**
+   * true: this design keeps these rules. false: the school's Grading page
+   * fills them in when a report prints. Left out (a design saved before the
+   * page existed): grading.ts keepsOwnMarks decides.
+   */
+  own?: boolean;
   /** First matching rule wins. */
   rules: MarkFormatRule[];
   letterBands: LetterBand[];

@@ -216,6 +216,8 @@ test('rules: rating scale, mark display tester and a required extra field', asyn
   const before = await scales.count();
   await page.getByTestId('add-scale').click();
   await expect(scales).toHaveCount(before + 1);
+  // Marks follow the school's Grading page until the design says otherwise.
+  await page.getByTestId('own-marks').click();
   await page.getByTestId('mark-tester-score').fill('49.6');
   await expect(page.getByTestId('mark-tester-result')).toHaveText('R');
   await page.getByTestId('mark-tester-score').fill('87.25');

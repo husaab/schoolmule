@@ -18,6 +18,8 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
+import { useSchoolGrading } from '@/hooks/useSchoolGrading'
+import { skillRatingsLine, skillRatingsOf } from '@/lib/skillRatings'
 
 interface JKDomainEditModalProps {
   isOpen: boolean
@@ -40,6 +42,7 @@ export default function JKDomainEditModal({
   onUpdate,
 }: JKDomainEditModalProps) {
   const showNotification = useNotificationStore((s) => s.showNotification)
+  const { grading } = useSchoolGrading()
 
   // Domain name editing
   const [domainName, setDomainName] = useState(domain.name)
@@ -148,8 +151,7 @@ export default function JKDomainEditModal({
 
   const documentTypeLabel =
     domain.documentType === 'progress_report' ? 'Progress Report' : 'Report Card'
-  const scaleLabel =
-    domain.documentType === 'progress_report' ? 'D / B / I / N' : 'BG / DV / NI'
+  const scaleLabel = skillRatingsLine(skillRatingsOf(grading, 'JK', domain.documentType === 'progress_report' ? 'progress_report' : 'report_card'))
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Edit Domain — ${documentTypeLabel}`} size="lg">

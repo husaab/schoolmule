@@ -26,6 +26,10 @@ interface TrendLineChartProps {
   /** Draw a horizontal reference (e.g. class average). */
   referenceValue?: number | null
   referenceLabel?: string
+  /** A value in words, where the numbers aren't shown as percentages. */
+  formatValue?: (value: number) => string
+  /** Leaves out the scale at the side. */
+  hideScale?: boolean
 }
 
 const TrendLineChart: React.FC<TrendLineChartProps> = ({
@@ -35,6 +39,8 @@ const TrendLineChart: React.FC<TrendLineChartProps> = ({
   compareName = 'Compare',
   referenceValue,
   referenceLabel,
+  formatValue = (v) => `${v}%`,
+  hideScale = false,
 }) => {
   if (data.length === 0) {
     return (
@@ -58,6 +64,7 @@ const TrendLineChart: React.FC<TrendLineChartProps> = ({
           />
           <YAxis
             domain={[0, 100]}
+            hide={hideScale}
             tickFormatter={(v) => `${v}%`}
             tick={{ fill: '#64748b', fontSize: 11 }}
             axisLine={false}
@@ -71,7 +78,7 @@ const TrendLineChart: React.FC<TrendLineChartProps> = ({
               borderRadius: '12px',
               boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
             }}
-            formatter={(v: number, name: string) => [`${v}%`, name]}
+            formatter={(v: number, name: string) => [formatValue(v), name]}
             labelStyle={{ color: '#1e293b', fontWeight: 600 }}
           />
           {referenceValue != null && (
@@ -80,7 +87,7 @@ const TrendLineChart: React.FC<TrendLineChartProps> = ({
               stroke="#94a3b8"
               strokeDasharray="4 4"
               label={{
-                value: referenceLabel || `${referenceValue}%`,
+                value: referenceLabel || formatValue(referenceValue),
                 position: 'right',
                 fill: '#94a3b8',
                 fontSize: 10,

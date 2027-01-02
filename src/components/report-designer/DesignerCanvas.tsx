@@ -8,6 +8,8 @@
  * document on pointer-up, which re-renders.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSchoolGrading } from '@/hooks/useSchoolGrading';
+import { withGrading } from '@/reportkit/grading';
 import { ensureFonts, renderReport } from '@/reportkit/render';
 import { blockLabel } from '@/reportkit/factory';
 import { pageSizeOf, type CanvasElement, type ReportData, type TemplateDoc } from '@/reportkit/types';
@@ -138,7 +140,10 @@ export default function DesignerCanvas({ data }: Props) {
   // ── render (serialised: one at a time, latest wins) ──
   const renderState = useRef<{ busy: boolean; pending: boolean }>({ busy: false, pending: false });
   const latest = useRef<{ doc: TemplateDoc | null; data: ReportData | null }>({ doc, data });
-  latest.current = { doc, data };
+  // The school's marks and JK/SK ratings, as they print (Admin Panel → Grading). Nothing of it is saved in the design.
+  const { grading } = useSchoolGrading();
+  const printed = useMemo(() => (doc ? withGrading(doc, grading) : null), [doc, grading]);
+  latest.current = { doc: printed, data };
 
   const runRender = useCallback(async () => {
     const st = renderState.current;
@@ -169,8 +174,8 @@ export default function DesignerCanvas({ data }: Props) {
   }, [setRenderInfo]);
 
   useEffect(() => {
-    if (frameReady && doc && data) void runRender();
-  }, [frameReady, doc, data, runRender]);
+    if (frameReady && printed && data) void runRender();
+  }, [frameReady, printed, data, runRender]);
 
   const onFrameLoad = () => {
     const d = iframeRef.current?.contentDocument;

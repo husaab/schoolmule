@@ -1,3 +1,5 @@
+import { isRating, ratingOf, ratingOptions, startingGrading } from './grading';
+import type { SchoolGrading } from './grading';
 import { gradeLabel, gradeNumber } from './format';
 import { SAMPLE_GRADUATION, sampleCourses } from './sampleCourses';
 import type { CommentRow, DocType, LearningSkillRow, MarkValue, ReportData, ReportWording, SkillGroup, SubjectRow } from './types';
@@ -169,7 +171,14 @@ function subjects(first: string, list: string[], long: boolean): SubjectRow[] {
   });
 }
 
-export function sampleReportData(key: SampleKey, docType: DocType = 'progress_report', wording: ReportWording = 'neutral'): ReportData {
+/** Made-up ratings a school's teachers could have given: the usual ones while it has them, else a run through its own. */
+function sampleRatings(usual: string[], grading: SchoolGrading, grade: 'JK' | 'SK', docType: DocType): string[] {
+  if (ratingOf(grading, grade, docType).kind === 'percent') return ['88%', '74%', '91%', '62%', '80%'];
+  if (usual.every((r) => isRating(r, grading, grade, docType))) return usual;
+  return ratingOptions(grading, grade, docType).map((o) => o.value);
+}
+
+export function sampleReportData(key: SampleKey, docType: DocType = 'progress_report', wording: ReportWording = 'neutral', grading: SchoolGrading = startingGrading()): ReportData {
   const fits = ([name]: [string, ...unknown[]]) => wording === 'islamic' || !ISLAMIC_ONLY.has(name);
   const worst = key === 'worst' || key === 'worst-high';
   const grade = key === 'worst-high' ? '11' : key === 'worst' ? 'SK' : key;
@@ -180,9 +189,9 @@ export function sampleReportData(key: SampleKey, docType: DocType = 'progress_re
   let skillGroups: SkillGroup[] = [];
   if (grade === 'JK') {
     skillGroups =
-      docType === 'report_card' ? skills(JK_DOMAINS.filter(fits), ['DV', 'BG', 'DV', 'NI'], 'jk', worst) : skills(JK_PROGRESS_DOMAINS.filter(fits), ['D', 'B', 'D', 'I', 'D', 'N'], 'jk', worst);
+      docType === 'report_card' ? skills(JK_DOMAINS.filter(fits), sampleRatings(['DV', 'BG', 'DV', 'NI'], grading, 'JK', docType), 'jk', worst) : skills(JK_PROGRESS_DOMAINS.filter(fits), sampleRatings(['D', 'B', 'D', 'I', 'D', 'N'], grading, 'JK', docType), 'jk', worst);
   }
-  if (grade === 'SK') skillGroups = skills(SK_SUBJECTS.filter(fits), docType === 'report_card' ? ['E', 'P', 'DV', 'P', 'EM'] : ['G', 'S', 'G', 'NI', 'G', 'E'], 'sk', worst);
+  if (grade === 'SK') skillGroups = skills(SK_SUBJECTS.filter(fits), sampleRatings(docType === 'report_card' ? ['E', 'P', 'DV', 'P', 'EM'] : ['G', 'S', 'G', 'NI', 'G', 'E'], grading, 'SK', docType), 'sk', worst);
 
   // The progress reports' comment rows, every row present (as the backend sends them).
   const commentRows = !kinder || docType !== 'progress_report' ? [] : grade === 'JK' ? JK_COMMENT_ROWS : SK_COMMENT_ROWS.filter(fits);

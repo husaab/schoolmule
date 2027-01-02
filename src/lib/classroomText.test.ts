@@ -9,6 +9,7 @@ import {
   dueLine,
   dueWhen,
   duePill,
+  familyPctText,
   firstNameOf,
   formatMark,
   gradeLinkLabel,
@@ -42,10 +43,40 @@ import {
   upcomingLabel,
   wasDue,
 } from './classroomText'
+import { startingGrading } from '@/reportkit/grading'
 import type { TodoItem } from '@/services/types/studentPortal'
 
 // Thursday, Oct 15 2026, 2:10 pm in Toronto (EDT, UTC-4).
 const NOW = new Date('2026-10-15T18:10:00Z')
+
+describe('a class mark as a family reads it', () => {
+  const school = startingGrading('percent')
+  const showing = (show: 'letter' | 'both') => ({
+    ...school,
+    grades: { ...school.grades, '5': { ...school.grades['5'], report: show, online: 'same' as const } },
+  })
+
+  it('stays a percentage until the school says otherwise', () => {
+    expect(familyPctText(82.4, '5', school)).toBe(pctText(82.4))
+    expect(familyPctText(82.4, '5', null)).toBe(pctText(82.4))
+    // The report card shows letters for Grade 2, the online pages still numbers.
+    expect(familyPctText(82.4, '2', school)).toBe(pctText(82.4))
+  })
+
+  it("is the school's letter, or both", () => {
+    expect(familyPctText(82.4, '5', showing('letter'))).toBe('A-')
+    expect(familyPctText(82.4, '5', showing('both'))).toBe(`A- (${pctText(82.4)})`)
+  })
+
+  it('looks at the exact mark for the letter, not at the rounded number beside it', () => {
+    expect(familyPctText(49.6, '5', showing('both'))).toBe(`R (${pctText(49.6)})`)
+  })
+
+  it('has nothing to say about a class with no marks, and keeps high school in percentages', () => {
+    expect(familyPctText(null, '5', showing('letter'))).toBe(pctText(null))
+    expect(familyPctText(82.4, '11', showing('letter'))).toBe(pctText(82.4))
+  })
+})
 
 describe('names', () => {
   it('takes the first name', () => {

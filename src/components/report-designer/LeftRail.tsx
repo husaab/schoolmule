@@ -16,9 +16,11 @@ import { BLOCK_CATALOG, blockLabel, createBlock } from '@/reportkit/factory';
 import { evaluateCondition } from '@/reportkit/conditions';
 import { formatMark, GRADES, isHighSchool, ONTARIO_LETTER_BANDS } from '@/reportkit/format';
 import { SCALES } from '@/reportkit/defaults/scales';
+import { isSchoolScale, keepsOwnMarks, marksFor, withGrading } from '@/reportkit/grading';
 import type { Block, BlockType, ExtraFieldDef, ExtraFieldType, MarkFormatRule, RatingScale } from '@/reportkit/types';
 import { newId } from '@/reportkit/util';
 import { useSchoolGrades } from '@/hooks/useSchoolGrades';
+import { useSchoolGrading } from '@/hooks/useSchoolGrading';
 import { useDesignerStore } from './store';
 import { ZONE_LABELS, findBlock, insertBlock, moveBlock, outline, renameFieldKey, updateDoc, type ZoneKey } from './docOps';
 import { ColorInput, Grid, IconBtn, NumberInput, Row, Section, Select, TextInput, Toggle, inputCls } from './fields';
@@ -328,8 +330,18 @@ function RulesPanel() {
   );
 }
 
+const GRADING_LINK = 'font-semibold text-accent underline underline-offset-2';
+const GradingPageLink = () => (
+  <a href="/admin-panel/grading" target="_blank" rel="noreferrer" className={GRADING_LINK}>
+    Grading page
+  </a>
+);
+
 function ScalesSection() {
   const doc = useDesignerStore((s) => s.doc)!;
+  const { grading } = useSchoolGrading();
+  // The JK and SK scales are the school's: their codes and words are changed on the Grading page, their colours here.
+  const printed = useMemo(() => withGrading(doc, grading).scales, [doc, grading]);
   const commit = useDesignerStore((s) => s.commit);
   const [open, setOpen] = useState<string | null>(null);
   const setScales = (scales: RatingScale[], key?: string) => commit(updateDoc(doc, (d) => void (d.scales = scales)), key);
@@ -338,7 +350,9 @@ function ScalesSection() {
 
   return (
     <Section title="Rating scales">
-      {doc.scales.map((scale, si) => (
+      {printed.map((scale, si) => {
+        const school = isSchoolScale(scale.id);
+        return (
         <div key={scale.id} className="rounded-lg border border-slate-200 bg-white" data-testid={`scale-${scale.id}`}>
           <button type="button" onClick={() => setOpen(open === scale.id ? null : scale.id)} className="flex w-full items-center justify-between px-2.5 py-2 text-left">
             <span className="text-xs font-semibold text-slate-800">{scale.name}</span>
@@ -358,11 +372,15 @@ function ScalesSection() {
               {scale.levels.map((l, li) => {
                 const setLevel = (patch: Partial<RatingScale['levels'][number]>, key?: string) =>
                   setScales(
-                    doc.scales.map((s, j) => (j === si ? { ...s, levels: s.levels.map((x, k) => (k === li ? { ...x, ...patch } : x)) } : s)),
+                    doc.scales.map((s, j) => (j === si ? { ...s, levels: scale.levels.map((x, k) => (k === li ? { ...x, ...patch } : x)) } : s)),
                     key ? `${key}${si}${li}` : undefined,
                   );
                 return (
                   <div key={li} className="space-y-1.5 rounded-md bg-slate-50 p-2">
+                    {school ? (
+                      <p className="text-[11px] text-slate-700"><strong>{l.code}</strong> {l.label}</p>
+                    ) : (
+                    <>
                     <div className="grid grid-cols-[52px_1fr_auto] gap-1.5">
                       <input className={inputCls} value={l.code} onChange={(e) => setLevel({ code: e.target.value }, 'lc')} />
                       <input className={inputCls} value={l.label} onChange={(e) => setLevel({ label: e.target.value }, 'll')} />
@@ -371,6 +389,8 @@ function ScalesSection() {
                       </IconBtn>
                     </div>
                     <input className={inputCls} placeholder="Description (optional)" value={l.description ?? ''} onChange={(e) => setLevel({ description: e.target.value || undefined }, 'ld')} />
+                    </>
+                    )}
                     <Grid>
                       <Row label="Cell colour">
                         <ColorInput value={l.color} onChange={(v) => setLevel({ color: v })} />
@@ -382,8 +402,13 @@ function ScalesSection() {
                   </div>
                 );
               })}
+              {school && (
+                <p className="text-[11px] leading-snug text-slate-500">
+                  {scale.levels.length === 0 && 'Rated with percentages. '}These ratings come from your <GradingPageLink />. Only their colours are changed here.
+                </p>
+              )}
               <div className="flex items-center justify-between">
-                <button type="button" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent" onClick={() => setScales(doc.scales.map((s, j) => (j === si ? { ...s, levels: [...s.levels, { code: '?', label: 'New level' }] } : s)))}>
+                <button type="button" hidden={school} className={`${school ? 'hidden' : 'inline-flex'} items-center gap-1 text-[11px] font-semibold text-accent`} onClick={() => setScales(doc.scales.map((s, j) => (j === si ? { ...s, levels: [...s.levels, { code: '?', label: 'New level' }] } : s)))}>
                   <PlusIcon className="h-3 w-3" /> Add level
                 </button>
                 <button
@@ -399,7 +424,8 @@ function ScalesSection() {
             </div>
           )}
         </div>
-      ))}
+        );
+      })}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-semibold text-accent hover:bg-accent-soft" onClick={() => setScales([...doc.scales, { id: newId('scale'), name: 'New scale', levels: [{ code: 'A', label: 'First level' }] }])} data-testid="add-scale">
           <PlusIcon className="h-3 w-3" /> New scale
@@ -421,15 +447,38 @@ function MarksSection() {
   const doc = useDesignerStore((s) => s.doc)!;
   const commit = useDesignerStore((s) => s.commit);
   const marks = doc.marks;
-  const set = (fn: (m: typeof marks) => void, key?: string) => commit(updateDoc(doc, (d) => fn(d.marks)), key);
+  const { grading } = useSchoolGrading();
+  const own = keepsOwnMarks(marks);
+  // Any change here is a choice for this design, so it is said in the design.
+  const set = (fn: (m: typeof marks) => void, key?: string) =>
+    commit(
+      updateDoc(doc, (d) => {
+        d.marks.own = true;
+        fn(d.marks);
+      }),
+      key,
+    );
+  const setOwn = (on: boolean) => commit(updateDoc(doc, (d) => void (d.marks = on ? { ...marksFor(grading), own: true } : { ...d.marks, own: false })));
   const [testGrade, setTestGrade] = useState('4');
   const [testScore, setTestScore] = useState<number | undefined>(87.25);
+
+  if (!own) {
+    return (
+      <Section title="Marks">
+        <p className="text-[11px] leading-snug text-slate-500">
+          Letters and percentages come from your <GradingPageLink />, so every report shows the same mark the same way.
+        </p>
+        <Toggle checked={false} onChange={() => setOwn(true)} label="Use different marks on this design" testId="own-marks" />
+      </Section>
+    );
+  }
 
   const setRule = (i: number, patch: Partial<MarkFormatRule>, key?: string) => set((m) => void (m.rules[i] = { ...m.rules[i], ...patch }), key ? `${key}${i}` : undefined);
 
   return (
     <Section title="Marks">
-      <p className="text-[11px] leading-snug text-slate-500">How percentages print on report cards. Marks themselves come from the gradebook.</p>
+      <Toggle checked onChange={() => setOwn(false)} label="Use different marks on this design" hint="Turn this off to follow your Grading page." testId="own-marks" />
+      <p className="text-[11px] leading-snug text-slate-500">How percentages print on this design. Marks themselves come from the gradebook.</p>
       {marks.rules.map((r, i) => (
         <div key={r.id} className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-2" data-testid={`mark-rule-${i}`}>
           <div className="flex items-center justify-between">
@@ -456,6 +505,7 @@ function MarksSection() {
                 { value: 'letter', label: 'Letter (A+ … D-)' },
                 { value: 'percent', label: 'Percent (87.3%)' },
                 { value: 'number', label: 'Number (87.3)' },
+                { value: 'both', label: 'Both (A (87.3%))' },
               ]}
             />
             {r.format !== 'letter' && <NumberInput value={r.decimals ?? 1} min={0} max={3} suffix="dp" onChange={(v) => setRule(i, { decimals: v ?? 0 }, 'dp')} />}

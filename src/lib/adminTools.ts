@@ -42,6 +42,7 @@ export const ADMIN_TOOL_ICONS = [
   'course',
   'marks',
   'log',
+  'grading',
 ] as const
 export type AdminToolIcon = (typeof ADMIN_TOOL_ICONS)[number]
 
@@ -167,6 +168,11 @@ const META: Record<string, ToolMeta> = {
     description: 'Design the certificates printed from Student Views, in your school’s colours.',
     keywords: ['certificates', 'awards', 'honour roll', 'certificate design'],
     icon: 'trophy',
+  },
+  '/admin-panel/grading': {
+    description: 'Letters or percentages for each grade, where each letter starts, and how JK and SK are rated.',
+    keywords: ['letter grades', 'percentages', 'grading scale', 'cut-offs', 'what is an a', 'pass mark', 'jk', 'sk', 'kindergarten', 'ratings', 'skills', 'levels'],
+    icon: 'grading',
   },
   '/admin-panel/report-templates': {
     description: 'Design report cards and progress reports, and pick which prints for each grade.',

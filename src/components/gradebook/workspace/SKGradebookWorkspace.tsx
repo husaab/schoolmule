@@ -31,10 +31,13 @@ import {
 } from '@heroicons/react/24/outline'
 import Spinner from '@/components/Spinner'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import { useSchoolGrading } from '@/hooks/useSchoolGrading'
+import { skillRatingsOf } from '@/lib/skillRatings'
 import { classHref } from '@/lib/classroomRoutes'
 import SavedPill from '@/components/gradebook/SavedPill'
 import TeacherAssistantPicker from './TeacherAssistantPicker'
 import ClassTermNotice from './ClassTermNotice'
+import { SkillRatingInput, SkillRatingLegend } from './SkillRatingInput'
 import { useKindergartenAutosave } from '@/hooks/useKindergartenAutosave'
 import { isReadOnly, type ClassCommentRules } from '@/lib/commentRules'
 import { CommentRulesNotice } from './CommentRulesNotice'
@@ -52,26 +55,6 @@ import { wordingOf } from '@/lib/reportWording'
 import { ClassHeaderActions } from '@/components/classes/page/ClassHeader'
 import Segmented from '@/components/shared/Segmented'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-
-// Rating options for each document type
-const SK_PROGRESS_REPORT_RATINGS = [
-  { value: '', label: '\u2014' },
-  { value: 'E', label: 'E' },
-  { value: 'G', label: 'G' },
-  { value: 'S', label: 'S' },
-  { value: 'NI', label: 'NI' },
-  { value: 'NA', label: 'NA' },
-]
-
-const SK_REPORT_CARD_RATINGS = [
-  { value: '', label: '\u2014' },
-  { value: 'E', label: 'E' },
-  { value: 'P', label: 'P' },
-  { value: 'DV', label: 'DV' },
-  { value: 'EM', label: 'EM' },
-  { value: 'NI', label: 'NI' },
-  { value: 'N/A', label: 'N/A' },
-]
 
 type TabType = 'progress_report' | 'report_card'
 
@@ -91,6 +74,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
   const user = useUserStore((s) => s.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const showNotification = useNotificationStore((s) => s.showNotification)
+  const { grading, ready: gradingReady } = useSchoolGrading()
 
   // Core data
   const [students, setStudents] = useState<StudentPayload[]>([])
@@ -102,6 +86,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
   // class page itself never re-expands a bare URL (?tab= is the class tab).
   const { get, setParams } = useFilterParams({ remember: false })
   const activeTab: TabType = get('doc') === 'report_card' ? 'report_card' : 'progress_report'
+  const skillRatings = skillRatingsOf(grading, 'SK', activeTab)
   const selectedStudentId = get('student') || null
   const setActiveTab = (tab: TabType) => setParams({ doc: tab === 'progress_report' ? null : tab })
   const setSelectedStudentId = (studentId: string) => setParams({ student: studentId })
@@ -313,7 +298,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
         gender: selectedStudent.gender ?? null,
         domainName: subjectName,
         skills: ratedStandards,
-        ratingScale: activeTab === 'progress_report' ? 'EGSNINA' : 'EPDVEMNI',
+        ratings: skillRatings,
         gradeLevel: 'SK',
         documentType: activeTab,
         term: term || 'Current Term',
@@ -407,11 +392,9 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
     autosave.failedKeys.has(kindergartenKey(studentId, 'progress_report')) ||
     autosave.failedKeys.has(kindergartenKey(studentId, 'report_card'))
 
-  const ratingOptions =
-    activeTab === 'progress_report' ? SK_PROGRESS_REPORT_RATINGS : SK_REPORT_CARD_RATINGS
   const selectedStudent = students.find((s) => s.studentId === selectedStudentId)
 
-  if (loading) {
+  if (loading || !gradingReady) {
     return (
       <div className="flex items-center justify-center py-24">
         <Spinner size="lg" />
@@ -448,8 +431,8 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
             <Segmented
               label="Which report"
               options={[
-                { id: 'progress_report', label: 'Progress report (E/G/S/NI/NA)' },
-                { id: 'report_card', label: 'Report card (E/P/DV/EM/NI/N/A)' },
+                { id: 'progress_report', label: 'Progress report' },
+                { id: 'report_card', label: 'Report card' },
               ]}
               value={activeTab}
               onChange={handleTabChange}
@@ -571,54 +554,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
                       </div>
                     </div>
 
-                    {/* Legend */}
-                    <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-3">
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs font-semibold text-slate-500">
-                          Scale
-                        </span>
-                        {activeTab === 'progress_report' ? (
-                          <div className="flex flex-wrap gap-2 text-xs">
-                            <span className="px-2 py-0.5 bg-emerald-50 rounded text-emerald-700">
-                              <strong>E</strong> Excellent
-                            </span>
-                            <span className="px-2 py-0.5 bg-blue-50 rounded text-blue-700">
-                              <strong>G</strong> Good
-                            </span>
-                            <span className="px-2 py-0.5 bg-amber-50 rounded text-amber-700">
-                              <strong>S</strong> Satisfactory
-                            </span>
-                            <span className="px-2 py-0.5 bg-orange-50 rounded text-orange-700">
-                              <strong>NI</strong> Needs Improvement
-                            </span>
-                            <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-600">
-                              <strong>NA</strong> Not Applicable
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap gap-2 text-xs">
-                            <span className="px-2 py-0.5 bg-emerald-50 rounded text-emerald-700">
-                              <strong>E</strong> Exemplary
-                            </span>
-                            <span className="px-2 py-0.5 bg-blue-50 rounded text-blue-700">
-                              <strong>P</strong> Proficient
-                            </span>
-                            <span className="px-2 py-0.5 bg-cyan-50 rounded text-cyan-700">
-                              <strong>DV</strong> Developing
-                            </span>
-                            <span className="px-2 py-0.5 bg-amber-50 rounded text-amber-700">
-                              <strong>EM</strong> Emerging
-                            </span>
-                            <span className="px-2 py-0.5 bg-orange-50 rounded text-orange-700">
-                              <strong>NI</strong> Needs Improvement
-                            </span>
-                            <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-600">
-                              <strong>N/A</strong> Not Assessed
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    <SkillRatingLegend ratings={skillRatings} />
                   </div>
 
                   {/* Teacher assistant (a co-teacher of the class; one per student and term, printed on both documents) */}
@@ -654,19 +590,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
                                   {standard.description || ''}
                                 </div>
                                 <div className="col-span-3 flex justify-center">
-                                  <select
-                                    value={ratings[standard.standardId] || ''}
-                                    onChange={(e) =>
-                                      handleRatingChange(standard.standardId, e.target.value)
-                                    }
-                                    className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-center w-20 cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                                  >
-                                    {ratingOptions.map((opt) => (
-                                      <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  <SkillRatingInput value={ratings[standard.standardId] || ''} ratings={skillRatings} name={standard.name} onChange={(v) => handleRatingChange(standard.standardId, v)} />
                                 </div>
                               </div>
                             ))}
@@ -679,19 +603,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
                               className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 transition-colors"
                             >
                               <span className="text-sm text-slate-700">{standard.name}</span>
-                              <select
-                                value={ratings[standard.standardId] || ''}
-                                onChange={(e) =>
-                                  handleRatingChange(standard.standardId, e.target.value)
-                                }
-                                className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-center w-20 cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                              >
-                                {ratingOptions.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                              <SkillRatingInput value={ratings[standard.standardId] || ''} ratings={skillRatings} name={standard.name} onChange={(v) => handleRatingChange(standard.standardId, v)} />
                             </div>
                           ))
                         )}

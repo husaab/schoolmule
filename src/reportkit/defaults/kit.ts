@@ -94,6 +94,16 @@ export function template(input: {
   };
 }
 
+/** A scale in words for a key made of text: "**D - Developing:** what it means", or just the code and its label. */
+export function keyText(scale: RatingScale, separator: string): string {
+  return scale.levels
+    .map((l) => {
+      const name = l.label ? `${l.code} - ${l.label}` : l.code;
+      return l.description ? `**${name}:** ${l.description}` : `**${l.code}**${l.label ? ` - ${l.label}` : ''}`;
+    })
+    .join(scale.levels.some((l) => l.description) ? separator : '\u2003 ');
+}
+
 /** "School · address | phone | website / © year" footer with "Page X of Y". */
 export function schoolFooter(color = '#4472c4'): Zone {
   return zone(64, [

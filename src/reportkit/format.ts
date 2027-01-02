@@ -53,8 +53,11 @@ export function formatMark(value: MarkValue | undefined, grade: string, rules: M
   const g = String(grade ?? '').trim().toUpperCase();
   const rule = rules.rules.find((r) => !r.grades || r.grades.length === 0 || r.grades.map((x) => x.toUpperCase()).includes(g));
   const format = rule?.format ?? 'percent';
-  if (format === 'letter') return percentToLetter(pct, rules.letterBands, rules.below.enabled ? rules.below.text : 'R');
   const decimals = rule?.decimals ?? 1;
+  if (format === 'letter' || format === 'both') {
+    const letter = percentToLetter(pct, rule?.letterBands ?? rules.letterBands, rules.below.enabled ? rules.below.text : 'R');
+    return format === 'letter' ? letter : `${letter} (${pct.toFixed(decimals)}%)`;
+  }
   return format === 'percent' ? `${pct.toFixed(decimals)}%` : pct.toFixed(decimals);
 }
 

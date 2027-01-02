@@ -9,6 +9,8 @@ import SKSubjectAddModal from '@/components/sk/SKSubjectAddModal'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
 import Spinner from '@/components/Spinner'
+import { useSchoolGrading } from '@/hooks/useSchoolGrading'
+import { skillRatingsLine, skillRatingsOf } from '@/lib/skillRatings'
 import {
   AcademicCapIcon,
   ChevronDownIcon,
@@ -25,6 +27,7 @@ interface SKSubjectsSectionProps {
 
 const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, readOnly = false }) => {
   const showNotification = useNotificationStore((s) => s.showNotification)
+  const { grading } = useSchoolGrading()
 
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [skProgressSubjects, setSkProgressSubjects] = useState<SKSubject[]>([])
@@ -183,7 +186,7 @@ const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, re
                   <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-teal-500" />
                     Progress Report Subjects
-                    <span className="text-xs font-normal normal-case text-slate-400">(E / G / S / NI / NA)</span>
+                    <span className="text-xs font-normal normal-case text-slate-400">({skillRatingsLine(skillRatingsOf(grading, 'SK', 'progress_report'))})</span>
                   </h3>
                   {!readOnly && (
                     <button
@@ -204,7 +207,7 @@ const SKSubjectsSection: React.FC<SKSubjectsSectionProps> = ({ school, grade, re
                   <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-accent" />
                     Report Card Subjects
-                    <span className="text-xs font-normal normal-case text-slate-400">(E / P / DV / EM / NI / NA)</span>
+                    <span className="text-xs font-normal normal-case text-slate-400">({skillRatingsLine(skillRatingsOf(grading, 'SK', 'report_card'))})</span>
                   </h3>
                   {!readOnly && (
                     <button

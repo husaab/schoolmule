@@ -6,6 +6,7 @@ import PageSection, { sectionRow } from '@/components/shell/PageSection'
 import { getRecentPublications, markPublicationsSeen } from '@/services/parentPortalService'
 import { RecentPublicationItem } from '@/services/types/parentPortal'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
+import { useFamilyMark } from '@/hooks/useSchoolGrading'
 import { useSelectedChildStore } from '@/store/useSelectedChildStore'
 import ChildAvatar from './ChildAvatar'
 import { ModifiedChip } from './ModifiedChip'
@@ -20,7 +21,9 @@ const formatRelativeDate = (iso: string) => {
   return then.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
 }
 
-const FeedRow: React.FC<{ item: RecentPublicationItem }> = ({ item }) => (
+const FeedRow: React.FC<{ item: RecentPublicationItem }> = ({ item }) => {
+  const mark = useFamilyMark(useSelectedChildStore((s) => s.children.find((c) => c.studentId === item.studentId)?.grade))
+  return (
   <li>
     <Link href="/parent/grades" onClick={() => useSelectedChildStore.getState().selectChild(item.studentId)} className={sectionRow}>
       <ChildAvatar studentId={item.studentId} name={item.childName} size={32} />
@@ -33,10 +36,11 @@ const FeedRow: React.FC<{ item: RecentPublicationItem }> = ({ item }) => (
       {item.modified && <ModifiedChip />}
       {item.includesModified && <ModifiedChip text="Includes modified" />}
       {item.isNew && <span className="text-xs font-medium text-amber-800">New</span>}
-      <span className="shrink-0 font-display text-base font-semibold tabular-nums text-slate-900">{item.pct}%</span>
+      <span className="shrink-0 font-display text-base font-semibold tabular-nums text-slate-900">{mark(item.pct)}</span>
     </Link>
   </li>
-)
+  )
+}
 
 /**
  * "New grades": the first thing on the parent home.

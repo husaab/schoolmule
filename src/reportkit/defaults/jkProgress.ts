@@ -1,6 +1,7 @@
 import type { CanvasBlock, SkillGroupStyle, SkillsTableBlock, TableBlock, TableCellDef, TemplateDoc } from '../types';
-import { SCALES } from './scales';
-import { block, cell, cornerLogo, id, resetIds, template, text, zone } from './kit';
+import { marksFor, ratingScaleFor, startingGrading } from '../grading';
+import type { SchoolGrading } from '../grading';
+import { block, cell, cornerLogo, id, keyText, resetIds, template, text, zone } from './kit';
 
 const PINK = '#f4cccc';
 const GREEN = '#b6d7a8';
@@ -42,11 +43,12 @@ const FALLBACK_COLORS = ['#c9daf8', '#d9ead3', '#fce5cd', '#ead1dc', '#cfe2f3', 
  * Skills" key, one coloured table per skill section with its icon, then on a
  * new page the Teacher's Comments (academic achievement, socio-emotional
  * development), the signatures, the date and the school stamp. The logo sits
- * top right and the school's address in the footer of every page.
+ * top right and the school's address in the footer of every page. The key lists
+ * the school's own ratings; percentages need none.
  */
-export function jkProgressTemplate(): TemplateDoc {
+export function jkProgressTemplate(grading: SchoolGrading = startingGrading()): TemplateDoc {
   resetIds();
-  const scale = SCALES.jkProgress;
+  const scale = ratingScaleFor(grading, 'JK', 'progress_report');
 
   const header = zone(TOP, [cornerLogo(WIDTH, 146.67, 45.33)]);
   // Bottom-aligned 20.7px above the page edge, as Chrome prints the footer.
@@ -125,12 +127,7 @@ export function jkProgressTemplate(): TemplateDoc {
         cells: [
           cell('Learning Skills', { background: GREEN, style: { fontWeight: 600, fontSize: 13.33, lineHeight: 1.35 } }),
           cell(
-            [
-              '**D - Developing:** Children can apply the skill or concept correctly.',
-              '**B - Beginning:** Children show some understanding. Reminders, hints, or support may be needed.',
-              '**I - Improvement needed:** Children are experiencing difficulty with the concept or skill. Assistance at home is needed.',
-              '**N - Not Assessed:** Not assessed at this time',
-            ].join('\n'),
+            keyText(scale, '\n'),
             { background: GREEN, style: { fontSize: 12.67, lineHeight: 1.51 } },
           ),
         ],
@@ -233,8 +230,9 @@ export function jkProgressTemplate(): TemplateDoc {
     margin: { left: SIDE, right: SIDE, top: 0, bottom: 0 },
     theme: { fontFamily: 'Mulish', fontSize: 14, color: '#000000' },
     scales: [scale],
+    marks: marksFor(grading),
     header,
     footer,
-    blocks: [banner, studentGrid, legend, sections, commentBox, signoff],
+    blocks: [banner, studentGrid, ...(scale.levels.length > 0 ? [legend] : []), sections, commentBox, signoff],
   });
 }

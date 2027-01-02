@@ -31,6 +31,8 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import TrendLineChart from '@/app/(user)/analytics/_components/charts/TrendLineChart'
 import { gradeTextColor } from '@/components/parent/childColors'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import { useFamilyMark, useSchoolGrading } from '@/hooks/useSchoolGrading'
+import { onlineShow } from '@/reportkit/grading'
 import FamilyRecordCard from '@/components/highSchool/family/FamilyRecordCard'
 import { isSecondaryGrade } from '@/lib/grades'
 
@@ -43,6 +45,8 @@ const ClassCard: React.FC<{
   canAsk: boolean
 }> = ({ cls, missingCount, child, threadStubs, canAsk }) => {
   const [expanded, setExpanded] = useState(false)
+  const { grading } = useSchoolGrading()
+  const mark = useFamilyMark(child.grade)
 
   // Only graded cells are points on the trend line: blank cells are "not yet
   // graded", flagged-missing ones have no score of their own, excused never count.
@@ -84,7 +88,7 @@ const ClassCard: React.FC<{
           <p className="text-sm text-slate-500 truncate flex items-center gap-2">
             <span className="truncate">
               {cls.teacherName || 'Teacher TBD'}
-              {cls.classAvg != null && ` · Class average: ${cls.classAvg}%`}
+              {cls.classAvg != null && ` · Class average: ${mark(cls.classAvg)}`}
             </span>
             {openThreads > 0 && (
               <Link
@@ -125,7 +129,7 @@ const ClassCard: React.FC<{
               much of the class's work the number rests on. */}
           <span className="flex flex-col items-end">
             <span className={`text-xl font-bold ${gradeTextColor(cls.finalPct)}`}>
-              {cls.finalPct != null ? `${cls.finalPct}%` : '—'}
+              {mark(cls.finalPct)}
             </span>
             {coverage && coverage.total > 0 && (
               <span className="text-[11px] text-slate-400 whitespace-nowrap">
@@ -162,13 +166,16 @@ const ClassCard: React.FC<{
                 height={180}
                 seriesName="Score"
                 referenceValue={cls.classAvg}
-                referenceLabel={cls.classAvg != null ? `Class avg ${cls.classAvg}%` : undefined}
+                referenceLabel={cls.classAvg != null ? `Class avg ${mark(cls.classAvg)}` : undefined}
+                formatValue={mark}
+                hideScale={onlineShow(child.grade, grading) === 'letter'}
               />
             </div>
           )}
           <div className="pt-3">
             <ParentAssessmentTable
               firstName={child.name.split(' ')[0]}
+              grade={child.grade}
               scores={cls.assessmentScores}
               threadStubs={threadStubs}
               ask={
@@ -216,6 +223,7 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
   const fetchKey = `${child.studentId}|${termId}|${selectedYearId ?? ''}`
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const loading = loadedFor !== fetchKey
+  const mark = useFamilyMark(child.grade)
 
   // Existing conversations drive the chips on each row. Informational: a
   // failure here must never hide the grades.
@@ -311,7 +319,7 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
               Overall Average
             </p>
             <p className={`text-2xl font-bold ${gradeTextColor(grades.overall?.avg)}`}>
-              {grades.overall?.avg != null ? `${grades.overall.avg}%` : '—'}
+              {mark(grades.overall?.avg)}
             </p>
           </div>
           <div className="bg-white rounded-2xl shadow-sm border border-stone-200/70 p-4">
@@ -334,7 +342,7 @@ const ChildGradesSection: React.FC<ChildGradesSectionProps> = ({
       )}
 
       {/* Grades-by-class chart (unfiltered view only — one bar is no chart) */}
-      {!subjectFilter && <ClassGradesBarChart classes={grades.classes} />}
+      {!subjectFilter && <ClassGradesBarChart classes={grades.classes} grade={child.grade} />}
 
       {/* Missing work callout */}
       {missingWork.length > 0 && (
@@ -462,7 +470,7 @@ const ParentGradesContent: React.FC = () => {
 const ParentGradesPage: React.FC = () => (
   <ParentPageShell
     title="Grades"
-    lead="These are the same numbers your child's teacher sees in the gradebook."
+    lead="These marks come straight from your child's teacher's gradebook."
   >
     <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
       <ParentGradesContent />

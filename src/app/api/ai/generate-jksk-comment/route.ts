@@ -3,7 +3,7 @@ import { requireStaffSession } from '@/lib/server/aiSession'
 import { openaiChat } from '@/lib/server/openaiChat'
 import { recordAiUsage, startAiRequest } from '@/lib/server/aiUsage'
 import { pronounGuidance } from '@/lib/aiCommentPronouns'
-import { commentScale, ratingLabel, scaleCodes, scaleLegend, toneGuidance } from '@/lib/kindergartenCommentScales'
+import { ratingWords, ratingsLegend, ratingsToLeaveOut, requestedRatings, toneGuidance } from '@/lib/skillRatings'
 
 const LEARNING_SKILL_LABELS: Record<string, string> = {
   E: 'Excellent',
@@ -25,6 +25,8 @@ export async function POST(request: NextRequest) {
       studentName,
       domainName,
       skills,
+      // The school's own ratings; `ratingScale` is what gradebooks from before the Grading page send.
+      ratings,
       ratingScale,
       gradeLevel,
       documentType,
@@ -32,13 +34,13 @@ export async function POST(request: NextRequest) {
       term,
     } = body
 
-    if (!studentName || !domainName || !skills || !Array.isArray(skills) || !ratingScale) {
+    if (!studentName || !domainName || !skills || !Array.isArray(skills) || (!ratings && !ratingScale)) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
       )
     }
-    const scale = commentScale(ratingScale)
+    const scale = requestedRatings(ratings, ratingScale)
     if (!scale) {
       return NextResponse.json({ error: 'Unknown rating scale' }, { status: 400 })
     }
@@ -54,7 +56,7 @@ export async function POST(request: NextRequest) {
     // Build skill ratings summary
     const skillSummary = skills
       .map((s: { name: string; rating: string; description?: string }) => {
-        const label = ratingLabel(scale, s.rating) || 'Not Assessed'
+        const label = ratingWords(scale, s.rating) || 'Not Assessed'
         const desc = s.description ? ` — ${s.description}` : ''
         return `  - ${s.name}${desc}: ${label}`
       })
@@ -87,7 +89,7 @@ Student Information:
 - Term: ${term || 'Current Term'}
 - Document Type: ${docTypeLabel}
 - Domain/Section: ${domainName}
-- Rating Scale: ${scaleLegend(scale)}
+- Rating Scale: ${ratingsLegend(scale)}
 
 Skill Ratings for ${domainName}:
 ${skillSummary}
@@ -101,7 +103,7 @@ ${pronounGuidance(studentName, gender)}
 - Keep the comment between 2-4 sentences
 - Use warm, developmentally appropriate language suitable for early childhood education
 - Reference specific skills and the child's progress naturally — do NOT list skills mechanically
-- Do NOT include the rating codes (${scaleCodes(scale)}) in the comment
+- Do NOT include ${ratingsToLeaveOut(scale)} in the comment
 - Focus on developmental milestones and growth rather than academic grades
 - Be encouraging and highlight what the child CAN do before addressing areas for growth
 - For progress reports, focus on trajectory and next steps

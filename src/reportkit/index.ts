@@ -3,7 +3,7 @@
  * backend PDF printer by scripts/build-reportkit.mjs; imported directly by
  * the designer. Bump ENGINE_VERSION whenever rendering output changes.
  */
-export const ENGINE_VERSION = 12;
+export const ENGINE_VERSION = 13;
 
 export * from './types';
 export { renderReport, ensureFonts, ensureStyles, defaultResolveImage } from './render';
@@ -18,6 +18,7 @@ export type { SampleKey } from './sample';
 export { DEFAULT_TEMPLATES, defaultTemplate, defaultTemplateFor } from './defaults';
 export type { DefaultTemplateDef } from './defaults';
 export { SCALES } from './defaults/scales';
+export * from './grading';
 export { BUILTIN_IMAGES, BUILTIN_IMAGE_PATH, isBuiltinImage, builtinImageLabel, builtinImagesIn } from './images';
 export type { BuiltinImageDef } from './images';
 export { validateTemplate, BLOCK_TYPES } from './validate';

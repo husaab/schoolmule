@@ -1,3 +1,4 @@
+import { isSchoolScale } from './grading';
 import { FONT_FAMILIES } from './fonts';
 import { isBuiltinImage } from './images';
 import { safeColor } from './style';
@@ -259,7 +260,8 @@ export function validateTemplate(input: unknown): ValidationResult {
     doc.scales.forEach((s) => {
       if (!s?.id || seen.has(s.id)) errors.push(`Rating scale "${s?.name ?? '?'}" needs a unique id.`);
       seen.add(s?.id);
-      if (!Array.isArray(s?.levels) || s.levels.length === 0) errors.push(`Rating scale "${s?.name ?? '?'}" has no levels.`);
+      // A JK or SK scale has none while the school rates with percentages.
+      if (!Array.isArray(s?.levels) || (s.levels.length === 0 && !isSchoolScale(s.id))) errors.push(`Rating scale "${s?.name ?? '?'}" has no levels.`);
     });
   }
   if (!Array.isArray(doc.fields)) errors.push('The extra fields are missing.');

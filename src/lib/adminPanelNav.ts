@@ -9,6 +9,7 @@
 import type React from 'react'
 import {
   AcademicCapIcon,
+  AdjustmentsHorizontalIcon,
   ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
@@ -77,6 +78,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
       { href: '/admin-panel/attendance-reasons', label: 'Attendance Settings', icon: TagIcon },
       { href: '/admin-panel/bells', label: 'School Bells', icon: BellAlertIcon },
       { href: '/admin-panel/school-assets', label: 'School Assets', icon: PhotoIcon },
+      { href: '/admin-panel/grading', label: 'Grading', icon: AdjustmentsHorizontalIcon },
       { href: '/admin-panel/report-templates', label: 'Report Templates', icon: DocumentTextIcon },
       { href: '/admin-panel/certificate-templates', label: 'Certificate Templates', icon: TrophyIcon },
       { href: '/admin-panel/activity', label: 'Activity log', icon: ClipboardDocumentListIcon },

@@ -1,5 +1,7 @@
 import type { CanvasBlock, ColumnsBlock, SignaturesBlock, SubjectCardsBlock, TableBlock, TableCellDef, TableRowDef, TemplateDoc, TextBlock, TextStyle } from '../types';
 import { HONOUR, MARGIN, WIDTH, honourHeading, honourKept, honourPageTop, honourSubjectBar, honourTitleBand } from './honourRoll';
+import { bandRanges, isOntario, marksFor, rangeText, ruleFor, scaleOf, startingGrading } from '../grading';
+import type { LetterScale, SchoolGrading } from '../grading';
 import { SCALES } from './scales';
 import { block, cell, cornerLogo, rect, resetIds, template, text, zone } from './kit';
 
@@ -43,6 +45,69 @@ const ACHIEVEMENT: Array<{ level: string; text: string; rows: Array<[string, str
   },
 ];
 
+const CENTER = { align: 'center' as const };
+
+const chartHead = (labels: string[]): TableRowDef => ({
+  height: 31,
+  cells: labels.map((t) => cell(t, { background: HONOUR.GOLD_TINT, style: { ...CENTER, fontWeight: 700, color: HONOUR.NAVY } })),
+});
+
+/** The Ontario achievement chart: twelve letters over four levels. */
+function ontarioChart(): TableBlock {
+  return block<TableBlock>({
+    type: 'table',
+    name: 'Achievement chart',
+    columns: [9.5, 11.5, 12, 67],
+    borderColor: HONOUR.GOLD_SOFT,
+    cellPadding: 5.6,
+    fontSize: 13.33,
+    lineHeight: 1.35,
+    rows: [
+      chartHead(['Letter', 'Percent', 'Level', 'Description']),
+      ...ACHIEVEMENT.flatMap((band, b) =>
+        band.rows.map(([letter, percent], i) => ({
+          cells: [
+            cell(letter, { style: { ...CENTER, fontWeight: 700, color: HONOUR.NAVY } }),
+            cell(percent, { style: CENTER }),
+            ...(i === 0
+              ? [
+                  cell(band.level, { rowSpan: 3, background: HONOUR.LEVEL_TINTS[b], style: { ...CENTER, fontFamily: HONOUR.HEADING_FONT, fontSize: 12.5, fontWeight: 700, color: HONOUR.NAVY } }),
+                  cell(band.text, { rowSpan: 3, style: { fontSize: 12, lineHeight: 1.3 } }),
+                ]
+              : []),
+          ],
+        })),
+      ),
+    ],
+  });
+}
+
+/** A school's own letters: what each one covers, and what it means where the school said so. */
+function ownChart(scale: LetterScale, below: SchoolGrading['below']): TableBlock {
+  const rows: Array<[string, string, string]> = bandRanges(scale, below).map((r) => [r.label, rangeText(r), r.description ?? '']);
+  if (below.enabled) rows.push([below.text, `Below ${below.threshold}`, '']);
+  const described = rows.some(([, , text]) => text);
+  return block<TableBlock>({
+    type: 'table',
+    name: 'Achievement chart',
+    columns: described ? [16, 16, 68] : [50, 50],
+    borderColor: HONOUR.GOLD_SOFT,
+    cellPadding: 5.6,
+    fontSize: 13.33,
+    lineHeight: 1.35,
+    rows: [
+      chartHead(described ? ['Grade', 'Percent', 'Description'] : ['Grade', 'Percent']),
+      ...rows.map(([letter, percent, text]) => ({
+        cells: [
+          cell(letter, { style: { ...CENTER, fontWeight: 700, color: HONOUR.NAVY } }),
+          cell(percent, { style: CENTER }),
+          ...(described ? [cell(text, { style: { fontSize: 12, lineHeight: 1.3 } })] : []),
+        ],
+      })),
+    ],
+  });
+}
+
 const WORK_HABITS: Array<[string, string]> = [
   ['Needs Improvement', 'N'],
   ['Satisfactory', 'S'],
@@ -60,8 +125,10 @@ const WORK_HABITS: Array<[string, string]> = [
  *
  * Subjects always start on page two, so page one's length can't shift the
  * two-per-page pairs.
+ *
+ * A school with its own letters gets a chart of those, for the grade that prints.
  */
-export function reportCardStandardTemplate(variant: 'standard' | 't1t2final' = 'standard'): TemplateDoc {
+export function reportCardStandardTemplate(variant: 'standard' | 't1t2final' = 'standard', grading: SchoolGrading = startingGrading(), grade = '1'): TemplateDoc {
   resetIds();
   const terms = variant === 't1t2final';
   const scale = SCALES.honourRoll;
@@ -124,36 +191,8 @@ export function reportCardStandardTemplate(variant: 'standard' | 't1t2final' = '
     ],
   });
 
-  const center = { align: 'center' as const };
-  const achievementChart = block<TableBlock>({
-    type: 'table',
-    name: 'Achievement chart',
-    columns: [9.5, 11.5, 12, 67],
-    borderColor: HONOUR.GOLD_SOFT,
-    cellPadding: 5.6,
-    fontSize: 13.33,
-    lineHeight: 1.35,
-    rows: [
-      {
-        height: 31,
-        cells: ['Letter', 'Percent', 'Level', 'Description'].map((t) => cell(t, { background: HONOUR.GOLD_TINT, style: { ...center, fontWeight: 700, color: HONOUR.NAVY } })),
-      },
-      ...ACHIEVEMENT.flatMap((band, b) =>
-        band.rows.map(([letter, percent], i) => ({
-          cells: [
-            cell(letter, { style: { ...center, fontWeight: 700, color: HONOUR.NAVY } }),
-            cell(percent, { style: center }),
-            ...(i === 0
-              ? [
-                  cell(band.level, { rowSpan: 3, background: HONOUR.LEVEL_TINTS[b], style: { ...center, fontFamily: HONOUR.HEADING_FONT, fontSize: 12.5, fontWeight: 700, color: HONOUR.NAVY } }),
-                  cell(band.text, { rowSpan: 3, style: { fontSize: 12, lineHeight: 1.3 } }),
-                ]
-              : []),
-          ],
-        })),
-      ),
-    ],
-  });
+  const letters = scaleOf(grading, ruleFor(grading, grade)?.scaleId ?? '');
+  const achievementChart = isOntario(letters, grading.below) ? ontarioChart() : ownChart(letters, grading.below);
 
   const heading = (size: number): TextStyle => ({ fontFamily: HONOUR.HEADING_FONT, fontSize: size, fontWeight: 700 });
   const cards = block<SubjectCardsBlock>({
@@ -242,6 +281,7 @@ export function reportCardStandardTemplate(variant: 'standard' | 't1t2final' = '
     margin: { left: MARGIN, right: MARGIN, top: 0, bottom: 0 },
     theme: { fontFamily: HONOUR.TEXT_FONT, fontSize: 14.67, color: HONOUR.INK, borderColor: HONOUR.GOLD_SOFT, accent: HONOUR.NAVY },
     scales: [scale],
+    marks: marksFor(grading),
     firstHeader,
     header: honourPageTop(),
     footer: zone(MARGIN, []),

@@ -8,6 +8,7 @@
 // Dates are read on the Toronto calendar, the school's. Copy names people,
 // never "he" or "she".
 
+import { letterFor, onlineShow, type SchoolGrading } from '@/reportkit/grading'
 import { dayKeyLabel } from '@/lib/classStream'
 import { gradeLabel, shortDate, torontoDateKey } from '@/lib/studentAccounts'
 import type { ChildClassGrades, ChildGrades, GradeItem, StudentClassNext, StudentAnnouncement, TodoItem } from '@/services/types/studentPortal'
@@ -346,6 +347,14 @@ export const isNewToday = (grade: Pick<GradeItem, 'publishedAt'>, now: Date = ne
 
 /** "84%", or "—" when nothing counts yet. */
 export const pctText = (pct: number | null | undefined): string => (pct == null ? '—' : `${Math.round(pct)}%`)
+
+/** The same as the child's school shows it to families: "84%", "A-" or "A- (82%)". */
+export function familyPctText(pct: number | null | undefined, grade: string | number | null | undefined, grading: SchoolGrading | null | undefined): string {
+  const show = onlineShow(grade, grading)
+  if (pct == null || !grading || show === 'percent') return pctText(pct)
+  const letter = letterFor(pct, grade, grading)
+  return show === 'letter' ? letter : `${letter} (${pctText(pct)})`
+}
 
 export interface ClassNote {
   text: string

@@ -187,6 +187,8 @@ export interface GradeTerm {
 
 export interface ChildGrades {
   studentId: string;
+  /** The child's grade, which says how marks are shown; absent from an older backend. */
+  grade?: string | null;
   /** False for JK and SK: those grades are skills on the report card, not marks. */
   usesMarks: boolean;
   termId: string | null;

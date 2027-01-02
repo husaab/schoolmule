@@ -50,6 +50,7 @@ import type {
 } from '@/services/types/reportTemplate';
 import { defaultTemplate } from '@/reportkit/defaults';
 import { useSchoolGrades } from '@/hooks/useSchoolGrades';
+import { useSchoolGrading } from '@/hooks/useSchoolGrading';
 import type { DocType } from '@/reportkit/types';
 import TemplateThumb from '@/components/report-designer/TemplateThumb';
 import SubjectHeadingsTab from '@/components/report-designer/SubjectHeadingsTab';
@@ -346,8 +347,9 @@ function TemplateCard({ t, onRename, onDelete, onDuplicate }: { t: ReportTemplat
 }
 
 function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomize: () => void }) {
-  const doc = useMemo(() => defaultTemplate(d.key), [d.key]);
+  const { grading } = useSchoolGrading();
   const sample = d.grades.includes('9') ? '11' : d.grades.includes('JK') ? 'JK' : d.grades.includes('SK') ? 'SK' : d.grades.includes('1') ? '2' : '4';
+  const doc = useMemo(() => defaultTemplate(d.key, grading, sample), [d.key, grading, sample]);
   return (
     <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" data-testid={`default-card-${d.key}`}>
       <div className="flex justify-center rounded-xl bg-slate-50 p-3">{doc ? <TemplateThumb doc={doc} sample={sample} wording={d.wording} width={180} /> : <div className="h-[233px] w-[180px]" />}</div>

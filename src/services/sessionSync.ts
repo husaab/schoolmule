@@ -24,7 +24,7 @@ const sessionChangedSince = (sentToken: string | null) => !sentToken || getToken
 
 type SignInData = SessionData | LoginResponse['data'] | RegisterResponse['data']
 
-type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen' | 'schoolReportWording' | 'schoolBilling' | 'highSchool'
+type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen' | 'schoolReportWording' | 'schoolGrading' | 'schoolBilling' | 'highSchool'
 
 // What the session says about the school and its plan, and whether the account has a
 // password. A payload from an older backend lacks some or all of them: keep
@@ -38,6 +38,7 @@ const sessionExtrasOf = (data: SignInData, current?: User): Pick<User, Extras> =
   schoolTrialEndsAt: data.schoolTrialEndsAt !== undefined ? data.schoolTrialEndsAt : (current?.schoolTrialEndsAt ?? null),
   schoolSetupOpen: data.schoolSetupOpen ?? current?.schoolSetupOpen,
   schoolReportWording: data.schoolReportWording ?? current?.schoolReportWording,
+  schoolGrading: data.schoolGrading ?? current?.schoolGrading,
   schoolBilling: data.schoolBilling !== undefined ? data.schoolBilling : (current?.schoolBilling ?? null),
   highSchool: data.highSchool !== undefined ? data.highSchool : (current?.highSchool ?? null),
 })
@@ -93,6 +94,9 @@ const samePlan = (a: SchoolBilling | null | undefined, b: SchoolBilling | null |
     (a.firstChargeOn ?? null) === (b.firstChargeOn ?? null) && (a.readOnlyFrom ?? null) === (b.readOnlyFrom ?? null) &&
     Boolean(a.cancelledBeforeStart) === Boolean(b.cancelledBeforeStart) && Boolean(a.ownerSet) === Boolean(b.ownerSet))
 
+// The server writes a grading's keys in one order, so the text is a fair test.
+const sameGrading = (a: User['schoolGrading'], b: User['schoolGrading']): boolean => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
 // Brings a persisted user's access flags (and avatar, photo and name) up to
 // date without touching the rest of the session (e.g. the school year they
 // picked). Returns true when anything changed, permissions included, so a
@@ -133,6 +137,7 @@ export const refreshAccessFlags = (data: SessionData, sentToken: string | null):
     next.schoolTrialEndsAt !== (current.schoolTrialEndsAt ?? null) ||
     next.schoolSetupOpen !== current.schoolSetupOpen ||
     next.schoolReportWording !== current.schoolReportWording ||
+    !sameGrading(next.schoolGrading, current.schoolGrading) ||
     !samePlan(next.schoolBilling, current.schoolBilling) ||
     next.highSchool?.topGrade !== current.highSchool?.topGrade ||
     next.highSchool?.credits !== current.highSchool?.credits ||

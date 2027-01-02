@@ -15,6 +15,7 @@ import {
 import { gradeTextColor } from './childColors'
 import AssessmentStatusBadge from './AssessmentStatusBadge'
 import { formatAssessmentDate } from '@/lib/assessmentDate'
+import { useFamilyMark } from '@/hooks/useSchoolGrading'
 import InlineAskComposer from '@/components/messaging/InlineAskComposer'
 import { ModifiedChip, ModifiedExplainer } from './ModifiedChip'
 
@@ -25,10 +26,12 @@ const MetaLine: React.FC<{ parts: (string | null)[] }> = ({ parts }) => {
   return <p className="text-xs text-slate-400 mt-0.5">{shown.join(' · ')}</p>
 }
 
+type Mark = (pct: number | null | undefined) => string
+
 /** "Class avg 72%" under a mark, so a parent can read it against the room. */
-const ClassAvg: React.FC<{ pct: number | null }> = ({ pct }) =>
+const ClassAvg: React.FC<{ pct: number | null; mark: Mark }> = ({ pct, mark }) =>
   pct == null ? null : (
-    <span className="text-[11px] text-slate-400 whitespace-nowrap">Class avg {pct}%</span>
+    <span className="text-[11px] text-slate-400 whitespace-nowrap">Class avg {mark(pct)}</span>
   )
 
 const CommentChip: React.FC<{ comment: string | null }> = ({ comment }) => {
@@ -58,6 +61,8 @@ interface RowProps {
   onToggleAsk: () => void
   /** The child's first name, for what "modified" means. */
   firstName: string
+  /** A percentage as the school shows it to families. */
+  mark: Mark
 }
 
 /**
@@ -68,13 +73,13 @@ interface RowProps {
  * A row with an existing conversation shows a chip into it; any other row
  * offers "Ask the teacher", which opens an inline composer underneath.
  */
-const AssessmentRow: React.FC<RowProps> = ({ score, indented = false, stub, ask, askOpen, onToggleAsk, firstName }) => {
+const AssessmentRow: React.FC<RowProps> = ({ score, indented = false, stub, ask, askOpen, onToggleAsk, firstName, mark }) => {
   // Status comes from the API's resolved cell state (see assessmentGrouping):
   // a graded leaf shows its mark; anything else shows a badge instead of a
   // number — a blank cell is "Not yet graded", never "Missing" and never 0.
   const status = leafStatus(score)
   const pct = status === null ? pctOf(score.score, score.maxScore) : null
-  const scoreLabel = pct != null ? `${score.score}/${score.maxScore} (${pct}%)` : null
+  const scoreLabel = pct != null ? `${score.score}/${score.maxScore} (${mark(pct)})` : null
 
   return (
     <div className={`py-3 ${indented ? 'pl-3' : ''}`}>
@@ -132,10 +137,10 @@ const AssessmentRow: React.FC<RowProps> = ({ score, indented = false, stub, ask,
                 <span className="text-slate-500">
                   {score.score}/{score.maxScore}
                 </span>{' '}
-                <span className={`font-medium ${gradeTextColor(pct)}`}>{pct}%</span>
+                <span className={`font-medium ${gradeTextColor(pct)}`}>{mark(pct)}</span>
               </span>
               {/* It would compare a different test with the class's. The API sends none; this holds for a stale payload too. */}
-              {!score.modified && <ClassAvg pct={score.classAvgPct} />}
+              {!score.modified && <ClassAvg pct={score.classAvgPct} mark={mark} />}
             </span>
           )}
         </div>
@@ -168,13 +173,14 @@ interface GroupProps {
   askingId: string | null
   onToggleAsk: (assessmentId: string) => void
   firstName: string
+  mark: Mark
 }
 
 /**
  * A category and its children. Expanded by default — a parent should never
  * have to discover that marks are hidden behind a chevron.
  */
-const CategoryGroup: React.FC<GroupProps> = ({ group, stubs, ask, askingId, onToggleAsk, firstName }) => {
+const CategoryGroup: React.FC<GroupProps> = ({ group, stubs, ask, askingId, onToggleAsk, firstName, mark }) => {
   const [expanded, setExpanded] = useState(true)
   const status = categoryStatus(group)
   const childCount = group.children.length
@@ -210,9 +216,9 @@ const CategoryGroup: React.FC<GroupProps> = ({ group, stubs, ask, askingId, onTo
           {group.pct != null && (
             <span className="flex flex-col items-end">
               <span className={`text-sm font-semibold ${gradeTextColor(group.pct)}`}>
-                {group.pct}%
+                {mark(group.pct)}
               </span>
-              {!group.parent.includesModified && <ClassAvg pct={group.parent.classAvgPct} />}
+              {!group.parent.includesModified && <ClassAvg pct={group.parent.classAvgPct} mark={mark} />}
             </span>
           )}
         </div>
@@ -232,6 +238,7 @@ const CategoryGroup: React.FC<GroupProps> = ({ group, stubs, ask, askingId, onTo
               askOpen={askingId === child.assessmentId}
               onToggleAsk={() => onToggleAsk(child.assessmentId)}
               firstName={firstName}
+              mark={mark}
             />
           ))}
         </div>
@@ -248,6 +255,8 @@ interface ParentAssessmentTableProps {
   ask?: AskContext
   /** The child's first name, for what "modified" means. */
   firstName: string
+  /** The child's grade: how the school shows its marks. */
+  grade: string | number | null
 }
 
 /**
@@ -256,7 +265,8 @@ interface ParentAssessmentTableProps {
  * Categories are nested rather than listed flat alongside their own
  * children, and carry the rollup percentage the API computes for them.
  */
-const ParentAssessmentTable: React.FC<ParentAssessmentTableProps> = ({ scores, threadStubs = {}, ask, firstName }) => {
+const ParentAssessmentTable: React.FC<ParentAssessmentTableProps> = ({ scores, threadStubs = {}, ask, firstName, grade }) => {
+  const mark = useFamilyMark(grade)
   const groups = useMemo(() => groupAssessmentScores(scores), [scores])
   const [askingId, setAskingId] = useState<string | null>(null)
   const toggleAsk = (id: string) => setAskingId((cur) => (cur === id ? null : id))
@@ -277,6 +287,7 @@ const ParentAssessmentTable: React.FC<ParentAssessmentTableProps> = ({ scores, t
             askingId={askingId}
             onToggleAsk={toggleAsk}
             firstName={firstName}
+            mark={mark}
           />
         ) : (
           <AssessmentRow
@@ -287,6 +298,7 @@ const ParentAssessmentTable: React.FC<ParentAssessmentTableProps> = ({ scores, t
             askOpen={askingId === group.parent.assessmentId}
             onToggleAsk={() => toggleAsk(group.parent.assessmentId)}
             firstName={firstName}
+            mark={mark}
           />
         ),
       )}

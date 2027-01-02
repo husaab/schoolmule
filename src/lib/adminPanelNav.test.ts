@@ -29,7 +29,7 @@ describe('adminPanelNavFor', () => {
     expect(nav.overview).toBe(true)
     expect(labels(officeStaffTestUser)).toEqual([
       ['People', ['Users', 'Staff Directory', 'Student accounts', 'Sign-up page', 'User Approvals', 'Parent Relations', 'All Messages']],
-      ['School setup', ['School Settings', 'School Calendar', 'Attendance Settings', 'School Bells', 'School Assets', 'Report Templates', 'Certificate Templates']],
+      ['School setup', ['School Settings', 'School Calendar', 'Attendance Settings', 'School Bells', 'School Assets', 'Grading', 'Report Templates', 'Certificate Templates']],
       ['Planning', ['Schedule Planner', 'School Schedule', 'Agenda Editor', 'Parent–Teacher Meetings']],
     ])
   })

@@ -9,6 +9,8 @@ import JKDomainAddModal from '@/components/jk/JKDomainAddModal'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
 import Spinner from '@/components/Spinner'
+import { useSchoolGrading } from '@/hooks/useSchoolGrading'
+import { skillRatingsLine, skillRatingsOf } from '@/lib/skillRatings'
 import {
   AcademicCapIcon,
       PlusIcon,
@@ -24,6 +26,7 @@ interface JKDomainsSectionProps {
 
 const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, readOnly = false }) => {
   const showNotification = useNotificationStore((s) => s.showNotification)
+  const { grading } = useSchoolGrading()
 
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [jkProgressDomains, setJkProgressDomains] = useState<JKDomain[]>([])
@@ -115,7 +118,7 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
                   <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-500" />
                     Progress Report Domains
-                    <span className="text-xs font-normal normal-case text-slate-400">(D / B / I / N)</span>
+                    <span className="text-xs font-normal normal-case text-slate-400">({skillRatingsLine(skillRatingsOf(grading, 'JK', 'progress_report'))})</span>
                   </h3>
                   {!readOnly && (
                     <button
@@ -186,7 +189,7 @@ const JKDomainsSection: React.FC<JKDomainsSectionProps> = ({ school, grade, read
                   <h3 className="text-sm font-semibold text-slate-500 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-blue-500" />
                     Report Card Domains
-                    <span className="text-xs font-normal normal-case text-slate-400">(BG / DV / NI)</span>
+                    <span className="text-xs font-normal normal-case text-slate-400">({skillRatingsLine(skillRatingsOf(grading, 'JK', 'report_card'))})</span>
                   </h3>
                   {!readOnly && (
                     <button

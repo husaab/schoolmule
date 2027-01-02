@@ -1,6 +1,7 @@
 import type { CommentsTableBlock, RatingKeyBlock, SkillsTableBlock, TableBlock, TemplateDoc } from '../types';
 import { jkProgressTemplate } from './jkProgress';
-import { SCALES } from './scales';
+import { marksFor, ratingScaleFor, startingGrading } from '../grading';
+import type { SchoolGrading } from '../grading';
 import { block, cell, cornerLogo, resetIds, template, text, zone } from './kit';
 
 const BLUE = '#9bc2e6';
@@ -29,9 +30,9 @@ const CHROME_EDGE = 20.7;
  * saved signatures print in their boxes, an empty box is signed by hand). A name/date running header from page 2; the school's address
  * and "Page X of Y" in every footer.
  */
-export function skProgressTemplate(): TemplateDoc {
+export function skProgressTemplate(grading: SchoolGrading = startingGrading()): TemplateDoc {
   resetIds();
-  const scale = SCALES.skProgress;
+  const scale = ratingScaleFor(grading, 'SK', 'progress_report');
 
   // Page 1: no running header; the logo is in the page's corner, the title under the top margin.
   const firstHeader = zone(TOP + 61.33 + 5.33, [
@@ -221,14 +222,15 @@ export function skProgressTemplate(): TemplateDoc {
     margin: { left: SIDE, right: SIDE, top: 0, bottom: 0 },
     theme: { fontFamily: 'Mulish', fontSize: 12, color: '#000000' },
     scales: [scale],
+    marks: marksFor(grading),
     firstHeader,
     header: runningHeader,
     footer,
-    blocks: [studentGrid, key, skills, comments, stamp],
+    blocks: [studentGrid, ...(scale.levels.length > 0 ? [key] : []), skills, comments, stamp],
   });
 }
 
 /** The JK and SK progress reports (each on its school's paper layout). */
-export function kindergartenProgressTemplate(grade: 'JK' | 'SK'): TemplateDoc {
-  return grade === 'JK' ? jkProgressTemplate() : skProgressTemplate();
+export function kindergartenProgressTemplate(grade: 'JK' | 'SK', grading?: SchoolGrading): TemplateDoc {
+  return grade === 'JK' ? jkProgressTemplate(grading) : skProgressTemplate(grading);
 }

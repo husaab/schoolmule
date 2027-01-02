@@ -262,6 +262,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/courses', rule: NEEDS('school_setup', 'classes.manage') },
   { path: '/admin-panel/course-marks', rule: NEEDS('school_setup', 'high_school_records') },
   { path: '/admin-panel/bells', rule: NEEDS('bells') },
+  { path: '/admin-panel/grading', rule: NEEDS('school_setup') },
   { path: '/admin-panel/report-templates', rule: NEEDS('school_setup') },
   { path: '/admin-panel/schedule-planner', rule: NEEDS('scheduling') },
   { path: '/admin-panel/agendas', rule: NEEDS('scheduling') },

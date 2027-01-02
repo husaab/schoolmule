@@ -5,6 +5,7 @@
 import type React from 'react'
 import {
   AcademicCapIcon,
+  AdjustmentsHorizontalIcon,
   ArrowUpTrayIcon,
   BellAlertIcon,
   BookOpenIcon,
@@ -62,6 +63,7 @@ export const TOOL_ICONS: Record<AdminToolIcon, React.ComponentType<React.SVGProp
   course: AcademicCapIcon,
   marks: ClipboardDocumentCheckIcon,
   log: ClipboardDocumentListIcon,
+  grading: AdjustmentsHorizontalIcon,
 }
 
 /** The small square behind a tool's icon. */

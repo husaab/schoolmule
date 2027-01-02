@@ -119,6 +119,8 @@ function ratingStyle(ctx: RenderCtx, scaleId: string | undefined, colored: boole
   if (!scale) return '';
   const level = scale.levels.find((l) => normName(l.code) === normName(value));
   if (!level) {
+    // No levels: the school types percentages, and any of them is right.
+    if (scale.levels.length === 0) return '';
     warnOnce(ctx, {
       code: 'unknown-rating',
       blockId,
@@ -227,6 +229,7 @@ function ratingKey(block: RatingKeyBlock, ctx: RenderCtx): string {
   const scale = ctx.scales.get(block.scaleId);
   if (!scale) return ctx.mode === 'editor' ? `<div class="rk-placeholder" style="height:40px">Pick a rating scale</div>` : '';
   const levels = scale.levels;
+  if (levels.length === 0) return '';
   const look = tableCss(block, ctx.doc.theme);
   const titleCss = barCss({ background: block.titleBackground, color: block.titleColor }, '', ctx.doc.theme);
 

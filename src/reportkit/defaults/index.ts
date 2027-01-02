@@ -1,3 +1,4 @@
+import type { SchoolGrading } from '../grading';
 import type { DocType, ReportWording, TemplateDoc } from '../types';
 import { provincialCardTemplate, schoolCardTemplate } from './highSchool';
 import { jkProgressTemplate } from './jkProgress';
@@ -25,7 +26,12 @@ export interface DefaultTemplateDef {
   wording?: ReportWording;
   /** Prints only at a school that grants Ontario credits. */
   needsCredits?: true;
-  build: () => TemplateDoc;
+  /**
+   * The design with a school's grading in it (its marks, JK and SK ratings,
+   * keys and letter chart); left out = the grading a school starts with.
+   * `grade`: the grade that prints, where grades have letters of their own.
+   */
+  build: (grading?: SchoolGrading, grade?: string) => TemplateDoc;
 }
 
 export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
@@ -35,7 +41,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     description: 'Junior Kindergarten (A4): the banner, student grid and D/B/I/N key, each skill section in its own colour with its icon, then the Teacher’s Comments, signatures, date and stamp.',
     docType: 'progress_report',
     grades: ['JK'],
-    build: () => jkProgressTemplate(),
+    build: (g) => jkProgressTemplate(g),
   },
   {
     key: 'progress-sk',
@@ -43,7 +49,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     description: 'Senior Kindergarten (Letter): the student grid with the E/G/S/NI/NA key, learning skills by subject, then the Strengths/Next Steps rows and signatures.',
     docType: 'progress_report',
     grades: ['SK'],
-    build: () => skProgressTemplate(),
+    build: (g) => skProgressTemplate(g),
   },
   {
     key: 'progress-standard-neutral',
@@ -69,7 +75,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     description: 'Grades 1–8: the work habits key and Ontario achievement chart, then each subject’s mark, work habits, behaviour and comments, two subjects per page.',
     docType: 'report_card',
     grades: GRADES_1_TO_8,
-    build: () => reportCardStandardTemplate('standard'),
+    build: (g, grade) => reportCardStandardTemplate('standard', g, grade),
   },
   // Same grades as the standard card but listed after it, so it is never the
   // automatic default: it prints only for an explicit assignment.
@@ -79,7 +85,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     description: 'Grades 1–8 final card: each subject shows First, Second and Final Term marks with each term’s work habits and behaviour.',
     docType: 'report_card',
     grades: GRADES_1_TO_8,
-    build: () => reportCardStandardTemplate('t1t2final'),
+    build: (g, grade) => reportCardStandardTemplate('t1t2final', g, grade),
   },
   {
     key: 'report-card-jk',
@@ -87,7 +93,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     description: 'Junior Kindergarten: learning goals by domain for Term 1 and Term 2 with comments, then the Learning Skills page and signatures.',
     docType: 'report_card',
     grades: ['JK'],
-    build: () => kindergartenReportCardTemplate('JK'),
+    build: (g) => kindergartenReportCardTemplate('JK', g),
   },
   {
     key: 'report-card-sk',
@@ -95,7 +101,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     description: 'Senior Kindergarten: the E/P/DV/EM/NI rating scale, standards by subject for Term 1 and Term 2, strengths and next steps, and signatures.',
     docType: 'report_card',
     grades: ['SK'],
-    build: () => kindergartenReportCardTemplate('SK'),
+    build: (g) => kindergartenReportCardTemplate('SK', g),
   },
   // Grades 9–12 print a report card per reporting period. A school that grants
   // credits gets the provincial layout first, any other its own.
@@ -123,6 +129,6 @@ export function defaultTemplateFor(docType: DocType, grade: string, wording: Rep
   return DEFAULT_TEMPLATES.find((d) => d.docType === docType && d.grades.includes(grade) && (!d.wording || d.wording === wording) && (!d.needsCredits || credits)) ?? null;
 }
 
-export function defaultTemplate(key: string): TemplateDoc | null {
-  return DEFAULT_TEMPLATES.find((d) => d.key === key)?.build() ?? null;
+export function defaultTemplate(key: string, grading?: SchoolGrading, grade?: string): TemplateDoc | null {
+  return DEFAULT_TEMPLATES.find((d) => d.key === key)?.build(grading, grade) ?? null;
 }

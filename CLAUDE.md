@@ -347,6 +347,19 @@ Credits, locked final marks, a permanent record, both Ontario report card layout
 - **Not built**: student timetables, OnSIS, mature-student rules, SHSM, French forms, non-credit "K" courses.
 - Migrations, in order: `high_school_01_grades.sql` (alone, outside a transaction) to `high_school_05_terms.sql`. Running 03 again puts back an older function: run 05 after it. Made-up school for testing: `scripts/seed/playground/highSchool.js` in the backend.
 
+## Grading (2027-01-02)
+
+How a school grades, set by itself in Admin Panel → Grading (`/admin-panel/grading`, `school_setup`): for each of Grades 1 to 8 whether the report card and the family pages show a percentage, a letter or both; the letters and where each starts; what a mark below a pass and a subject with no marks print; and what JK and SK teachers rate a skill with, per report. Design: `docs/superpowers/specs/2027-01-02-grading-page-design.md` in the workspace.
+
+- **One set of rules**: `src/reportkit/grading.ts`, used by the web, by the backend through the reportkit bundle (`npm run sync:reportkit`, commit both) and copied by the app. Never write a cut-off such as 80, a letter or a rating code anywhere else: `letterFor`, `reportMark` (report cards), `onlineMark` (families), `ratingOptions` (JK and SK). The page's own rules and words are `lib/gradingPage.ts`; what a K teacher picks from is `lib/skillRatings.ts`.
+- **Rounding**: a mark is rounded to a whole percent and then gets its letter (89.6 is 90). "Below a pass" looks at the exact mark (49.6 is below 50). So never round before asking for a letter.
+- **A letter stores only where it starts**, so there are no gaps. Letters and ratings have ids: a renamed code takes the ratings already given with it, which means an id must never be handed to another letter or rating.
+- **One record per school and school year** (`school_grading`, `school_year_id` null for the one a school started with). A year without its own uses the year before it. `GET /api/grading` for anybody signed in but students; the active year's is in the session (`schoolGrading`). Read it with `useSchoolGrading()`, and show a family's mark with `useFamilyMark(grade)`. Any new place that shows a family a percentage must use it, emails and Muley's parent tools too (`familyMark` in `schoolmule-backend/services/grading/grading.js`).
+- **Ratings in use**: taking away a code teachers have given is refused (409 `RATINGS_IN_USE`, `data.orphans`) until each is told what it becomes; the ratings and the grading change in one transaction. JK and SK saves refuse a rating that isn't on the scale (400 `RATING_NOT_ON_SCALE`).
+- **Report designs follow the page** unless a design says otherwise (`marks.own`, "Use different marks on this design"). `withGrading(doc, grading)` puts the school's marks and JK/SK ratings in as it prints; they are never saved in the design. A school that changed its grading never gets the older report layouts as a stand-in when the engine fails: the error is shown.
+- **Not changed by it**: teachers' gradebooks (always percentages and scores), Grades 9 to 12 (always percentages), and E, G, S and N for work habits, behaviour and learning skills.
+- Every school from before this page was given exactly what it printed until then (`school_grading_migration.sql`).
+
 ## Custom Types (Enums)
 
 - **school**: Enum for different schools
