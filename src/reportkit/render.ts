@@ -5,7 +5,7 @@ import { BUILTIN_IMAGE_PATH, isBuiltinImage } from './images';
 import { planPages, type Fragment, type PlanItem } from './splitPlan';
 import { num, px, safeColor } from './style';
 import {
-  PAGE_SIZES,
+  pageSizeOf,
   type FreePageBlock,
   type ImageSource,
   type RenderWarning,
@@ -95,7 +95,7 @@ export async function renderReport(
   ensureStyles(d);
   const mode = options.mode ?? 'print';
   const resolve = options.resolveImage ?? defaultResolveImage;
-  const size = PAGE_SIZES[doc.page?.size] ?? PAGE_SIZES.letter;
+  const size = pageSizeOf(doc.page);
   const margin = {
     top: num(doc.page?.margin?.top, 0, 0, 400),
     right: num(doc.page?.margin?.right, 48, 0, 400),

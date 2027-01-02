@@ -4,6 +4,7 @@
 // period's marks, and each student's credits and diploma progress.
 
 import apiClient from './apiClient'
+import type { CommentsStatus } from '@/lib/reportRoster'
 import type {
   Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
   PriorCreditInput, RecordCorrection, RecordDetails, ReportingPeriod, ReportingPeriodInput, RequirementId,
@@ -65,6 +66,10 @@ export const deleteReportingPeriod = async (periodId: string) => {
 /** Every class it reports on for the office; a teacher's own classes for a teacher. */
 export const getPeriodClasses = async (periodId: string) =>
   (await apiClient<Envelope<{ period: ReportingPeriod; classes: PeriodClass[] }>>(`${base}/reporting-periods/${periodId}/classes`)).data.classes
+
+/** For the Report Cards page: whose marks are all locked, and which courses still wait. */
+export const getReportCardReadiness = async (periodId: string) =>
+  (await apiClient<Envelope<{ students: CommentsStatus[] }>>(`${base}/reporting-periods/${periodId}/report-cards`)).data.students
 
 // ── A class's marks for a period. Every change answers the whole sheet. ──
 

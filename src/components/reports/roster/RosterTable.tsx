@@ -21,7 +21,7 @@ import {
 } from '@heroicons/react/24/outline'
 import Avatar from '@/components/avatar/Avatar'
 import StudentNameLink from '@/components/student/profile/StudentNameLink'
-import { commentsLine, commentsMissing, emailedLine, gradeLabel, missingSubjects, reportLine, type CommentsStatus, type RosterRow } from '@/lib/reportRoster'
+import { COMMENTS_IN, commentsLine, commentsMissing, emailedLine, gradeLabel, missingSubjects, reportLine, type CommentsStatus, type ReadinessWords, type RosterRow } from '@/lib/reportRoster'
 import type { WaitingState } from '@/lib/reportGeneration'
 import type { StudentPayload } from '@/services/types/student'
 import RosterRowMenu, { type RowMenuItem } from './RosterRowMenu'
@@ -120,11 +120,10 @@ function EmailStatus({ row, actions, waiting }: { row: Row; actions: RowActions;
 }
 
 /** "All 8 in", or "6 of 8 classes" over the classes still missing (teachers on hover). */
-function CommentsCell({ row, status, prefix = '' }: { row: Row; status: CommentsStatus | undefined; prefix?: string }) {
+function CommentsCell({ row, status, words, prefix = '' }: { row: Row; status: CommentsStatus | undefined; words: ReadinessWords; prefix?: string }) {
   if (!status || status.total === 0) {
-    const kindergarten = row.grade === 'JK' || row.grade === 'SK'
     return (
-      <span className="text-slate-300" title={kindergarten ? 'JK and SK report cards have no class comments' : 'Not in a class this term'}>
+      <span className="text-slate-300" title={words.nothing(row.grade)}>
         —
       </span>
     )
@@ -140,14 +139,14 @@ function CommentsCell({ row, status, prefix = '' }: { row: Row; status: Comments
   }
   const who = status.missing.map((m) => (m.teacherName ? `${m.subject} (${m.teacherName})` : m.subject)).join(', ')
   return (
-    <span className="block min-w-0" title={`Missing: ${who}`}>
+    <span className="block min-w-0" title={`${words.missing.replace(/:$/, '')}: ${who}`}>
       <span className="inline-flex items-center gap-2 text-amber-800">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
         {prefix}
         {commentsLine(status)}
       </span>
       <span className="block max-w-[14rem] truncate text-xs text-slate-500">
-        {status.complete === 0 ? 'None in yet' : `Missing ${missingSubjects(status)}`}
+        {status.complete === 0 ? words.noneYet : `${words.missing} ${missingSubjects(status)}`}
       </span>
     </span>
   )
@@ -203,6 +202,7 @@ function RowButtons({ row, actions, opening, doc, waiting }: { row: Row; actions
 }
 
 export default function RosterTable({ doc, rows, selectedIds, onToggle, onToggleAll, actions, openingId, comments, waiting }: Props) {
+  const words = doc.readiness?.words ?? COMMENTS_IN
   const heading = `${doc.noun[0].toUpperCase()}${doc.noun.slice(1)}`
   const allRef = useRef<HTMLInputElement>(null)
   const selectedShown = rows.filter((r) => selectedIds.includes(r.studentId)).length
@@ -225,7 +225,7 @@ export default function RosterTable({ doc, rows, selectedIds, onToggle, onToggle
             <th scope="col" className="px-3 py-2.5">Grade</th>
             {comments && (
               <th scope="col" className="px-3 py-2.5">
-                Teacher comments
+                {words.column}
               </th>
             )}
             <th scope="col" className="px-3 py-2.5">{heading}</th>
@@ -250,7 +250,7 @@ export default function RosterTable({ doc, rows, selectedIds, onToggle, onToggle
                 <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-600">{row.grade === '-' ? '—' : row.grade}</td>
                 {comments && (
                   <td className="px-3 py-2.5">
-                    <CommentsCell row={row} status={comments.get(row.studentId)} />
+                    <CommentsCell row={row} status={comments.get(row.studentId)} words={words} />
                   </td>
                 )}
                 <td className="whitespace-nowrap px-3 py-2.5">
@@ -293,7 +293,7 @@ export default function RosterTable({ doc, rows, selectedIds, onToggle, onToggle
                   </div>
                   {comments && comments.get(row.studentId)?.total ? (
                     <div className="mt-1 text-[13px]">
-                      <CommentsCell row={row} status={comments.get(row.studentId)} prefix="Comments: " />
+                      <CommentsCell row={row} status={comments.get(row.studentId)} words={words} prefix={words.prefix} />
                     </div>
                   ) : null}
                 </div>

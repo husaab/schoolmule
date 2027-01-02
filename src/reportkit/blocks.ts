@@ -1,4 +1,5 @@
 import { evaluateCondition } from './conditions';
+import { coursesFlowables, graduationTable } from './courses';
 import { formatMark, modifiedNoteText, overallRating } from './format';
 import { builtinImageLabel } from './images';
 import { mergeHtml, type MergeScope } from './merge';
@@ -75,7 +76,7 @@ export function dataHtml(text: unknown): string {
     .replace(/\r?\n/g, '<br>');
 }
 
-function warnOnce(ctx: RenderCtx, w: RenderWarning) {
+export function warnOnce(ctx: RenderCtx, w: RenderWarning) {
   if (!ctx.warnings.some((x) => x.code === w.code && x.blockId === w.blockId && x.elementId === w.elementId)) {
     ctx.warnings.push(w);
   }
@@ -172,7 +173,7 @@ function staticRowHtml(ctx: RenderCtx, row: TableRowDef, fill = false): string {
   return `<tr${h}>${row.cells.map((c) => cellHtml(ctx, c)).join('')}</tr>`;
 }
 
-function tableOpen(cls: string, styleCss: string, widths: number[]): string {
+export function tableOpen(cls: string, styleCss: string, widths: number[]): string {
   return `<table class="rk-table ${cls}" style="${styleCss}">${colgroup(widths)}`;
 }
 
@@ -884,6 +885,10 @@ export function blockFlowables(block: Block, ctx: RenderCtx): Flowable[] {
         ];
       });
     }
+    case 'courses':
+      return coursesFlowables(block, ctx);
+    case 'graduation':
+      return table(graduationTable(block, ctx));
     case 'signatures':
       return atomic(signatures(block, ctx));
     case 'columns':

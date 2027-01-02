@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDownIcon, PlusIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon, CodeBracketIcon } from '@heroicons/react/24/outline';
 import { FONT_FAMILIES } from '@/reportkit/fonts';
 import { catalogFor, type CatalogField } from '@/reportkit/catalog';
-import { GRADES } from '@/reportkit/format';
+import { useSchoolGrades } from '@/hooks/useSchoolGrades';
 import { downscaleImage } from '@/lib/imageDownscale';
 import type { BarStyle, ColumnDef, Condition, ConditionOp, ExtraFieldDef, ImageSource, LineStyle, TableLook, TextStyle } from '@/reportkit/types';
 import { BUILTIN_IMAGES, BUILTIN_IMAGE_PATH, isBuiltinImage } from '@/reportkit/images';
@@ -453,7 +453,8 @@ export function MergeTextArea({ value, onChange, fields, rows = 3, testId }: { v
       ta.setSelectionRange(start + token.length, start + token.length);
     });
   };
-  const groups = groupCatalog(catalogFor(fields).filter((f) => f.printable));
+  const { topGrade } = useSchoolGrades();
+  const groups = groupCatalog(catalogFor(fields).filter((f) => f.printable && (topGrade || !f.highSchool)));
   return (
     <div className="relative">
       <textarea ref={ref} rows={rows} className={`${inputCls} resize-y font-[inherit] leading-snug`} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />
@@ -533,7 +534,8 @@ function toClauses(c: Condition | null | undefined): { mode: 'and' | 'or'; claus
 
 export function ConditionEditor({ value, onChange, fields, verdict }: { value: Condition | null | undefined; onChange: (v: Condition | null) => void; fields: ExtraFieldDef[]; verdict?: boolean | null }) {
   const { mode, clauses } = toClauses(value);
-  const testable = catalogFor(fields).filter((f) => f.testable);
+  const { topGrade, codes: grades } = useSchoolGrades();
+  const testable = catalogFor(fields).filter((f) => f.testable && (topGrade || !f.highSchool));
   const emit = (m: 'and' | 'or', list: Clause[]) => onChange(list.length === 0 ? null : list.length === 1 ? list[0] : { op: m, conditions: list });
   const setClause = (i: number, patch: Partial<Clause>) => emit(mode, clauses.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const kindOf = (path: string) => testable.find((f) => f.path === path)?.kind ?? 'text';
@@ -587,7 +589,7 @@ export function ConditionEditor({ value, onChange, fields, verdict }: { value: C
             {needsValue &&
               (kind === 'grade' ? (
                 <div className="flex flex-wrap gap-1">
-                  {GRADES.map((g) => {
+                  {grades.map((g) => {
                     const list = Array.isArray(c.value) ? c.value.map(String) : [];
                     const on = list.includes(g);
                     return (

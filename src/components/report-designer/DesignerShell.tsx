@@ -41,8 +41,10 @@ import { SAMPLE_OPTIONS, sampleReportData, type SampleKey } from '@/reportkit/sa
 import { wordingOf } from '@/lib/reportWording';
 import { useUserStore } from '@/store/useUserStore';
 import { validateTemplate } from '@/reportkit/validate';
-import { GRADES } from '@/reportkit/format';
-import type { ReportData } from '@/reportkit/types';
+import { isHighSchool } from '@/reportkit/format';
+import { usesBlock } from '@/reportkit/factory';
+import { useSchoolGrades } from '@/hooks/useSchoolGrades';
+import type { DocType, ReportData } from '@/reportkit/types';
 import { useDesignerStore, type PreviewTarget } from './store';
 import { duplicateBlock, duplicateElement, findElement, removeBlock, removeElement, updateElement } from './docOps';
 import DesignerCanvas from './DesignerCanvas';
@@ -55,6 +57,7 @@ const AUTOSAVE_MS = 1200;
 
 export default function DesignerShell({ templateId }: { templateId: string }) {
   const notify = useNotificationStore((s) => s.showNotification);
+  const { topGrade } = useSchoolGrades();
   const store = useDesignerStore;
   const doc = useDesignerStore((s) => s.doc);
   const editSeq = useDesignerStore((s) => s.editSeq);
@@ -94,7 +97,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
         setSummary(detail.template);
         setName(detail.template.name);
         store.getState().load(detail.draft);
-        const start: SampleKey = detail.draft.docType === 'progress_report' ? 'SK' : '4';
+        const start: SampleKey = detail.draft.docType === 'progress_report' ? 'SK' : usesBlock(detail.draft, 'courses') ? '11' : '4';
         void choosePreview({ kind: 'sample', key: start }, detail.draft.docType);
       })
       .catch((e) => !cancelled && setLoadError(e instanceof Error ? e.message : 'Could not open the template'));
@@ -405,7 +408,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
               >
                 {preview.kind === 'student' && <option value="__student">{previewLabel}</option>}
                 <optgroup label="Sample students">
-                  {SAMPLE_OPTIONS.map((o) => (
+                  {SAMPLE_OPTIONS.filter((o) => !o.highSchool || (topGrade && doc?.docType === 'report_card')).map((o) => (
                     <option key={o.key} value={o.key}>
                       {o.label}
                     </option>
@@ -499,6 +502,7 @@ export default function DesignerShell({ templateId }: { templateId: string }) {
       </div>
 
       <StudentPicker
+        docType={doc?.docType ?? 'report_card'}
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         onPick={(s) => {
@@ -569,7 +573,9 @@ function SaveChip({ state, onRetry, onReload }: { state: string; onRetry: () => 
   );
 }
 
-function StudentPicker({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (s: PreviewStudent) => void }) {
+function StudentPicker({ open, docType, onClose, onPick }: { open: boolean; docType: DocType; onClose: () => void; onPick: (s: PreviewStudent) => void }) {
+  // Grades 9 to 12 have report cards only.
+  const grades = useSchoolGrades().codes.filter((g) => docType === 'report_card' || !isHighSchool(g));
   const [grade, setGrade] = useState('SK');
   const [q, setQ] = useState('');
   const [students, setStudents] = useState<PreviewStudent[]>([]);
@@ -589,7 +595,7 @@ function StudentPicker({ open, onClose, onPick }: { open: boolean; onClose: () =
     <Modal isOpen={open} onClose={onClose} title="Preview a real student" size="md" closeOnEscape>
       <ModalBody className="!space-y-3">
         <div className="flex flex-wrap gap-1">
-          {GRADES.map((g) => (
+          {grades.map((g) => (
             <button key={g} type="button" onClick={() => setGrade(g)} className={`min-w-[36px] rounded-lg border px-2 py-1 text-xs font-semibold ${grade === g ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600 hover:border-cyan-200'}`} data-testid={`picker-grade-${g}`}>
               {g}
             </button>

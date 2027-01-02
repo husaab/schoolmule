@@ -3,8 +3,11 @@ import { SCALES } from './defaults/scales';
 import type { Block, BlockType, CanvasElement, DocType, TemplateDoc } from './types';
 import { cloneJson, newId } from './util';
 
-/** What the designer's "Add" palette offers, with friendly names. */
-export const BLOCK_CATALOG: Array<{ type: BlockType; label: string; description: string; group: 'data' | 'layout' | 'content' }> = [
+/**
+ * What the designer's "Add" palette offers, with friendly names. `highSchool`:
+ * offered only to a school with Grades 9 to 12.
+ */
+export const BLOCK_CATALOG: Array<{ type: BlockType; label: string; description: string; group: 'data' | 'layout' | 'content'; highSchool?: true }> = [
   { type: 'table', label: 'Info grid', description: 'A bordered grid for names, dates, titles — any text and fields.', group: 'content' },
   { type: 'text', label: 'Text', description: 'A paragraph with fields like {{student.firstName}}.', group: 'content' },
   { type: 'ratingKey', label: 'Rating key', description: 'The legend for a rating scale (E, G, S…).', group: 'data' },
@@ -12,6 +15,8 @@ export const BLOCK_CATALOG: Array<{ type: BlockType; label: string; description:
   { type: 'subjectCards', label: 'Subject cards', description: 'One card per subject: marks, work habits, behaviour, comments.', group: 'data' },
   { type: 'commentsTable', label: 'Comments table', description: 'Subjects with strengths and next steps.', group: 'data' },
   { type: 'learningSkills', label: 'Learning skills', description: 'Responsibility, Organization… with ratings.', group: 'data' },
+  { type: 'courses', label: 'Courses (Grades 9–12)', description: 'Each course with its mark, credit, learning skills and comment.', group: 'data', highSchool: true },
+  { type: 'graduation', label: 'Diploma progress (Grades 9–12)', description: 'Credits earned toward the diploma, on final reports.', group: 'data', highSchool: true },
   { type: 'signatures', label: 'Signatures', description: 'Teacher and principal signature lines.', group: 'content' },
   { type: 'columns', label: 'Two columns', description: 'Put blocks side by side.', group: 'layout' },
   { type: 'canvas', label: 'Free area', description: 'A free-form area: drag text, images and shapes anywhere.', group: 'layout' },
@@ -30,6 +35,14 @@ export const ELEMENT_CATALOG: Array<{ type: 'text' | 'image' | 'shape'; variant?
   { type: 'shape', variant: 'ellipse', label: 'Circle' },
   { type: 'text', variant: 'page', label: 'Page number' },
 ];
+
+/** The template has a block of this type anywhere: in the page, a column, or a box placed by hand. */
+export function usesBlock(doc: TemplateDoc | null | undefined, type: BlockType): boolean {
+  const inBlocks = (list: Block[] = []): boolean =>
+    list.some((b) => b.type === type || (b.type === 'columns' && b.columns.some((c) => inBlocks(c.blocks))) || ((b.type === 'canvas' || b.type === 'freePage') && inElements(b.elements)));
+  const inElements = (list: CanvasElement[] = []): boolean => list.some((e) => e.type === 'block' && inBlocks([e.block]));
+  return !!doc && (inBlocks(doc.blocks) || [doc.header, doc.footer, doc.firstHeader, doc.firstFooter].some((z) => inElements(z?.elements)));
+}
 
 export function blockLabel(type: BlockType): string {
   return BLOCK_CATALOG.find((b) => b.type === type)?.label ?? type;
@@ -123,6 +136,21 @@ export function createBlock(type: BlockType, doc?: TemplateDoc): Block {
         hideWhenEmpty: true,
         marginBottom: 12,
       };
+    case 'courses':
+      return {
+        id,
+        type,
+        layout: 'cards',
+        commentLabel: 'Teacher Comments',
+        headerBar: { background: '#2c5aa0', color: '#ffffff' },
+        cardGap: 14,
+        borderWidth: 1,
+        cellPadding: 4,
+        hideWhenEmpty: true,
+        marginBottom: 12,
+      };
+    case 'graduation':
+      return { id, type, borderWidth: 1, cellPadding: 4, hideWhenEmpty: true, marginBottom: 12 };
     case 'signatures':
       return {
         id,

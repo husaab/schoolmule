@@ -29,6 +29,20 @@ export const PAGE_SIZES: Record<PageSize, { width: number; height: number; label
   a4: { width: 794, height: 1123, label: 'A4 (210 × 297 mm)' },
 };
 
+export interface PageSetup {
+  size: PageSize;
+  margin: Box4;
+  background?: string;
+  /** Left out = portrait, which every template was before there was a choice. */
+  orientation?: 'portrait' | 'landscape';
+}
+
+/** The page as it is printed: landscape turns the sheet. */
+export function pageSizeOf(page: Partial<PageSetup> | null | undefined): { width: number; height: number } {
+  const { width, height } = PAGE_SIZES[page?.size as PageSize] ?? PAGE_SIZES.letter;
+  return page?.orientation === 'landscape' ? { width: height, height: width } : { width, height };
+}
+
 export interface Box4 {
   top: number;
   right: number;
@@ -570,6 +584,39 @@ export interface PageBreakBlock extends BlockBase {
   type: 'pageBreak';
 }
 
+/** What a Grades 9–12 course prints beside its marks; a block may leave any of them out. */
+export type CoursePart = 'teacher' | 'flags' | 'median' | 'credit' | 'skills' | 'comment' | 'attendance';
+
+/** Grades 9–12: every course with its mark in each reporting period. */
+export interface CoursesBlock extends BlockBase, TableLook {
+  type: 'courses';
+  /** grid: one table, laid out like the Ministry's form. cards: a card per course. */
+  layout: 'grid' | 'cards';
+  hide?: CoursePart[];
+  /** Print an empty row for the reports still to come, as the Ministry's form does. */
+  upcoming?: boolean;
+  /** Over the comments; `commentNote` is the smaller line under it (grid). */
+  commentLabel?: string;
+  commentNote?: string;
+  emptyCommentText?: string;
+  /** The table's head, or each card's. */
+  headerBar?: BarStyle;
+  /** Fill of the column that names the reporting period (grid), and of this report's row (cards). */
+  reportBackground?: string;
+  /** Smallest height of one report's row. */
+  rowHeight?: number;
+  cardGap?: number;
+}
+
+/** Grades 9–12, final reports: what the student has toward the diploma. */
+export interface GraduationBlock extends BlockBase, TableLook {
+  type: 'graduation';
+  labels?: { requirement?: string; needed?: string; earned?: string; toDate?: string };
+  headerBar?: BarStyle;
+  /** Height of an empty "For School Use" box under the rows; 0 or left out = none. */
+  schoolUse?: number;
+}
+
 /** A whole page laid out freely (pure Canva page). Always its own page. */
 export interface FreePageBlock extends BlockBase {
   type: 'freePage';
@@ -586,6 +633,8 @@ export type Block =
   | SubjectCardsBlock
   | CommentsTableBlock
   | LearningSkillsBlock
+  | CoursesBlock
+  | GraduationBlock
   | SignaturesBlock
   | ColumnsBlock
   | CanvasBlock
@@ -608,7 +657,7 @@ export interface Theme {
 export interface TemplateDoc {
   schemaVersion: 1;
   docType: DocType;
-  page: { size: PageSize; margin: Box4; background?: string };
+  page: PageSetup;
   theme: Theme;
   scales: RatingScale[];
   marks: MarkRules;
@@ -691,6 +740,68 @@ export interface LearningSkillRow {
   t2: string;
 }
 
+/** The six learning skills and work habits, in the Ministry's order. */
+export const COURSE_SKILLS = [
+  { key: 'responsibility', label: 'Responsibility' },
+  { key: 'organization', label: 'Organization' },
+  { key: 'independentWork', label: 'Independent Work' },
+  { key: 'collaboration', label: 'Collaboration' },
+  { key: 'initiative', label: 'Initiative' },
+  { key: 'selfRegulation', label: 'Self-Regulation' },
+] as const;
+export type CourseSkillKey = (typeof COURSE_SKILLS)[number]['key'];
+
+/** One of a course's reports this year: what was locked, or nothing yet. */
+export interface CourseReport {
+  id: string;
+  label: string; // "First", "2nd", "Final"
+  period: string; // "Semester 1 Midterm"
+  /** The report being printed. */
+  current: boolean;
+  final: boolean;
+  /** Its marks are locked. Nothing else on the row means anything until they are. */
+  reported: boolean;
+  mark: MarkValue;
+  median: number | null;
+  /** On a final report; 'W' on every report after the student withdrew; null = nothing to print. */
+  credit: number | 'W' | null;
+  skills: Partial<Record<CourseSkillKey, string>>;
+  missed: number | null;
+  total: number | null;
+  late: number | null;
+}
+
+export interface CourseRow {
+  id: string;
+  code: string;
+  title: string;
+  teacher: string;
+  grade: string;
+  esl: boolean;
+  iep: boolean;
+  withdrawn: boolean;
+  /** This report's. */
+  comment: string;
+  /** Every report the course gets this year, first to last. */
+  reports: CourseReport[];
+}
+
+export interface GraduationRow {
+  key: string;
+  label: string;
+  /** Small text under the label. */
+  note?: string;
+  bold?: boolean;
+  /** Required, earned on this report, earned to date. Text, so "40 hours" can be one. */
+  needed: string;
+  earned: string;
+  toDate: string;
+  /** A requirement that is met or not, instead of counted. */
+  done?: boolean;
+  /** An "N/A" box beside the label, and whether it is ticked. */
+  notApplicable?: boolean;
+}
+
 export interface ReportData {
   dataVersion: 1;
   meta: {
@@ -728,10 +839,10 @@ export interface ReportData {
     firstName: string;
     lastName: string;
     oen: string;
-    grade: string; // 'JK' | 'SK' | '1'..'8'
+    grade: string; // 'JK' | 'SK' | '1'..'12'
     gradeLabel: string; // "Senior Kindergarten", "Grade 4"
     gradeNumber: number; // JK = -1, SK = 0
-    /** JK/SK: the homeroom teacher, else the grade's Kindergarten class teacher ('' if none; 'N/A' on a JK/SK report card). Grades 1-8: the homeroom teacher, else 'N/A'. */
+    /** JK/SK: the homeroom teacher, else the grade's Kindergarten class teacher ('' if none; 'N/A' on a JK/SK report card). Grades 1-8: the homeroom teacher, else 'N/A'. Grades 9-12: the same, else ''. */
     homeroomTeacher: string;
     /** JK/SK: a co-teacher of the Kindergarten class (the class's only one by default, or the one picked for the term); '' if none. */
     teacherAssistant: string;
@@ -743,6 +854,16 @@ export interface ReportData {
   /** Progress reports' comment rows, every row in print order (JK 2, SK 9); [] otherwise. */
   comments: CommentRow[];
   learningSkills: LearningSkillRow[];
+  /** Grades 9–12 only: the reporting period printed, in place of a term. */
+  reporting?: {
+    period: string; // also meta.term
+    term: string; // "Semester 1"
+    final: boolean; // at least one course ends with this report
+    credits: boolean; // the school grants Ontario credits
+  };
+  courses?: CourseRow[];
+  /** On a final report, at a school that grants credits. */
+  graduation?: { rules: string; rows: GraduationRow[] } | null;
   extra: Record<string, string>;
 }
 

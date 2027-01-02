@@ -17,6 +17,8 @@ export const BLOCK_TYPES = [
   'subjectCards',
   'commentsTable',
   'learningSkills',
+  'courses',
+  'graduation',
   'signatures',
   'columns',
   'canvas',
@@ -200,6 +202,17 @@ function checkBlock(b: unknown, where: string, ids: Set<string>, errors: string[
       checkBar(block.titleBar, label, errors);
       checkBar(block.nameBar, label, errors);
       break;
+    case 'courses':
+      if (block.layout !== 'grid' && block.layout !== 'cards') errors.push(`${label}: pick a table or cards.`);
+      checkLook(block, label, errors);
+      checkBar(block.headerBar, label, errors);
+      checkRange(block.rowHeight, 'the row height', 0, 200, label, errors);
+      break;
+    case 'graduation':
+      checkLook(block, label, errors);
+      checkBar(block.headerBar, label, errors);
+      checkRange(block.schoolUse, 'the “For School Use” box', 0, 400, label, errors);
+      break;
     case 'ratingKey':
       checkLook(block, label, errors);
       break;
@@ -234,6 +247,7 @@ export function validateTemplate(input: unknown): ValidationResult {
   if (doc.schemaVersion !== 1) errors.push('Unsupported template version.');
   if (doc.docType !== 'report_card' && doc.docType !== 'progress_report') errors.push('Pick a document type.');
   if (!isObj(doc.page) || (doc.page.size !== 'letter' && doc.page.size !== 'a4')) errors.push('Pick a page size.');
+  else if (doc.page.orientation !== undefined && doc.page.orientation !== 'portrait' && doc.page.orientation !== 'landscape') errors.push('A page is portrait or landscape.');
   if (!isObj(doc.theme)) errors.push('The theme is missing.');
   else if (doc.theme.fontFamily && !FONT_FAMILIES.some((f) => f.id === doc.theme.fontFamily)) {
     errors.push(`The font "${doc.theme.fontFamily}" isn't available.`);

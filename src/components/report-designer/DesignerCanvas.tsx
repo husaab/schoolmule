@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ensureFonts, renderReport } from '@/reportkit/render';
 import { blockLabel } from '@/reportkit/factory';
-import { PAGE_SIZES, type CanvasElement, type ReportData, type TemplateDoc } from '@/reportkit/types';
+import { pageSizeOf, type CanvasElement, type ReportData, type TemplateDoc } from '@/reportkit/types';
 import { useDesignerStore } from './store';
 import {
   ZONE_LABELS,
@@ -133,7 +133,7 @@ export default function DesignerCanvas({ data }: Props) {
   const [liveEdge, setLiveEdge] = useState<{ y?: number; x?: number; label: string } | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
-  const size = PAGE_SIZES[doc?.page.size ?? 'letter'] ?? PAGE_SIZES.letter;
+  const size = pageSizeOf(doc?.page);
 
   // ── render (serialised: one at a time, latest wins) ──
   const renderState = useRef<{ busy: boolean; pending: boolean }>({ busy: false, pending: false });

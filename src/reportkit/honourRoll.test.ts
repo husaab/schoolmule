@@ -3,7 +3,7 @@ import { DEFAULT_TEMPLATES, defaultTemplate } from './defaults';
 import { SCALES } from './defaults/scales';
 import { HONOUR } from './defaults/honourRoll';
 import { FONT_FAMILIES } from './fonts';
-import { PAGE_SIZES } from './types';
+import { pageSizeOf } from './types';
 import type { Block, CanvasElement, ColumnsBlock, ImageElement, SubjectCardsBlock, TableBlock, TemplateDoc } from './types';
 
 /** The Honour Roll look on the grades 1–8 report card and progress report. */
@@ -218,8 +218,9 @@ describe('the school logo', () => {
   const logoOf = (d: TemplateDoc) => firstPage(d).find(isLogo) as ImageElement;
   const named = (d: TemplateDoc, name: string) => firstPage(d).find((e) => e.name === name) as CanvasElement;
 
-  it.each(DEFAULT_TEMPLATES.map((t) => [t.key, t.build()] as const))('%s prints it in the very corner of the page', (_key, doc) => {
-    const width = PAGE_SIZES[doc.page.size].width;
+  // The provincial card is laid out like the Ministry's form, which has no school logo.
+  it.each(DEFAULT_TEMPLATES.filter((t) => !t.needsCredits).map((t) => [t.key, t.build()] as const))('%s prints it in the very corner of the page', (_key, doc) => {
+    const width = pageSizeOf(doc.page).width;
     const logos = zoneElements(doc).filter(isLogo);
     expect(logos.length).toBeGreaterThan(0);
     for (const l of logos) {

@@ -63,6 +63,7 @@ export function block<T extends Block>(b: Omit<T, 'id'> & { id?: string }): T {
 export function template(input: {
   docType: DocType;
   size?: 'letter' | 'a4';
+  orientation?: 'landscape';
   margin?: Partial<TemplateDoc['page']['margin']>;
   theme?: Partial<Theme>;
   scales: RatingScale[];
@@ -78,6 +79,7 @@ export function template(input: {
     docType: input.docType,
     page: {
       size: input.size ?? 'letter',
+      ...(input.orientation ? { orientation: input.orientation } : {}),
       margin: { top: 0, right: 56, bottom: 0, left: 56, ...input.margin },
     },
     theme: { fontFamily: 'Mulish', fontSize: 12, color: '#111111', borderColor: '#000000', accent: '#2c5aa0', ...input.theme },

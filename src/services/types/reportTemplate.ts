@@ -96,10 +96,15 @@ export interface CoverageCell {
   defaultKey?: string | null;
 }
 
-export interface CoverageResponse {
+export interface CoverageTable {
   terms: string[];
   grades: string[];
   cells: CoverageCell[];
+}
+
+export interface CoverageResponse extends CoverageTable {
+  /** Report cards of Grades 9 to 12, by reporting period; only at a school that has them. */
+  highSchool?: CoverageTable;
   /** legacy: reports still print with the original layouts (REPORT_ENGINE off). */
   engineMode?: 'legacy' | 'shadow' | 'new';
 }

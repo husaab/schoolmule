@@ -4,7 +4,7 @@
 import { DocumentDuplicateIcon, LockClosedIcon, LockOpenIcon, PlusIcon, TrashIcon, ArrowUpIcon, ArrowDownIcon } from '@heroicons/react/24/outline';
 import { blockLabel, createElement } from '@/reportkit/factory';
 import { evaluateCondition } from '@/reportkit/conditions';
-import { PAGE_SIZES } from '@/reportkit/types';
+import { PAGE_SIZES, pageSizeOf } from '@/reportkit/types';
 import type {
   Block,
   CanvasElement,
@@ -14,6 +14,9 @@ import type {
   LearningSkillsBlock,
   PanelStyle,
   RatingKeyBlock,
+  CoursePart,
+  CoursesBlock,
+  GraduationBlock,
   SignaturesBlock,
   SkillColumnKey,
   SkillGroupStyle,
@@ -84,7 +87,7 @@ const SUBJECT_KEYS: Array<{ value: SubjectFieldKey; label: string }> = [
   { value: 'coreStandards', label: 'Core standards' },
 ];
 
-const DATA_BLOCKS = new Set(['skillsTable', 'subjectCards', 'commentsTable', 'learningSkills']);
+const DATA_BLOCKS = new Set(['skillsTable', 'subjectCards', 'commentsTable', 'learningSkills', 'courses', 'graduation']);
 
 export default function Inspector() {
   const doc = useDesignerStore((s) => s.doc);
@@ -139,6 +142,14 @@ function PagePanel() {
           options={[
             { value: 'letter', label: PAGE_SIZES.letter.label },
             { value: 'a4', label: PAGE_SIZES.a4.label },
+          ]}
+        />
+        <Segmented
+          value={doc.page.orientation ?? 'portrait'}
+          onChange={(v) => set((d) => void (d.page.orientation = v === 'landscape' ? 'landscape' : undefined))}
+          options={[
+            { value: 'portrait', label: 'Portrait' },
+            { value: 'landscape', label: 'Landscape' },
           ]}
         />
         <Grid>
@@ -233,7 +244,7 @@ export function AddElementButtons({ container, width }: { container: ElementCont
 function ZonePanel({ zone }: { zone: ZoneKey }) {
   const { doc, commit } = useEdit();
   const z = doc[zone];
-  const width = PAGE_SIZES[doc.page.size].width;
+  const width = pageSizeOf(doc.page).width;
   if (!z) return <PanelTitle title={ZONE_LABELS[zone]} subtitle="Not used." />;
   const isFirst = zone === 'firstHeader' || zone === 'firstFooter';
   return (
@@ -520,6 +531,10 @@ function blockSubtitle(block: Block): string {
       return 'Subjects with the teacher comments.';
     case 'learningSkills':
       return 'Learning skills and their ratings.';
+    case 'courses':
+      return 'Grades 9–12: every course in the report, with its marks so far this year.';
+    case 'graduation':
+      return 'Grades 9–12: credits toward the diploma. Prints on final reports only.';
     case 'table':
       return 'A grid of text and fields. Edit the cells below.';
     case 'canvas':
@@ -552,7 +567,7 @@ function ScalePicker({ value, onChange, allowNone = true }: { value: string | un
 function BlockSpecific({ block, set }: { block: Block; set: SetBlock }) {
   const doc = useDesignerStore((s) => s.doc)!;
   const notify = useNotificationStore((s) => s.showNotification);
-  const width = PAGE_SIZES[doc.page.size].width;
+  const width = pageSizeOf(doc.page).width;
 
   switch (block.type) {
     case 'text':
@@ -585,6 +600,10 @@ function BlockSpecific({ block, set }: { block: Block; set: SetBlock }) {
       return <CommentsTableEditor block={block} set={set} />;
     case 'learningSkills':
       return <LearningSkillsEditor block={block} set={set} />;
+    case 'courses':
+      return <CoursesEditor block={block} set={set} />;
+    case 'graduation':
+      return <GraduationEditor block={block} set={set} />;
     case 'signatures':
       return <SignaturesEditor block={block} set={set} onError={(m) => notify(m, 'error')} />;
     case 'columns':
@@ -1347,6 +1366,98 @@ function LearningSkillsEditor({ block, set }: { block: LearningSkillsBlock; set:
       </Section>
       <Section title="Look" defaultOpen={false}>
         <BarStyleEditor label="Bars" value={block.titleBar} onChange={(v) => set({ titleBar: v } as Partial<Block>, 'tb')} />
+        <TableLookEditor value={block} onChange={(p) => set(p as Partial<Block>, 'look')} />
+      </Section>
+    </>
+  );
+}
+
+const COURSE_PARTS: Array<[CoursePart, string]> = [
+  ['teacher', 'Teacher'],
+  ['flags', 'ESL/ELD and IEP'],
+  ['median', 'Course median'],
+  ['credit', 'Credit earned'],
+  ['skills', 'Learning skills'],
+  ['comment', 'Comments'],
+  ['attendance', 'Classes missed and times late'],
+];
+
+function CoursesEditor({ block, set }: { block: CoursesBlock; set: SetBlock }) {
+  const hidden = block.hide ?? [];
+  const grid = block.layout === 'grid';
+  return (
+    <>
+      <Section title="Courses">
+        <Segmented
+          value={block.layout}
+          onChange={(v) => set({ layout: v } as Partial<Block>)}
+          options={[
+            { value: 'cards', label: 'A card for each' },
+            { value: 'grid', label: 'One table' },
+          ]}
+        />
+        <div className="text-[11px] font-medium text-slate-500">Print</div>
+        {COURSE_PARTS.map(([part, label]) => (
+          <Toggle key={part} checked={!hidden.includes(part)} onChange={(v) => set({ hide: v ? hidden.filter((p) => p !== part) : [...hidden, part] } as Partial<Block>)} label={label} hint={part === 'credit' ? 'Only at a school that grants Ontario credits.' : undefined} />
+        ))}
+        <Toggle checked={block.upcoming} onChange={(v) => set({ upcoming: v || undefined } as Partial<Block>)} label="Leave an empty row for reports still to come" />
+        {!hidden.includes('comment') && (
+          <>
+            <Row label="Comments heading">
+              <TextInput value={block.commentLabel} onChange={(v) => set({ commentLabel: v || undefined } as Partial<Block>, 'cl')} />
+            </Row>
+            {grid && (
+              <Row label="Line under it">
+                <TextInput value={block.commentNote} onChange={(v) => set({ commentNote: v || undefined } as Partial<Block>, 'cn')} />
+              </Row>
+            )}
+            <Row label="When there is no comment">
+              <TextInput value={block.emptyCommentText} placeholder="Nothing" onChange={(v) => set({ emptyCommentText: v || undefined } as Partial<Block>, 'ec')} />
+            </Row>
+          </>
+        )}
+      </Section>
+      <Section title="Look" defaultOpen={false}>
+        <BarStyleEditor label={grid ? 'Heading rows' : 'Card heading'} value={block.headerBar} onChange={(v) => set({ headerBar: v } as Partial<Block>, 'hb')} />
+        <Grid>
+          <Row label={grid ? 'Report name fill' : 'This report’s fill'}>
+            <ColorInput value={block.reportBackground} onChange={(v) => set({ reportBackground: v } as Partial<Block>)} />
+          </Row>
+          <Row label="Row height">
+            <NumberInput value={block.rowHeight} min={0} max={200} suffix="px" placeholder="auto" onChange={(v) => set({ rowHeight: v } as Partial<Block>, 'rh')} />
+          </Row>
+          {!grid && (
+            <Row label="Gap between cards">
+              <NumberInput value={block.cardGap ?? 14} min={0} max={200} suffix="px" onChange={(v) => set({ cardGap: v } as Partial<Block>, 'cg')} />
+            </Row>
+          )}
+        </Grid>
+        <TableLookEditor value={block} onChange={(p) => set(p as Partial<Block>, 'look')} />
+      </Section>
+    </>
+  );
+}
+
+function GraduationEditor({ block, set }: { block: GraduationBlock; set: SetBlock }) {
+  const headings = [
+    ['requirement', 'Diploma Requirements'],
+    ['needed', 'Total Required'],
+    ['earned', 'Earned This Report'],
+    ['toDate', 'Earned to Date'],
+  ] as const;
+  return (
+    <>
+      <Section title="Diploma progress">
+        <div className="text-[11px] font-medium text-slate-500">Headings</div>
+        {headings.map(([key, label]) => (
+          <TextInput key={key} value={block.labels?.[key]} placeholder={label} onChange={(v) => set({ labels: { ...block.labels, [key]: v || undefined } } as Partial<Block>, `gl${key}`)} />
+        ))}
+        <Row label="“For School Use” box" hint="An empty box under the rows; 0 for none.">
+          <NumberInput value={block.schoolUse ?? 0} min={0} max={400} suffix="px" onChange={(v) => set({ schoolUse: v || undefined } as Partial<Block>, 'su')} />
+        </Row>
+      </Section>
+      <Section title="Look" defaultOpen={false}>
+        <BarStyleEditor label="Heading row" value={block.headerBar} onChange={(v) => set({ headerBar: v } as Partial<Block>, 'hb')} />
         <TableLookEditor value={block} onChange={(p) => set(p as Partial<Block>, 'look')} />
       </Section>
     </>

@@ -15,6 +15,8 @@ export interface CatalogField {
   printable: boolean;
   /** Usable in a show/hide rule. */
   testable: boolean;
+  /** Empty for everyone below Grade 9, so offered only to a school with Grades 9 to 12. */
+  highSchool?: true;
 }
 
 export const FIELD_CATALOG: CatalogField[] = [
@@ -53,11 +55,14 @@ export const FIELD_CATALOG: CatalogField[] = [
   { path: 'comments.0.text', label: 'Comment row 1: comment', group: 'Report', kind: 'text', printable: true, testable: true },
   { path: 'comments.1.label', label: 'Comment row 2: heading', group: 'Report', kind: 'text', printable: true, testable: false },
   { path: 'comments.1.text', label: 'Comment row 2: comment', group: 'Report', kind: 'text', printable: true, testable: true },
+  { path: 'reporting.term', label: 'Semester or term (Grades 9–12)', group: 'Report', kind: 'text', printable: true, testable: true, highSchool: true },
+  { path: 'graduation.rules', label: 'Diploma rules the student is under (Grades 9–12, final reports)', group: 'Report', kind: 'text', printable: true, testable: true, highSchool: true },
   { path: 'page.number', label: 'Page number (header & footer)', group: 'Page', kind: 'number', printable: true, testable: false },
   { path: 'page.count', label: 'Page count (header & footer)', group: 'Page', kind: 'number', printable: true, testable: false },
   { path: 'subjects', label: 'Number of subjects', group: 'Lists', kind: 'list', printable: false, testable: true },
   { path: 'skills', label: 'Number of skill groups', group: 'Lists', kind: 'list', printable: false, testable: true },
   { path: 'comments', label: 'Number of comment rows', group: 'Lists', kind: 'list', printable: false, testable: true },
+  { path: 'courses', label: 'Number of courses (Grades 9–12)', group: 'Lists', kind: 'list', printable: false, testable: true, highSchool: true },
   { path: 'learningSkills', label: 'Number of learning skills', group: 'Lists', kind: 'list', printable: false, testable: true },
 ];
 

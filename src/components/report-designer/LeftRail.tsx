@@ -14,10 +14,11 @@ import {
 } from '@heroicons/react/24/outline';
 import { BLOCK_CATALOG, blockLabel, createBlock } from '@/reportkit/factory';
 import { evaluateCondition } from '@/reportkit/conditions';
-import { formatMark, GRADES, ONTARIO_LETTER_BANDS } from '@/reportkit/format';
+import { formatMark, GRADES, isHighSchool, ONTARIO_LETTER_BANDS } from '@/reportkit/format';
 import { SCALES } from '@/reportkit/defaults/scales';
 import type { Block, BlockType, ExtraFieldDef, ExtraFieldType, MarkFormatRule, RatingScale } from '@/reportkit/types';
 import { newId } from '@/reportkit/util';
+import { useSchoolGrades } from '@/hooks/useSchoolGrades';
 import { useDesignerStore } from './store';
 import { ZONE_LABELS, findBlock, insertBlock, moveBlock, outline, renameFieldKey, updateDoc, type ZoneKey } from './docOps';
 import { ColorInput, Grid, IconBtn, NumberInput, Row, Section, Select, TextInput, Toggle, inputCls } from './fields';
@@ -58,6 +59,12 @@ export default function LeftRail() {
 
 // ─────────────────────────────────────────────────────────── add ──
 
+/** The blocks this school can add: the Grades 9–12 ones only where there are such grades. */
+function useBlockCatalog() {
+  const { topGrade } = useSchoolGrades();
+  return BLOCK_CATALOG.filter((b) => !b.highSchool || topGrade);
+}
+
 const GROUP_LABELS = { data: 'Report data', content: 'Text & forms', layout: 'Layout' } as const;
 
 function AddPanel() {
@@ -65,6 +72,7 @@ function AddPanel() {
   const selection = useDesignerStore((s) => s.selection);
   const commit = useDesignerStore((s) => s.commit);
   const select = useDesignerStore((s) => s.select);
+  const catalog = useBlockCatalog();
 
   const add = (type: BlockType) => {
     const block = createBlock(type, doc);
@@ -80,7 +88,7 @@ function AddPanel() {
         <div key={group}>
           <div className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{GROUP_LABELS[group]}</div>
           <div className="space-y-1">
-            {BLOCK_CATALOG.filter((b) => b.group === group).map((b) => (
+            {catalog.filter((b) => b.group === group).map((b) => (
               <button
                 key={b.type}
                 type="button"
@@ -121,6 +129,8 @@ function BlockGlyph({ type }: { type: BlockType }) {
   switch (type) {
     case 'skillsTable':
     case 'learningSkills':
+    case 'courses':
+    case 'graduation':
       return bars(4);
     case 'commentsTable':
       return (
@@ -266,6 +276,7 @@ function LayersPanel() {
 }
 
 function ColumnAdder({ block }: { block: Extract<Block, { type: 'columns' }> }) {
+  const catalog = useBlockCatalog();
   const doc = useDesignerStore((s) => s.doc)!;
   const commit = useDesignerStore((s) => s.commit);
   const [open, setOpen] = useState(false);
@@ -295,7 +306,7 @@ function ColumnAdder({ block }: { block: Extract<Block, { type: 'columns' }> }) 
     >
       <option value="">Add to…</option>
       {block.columns.map((_, c) =>
-        BLOCK_CATALOG.filter((b) => !['columns', 'freePage', 'pageBreak'].includes(b.type)).map((b) => (
+        catalog.filter((b) => !['columns', 'freePage', 'pageBreak'].includes(b.type)).map((b) => (
           <option key={`${c}:${b.type}`} value={`${c}:${b.type}`}>
             Column {c + 1}: {b.label}
           </option>
@@ -403,6 +414,9 @@ function ScalesSection() {
   );
 }
 
+/** The grades these rules are for: kindergarten has no marks, and a Grade 9–12 mark is already a whole number. */
+const SUBJECT_GRADES = GRADES.filter((g) => g !== 'JK' && g !== 'SK' && !isHighSchool(g));
+
 function MarksSection() {
   const doc = useDesignerStore((s) => s.doc)!;
   const commit = useDesignerStore((s) => s.commit);
@@ -425,7 +439,7 @@ function MarksSection() {
             </IconBtn>
           </div>
           <div className="flex flex-wrap gap-1">
-            {GRADES.filter((g) => g !== 'JK' && g !== 'SK').map((g) => {
+            {SUBJECT_GRADES.map((g) => {
               const on = (r.grades ?? []).includes(g);
               return (
                 <button key={g} type="button" onClick={() => setRule(i, { grades: on ? (r.grades ?? []).filter((x) => x !== g) : [...(r.grades ?? []), g] })} className={`min-w-[26px] rounded border px-1 text-[11px] font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`}>
@@ -487,7 +501,7 @@ function MarksSection() {
       <div className="rounded-lg bg-accent-soft p-2.5" data-testid="mark-tester">
         <div className="mb-1.5 text-[11px] font-semibold text-accent-strong">Try it</div>
         <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5">
-          <Select value={testGrade} onChange={setTestGrade} options={GRADES.filter((g) => g !== 'JK' && g !== 'SK').map((g) => ({ value: g, label: `Grade ${g}` }))} />
+          <Select value={testGrade} onChange={setTestGrade} options={SUBJECT_GRADES.map((g) => ({ value: g, label: `Grade ${g}` }))} />
           <NumberInput value={testScore} min={0} max={100} step={0.01} suffix="%" onChange={setTestScore} testId="mark-tester-score" />
           <span className="min-w-[48px] rounded-md bg-white px-2 py-1 text-center text-sm font-bold text-accent" data-testid="mark-tester-result">
             {testScore === undefined ? marks.noEvidence : formatMark(testScore, testGrade, marks)}

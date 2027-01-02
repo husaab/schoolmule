@@ -1,4 +1,5 @@
 import type { DocType, ReportWording, TemplateDoc } from '../types';
+import { provincialCardTemplate, schoolCardTemplate } from './highSchool';
 import { jkProgressTemplate } from './jkProgress';
 import { skProgressTemplate } from './kindergartenProgress';
 import { kindergartenReportCardTemplate } from './kindergartenReportCard';
@@ -6,6 +7,7 @@ import { progressStandardTemplate } from './progressStandard';
 import { reportCardStandardTemplate } from './reportCardStandard';
 
 const GRADES_1_TO_8 = ['1', '2', '3', '4', '5', '6', '7', '8'];
+const GRADES_9_TO_12 = ['9', '10', '11', '12'];
 
 /**
  * SchoolMule's built-in templates. A school starts on these; "Customize"
@@ -21,6 +23,8 @@ export interface DefaultTemplateDef {
   grades: string[];
   /** Offered to, and printed by itself for, only the schools with this wording; left out = every school. */
   wording?: ReportWording;
+  /** Prints only at a school that grants Ontario credits. */
+  needsCredits?: true;
   build: () => TemplateDoc;
 }
 
@@ -93,11 +97,30 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
     grades: ['SK'],
     build: () => kindergartenReportCardTemplate('SK'),
   },
+  // Grades 9–12 print a report card per reporting period. A school that grants
+  // credits gets the provincial layout first, any other its own.
+  {
+    key: 'report-card-high-provincial',
+    name: 'High school report card, provincial layout',
+    description: 'Grades 9–12, landscape: laid out like the Ministry’s form, with every course’s mark, median, credit, learning skills, comment and attendance, and the diploma page on a final report.',
+    docType: 'report_card',
+    grades: GRADES_9_TO_12,
+    needsCredits: true,
+    build: () => provincialCardTemplate(),
+  },
+  {
+    key: 'report-card-high',
+    name: 'High school report card',
+    description: 'Grades 9–12: your logo and school name, then a card for each course with its marks, learning skills and comment.',
+    docType: 'report_card',
+    grades: GRADES_9_TO_12,
+    build: () => schoolCardTemplate(),
+  },
 ];
 
-/** The built-in a grade prints with when the school has assigned none: the first that fits its wording. */
-export function defaultTemplateFor(docType: DocType, grade: string, wording: ReportWording): DefaultTemplateDef | null {
-  return DEFAULT_TEMPLATES.find((d) => d.docType === docType && d.grades.includes(grade) && (!d.wording || d.wording === wording)) ?? null;
+/** The built-in a grade prints with when the school has assigned none: the first that fits its wording (and, for Grades 9–12, its credits). */
+export function defaultTemplateFor(docType: DocType, grade: string, wording: ReportWording, credits = false): DefaultTemplateDef | null {
+  return DEFAULT_TEMPLATES.find((d) => d.docType === docType && d.grades.includes(grade) && (!d.wording || d.wording === wording) && (!d.needsCredits || credits)) ?? null;
 }
 
 export function defaultTemplate(key: string): TemplateDoc | null {

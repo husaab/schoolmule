@@ -1,7 +1,8 @@
 // src/components/reports/reportDocs.ts
-// What differs between the two term rosters (progress reports and report
-// cards): their words and the API calls behind them. Everything else, the
-// roster, its dialogs and filters, is shared and reads it from here.
+// What differs between the rosters (progress reports, report cards, and the
+// report cards of Grades 9 to 12, which go by reporting period): their words
+// and the API calls behind them. Everything else, the roster, its dialogs and
+// filters, is shared and reads it from here.
 // Generating goes through report generation runs (`type`,
 // src/hooks/useReportGenerationRuns.ts).
 
@@ -18,12 +19,30 @@ import {
   getReportCardCommentsStatus,
   getSignedReportCardUrl,
 } from '@/services/reportCardService'
-import type { CommentsStatus, RawReport } from '@/lib/reportRoster'
+import { getReportCardReadiness, getReportingPeriods } from '@/services/highSchoolService'
+import { getTermsBySchool } from '@/services/termService'
+import { currentPeriod } from '@/lib/courseMarks'
+import { isSecondaryGrade } from '@/lib/grades'
+import { COMMENTS_IN, MARKS_LOCKED, localDateISO, type CommentsStatus, type RawReport, type ReadinessWords } from '@/lib/reportRoster'
 
 export type ReportType = 'progress_report' | 'report_card'
 
+/** A term, or a reporting period: a report is kept under its name. */
+export interface ReportPeriod {
+  id: string
+  name: string
+  isActive: boolean
+}
+
 export interface ReportDoc {
   type: ReportType
+  /** Whose reports these are. */
+  hasGrade: (grade: string) => boolean
+  /** "term" */
+  periodNoun: string
+  periods: (school: string) => Promise<ReportPeriod[]>
+  /** Where the periods are made, for a year that has none yet. */
+  noPeriods?: { text: string; href: string; label: string }
   /** "progress report" */
   noun: string
   /** "progress reports" */
@@ -48,11 +67,22 @@ export interface ReportDoc {
   signedUrl: (filePath: string) => Promise<string | null>
   remove: (filePath: string) => Promise<unknown>
   removeMany: (filePaths: string[]) => Promise<{ status: string }>
-  /** Whose teacher comments are in (report cards). */
-  commentsStatus?: (term: string) => Promise<CommentsStatus[]>
+  /** Who is ready: whose teacher comments are in, or whose marks are locked. */
+  readiness?: { load: (period: ReportPeriod) => Promise<CommentsStatus[]>; words: ReadinessWords }
+}
+
+const elementary = {
+  hasGrade: (grade: string) => !isSecondaryGrade(grade),
+  periodNoun: 'term',
+  periods: async (school: string): Promise<ReportPeriod[]> => {
+    const res = await getTermsBySchool(school)
+    if (res.status !== 'success') return []
+    return res.data.map((t) => ({ id: t.termId, name: t.name, isActive: t.isActive }))
+  },
 }
 
 export const PROGRESS_REPORTS: ReportDoc = {
+  ...elementary,
   type: 'progress_report',
   noun: 'progress report',
   nouns: 'progress reports',
@@ -74,6 +104,7 @@ export const PROGRESS_REPORTS: ReportDoc = {
 }
 
 export const REPORT_CARDS: ReportDoc = {
+  ...elementary,
   type: 'report_card',
   noun: 'report card',
   nouns: 'report cards',
@@ -91,8 +122,32 @@ export const REPORT_CARDS: ReportDoc = {
   signedUrl: getSignedReportCardUrl,
   remove: deleteReportCard,
   removeMany: deleteBulkReportCards,
-  commentsStatus: async (term) => {
-    const res = await getReportCardCommentsStatus(term)
-    return res.status === 'success' ? res.data : []
+  readiness: {
+    load: async (term) => {
+      const res = await getReportCardCommentsStatus(term.name)
+      return res.status === 'success' ? res.data : []
+    },
+    words: COMMENTS_IN,
   },
+}
+
+/** Grades 9 to 12: a report card for each reporting period, from the marks the office locked. */
+export const HIGH_SCHOOL_REPORT_CARDS: ReportDoc = {
+  ...REPORT_CARDS,
+  hasGrade: isSecondaryGrade,
+  periodNoun: 'reporting period',
+  periods: async () => {
+    const periods = await getReportingPeriods()
+    const now = currentPeriod(periods, localDateISO())
+    return periods.map((p) => ({ id: p.periodId, name: p.name, isActive: p === now }))
+  },
+  noPeriods: {
+    text: 'Grades 9 to 12 get a report card for each reporting period, and this year has none yet.',
+    href: '/admin-panel/course-marks',
+    label: 'Set them up in Course marks',
+  },
+  blurb: "Every student's locked course marks, with their credits and diploma progress, emailed to each family.",
+  printsNote: (term) => `Each report card prints the marks the office has locked for ${term}.`,
+  keeps: 'marks and comments',
+  readiness: { load: (period) => getReportCardReadiness(period.id), words: MARKS_LOCKED },
 }

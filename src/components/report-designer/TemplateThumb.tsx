@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ensureFonts, renderReport } from '@/reportkit/render';
 import { sampleReportData, type SampleKey } from '@/reportkit/sample';
-import { PAGE_SIZES, type ReportData, type ReportWording, type TemplateDoc } from '@/reportkit/types';
+import { pageSizeOf, type ReportData, type ReportWording, type TemplateDoc } from '@/reportkit/types';
 import { wordingOf } from '@/lib/reportWording';
 import { useUserStore } from '@/store/useUserStore';
 
@@ -16,7 +16,7 @@ export default function TemplateThumb({ doc, sample, data, wording, width = 220 
   const [ready, setReady] = useState(false);
   const [visible, setVisible] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const size = PAGE_SIZES[doc?.page.size ?? 'letter'];
+  const size = pageSizeOf(doc?.page);
   const scale = width / size.width;
 
   useEffect(() => {

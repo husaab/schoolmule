@@ -1,4 +1,5 @@
 import { gradeLabel, gradeNumber } from './format';
+import { SAMPLE_GRADUATION, sampleCourses } from './sampleCourses';
 import type { CommentRow, DocType, LearningSkillRow, MarkValue, ReportData, ReportWording, SkillGroup, SubjectRow } from './types';
 
 /**
@@ -7,9 +8,10 @@ import type { CommentRow, DocType, LearningSkillRow, MarkValue, ReportData, Repo
  * names only. Deterministic — no randomness — so renders are reproducible.
  */
 
-export type SampleKey = 'JK' | 'SK' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | 'worst';
+export type SampleKey = 'JK' | 'SK' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '11' | 'worst' | 'worst-high';
 
-export const SAMPLE_OPTIONS: Array<{ key: SampleKey; label: string }> = [
+/** `highSchool`: only for schools with Grades 9 to 12, and the only ones whose sample has courses. */
+export const SAMPLE_OPTIONS: Array<{ key: SampleKey; label: string; highSchool?: true }> = [
   { key: 'JK', label: 'Omar Nasser · JK' },
   { key: 'SK', label: 'Sara Haddad · SK' },
   { key: '1', label: 'Yusuf Karim · Grade 1' },
@@ -17,6 +19,9 @@ export const SAMPLE_OPTIONS: Array<{ key: SampleKey; label: string }> = [
   { key: '4', label: 'Adam Haddad · Grade 4' },
   { key: '8', label: 'Maya Saleh · Grade 8' },
   { key: 'worst', label: 'Worst case (longest content)' },
+  { key: '9', label: 'Idris Salem · Grade 9, first report', highSchool: true },
+  { key: '11', label: 'Yara Haddad · Grade 11, final report', highSchool: true },
+  { key: 'worst-high', label: 'Grade 11, worst case (longest content)', highSchool: true },
 ];
 
 const NAMES: Record<string, [string, string]> = {
@@ -30,6 +35,8 @@ const NAMES: Record<string, [string, string]> = {
   '6': ['Hana', 'Yousef'],
   '7': ['Bilal', 'Khalil'],
   '8': ['Maya', 'Saleh'],
+  '9': ['Idris', 'Salem'],
+  '11': ['Yara', 'Haddad'],
 };
 
 const pick = <T,>(list: T[], i: number): T => list[i % list.length];
@@ -164,8 +171,9 @@ function subjects(first: string, list: string[], long: boolean): SubjectRow[] {
 
 export function sampleReportData(key: SampleKey, docType: DocType = 'progress_report', wording: ReportWording = 'neutral'): ReportData {
   const fits = ([name]: [string, ...unknown[]]) => wording === 'islamic' || !ISLAMIC_ONLY.has(name);
-  const worst = key === 'worst';
-  const grade = worst ? 'SK' : key;
+  const worst = key === 'worst' || key === 'worst-high';
+  const grade = key === 'worst-high' ? '11' : key === 'worst' ? 'SK' : key;
+  const high = grade === '9' || grade === '11';
   const [first, last] = worst ? ['Muhammad-Abdulrahman', 'Al-Khatib Abou-Haidar'] : NAMES[grade];
   const kinder = grade === 'JK' || grade === 'SK';
 
@@ -189,13 +197,14 @@ export function sampleReportData(key: SampleKey, docType: DocType = 'progress_re
   }));
 
   const n = gradeNumber(grade);
+  const period = `Semester 1 ${grade === '9' ? 'Midterm' : 'Final'}`;
   return {
     dataVersion: 1,
     meta: {
       docType,
-      term: 'Term 1',
-      termNumber: 1,
-      termLabel: 'FIRST TERM',
+      term: high ? period : 'Term 1',
+      termNumber: high ? null : 1,
+      termLabel: high ? period.toUpperCase() : 'FIRST TERM',
       schoolYear: '2026 - 2027',
       reportDate: '2026-11-13',
       generatedDate: '2026-11-13',
@@ -224,10 +233,17 @@ export function sampleReportData(key: SampleKey, docType: DocType = 'progress_re
       teacherAssistant: kinder ? 'Ms. Rima Khatib' : '',
       daysAbsent: worst ? 27 : 4,
     },
-    subjects: kinder ? [] : subjects(first, (n <= 3 ? SUBJECTS_PRIMARY : SUBJECTS_JUNIOR)[wording], worst),
+    subjects: kinder || high ? [] : subjects(first, (n <= 3 ? SUBJECTS_PRIMARY : SUBJECTS_JUNIOR)[wording], worst),
     skills: skillGroups,
     comments,
-    learningSkills: grade === 'JK' || worst ? learningSkills : n >= 1 ? learningSkills : [],
+    learningSkills: high ? [] : grade === 'JK' || worst || n >= 1 ? learningSkills : [],
+    ...(high
+      ? {
+          reporting: { period, term: 'Semester 1', final: grade === '11', credits: true },
+          courses: sampleCourses(first, grade, grade === '9' ? 1 : 2, worst),
+          graduation: grade === '11' ? SAMPLE_GRADUATION : null,
+        }
+      : {}),
     extra: {},
   };
 }

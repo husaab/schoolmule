@@ -265,3 +265,56 @@ export function missingSubjects(status: CommentsStatus | null | undefined): stri
   if (subjects.length <= 1) return subjects.join('')
   return `${subjects.slice(0, -1).join(', ')} and ${subjects[subjects.length - 1]}`
 }
+
+/**
+ * What a report waits for before it is complete, in words: teachers' comments
+ * in JK to Grade 8, locked marks in Grades 9 to 12 (the same `CommentsStatus`
+ * shape, GET /high-school/reporting-periods/:id/report-cards).
+ */
+export interface ReadinessWords {
+  /** The column's heading. */
+  column: string
+  /** The filter chip. */
+  chip: string
+  /** Before the count on a phone: "Comments: 6 of 8 classes". */
+  prefix: string
+  noneYet: string
+  /** Before the classes still waited for. */
+  missing: string
+  /** On hover, for a student with nothing to count. */
+  nothing: (grade: string) => string
+  /** "12 of 14 students have …" */
+  summary: string
+  /** In the Generate missing list: nothing in, or the classes still missing. */
+  gap: (status: CommentsStatus) => string
+  /** Over that list while `n` ticked students have a gap. */
+  gapsNote: (n: number) => string
+  /** A report can't be made until it is complete, so these students start unticked. */
+  required: boolean
+}
+
+export const COMMENTS_IN: ReadinessWords = {
+  column: 'Teacher comments',
+  chip: 'Comments missing',
+  prefix: 'Comments: ',
+  noneYet: 'None in yet',
+  missing: 'Missing',
+  nothing: (grade) => (grade === 'JK' || grade === 'SK' ? 'JK and SK report cards have no class comments' : 'Not in a class this term'),
+  summary: "students have every class's comments in.",
+  gap: (s) => (s.complete === 0 ? 'No teacher comments in yet' : `Comments missing in ${missingSubjects(s)}`),
+  gapsNote: (n) => `${n} ticked student${n === 1 ? ' is' : 's are'} missing teacher comments in a class. Those comments print blank on ${n === 1 ? 'their report card' : 'their report cards'}.`,
+  required: false,
+}
+
+export const MARKS_LOCKED: ReadinessWords = {
+  column: 'Marks locked',
+  chip: 'Marks not locked',
+  prefix: 'Marks: ',
+  noneYet: 'None locked yet',
+  missing: 'Not locked:',
+  nothing: () => 'No course is reported in this period',
+  summary: "students have every course's marks locked.",
+  gap: (s) => (s.complete === 0 ? 'No marks locked yet' : `Marks not locked in ${missingSubjects(s)}`),
+  gapsNote: (n) => `${n} ticked student${n === 1 ? " has marks that aren't" : "s have marks that aren't"} locked yet. Their report card${n === 1 ? '' : 's'} can't be made until the office locks them in Course marks.`,
+  required: true,
+}

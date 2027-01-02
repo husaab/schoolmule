@@ -134,7 +134,10 @@ export function termDisplay(term: string): string {
   return map[key] || String(term ?? '').toUpperCase() || 'TERM';
 }
 
-export const GRADES = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'] as const;
+export const GRADES = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] as const;
+
+/** Grades 9–12 print courses by reporting period; every other grade prints subjects by term. */
+export const isHighSchool = (grade: string): boolean => gradeNumber(grade) >= 9;
 
 export function gradeLabel(grade: string): string {
   const g = String(grade ?? '').toUpperCase();

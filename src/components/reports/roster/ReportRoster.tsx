@@ -11,6 +11,11 @@
 // server and answers at once (useReportGenerationRuns): a card follows the
 // term's generation, waiting rows say so, and the results wait on the page
 // until someone dismisses them. Nobody has to keep the page open.
+//
+// Where the school has high school, /report-cards shows one of two rosters:
+// Grades 9 to 12 by reporting period, with whose marks are locked in place of
+// whose comments are in (HIGH_SCHOOL_REPORT_CARDS). The code below says "term"
+// and "comments" for both.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -32,9 +37,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { getTermsBySchool } from '@/services/termService'
 import { getAllStudents } from '@/services/studentService'
-import type { TermPayload } from '@/services/types/term'
 import type { StudentPayload } from '@/services/types/student'
 import { useDebouncedParam, useFilterParams } from '@/hooks/useFilterParams'
 import { saveBlob } from '@/lib/pdfDownload'
@@ -49,7 +52,6 @@ import {
   isStatusFilter,
   localDateISO,
   matchesStatus,
-  missingSubjects,
   normalizeReport,
   generateErrorText,
   parseGradeList,
@@ -74,7 +76,7 @@ import BulkDownloadReportModal from '../BulkDownloadReportModal'
 import SentEmailReportModal from '../email/SentEmailReportModal'
 import SingleEmailReportModal from '../email/SingleEmailReportModal'
 import BulkEmailReportModal from '../email/BulkEmailReportModal'
-import type { ReportDoc } from '../reportDocs'
+import type { ReportDoc, ReportPeriod } from '../reportDocs'
 import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import HeaderBack from '@/components/shell/HeaderBack'
 
@@ -112,15 +114,24 @@ const chipClass = (active: boolean, attention: boolean) =>
         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
   }`
 
-export default function ReportRoster({ doc }: { doc: ReportDoc }) {
+interface RosterProps {
+  doc: ReportDoc
+  /** The choice between JK to Grade 8 and Grades 9 to 12, at a school with both. */
+  levels?: React.ReactNode
+  /** The students are in, and none is in these grades. */
+  onNobody?: () => void
+}
+
+export default function ReportRoster({ doc, levels, onNobody }: RosterProps) {
   const user = useUserStore((state) => state.user)
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const showNotification = useNotificationStore((state) => state.showNotification)
   const filters = useFilterParams()
   const { get, setParams } = filters
 
-  const [terms, setTerms] = useState<TermPayload[]>([])
-  const [students, setStudents] = useState<StudentPayload[]>([])
+  const [terms, setTerms] = useState<ReportPeriod[]>([])
+  const [everyone, setEveryone] = useState<StudentPayload[]>([])
+  const students = useMemo(() => everyone.filter((s) => doc.hasGrade(String(s.grade ?? ''))), [everyone, doc])
   // The report rows, tagged with the term they were read for, so a term switch never shows the old term's.
   const [reportsFor, setReportsFor] = useState<{ term: string; rows: RawReport[] } | null>(null)
   // Whose teacher comments are in (report cards), tagged the same way; `failed` hides the column.
@@ -134,7 +145,8 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
   const selectedGrades = parseGradeList(get('grades'))
   const rawStatus = get('status')
   const status: StatusFilter = isStatusFilter(rawStatus) ? rawStatus : ''
-  const missingCommentsOnly = !!doc.commentsStatus && get('comments') === 'missing'
+  const waits = doc.readiness?.words
+  const missingCommentsOnly = !!doc.readiness && get('comments') === 'missing'
   const previewId = get('preview')
   const [search, setSearch] = useDebouncedParam(filters, 'q')
 
@@ -145,20 +157,28 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
   // The date JK/SK progress reports print (other grades and documents don't print one).
   const [reportDate, setReportDate] = useState(() => localDateISO())
 
+  const nobody = useRef(onNobody)
+  useEffect(() => {
+    nobody.current = onNobody
+  }, [onNobody])
+
   const fetchData = useCallback(async () => {
     if (!user?.school) return
     try {
       setLoading(true)
-      const [termsRes, studentsRes] = await Promise.all([getTermsBySchool(user.school), getAllStudents(user.school)])
-      if (termsRes.status === 'success') setTerms(termsRes.data)
-      if (studentsRes.status === 'success') setStudents(studentsRes.data)
+      const [periods, studentsRes] = await Promise.all([doc.periods(user.school), getAllStudents(user.school)])
+      setTerms(periods)
+      if (studentsRes.status === 'success') {
+        setEveryone(studentsRes.data)
+        if (studentsRes.data.length > 0 && !studentsRes.data.some((s) => doc.hasGrade(String(s.grade ?? '')))) nobody.current?.()
+      }
     } catch (err) {
       console.error('Error fetching data:', err)
-      showNotification("Couldn't load students and terms", 'error')
+      showNotification(`Couldn't load students and ${doc.periodNoun}s`, 'error')
     } finally {
       setLoading(false)
     }
-  }, [user?.school, selectedYearId, showNotification]) // refetch when the selected school year changes
+  }, [doc, user?.school, selectedYearId, showNotification]) // refetch when the selected school year changes
 
   // Default to the active term once terms load, only if the URL hasn't pinned one.
   useEffect(() => {
@@ -179,28 +199,33 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
     try {
       const rows = await doc.list(selectedTerm, user.school)
       if (request !== latestReportsRequest.current) return
-      setReportsFor({ term: selectedTerm, rows })
+      setReportsFor({ term: selectedTerm, rows: rows.filter((r) => doc.hasGrade(String(r.grade ?? ''))) })
     } catch (err) {
       if (request !== latestReportsRequest.current) return
       console.error('Error fetching generated reports:', err)
-      showNotification(`Couldn't load this term's ${doc.nouns}`, 'error')
+      showNotification(`Couldn't load this ${doc.periodNoun}'s ${doc.nouns}`, 'error')
     }
   }, [doc, user?.school, selectedTerm, selectedYearId, showNotification]) // refetch when the selected school year changes
 
+  const period = terms.find((t) => t.name === selectedTerm)
+  // An address that names a term this year doesn't have: there is nothing to ask about, and the list goes without the column.
+  const unknownTerm = !loading && !!selectedTerm && !period
   const fetchComments = useCallback(async () => {
-    if (!doc.commentsStatus || !selectedTerm) return
+    if (!doc.readiness) return
+    if (unknownTerm) setCommentsFor({ term: selectedTerm, rows: [], failed: true })
+    if (!period) return
     const request = ++latestCommentsRequest.current
     try {
-      const rows = await doc.commentsStatus(selectedTerm)
+      const rows = await doc.readiness.load(period)
       if (request !== latestCommentsRequest.current) return
       setCommentsFor({ term: selectedTerm, rows, failed: false })
     } catch (err) {
       if (request !== latestCommentsRequest.current) return
       console.error('Error fetching comments status:', err)
       setCommentsFor({ term: selectedTerm, rows: [], failed: true })
-      showNotification("Couldn't check whose teacher comments are in", 'error')
+      showNotification(`Couldn't check whose ${doc.readiness.words.required ? 'marks are locked' : 'teacher comments are in'}`, 'error')
     }
-  }, [doc, selectedTerm, selectedYearId, showNotification]) // refetch when the selected school year changes
+  }, [doc, period, unknownTerm, selectedTerm, selectedYearId, showNotification]) // refetch when the selected school year changes
 
   useEffect(() => {
     fetchData()
@@ -220,7 +245,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
   }, [selectedTerm, selectedYearId])
 
   // Until this term's rows (and, for report cards, its comments) arrive the list shows a skeleton and the header actions wait.
-  const commentsReady = !doc.commentsStatus || commentsFor?.term === selectedTerm
+  const commentsReady = !doc.readiness || commentsFor?.term === selectedTerm
   const reportsReady = !!selectedTerm && reportsFor?.term === selectedTerm && commentsReady
   const listLoading = loading || (!!selectedTerm && !reportsReady)
   const rawReports = useMemo(() => (reportsReady ? reportsFor!.rows : []), [reportsReady, reportsFor])
@@ -228,8 +253,8 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
   const roster = useMemo(() => buildRoster(students, reports), [students, reports])
   const rosterById = useMemo(() => new Map(roster.map((r) => [r.studentId, r])), [roster])
   const comments = useMemo(
-    () => (doc.commentsStatus && reportsReady && commentsFor && !commentsFor.failed ? new Map(commentsFor.rows.map((c) => [c.studentId, c])) : undefined),
-    [doc.commentsStatus, reportsReady, commentsFor],
+    () => (doc.readiness && reportsReady && commentsFor && !commentsFor.failed ? new Map(commentsFor.rows.map((c) => [c.studentId, c])) : undefined),
+    [doc.readiness, reportsReady, commentsFor],
   )
   // The card's numbers; a skip the list has a newer report for was fixed since, and isn't shown.
   const generationSummary = useMemo(
@@ -257,16 +282,18 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
   // Everyone this term without a report and not waiting for one; "Generate missing" lists them all and
   // ticks the grades on screen (all of them when no grade is picked).
   const missingRows = roster.filter((r) => r.status === 'none' && r.student && !waiting.has(r.studentId))
-  const missingPreselect = (selectedGrades.length > 0 ? missingRows.filter((r) => inGrades(r, selectedGrades)) : missingRows).map((r) => r.studentId)
+  const missingPreselect = (selectedGrades.length > 0 ? missingRows.filter((r) => inGrades(r, selectedGrades)) : missingRows)
+    .filter((r) => !waits?.required || !commentsMissing(comments?.get(r.studentId)))
+    .map((r) => r.studentId)
   // A report being made again isn't offered for email: it would attach the old PDF.
   const unemailedReports = rawReports.filter((r) => !(r.email_sent ?? r.emailSent) && !waiting.has(r.student_id || r.studentId || ''))
   const hasFilters = selectedGrades.length > 0 || status !== '' || missingCommentsOnly || search.trim() !== ''
 
-  // Report cards: who'd print with blank comments, for the Generate missing list.
+  // Report cards: who'd print with blank comments, or can't be printed yet, for the Generate missing list.
   const gaps = comments ? new Map<string, string>() : undefined
   for (const r of comments ? missingRows : []) {
     const c = comments!.get(r.studentId)
-    if (commentsMissing(c)) gaps!.set(r.studentId, c!.complete === 0 ? 'No teacher comments in yet' : `Comments missing in ${missingSubjects(c)}`)
+    if (c && waits && commentsMissing(c)) gaps!.set(r.studentId, waits.gap(c))
   }
 
   // Changing what's shown drops the selection, so a bulk action never reaches hidden rows.
@@ -409,7 +436,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
   const generatedEmailable = (finished?.generatedIds ?? []).filter((id) => rosterById.get(id)?.status === 'ready' && !waiting.has(id))
   const names = useMemo(() => new Map(roster.map((r) => [r.studentId, r.name])), [roster])
 
-  // Report cards: how many grade 1-8 students have every class's comments in.
+  // Report cards: how many students have every class's comments in, or marks locked.
   const commentsCounted = comments ? roster.filter((r) => (comments.get(r.studentId)?.total ?? 0) > 0) : []
   const commentsMissingCount = missingCommentsIn(commentsCounted).length
   const missingCommentsChipCount = missingCommentsIn(gradeRows).length
@@ -436,7 +463,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
                 type="button"
                 onClick={() => setDialog({ kind: 'bulkEmail', preselect: unemailedReports.map((r) => r.student_id || r.studentId || '') })}
                 disabled={!reportsReady || unemailedReports.length === 0}
-                title={unemailedReports.length === 0 ? `Every ${doc.noun} this term has been emailed` : undefined}
+                title={unemailedReports.length === 0 ? `Every ${doc.noun} this ${doc.periodNoun} has been emailed` : undefined}
                 className={headerButton}
               >
                 <EnvelopeIcon className="h-4 w-4 text-slate-500" />
@@ -459,13 +486,14 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
         />
         <div className={`${PAGE_BODY} space-y-5`}>
           <div className="flex flex-wrap items-center gap-2">
+            {levels}
             <SearchableSelect
               options={termOptions}
               value={selectedTerm}
               onChange={(v) => setParams({ term: v })}
-              placeholder="Select a term"
-              ariaLabel="Term"
-              searchPlaceholder="Find a term"
+              placeholder={`Select a ${doc.periodNoun}`}
+              ariaLabel={doc.periodNoun.charAt(0).toUpperCase() + doc.periodNoun.slice(1)}
+              searchPlaceholder={`Find a ${doc.periodNoun}`}
               size="sm"
               className="min-w-[11rem]"
             />
@@ -488,7 +516,18 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
 
           {!selectedTerm && !loading && (
             <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Pick a term to see its {doc.nouns}.
+              {terms.length === 0 && doc.noPeriods ? (
+                <>
+                  {doc.noPeriods.text}{' '}
+                  {canOpenPath(doc.noPeriods.href, user) ? (
+                    <Link href={doc.noPeriods.href} className="font-medium underline">{doc.noPeriods.label}</Link>
+                  ) : (
+                    'Ask the office to set them up.'
+                  )}
+                </>
+              ) : (
+                `Pick a ${doc.periodNoun} to see its ${doc.nouns}.`
+              )}
             </div>
           )}
 
@@ -506,7 +545,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
           )}
 
           <TermOverview
-            term={selectedTerm || 'this term'}
+            term={selectedTerm || `this ${doc.periodNoun}`}
             noun={doc.noun}
             counts={counts}
             grades={grades}
@@ -515,12 +554,12 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
             onClearGrades={() => changeFilters({ grades: null })}
             loading={listLoading}
           >
-            {comments && commentsCounted.length > 0 && (
+            {waits && comments && commentsCounted.length > 0 && (
               <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 pt-4 text-sm text-slate-600">
                 <span>
-                  Teacher comments:{' '}
+                  {waits.column}:{' '}
                   <span className="font-medium tabular-nums text-slate-900">{commentsCounted.length - commentsMissingCount}</span> of{' '}
-                  {commentsCounted.length} students have every class&apos;s comments in.
+                  {commentsCounted.length} {waits.summary}
                 </span>
                 {commentsMissingCount > 0 && !missingCommentsOnly && (
                   <button type="button" onClick={() => changeFilters({ comments: 'missing' })} className={linkButton}>
@@ -553,7 +592,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
                     </button>
                   )
                 })}
-                {comments && (missingCommentsChipCount > 0 || missingCommentsOnly) && (
+                {waits && comments && (missingCommentsChipCount > 0 || missingCommentsOnly) && (
                   <>
                     <span className="mx-1 hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true" />
                     <button
@@ -562,7 +601,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
                       onClick={() => changeFilters({ comments: missingCommentsOnly ? null : 'missing' })}
                       className={chipClass(missingCommentsOnly, missingCommentsChipCount > 0)}
                     >
-                      Comments missing
+                      {waits.chip}
                       <span className="ml-1.5 text-xs tabular-nums text-slate-400">{missingCommentsChipCount}</span>
                     </button>
                   </>
@@ -674,9 +713,7 @@ export default function ReportRoster({ doc }: { doc: ReportDoc }) {
           students={missingRows.map((r) => ({ studentId: r.studentId, name: r.name, grade: r.grade, photoUrl: r.student?.photoUrl, avatar: r.student?.avatar }))}
           initialSelectedIds={missingPreselect}
           gaps={gaps}
-          gapsNote={(n) =>
-            `${n} ticked student${n === 1 ? ' is' : 's are'} missing teacher comments in a class. Those comments print blank on ${n === 1 ? 'their report card' : 'their report cards'}.`
-          }
+          gapsNote={waits?.gapsNote}
           reportDate={doc.reportDate ? reportDate : undefined}
           onReportDateChange={doc.reportDate ? setReportDate : undefined}
           onGenerate={(ids) => {

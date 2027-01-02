@@ -37,8 +37,11 @@ import {
   updateTemplateAssignment,
 } from '@/services/reportTemplateService';
 import { getTermsBySchool } from '@/services/termService';
+import { getReportingPeriods } from '@/services/highSchoolService';
+import { isSecondaryGrade } from '@/lib/grades';
 import type {
   CoverageResponse,
+  CoverageTable,
   DefaultTemplateSummary,
   FieldValuesResponse,
   ReportTemplateListResponse,
@@ -56,6 +59,9 @@ import PageHeader, { PAGE_BODY, PAGE_LEAD } from '@/components/shell/PageHeader'
 
 const DOC_LABEL: Record<DocType, string> = { progress_report: 'Progress report', report_card: 'Report card' };
 const gradeName = (g: string, short = false) => (g === 'JK' || g === 'SK' ? g : short ? `Gr ${g}` : `Grade ${g}`);
+/** "Grades 1–8", "Grades 9–12", or the grades themselves. */
+const gradeRange = (grades: string[]) =>
+  grades.length > 2 && grades.every((g, i) => i === 0 || Number(g) === Number(grades[i - 1]) + 1) ? `Grades ${grades[0]}–${grades[grades.length - 1]}` : grades.join(', ');
 const isDocType = (v: string): v is DocType => v === 'progress_report' || v === 'report_card';
 type Tab = 'templates' | 'printing' | 'fields' | 'headings' | 'comments';
 
@@ -340,7 +346,7 @@ function TemplateCard({ t, onRename, onDelete, onDuplicate }: { t: ReportTemplat
 
 function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomize: () => void }) {
   const doc = useMemo(() => defaultTemplate(d.key), [d.key]);
-  const sample = d.grades.includes('JK') ? 'JK' : d.grades.includes('SK') ? 'SK' : d.grades.includes('1') ? '2' : '4';
+  const sample = d.grades.includes('9') ? '11' : d.grades.includes('JK') ? 'JK' : d.grades.includes('SK') ? 'SK' : d.grades.includes('1') ? '2' : '4';
   return (
     <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" data-testid={`default-card-${d.key}`}>
       <div className="flex justify-center rounded-xl bg-slate-50 p-3">{doc ? <TemplateThumb doc={doc} sample={sample} wording={d.wording} width={180} /> : <div className="h-[233px] w-[180px]" />}</div>
@@ -348,7 +354,7 @@ function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomiz
         <p className="text-sm font-semibold text-slate-900">{d.name}</p>
         <p className="mt-0.5 text-xs text-slate-500">{d.description}</p>
         <p className="mt-1.5 text-[11px] font-medium text-slate-400">
-          {DOC_LABEL[d.docType]} · {d.grades.length === 8 ? 'Grades 1–8' : d.grades.join(', ')}
+          {DOC_LABEL[d.docType]} · {gradeRange(d.grades)}
         </p>
       </div>
       <button type="button" onClick={onCustomize} className="mt-3 rounded-lg border border-cyan-200 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft" data-testid={`customize-${d.key}`}>
@@ -360,8 +366,47 @@ function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomiz
 
 // ─────────────────────────────────────────────── which template prints ──
 
+/** What prints for each grade (down) in each term or reporting period (across). */
+function CoverageMatrix({ table, testId }: { table: CoverageTable; testId: string }) {
+  const cell = (grade: string, term: string) => table.cells.find((c) => c.grade === grade && c.term === term);
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white" data-testid={testId}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
+            <th className="px-4 py-2.5">Grade</th>
+            {table.terms.map((t) => (
+              <th key={t} className="px-4 py-2.5">
+                {t}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.grades.map((g) => (
+            <tr key={g} className="border-b border-slate-50 last:border-0">
+              <td className="px-4 py-2 font-semibold text-slate-700">{gradeName(g)}</td>
+              {table.terms.map((t) => {
+                const c = cell(g, t);
+                const tone = c?.source === 'assignment' ? 'bg-accent-soft text-accent-strong' : c?.source === 'default' ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800';
+                return (
+                  <td key={t} className="px-2 py-1.5">
+                    <span className={`block truncate rounded-md px-2 py-1 text-xs ${tone}`} title={c?.source === 'legacy' ? 'The original built-in layout' : c?.name}>
+                      {c ? (c.source === 'legacy' ? 'Original layout' : c.name) : '—'}
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function PrintingTab() {
-  const schoolGrades = useSchoolGrades().codes;
+  const { codes, topGrade } = useSchoolGrades();
   const notify = useNotificationStore((s) => s.showNotification);
   const { get, setParams } = useFilterParams();
   const docParam = get('doc', 'progress_report');
@@ -384,6 +429,27 @@ function PrintingTab() {
       .catch((e) => notify(e instanceof Error ? e.message : 'Could not load', 'error'));
   }, [docType, notify]);
   useEffect(load, [load]);
+
+  // Grades 9 to 12 print courses by reporting period, so a rule is for them or for the grades below, never both.
+  const everyGrade = topGrade ? 'JK to Grade 8' : 'All grades';
+  const highDesign = !!editing && !!list?.defaults.some((d) => editing.target === `d:${d.key}` && d.grades.some(isSecondaryGrade));
+  const forHigh = highDesign || !!editing?.grades?.some(isSecondaryGrade);
+  const ruleGrades = codes.filter((g) => (isSecondaryGrade(g) ? docType === 'report_card' : !highDesign));
+  const ruleTerms = (forHigh ? coverage?.highSchool?.terms : coverage?.terms) ?? [];
+  const toggleGrade = (g: string) => {
+    if (!editing) return;
+    const picked = editing.grades ?? [];
+    if (picked.includes(g)) return setEditing({ ...editing, grades: picked.filter((x) => x !== g) });
+    const high = isSecondaryGrade(g);
+    const kept = picked.filter((x) => isSecondaryGrade(x) === high);
+    setEditing({ ...editing, grades: [...kept, g], terms: high === forHigh ? editing.terms : [] });
+  };
+  const pickTarget = (target: string) => {
+    if (!editing) return;
+    const high = !!list?.defaults.some((d) => target === `d:${d.key}` && d.grades.some(isSecondaryGrade));
+    if (!high) return setEditing({ ...editing, target });
+    setEditing({ ...editing, target, grades: forHigh && editing.grades?.length ? editing.grades : codes.filter(isSecondaryGrade), terms: forHigh ? editing.terms : [] });
+  };
 
   const targets = useMemo(() => {
     if (!list) return [];
@@ -437,8 +503,6 @@ function PrintingTab() {
       },
     });
 
-  const cell = (grade: string, term: string) => coverage?.cells.find((c) => c.grade === grade && c.term === term);
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -459,38 +523,20 @@ function PrintingTab() {
           <strong>Not printing yet.</strong> Reports still print with the original layouts while SchoolMule finishes checking the new designs. Your templates and rules are saved and take over as soon as it&apos;s switched on.
         </div>
       )}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white" data-testid="coverage-matrix">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
-              <th className="px-4 py-2.5">Grade</th>
-              {coverage?.terms.map((t) => (
-                <th key={t} className="px-4 py-2.5">
-                  {t}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(coverage?.grades ?? schoolGrades).map((g) => (
-              <tr key={g} className="border-b border-slate-50 last:border-0">
-                <td className="px-4 py-2 font-semibold text-slate-700">{gradeName(g)}</td>
-                {coverage?.terms.map((t) => {
-                  const c = cell(g, t);
-                  const tone = c?.source === 'assignment' ? 'bg-accent-soft text-accent-strong' : c?.source === 'default' ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800';
-                  return (
-                    <td key={t} className="px-2 py-1.5">
-                      <span className={`block truncate rounded-md px-2 py-1 text-xs ${tone}`} title={c?.source === 'legacy' ? 'The original built-in layout' : c?.name}>
-                        {c ? (c.source === 'legacy' ? 'Original layout' : c.name) : '—'}
-                      </span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <CoverageMatrix table={coverage ?? { terms: [], grades: codes.filter((g) => !isSecondaryGrade(g)), cells: [] }} testId="coverage-matrix" />
+      {coverage?.highSchool && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-500">Grades 9 to 12, by reporting period</h2>
+          {coverage.highSchool.terms.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">
+              This year has no reporting periods yet. Set them up in{' '}
+              <Link href="/admin-panel/course-marks" className="font-medium text-accent hover:underline">Course marks</Link>.
+            </p>
+          ) : (
+            <CoverageMatrix table={coverage.highSchool} testId="coverage-matrix-high" />
+          )}
+        </section>
+      )}
       <p className="text-xs text-slate-500">
         <span className="mr-3 inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-indigo-200" /> your rule</span>
         <span className="mr-3 inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-slate-200" /> SchoolMule design</span>
@@ -508,7 +554,7 @@ function PrintingTab() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-800">{a.name}</p>
                   <p className="text-xs text-slate-500">
-                    {a.grades?.length ? a.grades.map((g) => gradeName(g, true)).join(', ') : 'All grades'} · {a.terms?.length ? a.terms.join(', ') : 'Every term'} · priority {a.priority}
+                    {a.grades?.length ? a.grades.map((g) => gradeName(g, true)).join(', ') : everyGrade} · {a.terms?.length ? a.terms.join(', ') : a.grades?.some(isSecondaryGrade) ? 'Every reporting period' : 'Every term'} · priority {a.priority}
                   </p>
                 </div>
                 <button type="button" onClick={() => setEditing({ ...a, target: a.templateId ? `t:${a.templateId}` : `d:${a.defaultKey}` })} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100" data-testid="edit-rule">
@@ -528,7 +574,7 @@ function PrintingTab() {
           <>
             <ModalBody>
             <Field label="Print with" htmlFor="rule-target">
-              <select id="rule-target" className={selectClass} value={editing.target} onChange={(e) => setEditing({ ...editing, target: e.target.value })} data-testid="rule-target">
+              <select id="rule-target" className={selectClass} value={editing.target} onChange={(e) => pickTarget(e.target.value)} data-testid="rule-target">
                 {targets.map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
@@ -536,21 +582,24 @@ function PrintingTab() {
                 ))}
               </select>
             </Field>
-            <Field label="For these grades (none = all)">
+            <Field
+              label={highDesign ? 'For these grades' : `For these grades (none = ${topGrade ? everyGrade : 'all'})`}
+              hint={topGrade && !highDesign && docType === 'report_card' ? 'Grades 9 to 12 print courses, so they need a rule of their own.' : undefined}
+            >
               <div className="flex flex-wrap gap-1">
-                {schoolGrades.map((g) => {
+                {ruleGrades.map((g) => {
                   const on = (editing.grades ?? []).includes(g);
                   return (
-                    <button key={g} type="button" onClick={() => setEditing({ ...editing, grades: on ? (editing.grades ?? []).filter((x) => x !== g) : [...(editing.grades ?? []), g] })} className={`min-w-[38px] rounded-lg border px-2 py-1 text-xs font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`} data-testid={`rule-grade-${g}`}>
+                    <button key={g} type="button" aria-pressed={on} onClick={() => toggleGrade(g)} className={`min-w-[38px] rounded-lg border px-2 py-1 text-xs font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`} data-testid={`rule-grade-${g}`}>
                       {g}
                     </button>
                   );
                 })}
               </div>
             </Field>
-            <Field label="In these terms (none = every term)">
+            <Field label={forHigh ? 'In these reporting periods (none = every one)' : 'In these terms (none = every term)'}>
               <div className="flex flex-wrap gap-1">
-                {(coverage?.terms ?? []).map((t) => {
+                {ruleTerms.map((t) => {
                   const on = (editing.terms ?? []).includes(t);
                   return (
                     <button key={t} type="button" onClick={() => setEditing({ ...editing, terms: on ? (editing.terms ?? []).filter((x) => x !== t) : [...(editing.terms ?? []), t] })} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`}>
@@ -568,7 +617,7 @@ function PrintingTab() {
               <Button variant="secondary" onClick={() => setEditing(null)}>
                 Cancel
               </Button>
-              <Button onClick={saveRule} loading={busy} disabled={!editing.target} data-testid="save-rule">
+              <Button onClick={saveRule} loading={busy} disabled={!editing.target || (highDesign && !editing.grades?.length)} data-testid="save-rule">
                 Save rule
               </Button>
             </ModalFooter>
@@ -583,17 +632,24 @@ function PrintingTab() {
 // ─────────────────────────────────────────────────────── report fields ──
 
 function FieldsTab() {
-  const schoolGrades = useSchoolGrades().codes;
+  const { codes, topGrade } = useSchoolGrades();
   const notify = useNotificationStore((s) => s.showNotification);
   const user = useUserStore((s) => s.user);
   const { get, setParams } = useFilterParams();
   const docParam = get('fdoc', 'report_card');
   const docType: DocType = isDocType(docParam) ? docParam : 'report_card';
   const setDocType = (d: DocType) => setParams({ fdoc: d === 'report_card' ? null : d });
-  const [terms, setTerms] = useState<string[]>([]);
-  const term = get('term', '') || terms[0] || '';
+  // Grades 9 to 12 have report cards only, by reporting period.
+  const grades = codes.filter((g) => docType === 'report_card' || !isSecondaryGrade(g));
+  const askedGrade = get('grade', '1');
+  const grade = (grades as string[]).includes(askedGrade) ? askedGrade : '1';
+  const high = isSecondaryGrade(grade);
+  const [schoolTerms, setSchoolTerms] = useState<string[]>([]);
+  const [periods, setPeriods] = useState<string[] | null>(null);
+  const terms = high ? periods ?? [] : schoolTerms;
+  const askedTerm = get('term', '');
+  const term = terms.includes(askedTerm) ? askedTerm : terms[0] || '';
   const setTerm = (t: string) => setParams({ term: t === terms[0] ? null : t });
-  const grade = get('grade', '1');
   const setGrade = (g: string) => setParams({ grade: g === '1' ? null : g });
   const [loaded, setLoaded] = useState<{ key: string; data: FieldValuesResponse } | null>(null);
   const viewKey = `${docType}|${term}|${grade}`;
@@ -606,10 +662,17 @@ function FieldsTab() {
     getTermsBySchool(user.school)
       .then((r) => {
         const names = [...new Set((r.data ?? []).map((t: { name: string }) => t.name))];
-        setTerms(names.length ? names : ['Term 1', 'Term 2']);
+        setSchoolTerms(names.length ? names : ['Term 1', 'Term 2']);
       })
-      .catch(() => setTerms(['Term 1', 'Term 2']));
+      .catch(() => setSchoolTerms(['Term 1', 'Term 2']));
   }, [user?.school]);
+
+  useEffect(() => {
+    if (!topGrade) return;
+    getReportingPeriods()
+      .then((list) => setPeriods(list.map((p) => p.name)))
+      .catch((e) => notify(e instanceof Error ? e.message : 'Could not load the reporting periods', 'error'));
+  }, [topGrade, notify]);
 
   useEffect(() => {
     if (!term) return;
@@ -647,7 +710,7 @@ function FieldsTab() {
           </select>
         </label>
         <label className="text-xs font-medium text-slate-600">
-          Term
+          {high ? 'Reporting period' : 'Term'}
           <select className={`${selectClass} mt-1`} value={term} onChange={(e) => setTerm(e.target.value)} data-testid="fields-term">
             {terms.map((t) => (
               <option key={t} value={t}>
@@ -659,7 +722,7 @@ function FieldsTab() {
         <label className="text-xs font-medium text-slate-600">
           Grade
           <select className={`${selectClass} mt-1`} value={grade} onChange={(e) => setGrade(e.target.value)} data-testid="fields-grade">
-            {schoolGrades.map((g) => (
+            {grades.map((g) => (
               <option key={g} value={g}>
                 {gradeName(g)}
               </option>
@@ -669,7 +732,9 @@ function FieldsTab() {
         {data?.template && <p className="ml-auto text-xs text-slate-500">Prints with: <strong className="text-slate-700">{data.template.name}</strong></p>}
       </div>
 
-      {!data ? (
+      {high && periods?.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">This year has no reporting periods yet. Set them up in Course marks.</p>
+      ) : !data ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : data.fields.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
