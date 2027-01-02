@@ -1,7 +1,7 @@
 'use client'
 
 // What an import kept of its check, once it is in, for the page (DoneStep) and
-// the Students page's dialog.
+// the dialog over another page (ImportDialog).
 
 import { doneProblems, rowsIn } from '@/lib/listImport'
 import type { ImportBatch } from '@/services/types/listImport'
@@ -10,7 +10,7 @@ import ProblemList from './ProblemList'
 export default function DoneProblems({ batch }: { batch: ImportBatch }) {
   // The first 200 of each are kept, for 30 days; how many there were, for good.
   if (!batch.summary?.leftOut?.problems) return null
-  const { lists: { leftOut, unsure, whoIsWho, people, withoutValue, others }, totals } = doneProblems(batch.summary)
+  const { lists: { leftOut, unsure, whoIsWho, people, partly, withoutValue, others }, totals } = doneProblems(batch.summary)
   return (
     <>
       {totals.leftOut > 0 && (
@@ -33,6 +33,11 @@ export default function DoneProblems({ batch }: { batch: ImportBatch }) {
       {totals.people > 0 && (
         <ProblemList title="Make sure of these people" count={totals.people} problems={people} sheets={batch.sheets} kept={people.length}>
           <p>Each of them came in with a new account. If someone has two now, archive one of them in Users.</p>
+        </ProblemList>
+      )}
+      {totals.partly > 0 && (
+        <ProblemList title="Make sure of these parents" count={totals.partly} problems={partly} sheets={batch.sheets} kept={partly.length}>
+          <p>These rows came in, except for what each line says. Put it right in your file and bring it in again, or link the parent by hand in Parent Relations.</p>
         </ProblemList>
       )}
       {totals.withoutValue > 0 && (

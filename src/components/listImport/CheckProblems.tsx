@@ -1,7 +1,7 @@
 'use client'
 
 // What a check has to say about single rows, for the page (CheckStep) and the
-// Students page's dialog: what is held back, which comes before the button, and
+// dialog over another page (ImportDialog): what is held back, which comes before the button, and
 // what is worth a look though it holds nothing up.
 
 import type { ReactNode } from 'react'
@@ -31,7 +31,7 @@ function Advice({ problems, sheets, wayBack, rowsComeIn = false }: { problems: I
 export function HeldBack({ check, sheets, wayBack }: Props) {
   const { blocking, leftOut } = splitProblems(check.problems)
   const totals = problemTotals(check)
-  const somethingNew = !blocking.length && IMPORT_KINDS.some((k) => check.counts[k].create > 0)
+  const somethingNew = !blocking.length && IMPORT_KINDS.some((k) => check.counts[k].create + (check.counts[k].linked ?? 0) > 0)
   return (
     <>
       {blocking.length > 0 && (
@@ -52,7 +52,7 @@ export function HeldBack({ check, sheets, wayBack }: Props) {
 
 /** The rows that may be somebody who is here, and the ones that come in without a value. */
 export function WorthALook({ check, sheets, wayBack, inStudents = false }: Props & { /** It is shown over the Students page. */ inStudents?: boolean }) {
-  const { unsure, whoIsWho, people, withoutValue, others } = splitProblems(check.problems)
+  const { unsure, whoIsWho, people, partly, withoutValue, others } = splitProblems(check.problems)
   const totals = problemTotals(check)
   return (
     <>
@@ -73,6 +73,12 @@ export function WorthALook({ check, sheets, wayBack, inStudents = false }: Props
       {totals.people > 0 && (
         <ProblemList id={listId('people')} title="Make sure of these people" count={totals.people} problems={people} sheets={sheets}>
           <p>These rows come in, each with a new account.</p>
+        </ProblemList>
+      )}
+      {totals.partly > 0 && (
+        <ProblemList id={listId('partly')} title="Make sure of these parents" count={totals.partly} problems={partly} sheets={sheets}>
+          <p>These rows come in, except for what each line says.</p>
+          <Advice problems={partly} sheets={sheets} wayBack={wayBack} rowsComeIn />
         </ProblemList>
       )}
       {totals.withoutValue > 0 && (

@@ -6,6 +6,9 @@ import type { LoginResponse } from './auth'
 /** About how many students the school has. */
 export type SizeBand = 'under_50' | '50_150' | '150_300' | 'over_300'
 
+/** How many terms the school year has. The school starts with them. */
+export type TermCount = 2 | 3 | 4
+
 /** GET /status. Closed when sign-up is switched off or today's limit is reached. */
 export interface SignupStatus {
   open: boolean
@@ -44,6 +47,7 @@ export interface CreateSchoolRequest {
   linkName: string
   grades: string[]
   sizeBand: SizeBand
+  termCount: TermCount
   acceptTerms: true
   /** Needed when a code proved the email (400 PASSWORD_NEEDED, PASSWORD_WEAK); with Google it may be left out. */
   password?: string

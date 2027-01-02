@@ -38,7 +38,7 @@ test('students and staff come in together, and are undone', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Your lists are in' })).toBeVisible();
   await expect(page.getByText('We added 1 student, 1 staff member.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Left out (1)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Invite your staff now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send the invite' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Undo this import' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Undo this import' }).click();

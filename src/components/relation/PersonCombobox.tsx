@@ -121,6 +121,8 @@ const PersonCombobox: React.FC<PersonComboboxProps> = ({
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
         onKeyDown={(e) => {
+          // Never the form around it: a parent would be invited without the child being looked for.
+          if (e.key === 'Enter') e.preventDefault()
           if (!open || matches.length === 0) return
           if (e.key === 'ArrowDown') {
             e.preventDefault()
@@ -129,7 +131,6 @@ const PersonCombobox: React.FC<PersonComboboxProps> = ({
             e.preventDefault()
             setHighlighted((h) => Math.max(h - 1, 0))
           } else if (e.key === 'Enter') {
-            e.preventDefault()
             pick(matches[highlighted])
             // From the keyboard, the next name is typed fresh.
             if (multi) {

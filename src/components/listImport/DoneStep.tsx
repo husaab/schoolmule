@@ -1,15 +1,15 @@
 'use client'
 
-// Step 3, Done: what came in, inviting the staff it made, and undoing it.
+// Step 3, Done: what came in, inviting the staff and the parents it made, and undoing it.
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
-import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
-import { canUndo, doneProblems, failureText, importTime, invitesLine, invitingLine, listCounts, summaryLine } from '@/lib/listImport'
-import { getBatch, sendBatchInvites } from '@/services/listImportService'
+import { headerButton } from '@/components/shell/PageHeader'
+import { canUndo, doneProblems, importTime, linkedLine, listCounts, summaryLine } from '@/lib/listImport'
 import type { ImportBatch, UndoneResult } from '@/services/types/listImport'
 import DoneProblems from './DoneProblems'
+import InvitePeople from './InvitePeople'
 import SheetNotes from './SheetNotes'
 import StepTitle from './StepTitle'
 import UndoneNote from './UndoneNote'
@@ -30,41 +30,23 @@ interface Props {
 }
 
 export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onUndo }: Props) {
-  const [sending, setSending] = useState(false)
-  const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null)
   const now = useMemo(() => new Date(), [])
   const created = listCounts(batch)
   const made = summaryLine(created)
-  const toInvite = batch.invitesPending ?? 0
+  const linked = batch.summary?.linkedParents ?? 0
   const { lists, totals } = useMemo(() => doneProblems(batch.summary), [batch.summary])
   const { notes } = lists
   const nothingSaid = !totals.leftOut && !totals.unsure && !notes.length
-
-  const invite = async () => {
-    setSending(true)
-    setSaid(null)
-    try {
-      const result = await sendBatchInvites(batch.batchId)
-      setSaid({ text: invitesLine(result), bad: result.refused > 0 })
-      onInvited(result.refused)
-    } catch (err) {
-      // Some may be on their way though the answer never came: say how many are left, not that none went.
-      const now = await getBatch(batch.batchId).catch(() => null)
-      if (now?.invitesPending !== undefined) onInvited(now.invitesPending)
-      setSaid({ text: failureText(err, "We can't tell if they have all gone out. Try again in a few minutes: nobody gets two."), bad: true })
-    } finally {
-      setSending(false)
-    }
-  }
 
   return (
     <>
       <div className="flex items-center gap-2.5">
         <CheckCircleIcon className="h-7 w-7 shrink-0 text-emerald-700" aria-hidden="true" />
-        <StepTitle take={justNow}>{made || !created ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
+        <StepTitle take={justNow}>{made || linked || !created ? 'Your lists are in' : 'Nothing new came in'}</StepTitle>
       </div>
       <p className="mt-2 text-[15px] text-slate-700">
-        {made ? `We added ${made}.` : created && nothingSaid && 'Everyone in your lists was already here.'}
+        {made ? `We added ${made}.` : created && !linked && nothingSaid && 'Everyone in your lists was already here.'}
+        {linked > 0 && ` ${linkedLine(linked)}`}
         {totals.leftOut > 0 && ` ${totals.leftOut.toLocaleString('en-CA')} ${totals.leftOut === 1 ? 'row was' : 'rows were'} left out.`}
       </p>
       {notes.length > 0 && <div className="mt-2 max-w-[68ch] space-y-1 text-sm text-slate-600"><SheetNotes notes={notes} sheets={batch.sheets} isIn /></div>}
@@ -73,23 +55,7 @@ export default function DoneStep({ batch, justNow, nothingUndone, onInvited, onU
         {SEE_THEM.map(({ href, label }) => <Link key={href} href={href} className={headerButton}>{label}</Link>)}
       </div>
 
-      {(toInvite > 0 || said) && (
-        <section aria-labelledby="invite-staff" className="mt-10 max-w-3xl border-t border-line pt-5">
-          <h3 id="invite-staff" className="font-display text-lg font-semibold text-slate-900">Invite your staff</h3>
-          {toInvite > 0 && (
-            <p className="mt-1 text-sm text-slate-600">
-              {`${toInvite} ${toInvite === 1 ? 'person has' : 'people have'} no invitation yet, so they don’t know about their account. Each gets an email to set a password.`}
-            </p>
-          )}
-          {sending && <p role="status" className="mt-2 text-sm font-medium text-slate-900">{invitingLine(toInvite)} You can go on working meanwhile.</p>}
-          {said && <p role={said.bad ? 'alert' : 'status'} className={`mt-2 text-sm font-medium ${said.bad ? 'text-amber-800' : 'text-emerald-700'}`}>{said.text}</p>}
-          {toInvite > 0 && (
-            <button type="button" disabled={sending} onClick={() => void invite()} className={`${headerPrimary} mt-3`}>
-              {sending ? 'Sending…' : said ? 'Try again' : 'Invite your staff now'}
-            </button>
-          )}
-        </section>
-      )}
+      <InvitePeople batchId={batch.batchId} pending={batch.invitesPending ?? 0} onInvited={onInvited} className="mt-10 max-w-3xl border-t border-line pt-5" />
 
       <DoneProblems batch={batch} />
 

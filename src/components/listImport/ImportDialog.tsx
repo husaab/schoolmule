@@ -1,36 +1,40 @@
 'use client'
 
-// Students → Import students: one file of students, in a dialog over the list.
+// One file of one kind, in a dialog over the page it is for: Students → Import
+// students, Users → Import staff and Import parents, Classes → Import classes.
 // Drop it in, check which column goes where (AI matched them), look over who is
-// new, import. It is the list import (components/listImport) with everything
-// but students left out, so it is in "Your imports" too, and can be undone.
+// new, import, and invite them where they get an account. It is the list import
+// with everything else left out, so it is in "Your imports" too, and can be
+// undone.
 
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import Link from 'next/link'
 import { ArrowUturnLeftIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import SaveStatusPill from '@/components/classroom/SaveStatusPill'
 import ConfirmActionModal, { type ConfirmRequest } from '@/components/finance/ConfirmActionModal'
-import { HeldBack, WorthALook } from '@/components/listImport/CheckProblems'
-import DoneProblems from '@/components/listImport/DoneProblems'
-import ListDropZone from '@/components/listImport/ListDropZone'
-import NewPeople from '@/components/listImport/NewPeople'
-import Said from '@/components/listImport/Said'
-import SheetCard from '@/components/listImport/SheetCard'
-import SheetNotes from '@/components/listImport/SheetNotes'
-import UndoneNote from '@/components/listImport/UndoneNote'
-import YearWarning from '@/components/listImport/YearWarning'
-import { discardRequest, undoRequest, type UndoOutcome } from '@/components/listImport/requests'
-import { useImport } from '@/components/listImport/useImport'
 import Modal from '@/components/shared/modal'
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
 import Stepper from '@/components/shared/Stepper'
-import { IMPORT_PATH, alreadyHere, canUndo, checkBlocker, importBlocker, kindCount, listCounts, sheetTitle, splitProblems } from '@/lib/listImport'
-import { holdsMore, leftOutSheets, matchedLine } from '@/lib/studentListImport'
+import { IMPORT_PATH, alreadyHere, canUndo, checkBlocker, importBlocker, kindCount, linkedLine, listCounts, sheetTitle, splitProblems } from '@/lib/listImport'
+import { ONE_KIND, holdsMore, leftOutSheets, matchedLine } from '@/lib/oneKindImport'
 import { deleteBatch } from '@/services/listImportService'
-import type { ImportBatch } from '@/services/types/listImport'
+import type { ImportBatch, ImportKind } from '@/services/types/listImport'
 import { useSelectedYear } from '@/store/useSchoolYearStore'
+import { HeldBack, WorthALook } from './CheckProblems'
+import ClassPlan from './ClassPlan'
+import DoneProblems from './DoneProblems'
+import InvitePeople from './InvitePeople'
+import ListDropZone from './ListDropZone'
+import NewAdmins from './NewAdmins'
+import NewPeople from './NewPeople'
+import Said from './Said'
+import SheetCard from './SheetCard'
+import SheetNotes from './SheetNotes'
+import UndoneNote from './UndoneNote'
+import YearWarning from './YearWarning'
+import { discardRequest, undoRequest, type UndoOutcome } from './requests'
+import { useImport } from './useImport'
 
-const TITLE = 'Import students'
 const STEPS = ['Choose a file', 'Match columns', 'Review']
 const number = (n: number) => n.toLocaleString('en-CA')
 
@@ -56,9 +60,21 @@ const Trouble = ({ children }: { children: ReactNode }) => (
   </p>
 )
 
+/** "12 new parents". */
+const newOnes = (kind: ImportKind, n: number) => kindCount(kind, n).replace(/ /, ' new ')
+/** What the rows that are here already have to fear. */
+const KEPT_AS: Record<ImportKind, string> = {
+  students: 'already at your school. Their details stay as they are.',
+  staff: 'already at your school. Their accounts stay as they are.',
+  parents: 'already linked to their children.',
+  classes: 'already in your current term. They stay as they are.',
+}
+const MAKES_ACCOUNTS: readonly ImportKind[] = ['staff', 'parents']
+
 interface StepsProps {
+  kind: ImportKind
   found: ImportBatch
-  /** It reads like a list of students. */
+  /** It reads like a list of this kind. */
   sure: boolean
   /** What the dialog's own ways out (the cross, Escape, outside it) do. */
   leaveRef: RefObject<() => void>
@@ -67,15 +83,20 @@ interface StepsProps {
   onChanged: () => void
 }
 
-function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsProps) {
-  const { batch: now, headingsFoundIn, missing, check, changes, outdated, unread, busy, error, touched, nothingUndone, inDoubt, edits, runCheck, apply, backToFound, afterUndo } = useImport(found.batchId, found)
+function Steps({ kind, found, sure, leaveRef, onClose, onAnother, onChanged }: StepsProps) {
+  const { batch: now, headingsFoundIn, missing, check, changes, outdated, unread, busy, error, touched, nothingUndone, inDoubt, edits, runCheck, apply, backToFound, afterUndo, invited } = useImport(found.batchId, found)
   const batch = now ?? found
   const { status, sheets } = batch
+  const { title, unsure } = ONE_KIND[kind]
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
   const blockerId = useId()
 
-  // It came in, or was undone: the list behind the dialog is out of date.
-  useEffect(() => { if (status !== 'draft') onChanged() }, [status, onChanged])
+  // It came in, was undone, or its people were invited: the list behind the dialog is out of date.
+  const { invitesPending } = batch
+  // Only for those: a caller's new function on every render must not count as a change.
+  const onChangedRef = useRef(onChanged)
+  useEffect(() => { onChangedRef.current = onChanged })
+  useEffect(() => { if (status !== 'draft') onChangedRef.current() }, [status, invitesPending])
 
   /** Nothing was brought in, so nothing of it is kept. What was corrected by hand isn't lost without asking. */
   const discard = (then: () => void) => {
@@ -115,7 +136,7 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
   if (missing) {
     return (
       <>
-        <ModalHeader title={TITLE} />
+        <ModalHeader title={title} />
         <ModalBody>
           <StepHeading key="missing">This import is no longer here</StepHeading>
           <p className="text-sm text-slate-600">It may have been finished or thrown away somewhere else. Choose the file again to start over.</p>
@@ -126,18 +147,21 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
   }
 
   if (status !== 'draft') {
-    const made = listCounts(batch)?.students ?? 0
+    const made = listCounts(batch)?.[kind] ?? 0
+    const linked = batch.summary?.linkedParents ?? 0
     const gone = status === 'undone'
     return (
       <>
-        <ModalHeader title={TITLE} />
+        <ModalHeader title={title} />
         <ModalBody>
           <div className="flex items-center gap-2.5">
             {gone ? <ArrowUturnLeftIcon className="h-6 w-6 shrink-0 text-slate-500" aria-hidden="true" /> : <CheckCircleIcon className="h-7 w-7 shrink-0 text-emerald-700" aria-hidden="true" />}
-            <StepHeading key={status}>{gone ? 'This import was undone' : `${kindCount('students', made)} added`}</StepHeading>
+            <StepHeading key={status}>{gone ? 'This import was undone' : !made && linked ? `${kindCount(kind, linked)} linked` : `${kindCount(kind, made)} added`}</StepHeading>
           </div>
           {gone ? <UndoneNote undone={batch.undone ?? null} /> : (
             <>
+              {linked > 0 && <p className="text-sm text-slate-600">{linkedLine(linked)}</p>}
+              <InvitePeople batchId={batch.batchId} pending={invitesPending ?? 0} onInvited={invited} className="rounded-2xl border border-line px-4 py-4" />
               <p className="text-sm text-slate-600">
                 Something not right? You can undo this for 30 days, here or under <Link href={IMPORT_PATH} className="font-medium text-accent hover:text-accent-strong">Bring in your lists</Link>.
               </p>
@@ -157,20 +181,22 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
 
   const others = leftOutSheets(sheets)
   if (check) {
-    const { create, problems: out } = check.counts.students
-    const here = alreadyHere(check, 'students')
-    const blocker = holdsMore(check) ? 'This import was changed in another window. Go back and choose the file again.' : outdated ? null : importBlocker(check, sheets)
+    const { create, linked = 0, problems: out } = check.counts[kind]
+    const coming = create + linked
+    const here = alreadyHere(check, kind)
+    const blocker = holdsMore(check, kind) ? 'This import was changed in another window. Go back and choose the file again.' : outdated ? null : importBlocker(check, sheets)
     const { notes } = splitProblems(check.problems)
     return (
       <>
-        <ModalHeader title={TITLE} />
+        <ModalHeader title={title} />
         <ModalBody>
           <Stepper steps={STEPS} at={2} />
           <div>
-            <StepHeading key="review">{create ? kindCount('students', create).replace('student', 'new student') : 'No new students'}</StepHeading>
+            <StepHeading key="review">{create ? newOnes(kind, create) : linked ? `${kindCount(kind, linked)} to link` : `No new ${kind}`}</StepHeading>
             <div className="mt-1 space-y-1 text-sm text-slate-600">
-              {create > 0 && <p>Nothing is added until you press Import.</p>}
-              {here.sure > 0 && <p>{number(here.sure)} already at your school. Their details stay as they are.</p>}
+              {coming > 0 && <p>Nothing is added until you press Import.{MAKES_ACCOUNTS.includes(kind) && ' You can send the invites right after.'}</p>}
+              {create > 0 && linked > 0 && <p>{number(linked)} more already {linked === 1 ? 'has' : 'have'} an account, and {linked === 1 ? 'gets' : 'get'} linked to their children.</p>}
+              {here.sure > 0 && <p>{number(here.sure)} {KEPT_AS[kind]}</p>}
               {check.enrolSummary && <p>{check.enrolSummary}</p>}
               {others && <p><Said>{others}</Said></p>}
               <SheetNotes notes={notes} sheets={sheets} />
@@ -187,10 +213,14 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
           {(out > 0 || check.problems.length > 0) && (
             <div className="*:first:mt-0">
               <HeldBack check={check} sheets={sheets} wayBack={wayBack} />
-              <WorthALook check={check} sheets={sheets} wayBack={wayBack} inStudents />
+              <WorthALook check={check} sheets={sheets} wayBack={wayBack} inStudents={kind === 'students'} />
             </div>
           )}
+          <NewAdmins check={check} wayBack={wayBack} />
           {check.newStudents.length > 0 && <NewPeople kind="students" people={check.newStudents} total={check.newStudentsTotal} />}
+          {check.newStaff.length > 0 && <NewPeople kind="staff" people={check.newStaff} total={check.newStaffTotal} />}
+          {check.newParents.length > 0 && <NewPeople kind="parents" people={check.newParents} total={check.newParentsTotal} />}
+          {check.classPlan.length > 0 && <ClassPlan classes={check.classPlan} total={check.classPlanTotal} />}
         </ModalBody>
         <ModalFooter>
           <p id={blockerId} role={error ? 'alert' : busy ? 'status' : undefined} className={`mr-auto min-w-0 break-words text-sm ${error ? 'text-rose-700' : 'text-slate-600'}`}>
@@ -199,7 +229,7 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
           <Button variant="secondary" disabled={busy !== null} onClick={backToFound}>Back</Button>
           {outdated
             ? <Button loading={busy === 'check'} onClick={() => void runCheck()}>Check again</Button>
-            : <Button loading={busy === 'apply'} disabled={blocker !== null} aria-describedby={blocker ? blockerId : undefined} onClick={() => void apply()}>{create ? `Import ${kindCount('students', create)}` : 'Import'}</Button>}
+            : <Button loading={busy === 'apply'} disabled={blocker !== null} aria-describedby={blocker ? blockerId : undefined} onClick={() => void apply()}>{coming ? `Import ${kindCount(kind, coming)}` : 'Import'}</Button>}
         </ModalFooter>
         {confirm}
       </>
@@ -211,15 +241,15 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
   const blocker = unsaved ? 'Your last change didn’t save. Press Retry at the top.' : settling ? 'One moment.' : checkBlocker(sheets)
   return (
     <>
-      <ModalHeader title={TITLE} actions={touched && <SaveStatusPill status={edits.status} onRetry={() => void edits.retry()} />} />
+      <ModalHeader title={title} actions={touched && <SaveStatusPill status={edits.status} onRetry={() => void edits.retry()} />} />
       <ModalBody>
         <Stepper steps={STEPS} at={1} />
         <div>
           <StepHeading key="match">Match your columns</StepHeading>
-          <p className="mt-1 text-sm text-slate-600">{matchedLine(sheets)}</p>
-          {others && <p className="mt-1 text-sm text-slate-600"><Said>{others}</Said> For staff and classes, use <Link href={IMPORT_PATH} className="font-medium text-accent hover:text-accent-strong">Bring in your lists</Link>.</p>}
+          <p className="mt-1 text-sm text-slate-600">{matchedLine(sheets, kind)}</p>
+          {others && <p className="mt-1 text-sm text-slate-600"><Said>{others}</Said> To bring in everything at once, use <Link href={IMPORT_PATH} className="font-medium text-accent hover:text-accent-strong">Bring in your lists</Link>.</p>}
         </div>
-        {!sure && <Trouble>This file doesn’t look like a list of students. If it is one, check where each column goes.</Trouble>}
+        {!sure && <Trouble>{unsure}</Trouble>}
         {sheets.map((sheet) => (
           <SheetCard
             key={sheet.sheetId}
@@ -230,7 +260,7 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
             failed={unsaved}
             locked={busy === 'check'}
             unread={unread[sheet.sheetId]}
-            studentsOnly={sheets.length > 1 ? 'several sheets' : 'one sheet'}
+            only={{ kind, asks: sheets.length > 1 }}
             onChange={(patch) => edits.change(sheet.sheetId, patch)}
           />
         ))}
@@ -245,35 +275,36 @@ function Steps({ found, sure, leaveRef, onClose, onAnother, onChanged }: StepsPr
   )
 }
 
-function Content({ leaveRef, onClose, onChanged }: Pick<StepsProps, 'leaveRef' | 'onClose' | 'onChanged'>) {
+function Content({ kind, leaveRef, onClose, onChanged }: Pick<StepsProps, 'kind' | 'leaveRef' | 'onClose' | 'onChanged'>) {
   const [read, setRead] = useState<{ batch: ImportBatch; sure: boolean } | null>(null)
   const year = useSelectedYear()
   useEffect(() => { if (!read) leaveRef.current = onClose })
-  if (read) return <Steps key={read.batch.batchId} found={read.batch} sure={read.sure} leaveRef={leaveRef} onClose={onClose} onAnother={() => setRead(null)} onChanged={onChanged} />
+  if (read) return <Steps key={read.batch.batchId} kind={kind} found={read.batch} sure={read.sure} leaveRef={leaveRef} onClose={onClose} onAnother={() => setRead(null)} onChanged={onChanged} />
   return (
     <>
-      <ModalHeader title={TITLE} subtitle={year && `For the ${year.label} school year`} />
+      <ModalHeader title={ONE_KIND[kind].title} subtitle={year && `For the ${year.label} school year`} />
       <ModalBody>
         <Stepper steps={STEPS} at={0} />
         <YearWarning year={year && { id: year.schoolYearId, label: year.label }} otherwise="To use another year, close this and choose it at the top of the menu first." />
-        <ListDropZone onStudents={(batch, sure) => setRead({ batch, sure })} />
+        <ListDropZone only={{ kind, onRead: (batch, sure) => setRead({ batch, sure }) }} />
       </ModalBody>
     </>
   )
 }
 
 interface Props {
+  kind: ImportKind
   isOpen: boolean
   onClose: () => void
-  /** Students were added, or an import was undone. */
+  /** Something was added, its people were invited, or an import was undone. */
   onChanged: () => void
 }
 
-export default function ImportStudentsModal({ isOpen, onClose, onChanged }: Props) {
+export default function ImportDialog({ kind, isOpen, onClose, onChanged }: Props) {
   const leaveRef = useRef(onClose)
   return (
-    <Modal isOpen={isOpen} onClose={() => leaveRef.current()} closeOnEscape ariaLabel={TITLE} style="w-full max-w-3xl" maxHeightClass="max-h-[90vh]">
-      <Content leaveRef={leaveRef} onClose={onClose} onChanged={onChanged} />
+    <Modal isOpen={isOpen} onClose={() => leaveRef.current()} closeOnEscape ariaLabel={ONE_KIND[kind].title} style="w-full max-w-3xl" maxHeightClass="max-h-[90vh]">
+      <Content kind={kind} leaveRef={leaveRef} onClose={onClose} onChanged={onChanged} />
     </Modal>
   )
 }

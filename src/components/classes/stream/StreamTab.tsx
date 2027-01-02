@@ -14,8 +14,10 @@ import DeleteAnnouncementModal from '@/components/announcements/DeleteAnnounceme
 import TabEmptyState from '@/components/classes/page/TabEmptyState'
 import type { ClassTabProps } from '@/components/classes/page/tabs'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import { classFirstSteps } from '@/lib/classFirstSteps'
 import { buildFeed, resolveAuthor } from '@/lib/classStream'
 import type { AnnouncementDetail, AnnouncementItem } from '@/services/types/announcement'
+import FirstSteps from './FirstSteps'
 import StreamComposer from './StreamComposer'
 import StreamNoticeRow from './StreamNoticeRow'
 import StreamPostCard from './StreamPostCard'
@@ -88,6 +90,7 @@ const StreamTab: FC<ClassTabProps> = ({ classId, data }) => {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {canEdit && <FirstSteps classId={classId} steps={classFirstSteps(cls, stream.hasAssessments)} />}
         {canEdit ? (
           <StreamComposer
             classId={classId}

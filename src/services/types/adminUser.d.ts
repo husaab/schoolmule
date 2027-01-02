@@ -87,7 +87,38 @@ export interface InviteUserRequest {
   accessRoleId?: string | null;
   /** Admins only: they also teach. Omitted = no. */
   alsoTeaches?: boolean;
+  /** Parents only: their children, linked in the same step. */
+  children?: { studentId: string; relation: string }[];
 }
+
+/** POST /admin/users. */
+export interface InvitedUser extends SchoolUser {
+  inviteSent: boolean;
+  /** Somebody who had an account here: they were linked to these children, and got no email. */
+  linkedExisting?: boolean;
+}
+
+/** Somebody whose email is on a child's file, and who has no account linked to that child yet. */
+export interface ParentOnFile {
+  email: string;
+  name: string;
+  /** They can sign in already, and only get linked. */
+  hasAccount: boolean;
+  /** Why this address can't be invited. */
+  blocked: 'TAKEN' | 'STUDENT' | 'CLOSED' | 'NEW_STAFF' | 'OTHER_NAME' | null;
+  children: { name: string; grade: string }[];
+}
+
+/** GET /admin/users/parents-on-file: always the school's current year. */
+export interface ParentsOnFile {
+  parents: ParentOnFile[];
+  studentsWithoutEmail: number;
+  /** Invites a school on trial has left today; null where there is no limit. */
+  invitesLeft: number | null;
+}
+
+/** not_sent: the account is there, the email isn't. skipped: not on the list any more. full: today's limit. */
+export type ParentInviteStatus = 'invited' | 'linked' | 'not_sent' | 'skipped' | 'full' | 'failed';
 
 export interface UpdateSchoolUserRequest {
   firstName: string;

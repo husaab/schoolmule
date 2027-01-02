@@ -30,7 +30,7 @@ import {
   PhotoIcon,
   RocketLaunchIcon
 } from '@heroicons/react/24/outline';
-import { useState, useEffect, Fragment } from 'react';
+import { useEffect } from 'react';
 import { useUserStore } from '@/store/useUserStore'
 import { MEDIA_ASK_MS, mediaOwner, useMediaLibraryStore } from '@/store/useMediaLibraryStore';
 import { useStaffDirectoryStore } from '@/store/useStaffDirectoryStore';
@@ -49,6 +49,7 @@ import ScheduleMenu from '@/components/schedulePlanner/ScheduleMenu'
 import { ViewSwitchRow } from '@/components/navbar/ViewSwitcher'
 import AccountMenu from './AccountMenu'
 import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
+import { MenuList, useMenuSection } from './MenuList'
 import SchoolMenu from './SchoolMenu'
 import { NavItem, NavRule, NavSection, SubNavGroup, SubNavItem } from './rows'
 import { useListImportOn } from '@/hooks/useListImportOn'
@@ -195,11 +196,11 @@ const Sidebar = () => {
   const isAdminPanelPath =
     (pathname.startsWith('/admin-panel') && !isRegistrationPath && !isShopPath) || (showAdminPanel && isSchoolSchedulePath);
 
-  const [attendanceOpen, setAttendanceOpen] = useState(isAttendancePath);
-  const [registrationOpen, setRegistrationOpen] = useState(isRegistrationPath);
-  const [shopOpen, setShopOpen] = useState(isShopPath);
-  const [adminPanelOpen, setAdminPanelOpen] = useState(isAdminPanelPath);
-  const [financeOpen, setFinanceOpen] = useState(isFinancePath);
+  const [attendanceOpen, toggleAttendance] = useMenuSection('attendance', isAttendancePath);
+  const [registrationOpen, toggleRegistration] = useMenuSection('forms', isRegistrationPath);
+  const [shopOpen, toggleShop] = useMenuSection('shop', isShopPath);
+  const [adminPanelOpen, toggleAdminPanel] = useMenuSection('admin', isAdminPanelPath);
+  const [financeOpen, toggleFinance] = useMenuSection('finance', isFinancePath);
 
   useEffect(() => {
     if (user?.id && user.role !== 'STUDENT') void loadMeetings();
@@ -308,7 +309,7 @@ const Sidebar = () => {
         </button>
       </div>
 
-      <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2 pt-1">
+      <MenuList>
         {isParent && <ChildSwitcher />}
 
         {mainLinks.map(link => (
@@ -341,7 +342,7 @@ const Sidebar = () => {
                 path="/attendance"
                 icon={ClipboardDocumentCheckIcon}
                 isOpen={attendanceOpen}
-                onToggle={() => setAttendanceOpen(!attendanceOpen)}
+                onToggle={toggleAttendance}
                 isActive={isAttendancePath}
               >
                 {canGeneralAttendance && <SubNavItem href="/attendance/general" label="General Attendance" isActive={isAt('/attendance/general')} />}
@@ -380,7 +381,7 @@ const Sidebar = () => {
                 path="/admin-panel/forms"
                 icon={ClipboardDocumentListIcon}
                 isOpen={registrationOpen}
-                onToggle={() => setRegistrationOpen(!registrationOpen)}
+                onToggle={toggleRegistration}
                 isActive={isRegistrationPath}
               >
                 <SubNavItem href="/admin-panel/forms" label="Form Builder" isActive={pathname === '/admin-panel/forms'} />
@@ -394,7 +395,7 @@ const Sidebar = () => {
                 path="/admin-panel/shop"
                 icon={ShoppingBagIcon}
                 isOpen={shopOpen}
-                onToggle={() => setShopOpen(!shopOpen)}
+                onToggle={toggleShop}
                 isActive={isShopPath}
                 badge={newShopOrders}
                 badgeTitle={newShopOrders === 1 ? 'new order' : 'new orders'}
@@ -413,7 +414,7 @@ const Sidebar = () => {
                 path="/admin-panel/shop"
                 icon={ShoppingBagIcon}
                 isOpen={shopOpen}
-                onToggle={() => setShopOpen(!shopOpen)}
+                onToggle={toggleShop}
                 isActive={isShopPath}
                 badge={handoutWaiting}
                 badgeTitle={handoutWaiting === 1 ? 'order waiting to be handed out' : 'orders waiting to be handed out'}
@@ -428,7 +429,7 @@ const Sidebar = () => {
                 path="/finance"
                 icon={BanknotesIcon}
                 isOpen={financeOpen}
-                onToggle={() => setFinanceOpen(!financeOpen)}
+                onToggle={toggleFinance}
                 isActive={isFinancePath}
               >
                 <SubNavItem href="/finance/tuition" label="Tuition" isActive={isAt('/finance/tuition') && !isAt('/finance/tuition/statements')} />
@@ -443,18 +444,17 @@ const Sidebar = () => {
                 path="/admin-panel"
                 icon={ShieldCheckIcon}
                 isOpen={adminPanelOpen}
-                onToggle={() => setAdminPanelOpen(!adminPanelOpen)}
+                onToggle={toggleAdminPanel}
                 isActive={isAdminPanelPath}
               >
                 {/* Overview stays pinned first */}
                 {adminPanel.overview && <SubNavItem href={ADMIN_PANEL_OVERVIEW} label="Overview" isActive={pathname === ADMIN_PANEL_OVERVIEW} />}
                 {adminPanel.groups.map((group) => (
-                  <Fragment key={group.label}>
-                    <SubNavGroup label={group.label} />
+                  <SubNavGroup key={group.label} label={group.label}>
                     {group.items.map((item) => (
                       <SubNavItem key={item.href} href={item.href} label={item.label} isActive={item.exact ? pathname === item.href : isAt(item.href)} />
                     ))}
-                  </Fragment>
+                  </SubNavGroup>
                 ))}
               </NavSection>
             )}
@@ -467,7 +467,7 @@ const Sidebar = () => {
         {!isParent && <NavItem href="/whats-new" icon={SparklesIcon} label="What's New" isActive={pathname === '/whats-new'} dot={hasUnread} />}
         <NavItem href="/support" icon={QuestionMarkCircleIcon} label="Help" isActive={pathname === '/support'} />
         <NavItem href="/settings" label="Settings" icon={Cog6ToothIcon} isActive={pathname === '/settings'} />
-      </nav>
+      </MenuList>
 
       {/* SchoolMule, then the person: settings, the SchoolMule website and signing out. For staff who are also parents, the switch sits above it. */}
       <div className="space-y-2 border-t border-(--side-line) px-3 py-(--nav-gap)">

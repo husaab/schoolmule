@@ -304,6 +304,10 @@ export const inviteReadiness = (
   return { kind: 'ready', ready: true, note: `Ready · ${row.studentEmail}` }
 }
 
+/** Everyone who can be invited as they are: an email, and no login yet. */
+export const readyToInvite = (rows: readonly StudentAccountRow[], settings: Pick<ClassroomSettings, 'loginFromGrade'>): StudentAccountRow[] =>
+  rows.filter((row) => inviteReadiness(row, settings).ready)
+
 export interface InviteReview {
   /** Ready, nothing to check: they get the email. */
   send: StudentAccountRow[]

@@ -6,7 +6,7 @@
 import apiClient, { ApiError, isApiError } from './apiClient'
 import { apiUpload } from './apiUpload'
 import type {
-  ImportApplied, ImportBatch, ImportCheck, ImportInvites, ImportList, ImportUndone, SheetPatch,
+  ImportApplied, ImportBatch, ImportCheck, ImportInvites, ImportKind, ImportList, ImportUndone, SheetPatch,
 } from './types/listImport'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -25,9 +25,10 @@ export async function listImports(): Promise<ImportList> {
   }
 }
 
-/** Reads the files. Nothing is brought in yet. */
-export async function createBatch(files: File[]): Promise<ImportBatch> {
+/** Reads the files. Nothing is brought in yet. `expected`: what the person said they hold. */
+export async function createBatch(files: File[], expected?: ImportKind): Promise<ImportBatch> {
   const form = new FormData()
+  if (expected) form.append('expected', expected)
   for (const file of files) form.append('files', file, file.name)
   return (await apiUpload<Envelope<ImportBatch>>(`${base}/batches`, form)).data
 }
@@ -57,8 +58,8 @@ export async function checkBatch(batchId: string): Promise<ImportCheck> {
 /** `checkToken` is the last check's. 409 CHECK_AGAIN when anything it said has changed. */
 export const applyBatch = (batchId: string, checkToken: string) => post<ImportApplied>(`${one(batchId)}/apply`, { checkToken })
 
-/** Emails the staff this import made who have no invitation yet. The server waits 0.6 s between two, so this can take a while. */
-export const sendBatchInvites = (batchId: string) => post<ImportInvites>(`${one(batchId)}/invites`)
+/** Emails `most` of the people this import made who have no invitation yet. The server waits 0.6 s between two. */
+export const sendBatchInvites = (batchId: string, most: number) => post<ImportInvites>(`${one(batchId)}/invites`, { most })
 
 export const undoBatch = (batchId: string) => post<ImportUndone>(`${one(batchId)}/undo`)
 

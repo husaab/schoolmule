@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
  * Someone starts their own school at /start, and the school's sign-up page
  * works for everyone else at once (spec: 2026-12-29-self-serve-signup-design).
  *
- * The backend must run with SELF_SERVE_SIGNUP=on and any made-up
+ * The backend must run with SELF_SERVE_SIGNUP=on, LIST_IMPORT=on and any made-up
  * RESEND_API_KEY (the sender drops mail to example.test, but it won't start
  * without a key). A code is stored only as a hash, so say how to find one:
  * E2E_SIGNUP_CODE is a command that prints the open code for the address given
@@ -31,7 +31,7 @@ test('start a school, land in it, and find its sign-up page', async ({ page, bro
 
   // Step 1: an email, proved with a code, and a password. A wrong code says so and can be tried again.
   await page.getByLabel('Your name').fill('Test Founder');
-  await page.getByLabel('Work email').fill(email);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   const code = execSync(`${FIND_CODE} ${email}`, { encoding: 'utf8' }).trim();
@@ -58,6 +58,9 @@ test('start a school, land in it, and find its sign-up page', async ({ page, bro
   await page.locator('#start-link').fill(link);
   await expect(page.getByText('Available', { exact: true })).toBeVisible();
   await page.getByText('50 to 150').click();
+  await expect(page.getByRole('radio', { name: '2 terms' })).toBeChecked();
+  await page.getByText('3 terms', { exact: true }).click();
+  await expect(page.getByText('You can change the dates later.')).toContainText('Dec 31');
   await page.locator('input[type=file]').setInputFiles(LOGO);
   await page.getByRole('checkbox', { name: /I agree to the/ }).check();
   // Once the school is made the page lets go of the password, though it waits for the logo, and calls that no mistake.
@@ -75,6 +78,29 @@ test('start a school, land in it, and find its sign-up page', async ({ page, bro
   await expect(page.getByText('Choose a password')).toHaveCount(0);
   await page.getByText('Share your sign-up page').click();
   await expect(page.locator(`input[value$="/signup/${link}"]`)).toBeVisible();
+
+  // The terms they chose are there, and a new class starts on today's.
+  await page.getByRole('button', { name: 'Create a class' }).click();
+  const terms = page.getByRole('dialog').getByLabel(/^Term/).locator('option');
+  await expect(terms.filter({ hasText: /^Term \d/ })).toHaveCount(3);
+  await expect(page.getByRole('dialog').getByLabel(/^Term/)).not.toHaveValue('');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+  // A staff list from here: the page reads the school again once it is in, and not over and over.
+  await page.getByRole('button', { name: 'Invite people' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Import a spreadsheet' }).click();
+  const importing = page.getByRole('dialog', { name: 'Import staff' });
+  const list = `First name,Last name,Email,Role\nTest,Teacher,teacher.${id}@example.test,Teacher`;
+  await importing.locator('input[type=file]').setInputFiles({ name: 'staff.csv', mimeType: 'text/csv', buffer: Buffer.from(list) });
+  await importing.getByRole('button', { name: 'Continue' }).click();
+  let reads = 0;
+  page.on('request', (r) => { if (r.method() === 'GET' && r.url().endsWith('/school-setup')) reads += 1; });
+  await importing.getByRole('button', { name: /^Import 1/ }).click();
+  await expect(importing.getByRole('button', { name: 'Send the invite' })).toBeVisible();
+  await page.waitForTimeout(2000);
+  expect(reads).toBeGreaterThan(0);
+  expect(reads).toBeLessThan(4);
+  await importing.getByRole('button', { name: 'Close' }).first().click();
 
   // Outside, to someone who isn't signed in: by its link and by search.
   const visitor = await (await browser.newContext()).newPage();

@@ -12,17 +12,16 @@ import { IMPORT_KINDS, alreadyHere, importBlocker, isUnread, kindLabel, lookToo,
 import type { ImportCheck, ImportSheet } from '@/services/types/listImport'
 import { HeldBack, WorthALook, listId } from './CheckProblems'
 import ClassPlan from './ClassPlan'
+import NewAdmins from './NewAdmins'
 import NewPeople from './NewPeople'
 import Said from './Said'
 import SheetNotes from './SheetNotes'
 import StepTitle from './StepTitle'
-import { useFirst } from './useFirst'
 
 const number = (n: number) => n.toLocaleString('en-CA')
 const cell = 'px-3 py-2.5 text-right tabular-nums'
 const heading = 'px-3 py-2 text-right font-medium'
 const quietLink = 'cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
-const ADMINS_SHOWN = 20
 
 interface Props {
   sheets: ImportSheet[]
@@ -39,13 +38,12 @@ interface Props {
 }
 
 export default function CheckStep({ sheets, check, changes, outdated, busy, error, onBack, onCheck, onApply }: Props) {
-  const { counts, problems, newStudents, newStudentsTotal, newStaff, newStaffTotal, admins, adminsTotal, classPlan, classPlanTotal, enrolSummary } = check
+  const { counts, problems, newStudents, newStudentsTotal, newStaff, newStaffTotal, newParents, newParentsTotal, classPlan, classPlanTotal, enrolSummary } = check
   const kinds = IMPORT_KINDS.filter((k) => sheets.some((s) => s.kind === k))
   const blocker = outdated ? null : importBlocker(check, sheets)
   const { notes } = splitProblems(problems)
   const totals = problemTotals(check)
   const alsoLook = outdated ? [] : lookToo(totals)
-  const firstAdmins = useFirst(admins, adminsTotal, ADMINS_SHOWN)
 
   const wayBack = (
     <button type="button" disabled={busy !== null} onClick={onBack} className={`${quietLink} disabled:cursor-not-allowed disabled:opacity-60`}>
@@ -69,12 +67,15 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         </thead>
         <tbody className="divide-y divide-line border-b border-line">
           {kinds.map((kind) => {
-            const { create, problems: out } = counts[kind]
+            const { create, linked = 0, problems: out } = counts[kind]
             const { sure, unsure: notSure } = alreadyHere(check, kind)
             return (
               <tr key={kind}>
                 <th scope="row" className="py-2.5 text-left font-medium text-slate-900">{kindLabel(kind)}</th>
-                <td className={`${cell} font-semibold text-slate-900`}>{number(create)}</td>
+                <td className={`${cell} font-semibold text-slate-900`}>
+                  {number(create)}
+                  {linked > 0 && <span className="block text-xs font-normal text-slate-600">{number(linked)} more to link</span>}
+                </td>
                 <td className={`${cell} text-slate-600`}>
                   {number(sure)}
                   {notSure > 0 && <span className="block text-xs text-amber-800">{number(notSure)} not sure</span>}
@@ -93,21 +94,11 @@ export default function CheckStep({ sheets, check, changes, outdated, busy, erro
         <SheetNotes notes={notes.filter((n) => !isUnread(n))} sheets={sheets} />
       </div>
 
-      {admins.length > 0 && (
-        <section aria-labelledby="import-admins" className="mt-6 max-w-2xl rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <h3 id="import-admins" className="font-semibold">{adminsTotal === 1 ? 'This person will be an administrator' : 'These people will be administrators'}</h3>
-          <p>Administrators can see and change everything at your school. If that isn’t right, change how their role is read. {wayBack}</p>
-          <ul className="mt-2 space-y-0.5">
-            {firstAdmins.shown.map(({ sheetId, row, name, email }) => (
-              <li key={`${sheetId}-${row}`} className="break-words"><bdi className="font-medium">{name}</bdi>, {email}</li>
-            ))}
-          </ul>
-          {firstAdmins.more}
-        </section>
-      )}
+      <NewAdmins check={check} wayBack={wayBack} className="mt-6" />
 
       {newStudents.length > 0 && <NewPeople kind="students" people={newStudents} total={newStudentsTotal} />}
       {newStaff.length > 0 && <NewPeople kind="staff" people={newStaff} total={newStaffTotal} />}
+      {newParents.length > 0 && <NewPeople kind="parents" people={newParents} total={newParentsTotal} />}
       {classPlan.length > 0 && <ClassPlan classes={classPlan} total={classPlanTotal} />}
 
       {/* Before the button, so nobody brings the rest in without seeing these. */}

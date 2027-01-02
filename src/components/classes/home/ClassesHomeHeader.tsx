@@ -5,9 +5,9 @@
 // the year's classes; an icon alone on a phone).
 'use client'
 
-import { PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, PlusIcon } from '@heroicons/react/24/outline'
 import Segmented from '@/components/shared/Segmented'
-import PageHeader, { headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import type { TermPayload } from '@/services/types/term'
 
@@ -27,6 +27,8 @@ interface ClassesHomeHeaderProps {
   onViewChange: (view: ClassesView) => void
   /** Omitted when the viewer may not add classes (a past school year, for teachers). */
   onAdd?: () => void
+  /** A class list in a spreadsheet, where the school can bring one in. */
+  onImport?: () => void
 }
 
 const VIEWS: { id: ClassesView; label: string }[] = [
@@ -44,6 +46,7 @@ export default function ClassesHomeHeader({
   view,
   onViewChange,
   onAdd,
+  onImport,
 }: ClassesHomeHeaderProps) {
   const termOptions = [
     { value: 'active', label: activeTerm ? `Active term (${activeTerm.name})` : 'Active term' },
@@ -67,6 +70,12 @@ export default function ClassesHomeHeader({
             className="min-w-[11rem]"
           />
           <Segmented label="View" options={VIEWS} value={view} onChange={onViewChange} />
+          {onImport && (
+            <button type="button" onClick={onImport} className={headerButton}>
+              <ArrowUpTrayIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              Import classes
+            </button>
+          )}
         </>
       )}
       primary={onAdd && (

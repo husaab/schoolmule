@@ -1,13 +1,13 @@
 // Bringing in a school's own lists: what each screen says and allows.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/services/apiClient'
 import {
   FIELDS, IMPORT_KINDS, KIND_CHOICES, PROBLEM_CODES, SAMPLE_ROWS, alreadyHere, canUndo, checkBlocker, checkChanges, checkFiles, checkIsOld, columnName, columnNote, columnTitle, doneProblems, dropFailure, failureText,
-  fieldGroups, fieldLabel, headingRows, importBlocker, importState, importWhen, invitesLine, invitingLine, keepPlaces, keptInOrder, keptReason, leftOutCount, listCounts, lookToo, lookTwice, namesAreWritten, noteText,
+  fieldGroups, fieldLabel, headingRows, importBlocker, importState, importWhen, inviteAll, invitesLine, invitingLine, keepPlaces, keptInOrder, keptReason, leftOutCount, listCounts, lookToo, lookTwice, namesAreWritten, noteText,
   problemAdvice, problemText, problemTotals, readings, rowCounts, rowsIn, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, undoFailure,
   unreadBySheet, valueChoices, withPatch, yearNote,
 } from './listImport'
-import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
+import type { ImportCheck, ImportColumn, ImportInvites, ImportProblem, ImportSheet } from '@/services/types/listImport'
 
 const column = (index: number, mappedTo: string | null, over: Partial<ImportColumn> = {}): ImportColumn => ({
   index, heading: `Column ${index}`, type: 'text', filled: 142, distinct: 100, mappedTo, confidence: mappedTo ? 0.95 : null, ...over,
@@ -21,10 +21,11 @@ const staff = (over: Partial<ImportSheet> = {}) =>
   sheet({ sheetId: 's2', fileName: 'Staff.csv', sheetName: null, kind: 'staff', rowCount: 9, columns: [column(0, 'fullName'), column(1, 'email')], ...over })
 
 describe('kinds and fields', () => {
-  it('offers the three kinds and leaving a sheet out', () => {
+  it('offers the four kinds and leaving a sheet out', () => {
     expect(KIND_CHOICES).toEqual([
       { id: 'students', label: 'Students' },
       { id: 'staff', label: 'Staff' },
+      { id: 'parents', label: 'Parents' },
       { id: 'classes', label: 'Classes' },
       { id: 'skip', label: 'Skip this sheet' },
     ])
@@ -266,12 +267,12 @@ describe('the summary line', () => {
   })
 
   it('adds up the rows of a draft’s sheets, without the ones left out', () => {
-    expect(rowCounts([sheet(), sheet({ rowCount: 8 }), staff(), staff({ kind: 'skip' }), staff({ kind: 'unknown' })])).toEqual({ students: 150, staff: 9, classes: 0 })
+    expect(rowCounts([sheet(), sheet({ rowCount: 8 }), staff(), staff({ kind: 'skip' }), staff({ kind: 'unknown' })])).toEqual({ students: 150, staff: 9, parents: 0, classes: 0 })
   })
 
   it('counts the rows of a draft and what an import made, and never one for the other', () => {
-    const rows = { students: 142, staff: 9, classes: 0 }
-    const created = { students: 140, staff: 9, classes: 0 }
+    const rows = { students: 142, staff: 9, parents: 0, classes: 0 }
+    const created = { students: 140, staff: 9, parents: 0, classes: 0 }
     expect(listCounts({ status: 'draft', summary: { files: ['a.csv'], rows } })).toEqual(rows)
     expect(listCounts({ status: 'applied', summary: { files: ['a.csv'], rows, created } })).toEqual(created)
     expect(listCounts({ status: 'undone', summary: { rows, created } })).toEqual(created)
@@ -498,7 +499,7 @@ describe('problems', () => {
   const many = (code: string, n: number, over: Partial<ImportProblem> = {}) => Array.from({ length: n }, (_, i) => problem(code, { row: i + 2, ...over }))
   const none = { create: 0, already: 0, problems: 0 }
   const checked = (problems: ImportProblem[], problemCounts: Record<string, number>, counts: Partial<ImportCheck['counts']>): ImportCheck => ({
-    counts: { students: none, staff: none, classes: none, ...counts }, problems, problemCounts, ready: true, newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
+    counts: { students: none, staff: none, parents: none, classes: none, ...counts }, problems, problemCounts, ready: true, newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, newParents: [], newParentsTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
   })
   const out = (n: number) => ({ ...none, problems: n })
 
@@ -506,11 +507,11 @@ describe('problems', () => {
     // Two of the rows left out have two problems each: the number is rows, as in the table.
     const small = [...many('MISSING_NAME', 3), ...many('MISSING_GRADE', 2), ...many('OEN_SHARED', 2, { rowComesIn: true }), ...many('BAD_EMAIL', 4, { rowComesIn: true })]
     expect(problemTotals(checked(small, { MISSING_NAME: 3, MISSING_GRADE: 2, OEN_SHARED: 2, BAD_EMAIL: 4 }, { students: out(3) })))
-      .toEqual({ all: 11, leftOut: 3, unsure: 0, whoIsWho: 2, people: 0, withoutValue: 4, others: 0, atLeast: false })
+      .toEqual({ all: 11, leftOut: 3, unsure: 0, whoIsWho: 2, people: 0, partly: 0, withoutValue: 4, others: 0, atLeast: false })
     // The same code leaves a row of staff out and only a value of a student: 10 and 300 here, of which 180 were sent.
     const cut = [...many('BAD_EMAIL', 10), ...many('ALREADY_HERE_UNSURE', 5), ...many('POSSIBLE_DUPLICATE', 5, { rowComesIn: true }), ...many('BAD_EMAIL', 180, { rowComesIn: true })]
     expect(problemTotals(checked(cut, { BAD_EMAIL: 310, ALREADY_HERE_UNSURE: 5, POSSIBLE_DUPLICATE: 5, OEN_UNUSUAL: 7, POSSIBLE_DUPLICATE_STAFF: 3 }, { staff: out(10) })))
-      .toEqual({ all: 330, leftOut: 10, unsure: 5, whoIsWho: 12, people: 3, withoutValue: 300, others: 0, atLeast: false })
+      .toEqual({ all: 330, leftOut: 10, unsure: 5, whoIsWho: 12, people: 3, partly: 0, withoutValue: 300, others: 0, atLeast: false })
   })
 
   it('counts a student with two notes once', () => {
@@ -521,7 +522,7 @@ describe('problems', () => {
   it('counts the values left blank when the rows left out take up all 200', () => {
     const full = many('MISSING_GRADE', 200)
     expect(problemTotals(checked(full, { MISSING_GRADE: 240, BAD_PHONE: 6, HOMEROOM_NOT_FOUND: 1, BAD_EMAIL: 3, ALREADY_HERE_UNSURE: 2 }, { students: out(240) })))
-      .toEqual({ all: 252, leftOut: 240, unsure: 2, whoIsWho: 0, people: 0, withoutValue: 10, others: 0, atLeast: false })
+      .toEqual({ all: 252, leftOut: 240, unsure: 2, whoIsWho: 0, people: 0, partly: 0, withoutValue: 10, others: 0, atLeast: false })
     // An email that isn't one leaves staff out, and is a blank for a student's parent: no more than 4 of these 9 can be staff.
     const mixed = checked(full, { MISSING_GRADE: 240, BAD_PHONE: 6, BAD_EMAIL: 9 }, { students: out(240), staff: out(4) })
     expect(problemTotals(mixed)).toMatchObject({ withoutValue: 11, atLeast: true })
@@ -538,13 +539,32 @@ describe('problems', () => {
     const { lists, totals } = doneProblems(summary)
     expect([lists.leftOut, lists.unsure, lists.notes, lists.whoIsWho, lists.people, lists.withoutValue, lists.others].map((l) => l.length)).toEqual([3, 1, 2, 1, 1, 200, 0])
     // 2 of the 32 emails left a row out, so 30 were left blank.
-    expect(totals).toEqual({ all: 288, leftOut: 3, unsure: 1, whoIsWho: 1, people: 1, withoutValue: 280, others: 0, atLeast: false })
+    expect(totals).toEqual({ all: 288, leftOut: 3, unsure: 1, whoIsWho: 1, people: 1, partly: 0, withoutValue: 280, others: 0, atLeast: false })
   })
 
   it('counts exactly wherever every line of a code is in one list or the other', () => {
     const full = { leftOut: { rows: 240, problems: [...many('MISSING_GRADE', 198), ...many('BAD_EMAIL', 2)] }, withoutValue: [...many('BAD_PHONE', 197, { rowComesIn: true }), ...many('BAD_EMAIL', 3, { rowComesIn: true })] }
     expect(doneProblems({ ...full, problemCounts: { MISSING_GRADE: 250, BAD_PHONE: 260, BAD_EMAIL: 5 } }).totals).toMatchObject({ withoutValue: 263, atLeast: false })
     expect(doneProblems({ ...full, problemCounts: { MISSING_GRADE: 250, BAD_PHONE: 260, BAD_EMAIL: 9 } }).totals).toMatchObject({ withoutValue: 263, atLeast: true })
+  })
+
+  it('a list of parents: what leaves a row out, and who a row comes in without', () => {
+    const partly = [problem('CHILD_NOT_FOUND', { rowComesIn: true }), problem('MISSING_PARENT_EMAIL', { row: 3, rowComesIn: true }), problem('ONE_EMAIL_TWO_PARENTS', { row: 4, rowComesIn: true })]
+    const left = [problem('CHILD_NOT_FOUND', { row: 5, rowComesIn: false }), problem('BAD_EMAIL', { row: 6, rowComesIn: false })]
+    const check = checked([...left, ...partly], { CHILD_NOT_FOUND: 2, MISSING_PARENT_EMAIL: 1, ONE_EMAIL_TWO_PARENTS: 1, BAD_EMAIL: 1 }, { parents: { create: 3, linked: 1, already: 0, problems: 2 } })
+    expect(splitProblems(check.problems)).toMatchObject({ partly, leftOut: left })
+    expect(problemTotals(check)).toMatchObject({ leftOut: 2, partly: 3, withoutValue: 0, others: 0 })
+    expect(lookToo(problemTotals(check))).toEqual([{ list: 'partly', text: '3 parents or children to look at' }])
+    expect(problemAdvice(left, [], false).map((a) => a.text)).toEqual([
+      'Write each child’s name and grade as they are in Students. A child who isn’t at your school yet has to be added first.',
+      "What is wrong in the file itself has to be fixed there. Bring it in again afterwards: whoever is already here isn't added twice.",
+    ])
+  })
+
+  it('parents who only get linked are something to bring in', () => {
+    const only = (linked: number) => checked([], {}, { parents: { create: 0, linked, already: 2, problems: 0 } })
+    expect(importBlocker(only(3), [])).toBeNull()
+    expect(importBlocker(only(0), [])).toBe('Everyone and everything in these lists is already here.')
   })
 
   it('has nothing to list once the lists are gone', () => {
@@ -555,15 +575,15 @@ describe('problems', () => {
   })
 
   it('names what is worth a look before the lists come in, each with its list', () => {
-    expect(lookToo({ unsure: 1, whoIsWho: 2, people: 1, withoutValue: 3, others: 1, atLeast: false })).toEqual([
+    expect(lookToo({ unsure: 1, whoIsWho: 2, people: 1, partly: 0, withoutValue: 3, others: 1, atLeast: false })).toEqual([
       { list: 'unsure', text: "1 already here but we weren't sure" },
       { list: 'whoIsWho', text: '2 students to make sure of' },
       { list: 'people', text: '1 staff member to make sure of' },
       { list: 'withoutValue', text: '3 values left blank' },
       { list: 'others', text: '1 other note' },
     ])
-    expect(lookToo({ unsure: 0, whoIsWho: 1, people: 2, withoutValue: 1, others: 0, atLeast: false }).map((l) => l.text)).toEqual(['1 student to make sure of', '2 staff to make sure of', '1 value left blank'])
-    expect(lookToo({ unsure: 0, whoIsWho: 0, people: 0, withoutValue: 0, others: 0, atLeast: false })).toEqual([])
+    expect(lookToo({ unsure: 0, whoIsWho: 1, people: 2, partly: 0, withoutValue: 1, others: 0, atLeast: false }).map((l) => l.text)).toEqual(['1 student to make sure of', '2 staff to make sure of', '1 value left blank'])
+    expect(lookToo({ unsure: 0, whoIsWho: 0, people: 0, partly: 0, withoutValue: 0, others: 0, atLeast: false })).toEqual([])
   })
 
   it('keeps the students we weren’t sure of apart from the ones who are here', () => {
@@ -573,7 +593,7 @@ describe('problems', () => {
   })
 
   it('counts the rows left out, and those that aren’t listed: a row with two problems is one row', () => {
-    const counts = { students: { create: 0, already: 0, problems: 260 }, staff: { create: 0, already: 0, problems: 5 }, classes: { create: 0, already: 0, problems: 0 } }
+    const counts = { students: { create: 0, already: 0, problems: 260 }, staff: { create: 0, already: 0, problems: 5 }, parents: { create: 0, already: 0, problems: 0 }, classes: { create: 0, already: 0, problems: 0 } }
     const listed = [...Array.from({ length: 150 }, (_, i) => problem('MISSING_NAME', { row: i + 2 })), problem('MISSING_GRADE', { row: 2 })]
     expect(leftOutCount({ counts })).toBe(265)
     expect(rowsIn(listed)).toBe(150)
@@ -674,8 +694,8 @@ describe('the school year', () => {
 describe('whether the lists can come in', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck['counts']> = {}, rest: Partial<ImportCheck> = {}): ImportCheck => ({
-    counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, classes: none, ...over }, problems: [], problemCounts: {}, ready: true,
-    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1', ...rest,
+    counts: { students: { create: 10, already: 0, problems: 0 }, staff: none, parents: none, classes: none, ...over }, problems: [], problemCounts: {}, ready: true,
+    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, newParents: [], newParentsTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1', ...rest,
   })
   const blocking: ImportProblem = { sheetId: 's1', row: null, field: 'grade', code: 'NO_MAPPING_FOR_REQUIRED', message: '', rowComesIn: false }
 
@@ -744,11 +764,28 @@ describe('imports so far', () => {
   })
 
   it('says how the invitations went', () => {
-    expect(invitesLine({ sent: 9, refused: 0 })).toBe('9 invitations sent.')
-    expect(invitesLine({ sent: 1, refused: 0 })).toBe('1 invitation sent.')
-    expect(invitesLine({ sent: 7, refused: 2 })).toBe("7 invitations sent. 2 didn't go out: your school may have reached today's limit. Try those again tomorrow.")
-    expect(invitesLine({ sent: 0, refused: 1 })).toBe("1 didn't go out: your school may have reached today's limit. Try it again tomorrow.")
-    expect(invitesLine({ sent: 0, refused: 0 })).toBe('Everyone has their invitation already.')
+    const so = (sent: number, pending = 0, full = false) => invitesLine({ sent, pending, full })
+    expect(so(9)).toBe('9 invitations sent.')
+    expect(so(1)).toBe('1 invitation sent.')
+    expect(so(7, 2)).toBe("7 invitations sent. 2 didn't go out. Try those again in a few minutes.")
+    expect(so(0, 1)).toBe("1 didn't go out. Try it again in a few minutes.")
+    expect(so(25, 40, true)).toBe("25 invitations sent. Your school has reached today's limit. The other 40 can go out tomorrow: come back here and press it again.")
+    expect(so(0)).toBe('Everyone has their invitation already.')
+  })
+
+  it('invites a long list a few at a time, and stops where something does', async () => {
+    const run = async (...answers: ImportInvites[]) => {
+      const send = vi.fn(async () => answers.shift()!)
+      const seen: number[] = []
+      const so = await inviteAll(send, ({ pending }) => seen.push(pending))
+      return { so, seen, calls: send.mock.calls }
+    }
+    const fine = (left: number): ImportInvites => ({ sent: 20, refused: 0, left, full: false })
+    expect(await run(fine(25), fine(5), { sent: 5, refused: 0, left: 0, full: false })).toEqual({ so: { sent: 45, pending: 0, full: false }, seen: [25, 5, 0], calls: [[20], [20], [20]] })
+    // Today's limit; an email that fails comes first again, so it isn't asked for over and over; somebody else invited them meanwhile.
+    expect((await run(fine(25), { sent: 5, refused: 15, left: 5, full: true })).so).toEqual({ sent: 25, pending: 20, full: true })
+    expect((await run({ sent: 18, refused: 2, left: 7, full: false })).so).toEqual({ sent: 18, pending: 9, full: false })
+    expect((await run({ sent: 0, refused: 0, left: 3, full: false })).so).toEqual({ sent: 0, pending: 3, full: false })
   })
 
   it('says how long the invitations take while they go out', () => {
@@ -867,19 +904,19 @@ describe('a drop the server turned down', () => {
 describe('what changed since the last check', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const check = (over: Partial<ImportCheck> = {}): ImportCheck => ({
-    counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, classes: none }, problems: [], problemCounts: {}, ready: true,
-    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
+    counts: { students: { create: 14, already: 3, problems: 1 }, staff: none, parents: none, classes: none }, problems: [], problemCounts: {}, ready: true,
+    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, newParents: [], newParentsTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: 'New students join 4 classes each in Term 2.', checkToken: 't1', ...over,
   })
   const admin = (name: string) => ({ sheetId: 's2', row: 2, name, email: `${name}@example.test` })
 
   it('is said number by number', () => {
-    expect(checkChanges(check(), check({ counts: { students: { create: 12, already: 5, problems: 1 }, staff: none, classes: none } }))).toEqual([
+    expect(checkChanges(check(), check({ counts: { students: { create: 12, already: 5, problems: 1 }, staff: none, parents: none, classes: none } }))).toEqual([
       'New students: 12, was 14', 'Students already here: 5, was 3',
     ])
   })
 
   it('tells a student who is here from one we weren’t sure of', () => {
-    const students = (already: number) => ({ students: { create: 14, already, problems: 1 }, staff: none, classes: none })
+    const students = (already: number) => ({ students: { create: 14, already, problems: 1 }, staff: none, parents: none, classes: none })
     expect(checkChanges(check({ counts: students(3) }), check({ counts: students(4), problemCounts: { ALREADY_HERE_UNSURE: 1 } }))).toEqual(['Students we weren’t sure of: 1, was 0'])
   })
 

@@ -26,12 +26,13 @@ const count = (n: number, one: string, many: string): string => `${n.toLocaleStr
 
 // ── Kinds and fields ───────────────────────────────────────────────────────
 
-export const IMPORT_KINDS: readonly ImportKind[] = ['students', 'staff', 'classes']
+export const IMPORT_KINDS: readonly ImportKind[] = ['students', 'staff', 'parents', 'classes']
 
 /** What a sheet can be. "unknown" is only ever where one starts. */
 export const KIND_CHOICES: readonly { id: SheetKind; label: string }[] = [
   { id: 'students', label: 'Students' },
   { id: 'staff', label: 'Staff' },
+  { id: 'parents', label: 'Parents' },
   { id: 'classes', label: 'Classes' },
   { id: 'skip', label: 'Skip this sheet' },
 ]
@@ -94,6 +95,29 @@ const STUDENT_GROUPS: readonly FieldGroup[] = [
   },
 ]
 
+const PARENT_GROUPS: readonly FieldGroup[] = [
+  {
+    label: 'Child',
+    fields: [
+      { key: 'childName', label: "Child's full name" },
+      { key: 'childFirstName', label: "Child's first name" },
+      { key: 'childLastName', label: "Child's last name" },
+      { key: 'grade', label: "Child's grade" },
+    ],
+  },
+  ...([['parent', 'Parent', "Parent's", 'Relation to the child'], ['second', 'Second parent', "Second parent's", "Second parent's relation to the child"]] as const).map(([who, label, whose, relation]) => ({
+    label,
+    fields: [
+      { key: `${who}Name`, label: `${whose} full name` },
+      { key: `${who}FirstName`, label: `${whose} first name` },
+      { key: `${who}LastName`, label: `${whose} last name` },
+      { key: `${who}Email`, label: `${whose} email` },
+      { key: `${who}Phone`, label: `${whose} phone` },
+      { key: `${who}Relation`, label: relation },
+    ],
+  })),
+]
+
 export const FIELDS: Record<ImportKind, readonly ImportField[]> = {
   students: STUDENT_GROUPS.flatMap((g) => g.fields),
   staff: [
@@ -104,6 +128,7 @@ export const FIELDS: Record<ImportKind, readonly ImportField[]> = {
     { key: 'role', label: 'Role' },
     { key: 'title', label: 'Job title' },
   ],
+  parents: PARENT_GROUPS.flatMap((g) => g.fields),
   classes: [
     { key: 'subject', label: 'Subject' },
     { key: 'grade', label: 'Grade' },
@@ -118,7 +143,7 @@ const isImportKind = (kind: SheetKind): kind is ImportKind => kind !== 'unknown'
 
 /** The fields as the "Goes to" list shows them. */
 export const fieldGroups = (kind: ImportKind): readonly FieldGroup[] =>
-  kind === 'students' ? STUDENT_GROUPS : [{ label: null, fields: FIELDS[kind] }]
+  kind === 'students' ? STUDENT_GROUPS : kind === 'parents' ? PARENT_GROUPS : [{ label: null, fields: FIELDS[kind] }]
 
 /** "busRoute" → "Bus route", for a field a newer server has. */
 const spelled = (key: string): string => {
@@ -134,13 +159,15 @@ const inSentence = (label: string): string => (/^[A-Z]{2}/.test(label) ? label :
 
 // ── What a sheet needs ─────────────────────────────────────────────────────
 
-const NAME_FIELD: Partial<Record<ImportKind, { whole: string; label: string }>> = {
-  students: { whole: 'name', label: "the student's name" },
-  staff: { whole: 'fullName', label: 'the name' },
+const NAME_FIELD: Partial<Record<ImportKind, { whole: string; first: string; last: string; whose: string; label: string }>> = {
+  students: { whole: 'name', first: 'firstName', last: 'lastName', whose: 'the', label: "the student's name" },
+  staff: { whole: 'fullName', first: 'firstName', last: 'lastName', whose: 'the', label: 'the name' },
+  parents: { whole: 'childName', first: 'childFirstName', last: 'childLastName', whose: "the child's", label: "the child's name" },
 }
 const REQUIRED: Record<ImportKind, readonly string[]> = {
   students: ['grade'],
   staff: ['email'],
+  parents: ['parentEmail'],
   classes: ['subject', 'grade', 'teacher'],
 }
 
@@ -150,10 +177,10 @@ export function stillNeeded(kind: ImportKind, columns: readonly ImportColumn[]):
   const name = NAME_FIELD[kind]
   const needed: string[] = []
   if (name && !has(name.whole)) {
-    const [first, last] = [has('firstName'), has('lastName')]
+    const [first, last] = [has(name.first), has(name.last)]
     if (!first && !last) needed.push(name.label)
-    else if (!first) needed.push('the first name')
-    else if (!last) needed.push('the last name')
+    else if (!first) needed.push(`${name.whose} first name`)
+    else if (!last) needed.push(`${name.whose} last name`)
   }
   return [...needed, ...REQUIRED[kind].filter((f) => !has(f)).map((f) => `the ${inSentence(fieldLabel(kind, f))}`)]
 }
@@ -218,9 +245,10 @@ export const skippedLine = (n: number | undefined): string | null =>
 export const headingRows = (chosen: number, found: number | undefined): number[] =>
   [...new Set([...Array.from({ length: 11 }, (_, i) => i), found ?? chosen, chosen])].sort((a, b) => a - b)
 
+const WHOLE_NAMES = ['name', 'fullName', 'childName', 'parentName']
 /** How the names are written, on a sheet that has whole names in one column; null on any other. */
 export const namesAreWritten = ({ nameOrder, columns }: Pick<ImportSheet, 'nameOrder' | 'columns'>): NameOrder | null =>
-  (nameOrder && columns.some((c) => c.mappedTo === 'name' || c.mappedTo === 'fullName') ? nameOrder : null)
+  (nameOrder && columns.some((c) => c.mappedTo !== null && WHOLE_NAMES.includes(c.mappedTo)) ? nameOrder : null)
 
 const LONGEST_HEADING = 80
 const headingOf = ({ heading }: Pick<ImportColumn, 'heading'>): string => (heading ?? '').replace(/\s+/g, ' ').trim()
@@ -323,8 +351,8 @@ export const valueChoices = (field: ReadField) => VALUE_CHOICES[field]
 
 // ── Changing a sheet ───────────────────────────────────────────────────────
 
-/** Several columns may go to these: "Address", "City" and "Postal code" are put together, in their order. */
-const JOINED = ['address', 'medicalNotes', 'emergencyContact']
+/** Several columns may go to these: "Address", "City" and "Postal code" are put together, in their order, and so are "Child 1" and "Child 2". */
+const JOINED = ['address', 'medicalNotes', 'emergencyContact', 'childName']
 
 /** One column to a field. Another column that had it lets go of it. */
 export function sendTo(columns: readonly ImportColumn[], index: number, field: string | null): { mapping: Record<number, string | null>; letGo: ImportColumn | null } {
@@ -369,6 +397,7 @@ export function withPatch(sheet: ImportSheet, patch: SheetPatch): ImportSheet {
 const KIND_WORDS: Record<ImportKind, [one: string, many: string]> = {
   students: ['student', 'students'],
   staff: ['staff member', 'staff'],
+  parents: ['parent', 'parents'],
   classes: ['class', 'classes'],
 }
 
@@ -380,10 +409,13 @@ export function summaryLine(counts: Partial<ImportCounts> | null | undefined): s
   return parts.length ? parts.join(', ') : null
 }
 
+/** Parents who had an account before the import, and their children now. */
+export const linkedLine = (n: number): string => `${count(n, 'parent', 'parents')} who already had an account ${n === 1 ? 'was' : 'were'} linked to their children.`
+
 /** Rows of each kind in the sheets that stay. */
 export const rowCounts = (sheets: readonly Pick<ImportSheet, 'kind' | 'rowCount'>[]): ImportCounts => {
   const rows = (kind: ImportKind) => sheets.filter((s) => s.kind === kind).reduce((n, s) => n + s.rowCount, 0)
-  return { students: rows('students'), staff: rows('staff'), classes: rows('classes') }
+  return { students: rows('students'), staff: rows('staff'), parents: rows('parents'), classes: rows('classes') }
 }
 
 /** What an import in the list holds: its rows, or what it made once it came in. Null when the server hasn't said. */
@@ -513,6 +545,15 @@ export const PROBLEM_CODES = [
   'NO_ACTIVE_TERM',
   'STAFF_LIMIT',
   'TOO_MANY_PLACES',
+  'MISSING_PARENT_EMAIL',
+  'CHILD_MISSING',
+  'CHILD_NOT_FOUND',
+  'CHILD_SEVERAL',
+  'CHILD_OTHER_GRADE',
+  'EMAIL_IS_STUDENTS',
+  'PARENT_ACCOUNT_CLOSED',
+  'ONE_EMAIL_TWO_PARENTS',
+  'PARENT_TAKEN_OFF',
 ] as const
 export type ProblemCode = (typeof PROBLEM_CODES)[number]
 
@@ -539,7 +580,7 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   MISSING_EMAIL: () => 'There is no email in this row. Staff sign in with theirs.',
   BAD_EMAIL: (f, v) => (v ? `${v}${f && f !== 'email' ? ` (${f})` : ''} isn't a whole email address.` : `The ${f || 'email'} isn't a whole email address.`),
   EMAIL_OTHER_SCHOOL: (_f, v) => `${v ? `${v} belongs` : 'This email belongs'} to another school.`,
-  EMAIL_NOT_ALLOWED: (_f, v) => `${v || 'This email'} can't be used for a staff account.`,
+  EMAIL_NOT_ALLOWED: (_f, v, m) => about(v, m || "This email can't be used for an account."),
   EMAIL_HELD_BY_OTHER: (_f, v, m) => about(v, m || 'This email is on someone else. Everyone needs their own email.'),
   BAD_PHONE: (f, v) => (v ? `${v}${f && ` (${f})`} isn't a phone number.` : `The ${f || 'phone number'} isn't a phone number.`),
   BAD_DATE: (f, v) => (v ? `We couldn't read ${v} as a date.` : `We couldn't read the ${f || 'date'}.`),
@@ -572,6 +613,15 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   // Their values are numbers, which the server's words have already.
   STAFF_LIMIT: (_f, _v, m) => m || "Your school can't add this many staff today. Bring in fewer now, and the others tomorrow.",
   TOO_MANY_PLACES: (_f, _v, m) => m || 'These lists put too many students in too many classes at one time. Bring in fewer at a time.',
+  MISSING_PARENT_EMAIL: () => 'There is no email for this parent. Parents sign in with theirs.',
+  CHILD_MISSING: () => 'There is no child in this row.',
+  CHILD_NOT_FOUND: (_f, v) => `We couldn't find ${v || 'this child'} among your students.`,
+  CHILD_SEVERAL: (_f, v) => `Your school has more than one student called ${v || 'this'}.`,
+  CHILD_OTHER_GRADE: (_f, v) => `${v || 'This child'} is at your school in another grade than your list says.`,
+  EMAIL_IS_STUDENTS: (_f, v) => `${v || 'This email'} is a student's own. A parent needs theirs.`,
+  PARENT_ACCOUNT_CLOSED: (_f, v, m) => about(v, m || "This email has an account at your school that can't be linked to a child right now."),
+  PARENT_TAKEN_OFF: (_f, v) => `Your school took ${v || 'this parent'} off this child, so the list doesn't put them back.`,
+  ONE_EMAIL_TWO_PARENTS: (_f, v) => `${v || 'This email'} is beside two parents. They share one account, in the first one's name.`,
 }
 
 const isProblemCode = (code: string): code is ProblemCode => (PROBLEM_CODES as readonly string[]).includes(code)
@@ -591,14 +641,19 @@ const UNSURE: readonly string[] = ['ALREADY_HERE_UNSURE'] satisfies ProblemCode[
 const WHO_IS_WHO: readonly string[] = ['POSSIBLE_DUPLICATE', 'SAME_NAME_OTHER_GRADE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'SECTION_CONFLICT', 'SECTION_NOT_READ'] satisfies ProblemCode[]
 /** Staff who come in and may have an account here already. */
 const PEOPLE: readonly string[] = ['POSSIBLE_DUPLICATE_STAFF'] satisfies ProblemCode[]
+/** On a list of parents: the row comes in without the child or the parent this names. */
+const PARTLY: readonly string[] = [
+  'MISSING_PARENT_EMAIL', 'CHILD_NOT_FOUND', 'CHILD_SEVERAL', 'CHILD_OTHER_GRADE', 'EMAIL_IS_STUDENTS', 'PARENT_ACCOUNT_CLOSED', 'ONE_EMAIL_TWO_PARENTS', 'PARENT_TAKEN_OFF',
+  'MISSING_NAME', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED', 'EMAIL_HELD_BY_OTHER',
+] satisfies ProblemCode[]
 /** These only ever leave a value blank. */
 const ONLY_A_VALUE: readonly string[] = ['BAD_PHONE', 'BAD_DATE', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'HOMEROOM_NOT_FOUND'] satisfies ProblemCode[]
-/** These leave out a row of this kind, and only a value of a student. */
-const ROW_OR_VALUE: readonly { code: ProblemCode; kind: ImportKind }[] = [{ code: 'BAD_EMAIL', kind: 'staff' }, { code: 'TEACHER_DOES_NOT_TEACH', kind: 'classes' }]
+/** These leave out a row of these kinds, and only a value of a student. */
+const ROW_OR_VALUE: readonly { code: ProblemCode; kinds: readonly ImportKind[] }[] = [{ code: 'BAD_EMAIL', kinds: ['staff', 'parents'] }, { code: 'TEACHER_DOES_NOT_TEACH', kinds: ['classes'] }]
 
 const isBlocking = ({ code }: ImportProblem): boolean => (BLOCKING_CODES as readonly string[]).includes(code)
 
-const LISTS = ['blocking', 'notes', 'leftOut', 'unsure', 'whoIsWho', 'people', 'withoutValue', 'others'] as const
+const LISTS = ['blocking', 'notes', 'leftOut', 'unsure', 'whoIsWho', 'people', 'partly', 'withoutValue', 'others'] as const
 type ProblemListName = (typeof LISTS)[number]
 
 function listOf(problem: ImportProblem): ProblemListName {
@@ -609,13 +664,14 @@ function listOf(problem: ImportProblem): ProblemListName {
   if (!rowComesIn && row !== null) return 'leftOut'
   if (WHO_IS_WHO.includes(code)) return 'whoIsWho'
   if (PEOPLE.includes(code)) return 'people'
+  if (PARTLY.includes(code)) return 'partly'
   return ONLY_A_VALUE.includes(code) || ROW_OR_VALUE.some((r) => r.code === code) ? 'withoutValue' : 'others'
 }
 
 /**
  * What stops everything, the notes about a sheet, the rows left out, the ones
- * that may be a student who is here, the students and the staff to make sure
- * of, the rows that come in without the value that is wrong, and what a newer
+ * that may be a student who is here, the students, the staff and the parents to
+ * make sure of, the rows that come in without the value that is wrong, and what a newer
  * server says that this page has no list for.
  */
 export const splitProblems = (problems: readonly ImportProblem[]): Record<ProblemListName, ImportProblem[]> => {
@@ -674,10 +730,10 @@ function totalsOf({ lists, problemCounts, leftOut, whole, leftOutOf }: Listed) {
   const of = (codes: readonly string[]) => codes.reduce((n, code) => n + (problemCounts[code] ?? 0), 0)
   const among = (list: ImportProblem[], codes: readonly string[]) => list.filter((p) => codes.includes(p.code)).length
   let [withoutValue, atLeast] = [of(ONLY_A_VALUE), false]
-  for (const { code, kind } of ROW_OR_VALUE) {
+  for (const { code, kinds } of ROW_OR_VALUE) {
     const listed = among(lists.withoutValue, [code])
     const most = of([code]) - among(lists.leftOut, [code])
-    const least = whole.leftOut ? most : Math.max(listed, of([code]) - leftOutOf(kind))
+    const least = whole.leftOut ? most : Math.max(listed, of([code]) - kinds.reduce((n, kind) => n + leftOutOf(kind), 0))
     withoutValue += whole.withoutValue ? listed : least
     atLeast ||= !whole.withoutValue && least < most
   }
@@ -688,6 +744,8 @@ function totalsOf({ lists, problemCounts, leftOut, whole, leftOutOf }: Listed) {
     unsure: of(UNSURE),
     whoIsWho: of(WHO_IS_WHO) - lists.whoIsWho.length + rowsIn(lists.whoIsWho),
     people: of(PEOPLE),
+    // Each of these can leave out its row too, so only the ones that were sent are counted.
+    partly: lists.partly.length,
     withoutValue,
     others: Math.max(lists.others.length, of(unknown) - among(lists.leftOut, unknown)),
     atLeast,
@@ -718,15 +776,16 @@ export function doneProblems(summary: ImportSummary | null) {
   return { lists, totals: totalsOf({ lists, problemCounts, leftOut: rows, whole, leftOutOf: () => rows }) }
 }
 
-export type LookList = 'unsure' | 'whoIsWho' | 'people' | 'withoutValue' | 'others'
+export type LookList = 'unsure' | 'whoIsWho' | 'people' | 'partly' | 'withoutValue' | 'others'
 
 /** What to look at before the lists come in though it holds nothing up, a part for each list further down the page. */
 export function lookToo(totals: Pick<ProblemTotals, LookList | 'atLeast'>): { list: LookList; text: string }[] {
-  const { unsure, whoIsWho, people, withoutValue, others, atLeast } = totals
+  const { unsure, whoIsWho, people, partly, withoutValue, others, atLeast } = totals
   const parts: { list: LookList; n: number; text: string }[] = [
     { list: 'unsure', n: unsure, text: `${unsure.toLocaleString('en-CA')} already here but we weren't sure` },
     { list: 'whoIsWho', n: whoIsWho, text: `${kindCount('students', whoIsWho)} to make sure of` },
     { list: 'people', n: people, text: `${kindCount('staff', people)} to make sure of` },
+    { list: 'partly', n: partly, text: `${count(partly, 'parent or child', 'parents or children')} to look at` },
     { list: 'withoutValue', n: withoutValue, text: `${atLeast ? 'at least ' : ''}${count(withoutValue, 'value', 'values')} left blank` },
     { list: 'others', n: others, text: count(others, 'other note', 'other notes') },
   ]
@@ -757,8 +816,9 @@ const GO_BACK: Record<string, string> = {
   GENDER_NOT_READ: 'Say what each gender value means.',
 }
 const NOT_HERE_YET: readonly string[] = ['TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND']
+const CHILD_UNKNOWN: readonly string[] = ['CHILD_NOT_FOUND', 'CHILD_SEVERAL', 'CHILD_OTHER_GRADE']
 const IN_THE_FILE: readonly string[] = [
-  'MISSING_NAME', 'MISSING_GRADE', 'MISSING_EMAIL', 'MISSING_SUBJECT', 'MISSING_TEACHER',
+  'MISSING_NAME', 'MISSING_GRADE', 'MISSING_EMAIL', 'MISSING_SUBJECT', 'MISSING_TEACHER', 'MISSING_PARENT_EMAIL', 'CHILD_MISSING', 'EMAIL_IS_STUDENTS',
   'BAD_EMAIL', 'BAD_PHONE', 'BAD_DATE', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED', 'EMAIL_HELD_BY_OTHER', 'STUDENT_EMAIL_NOT_ALLOWED',
 ] satisfies ProblemCode[]
 /** The codes that a column sent to the wrong field gives, row after row. */
@@ -788,7 +848,9 @@ export function problemAdvice(problems: readonly ImportProblem[], sheets: readon
   if (has(NOT_HERE_YET)) advice.push({ text: 'Each line says why the teacher wasn’t found. Someone who isn’t at your school yet can be brought in with your staff list, or added in Users. Then check again.', goBack: false })
   if (has(['TEACHER_DOES_NOT_TEACH'])) advice.push({ text: 'Turn on “Also teaches” for them in Users. Then check again.', goBack: false })
   if (has(['CLASS_EXISTS_OTHER_TEACHER'])) advice.push({ text: 'A class that is here already is given another teacher in Classes.', goBack: false })
-  if (has(['ALREADY_AS_OTHER_ROLE'])) advice.push({ text: 'Change their account in Users. Then check again.', goBack: false })
+  if (has(CHILD_UNKNOWN)) advice.push({ text: 'Write each child’s name and grade as they are in Students. A child who isn’t at your school yet has to be added first.', goBack: false })
+  if (has(['PARENT_TAKEN_OFF'])) advice.push({ text: 'If a parent who was taken off a child belongs there again, add them in Parent Relations.', goBack: false })
+  if (has(['ALREADY_AS_OTHER_ROLE', 'PARENT_ACCOUNT_CLOSED'])) advice.push({ text: 'Change their account in Users. Then check again.', goBack: false })
   if (has(IN_THE_FILE)) {
     advice.push({
       text: rowsComeIn
@@ -806,8 +868,8 @@ export function importBlocker(check: ImportCheck, sheets: readonly ImportSheet[]
   const [newest] = check.ready ? [] : check.problems.filter((p) => p.row === null && !p.rowComesIn && !isProblemCode(p.code))
   const blocking = check.problems.find(isBlocking) ?? newest
   if (blocking) return problemText(blocking, sheets.find((s) => s.sheetId === blocking.sheetId)?.kind ?? 'unknown')
-  const total = (what: 'create' | 'already' | 'problems') => IMPORT_KINDS.reduce((n, k) => n + check.counts[k][what], 0)
-  if (!total('create')) {
+  const total = (what: 'create' | 'already' | 'problems' | 'linked') => IMPORT_KINDS.reduce((n, k) => n + (check.counts[k][what] ?? 0), 0)
+  if (!total('create') && !total('linked')) {
     const [here, out] = [total('already'), total('problems')]
     if (!here) return out ? 'None of these rows can come in yet. Look under Left out for what to do.' : 'There are no rows to bring in.'
     const doubts = (check.problemCounts.ALREADY_HERE_UNSURE ?? 0) + (check.problemCounts.ROWS_WITHOUT_MAPPED_DATA ?? 0)
@@ -829,7 +891,7 @@ const columnChanges = ({ changedColumns }: ImportCheck): string[] =>
 function newPeopleChanges(before: NewPerson[], after: NewPerson[], whole: boolean, [one, many]: [string, string]): string[] {
   if (!whole) return []
   const at = ({ sheetId, row }: NewPerson) => `${sheetId} ${row}`
-  const title = ({ name, grade, email }: NewPerson) => `“${name}” (${grade ? gradeLabel(grade) : email})`
+  const title = ({ name, grade, email, children = [] }: NewPerson) => `“${name}” (${grade ? gradeLabel(grade) : [email, ...children].join(', ')})`
   const was = new Map(before.map((p) => [at(p), p]))
   const is = new Set(after.map(at))
   const others = after.flatMap((now) => {
@@ -870,6 +932,7 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
     const [many, was, now] = [KIND_WORDS[kind][1], before.counts[kind], after.counts[kind]]
     number(`New ${many}`, was.create, now.create)
     const [here, isHere] = [alreadyHere(before, kind), alreadyHere(after, kind)]
+    if (kind === 'parents') number('Parents with an account to link', was.linked ?? 0, now.linked ?? 0)
     number(`${kindLabel(kind)} already here`, here.sure, isHere.sure)
     number(`${kindLabel(kind)} we weren’t sure of`, here.unsure, isHere.unsure)
     number(`${kindLabel(kind)} left out`, was.problems, now.problems)
@@ -878,10 +941,11 @@ export function checkChanges(before: ImportCheck, after: ImportCheck): string[] 
   const [added, dropped] = [others(after.admins, before.admins), others(before.admins, after.admins)]
   if (added.length) changes.push(`Now an administrator: ${andList(added)}`)
   if (dropped.length) changes.push(`No longer an administrator: ${andList(dropped)}`)
-  const whole = (total: 'newStudentsTotal' | 'newStaffTotal', list: 'newStudents' | 'newStaff') => [before, after].every((c) => c[total] <= c[list].length)
+  const whole = (total: 'newStudentsTotal' | 'newStaffTotal' | 'newParentsTotal', list: 'newStudents' | 'newStaff' | 'newParents') => [before, after].every((c) => c[total] <= c[list].length)
   changes.push(
     ...newPeopleChanges(before.newStudents, after.newStudents, whole('newStudentsTotal', 'newStudents'), KIND_WORDS.students),
     ...newPeopleChanges(before.newStaff, after.newStaff, whole('newStaffTotal', 'newStaff'), KIND_WORDS.staff),
+    ...newPeopleChanges(before.newParents, after.newParents, whole('newParentsTotal', 'newParents'), KIND_WORDS.parents),
     ...classChanges(before, after),
   )
   if (after.enrolSummary && after.enrolSummary !== before.enrolSummary) changes.push(after.enrolSummary)
@@ -912,10 +976,41 @@ export function importWhen({ status, createdAt, appliedAt, undoneAt }: Pick<Impo
   return status === 'applied' && appliedAt ? `Brought in ${importTime(appliedAt)}` : `Started ${importTime(createdAt)}`
 }
 
-export function invitesLine({ sent, refused }: ImportInvites): string {
-  if (!sent && !refused) return 'Everyone has their invitation already.'
+/** People in one call: about twelve seconds, so a long list is many short calls. */
+export const INVITES_AT_ONCE = 20
+
+export interface InvitesSent {
+  sent: number
+  /** Who still has no invitation. */
+  pending: number
+  /** Today's limit for a school on trial is reached. */
+  full: boolean
+}
+
+/**
+ * Invites everyone an import made, a few at a time, until all have theirs or
+ * something stops it. `onSent` is told after each call.
+ */
+export async function inviteAll(send: (most: number) => Promise<ImportInvites>, onSent: (so: InvitesSent) => void): Promise<InvitesSent> {
+  let sent = 0
+  for (;;) {
+    const answer = await send(INVITES_AT_ONCE)
+    sent += answer.sent
+    const so = { sent, pending: answer.left + answer.refused, full: answer.full }
+    onSent(so)
+    // Whoever was refused comes first again, so going on would only ask for them over and over.
+    if (!answer.left || answer.refused || !answer.sent) return so
+  }
+}
+
+export function invitesLine({ sent, pending, full }: InvitesSent): string {
+  if (!sent && !pending) return 'Everyone has their invitation already.'
   const parts = sent ? [`${count(sent, 'invitation', 'invitations')} sent.`] : []
-  if (refused) parts.push(`${refused} didn't go out: your school may have reached today's limit. Try ${refused === 1 ? 'it' : 'those'} again tomorrow.`)
+  if (pending) {
+    parts.push(full
+      ? `Your school has reached today's limit. ${pending === 1 ? 'The last one' : `The other ${pending.toLocaleString('en-CA')}`} can go out tomorrow: come back here and press it again.`
+      : `${pending.toLocaleString('en-CA')} didn't go out. Try ${pending === 1 ? 'it' : 'those'} again in a few minutes.`)
+  }
   return parts.join(' ')
 }
 

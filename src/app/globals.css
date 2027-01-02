@@ -238,7 +238,7 @@
 /* The sidebar: white, with its colour in the icons and in the band at the top.
    The school's card rests half over the band's lower edge (--card-rest below it). */
 .side {
-  --side-text: #33444d; --side-strong: #12212a; --side-muted: #586973; --side-line: #dbe8eb;
+  --side-text: #33444d; --side-strong: #12212a; --side-muted: #586973; --side-line: #dbe8eb; --side-rule: #b9cdd4;
   --side-hover: #eef7f8; --side-ring: #0e7490; --side-badge: #0e7490; --side-badge-text: #fff;
   background: #fff;
 }

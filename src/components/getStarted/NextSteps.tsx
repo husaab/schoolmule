@@ -6,7 +6,7 @@
 
 import { useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { AcademicCapIcon, UserGroupIcon, UserPlusIcon } from '@heroicons/react/24/outline'
-import UserFormModal from '@/components/adminUsers/UserFormModal'
+import AddPeopleModal from '@/components/adminUsers/addPeople/AddPeopleModal'
 import ClassAddModal from '@/components/classes/add/classAddModal'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import StudentAddModal from '@/components/student/add/studentAddModal'
@@ -45,7 +45,7 @@ const actionsFor = (setup: SchoolSetup): Action[] => [
     icon: UserPlusIcon,
     title: 'Invite your staff',
     text: 'Teachers and office staff each get an email to set up their account.',
-    button: 'Invite someone',
+    button: 'Invite people',
   },
 ]
 
@@ -92,7 +92,7 @@ export default function NextSteps({ setup, onAdded, listImport }: Props) {
 
       <StudentAddModal isOpen={open === 'students'} onClose={close} onAdd={onAdded} />
       {open === 'classes' && <ClassAddModal isOpen onClose={close} onAdd={onAdded} />}
-      {open === 'staff' && <UserFormModal isOpen onClose={close} onSaved={onAdded} />}
+      {open === 'staff' && <AddPeopleModal isOpen onClose={close} onChanged={onAdded} />}
     </section>
   )
 }

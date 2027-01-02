@@ -1,7 +1,7 @@
 'use client'
 
 // One import, from what was read to what came in, whatever draws it: its page
-// (ImportFlow) and the Students page's dialog (student/import). Where it is
+// (ImportFlow) and the dialog over another page (ImportDialog). Where it is
 // comes from the server's status; only the check itself is asked again.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -147,8 +147,8 @@ export function useImport(batchId: string, found: ImportBatch | null = null) {
     setBusy('apply')
     setError(null)
     try {
-      const { counts, invitesPending } = await applyBatch(batchId, check.checkToken)
-      const created = { students: counts.students.created, staff: counts.staff.created, classes: counts.classes.created }
+      const { counts, linkedParents, invitesPending } = await applyBatch(batchId, check.checkToken)
+      const created = { students: counts.students.created, staff: counts.staff.created, parents: counts.parents.created, classes: counts.classes.created }
       // It keeps more of what the check said than the check itself listed.
       const now = await getBatch(batchId).catch(() => null)
       setMoved(true)
@@ -159,7 +159,7 @@ export function useImport(batchId: string, found: ImportBatch | null = null) {
         status: 'applied',
         appliedAt: new Date().toISOString(),
         invitesPending,
-        summary: { ...b.summary, created, leftOut: { rows: leftOutCount(check), problems: stayedOut }, makeSure: cameIn, problemCounts: check.problemCounts },
+        summary: { ...b.summary, created, linkedParents, leftOut: { rows: leftOutCount(check), problems: stayedOut }, makeSure: cameIn, problemCounts: check.problemCounts },
       }))
     } catch (err) {
       const why = checkIsOld(err)

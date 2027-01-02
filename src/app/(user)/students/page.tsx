@@ -5,7 +5,7 @@ import Navbar from '../../../components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
 import AssignHomeroomModal from '@/components/student/homeroom/AssignHomeroomModal';
 import StudentAddModal from '@/components/student/add/studentAddModal';
-import ImportStudentsModal from '@/components/student/import/ImportStudentsModal';
+import ImportDialog from '@/components/listImport/ImportDialog';
 import StudentDeleteModal from '@/components/student/delete/studentDeleteModal';
 import RecentlyDeletedStudents from '@/components/student/delete/RecentlyDeletedStudents';
 import StudentEditModal from '@/components/student/edit/studentEditModal';
@@ -35,7 +35,7 @@ import { gradeChips } from '@/lib/gradeChips';
 import { getGradeNumericValue, getGradeLabel } from '@/lib/schoolUtils';
 import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams';
 import { useListImportOn } from '@/hooks/useListImportOn';
-import { IMPORT_STUDENTS_PARAM } from '@/lib/studentListImport';
+import { IMPORT_PARAM } from '@/lib/oneKindImport';
 
 type StudentsView = 'active' | 'archived' | 'deleted';
 const VIEWS: { id: StudentsView; label: string }[] = [
@@ -53,7 +53,7 @@ const contactOf = (student: StudentPayload): string | null =>
 
 const StudentsContent = () => {
 
-    const filters = useFilterParams({ transient: [IMPORT_STUDENTS_PARAM] });
+    const filters = useFilterParams({ transient: [IMPORT_PARAM] });
   const { get, setParams } = filters;
     const [students, setStudents] = useState<StudentPayload[]>([]);
     const [loading, setLoading] = useState(true);
@@ -69,8 +69,8 @@ const StudentsContent = () => {
     const [showAddModal, setShowAddModal] = useState(false);
     // Full admins, where the server reads lists. Open is in the URL, so a link can open it.
     const offersImport = useListImportOn();
-    const importing = offersImport && get(IMPORT_STUDENTS_PARAM) === '1';
-    const setImporting = (open: boolean) => setParams({ [IMPORT_STUDENTS_PARAM]: open ? '1' : null });
+    const importing = offersImport && get(IMPORT_PARAM) === '1';
+    const setImporting = (open: boolean) => setParams({ [IMPORT_PARAM]: open ? '1' : null });
     const [deleteTarget, setDeleteTarget] = useState<StudentPayload | null>(null);
     const [editStudent, setEditStudent] = useState<StudentPayload | null>(null);
     const [archiveTarget, setArchiveTarget] = useState<StudentPayload | null>(null);
@@ -371,7 +371,7 @@ const StudentsContent = () => {
                     onAdd={() => loadStudents()}
                 />
 
-                <ImportStudentsModal isOpen={importing} onClose={() => setImporting(false)} onChanged={loadStudents} />
+                <ImportDialog kind="students" isOpen={importing} onClose={() => setImporting(false)} onChanged={loadStudents} />
 
                 {editStudent && (
                     <StudentEditModal
