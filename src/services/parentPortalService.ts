@@ -12,6 +12,7 @@ import {
   SentReportCard,
 } from './types/parentPortal';
 import type { FamilyRecord } from './types/highSchool';
+import type { FamilyReport, FamilyReports, ReportDraft } from './types/attendance';
 
 /**
  * Fetch the parent overview summary (all linked children, one call)
@@ -131,3 +132,13 @@ export const getChildWeeklySummary = async (
     `/parent-portal/students/${encodeURIComponent(studentId)}/weekly-summary${query}`
   );
 };
+
+// ── Telling the school about an absence ──
+
+const reports = async <T>(path = '', method = 'GET', body?: unknown): Promise<T> =>
+  (await apiClient<{ data: T }>(`/parent-portal/absence-reports${path}`, { method, ...(body !== undefined && { body }) } as Parameters<typeof apiClient>[1])).data;
+
+export const getMyAbsenceReports = () => reports<FamilyReports>();
+export const reportAbsence = (studentIds: string[], report: ReportDraft) => reports<FamilyReport[]>('', 'POST', { studentIds, ...report });
+export const changeMyAbsenceReport = (reportId: string, report: ReportDraft) => reports<FamilyReport>(`/${reportId}`, 'PATCH', report);
+export const cancelMyAbsenceReport = (reportId: string) => reports<{ reportId: string }>(`/${reportId}`, 'DELETE');

@@ -3,14 +3,19 @@
 // Absences: every absence and late of the school's daily attendance over a
 // range of days, with why, and an export of the same list. The filters live
 // in the URL. A row's date opens that day's roll on that student, where the
-// mark, reason and note are changed.
+// mark, reason and note are changed. A row without a reason shows the family's,
+// when they gave one, to use as it is.
+//
+// The second view (?view=reported) is what families told the school.
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownTrayIcon, CalendarDaysIcon, ExclamationTriangleIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { ArrowDownTrayIcon, CalendarDaysIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline'
 import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
+import ReportedByFamilies from '@/components/attendance/reports/ReportedByFamilies'
+import Segmented from '@/components/shared/Segmented'
 import StudentNameLink from '@/components/student/profile/StudentNameLink'
 import EmptyState from '@/components/ui/EmptyState'
 import SearchableSelect from '@/components/ui/SearchableSelect'
@@ -21,11 +26,11 @@ import { ATTENDANCE_STATUS_LABEL, dayFromKey, dayKey, isDayKey, shiftDay } from 
 import { canOpenPath } from '@/lib/permissions'
 import { getGradeLabel, type GradeValue } from '@/lib/schoolUtils'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
-import { downloadAbsences, getAbsences, getAttendanceReasons } from '@/services/attendanceService'
+import { downloadAbsences, getAbsences, getAttendanceReasons, submitGeneralAttendance } from '@/services/attendanceService'
 import type { AbsenceFilters, AbsenceList, AbsenceRow, AttendanceReason } from '@/services/types/attendance'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
-import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, PAGE_LEAD, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 const button =
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
@@ -40,8 +45,27 @@ const StatusPill = ({ status }: { status: AbsenceRow['status'] }) => (
   </span>
 )
 
-function Reason({ row }: { row: AbsenceRow }) {
-  if (!row.reason) return <span className="text-slate-500">{NO_REASON}</span>
+function Reason({ row, busy, onUse }: { row: AbsenceRow; busy: boolean; onUse: (row: AbsenceRow) => void }) {
+  if (!row.reason) {
+    const said = row.reported
+    if (!said) return <span className="text-slate-500">{NO_REASON}</span>
+    return (
+      <span className="block text-slate-700">
+        <span className="break-words">Family reported: {said.reason ?? 'no reason'}{said.note && `. “${said.note}”`}</span>
+        {said.reasonId && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onUse(row)}
+            aria-label={`Use the family's reason for ${row.name} on ${shortDay(row.date)}`}
+            className="block cursor-pointer rounded font-medium text-cyan-700 hover:text-cyan-800 disabled:cursor-wait disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+          >
+            Use this reason
+          </button>
+        )}
+      </span>
+    )
+  }
   return (
     <span className="text-slate-900">
       {row.reason}
@@ -54,7 +78,10 @@ function AbsencesContent() {
   const filters = useFilterParams({ transient: ['page'] })
   const { get, setParams } = filters
   const notify = useNotificationStore((s) => s.showNotification)
-  const canSetUp = canOpenPath('/admin-panel/attendance-reasons', useUserStore((s) => s.user))
+  const user = useUserStore((s) => s.user)
+  const canSetUp = canOpenPath('/admin-panel/attendance-reasons', user)
+  const reportedView = get('view') === 'reported'
+  const [adding, setAdding] = useState(false)
   const gradeOptions = useSchoolGrades().options
 
   const today = dayKey(new Date())
@@ -91,6 +118,22 @@ function AbsencesContent() {
   const list = answer?.list ?? null
   const pages = list ? Math.max(1, Math.ceil(list.pagination.total / list.pagination.limit)) : 1
 
+  // The family's reason goes onto the saved mark as it is; the staff note stays.
+  const [using, setUsing] = useState<string | null>(null)
+  const applyReason = async (row: AbsenceRow) => {
+    if (!user.school || !row.reported?.reasonId) return
+    setUsing(`${row.studentId}:${row.date}`)
+    try {
+      await submitGeneralAttendance({ attendanceDate: row.date, entries: [{ studentId: row.studentId, status: row.status, reasonId: row.reported.reasonId }], school: user.school })
+      notify(`${row.name}: ${row.reported.reason}.`, 'success')
+      setAttempt((n) => n + 1)
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'That didn’t work. Please try again.', 'error')
+    } finally {
+      setUsing(null)
+    }
+  }
+
   const [exporting, setExporting] = useState(false)
   const exportCsv = async () => {
     setExporting(true)
@@ -110,15 +153,32 @@ function AbsencesContent() {
       title="Absences"
       actions={(
         <>
-          {canSetUp && <Link href="/admin-panel/attendance-reasons" className={headerButton}>Change reasons</Link>}
-          <button type="button" onClick={exportCsv} disabled={exporting || loading || !list?.pagination.total} className={headerButton}>
+          {canSetUp && <Link href="/admin-panel/attendance-reasons" className={headerButton}>Settings</Link>}
+          {!reportedView && <button type="button" onClick={exportCsv} disabled={exporting || loading || !list?.pagination.total} className={headerButton}>
             <ArrowDownTrayIcon className="h-4 w-4" aria-hidden />
             {exporting ? 'Exporting…' : 'Export CSV'}
-          </button>
+          </button>}
         </>
+      )}
+      primary={reportedView && (
+        <button type="button" onClick={() => setAdding(true)} className={headerPrimary}>
+          <PlusIcon className="h-4 w-4" aria-hidden /> Add report
+        </button>
       )}
     />
     <div className={PAGE_BODY}>
+      <Segmented
+        label="What to show"
+        options={[{ id: 'marked', label: 'Marked' }, { id: 'reported', label: 'Reported by families' }]}
+        value={reportedView ? 'reported' : 'marked'}
+        // The two look at different days: one back, the other ahead.
+        onChange={(id) => setParams({ view: id === 'reported' ? id : null, from: null, to: null, page: null })}
+        className="mb-5"
+      />
+      {reportedView ? (
+        <ReportedByFamilies today={today} from={get('from')} to={get('to')} onDays={(days) => setParams(days)} reasons={reasons} adding={adding} onAdded={() => setAdding(false)} />
+      ) : (
+      <>
       <p className={PAGE_LEAD}>Absences and lates from General Attendance, with the reason and staff note.</p>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -250,7 +310,7 @@ function AbsencesContent() {
                     <StatusPill status={row.status} />
                   </span>
                   <span className="order-4 col-span-2 md:order-none md:col-span-1">
-                    <Reason row={row} />
+                    <Reason row={row} busy={using !== null} onUse={(r) => void applyReason(r)} />
                   </span>
                   <span className="order-5 col-span-2 break-words text-slate-600 md:order-none md:col-span-1">
                     {row.note && <span className="md:hidden">Staff note: </span>}
@@ -283,6 +343,8 @@ function AbsencesContent() {
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
     </>
   )

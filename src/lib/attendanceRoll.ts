@@ -73,17 +73,17 @@ export function toggleMark(marks: AttendanceMarks, studentId: string, status: At
   return { ...marks, [studentId]: marks[studentId] === status ? null : status }
 }
 
-/** Gives every listed student the same mark and leaves everyone else as they were. */
-export function markAll(marks: AttendanceMarks, studentIds: readonly string[], status: AttendanceStatus): AttendanceMarks {
-  const next = { ...marks }
-  for (const id of studentIds) next[id] = status
-  return next
+/** What a family's report says the mark of a day is (lib/absenceReports reportedMarks). */
+export interface ReportedMark {
+  status: 'ABSENT' | 'LATE'
+  reasonId: string | null
 }
+export type ReportedMarks = Record<string, ReportedMark | undefined>
 
-/** Marks sent to many students at once, kept so it can be taken back. */
+/** "Present" given to many students at once, kept so it can be taken back. */
 export interface BulkMark {
-  ids: string[]
-  status: AttendanceStatus
+  /** Who changed, and to what: Present, or what their family reported. */
+  given: SavedAttendance
   /** What each of them had. */
   before: AttendanceMarks
 }
@@ -91,16 +91,46 @@ export interface BulkMark {
 /** The listed students with no mark yet. */
 export const unmarkedOf = (marks: AttendanceMarks, studentIds: readonly string[]): string[] => studentIds.filter((id) => !marks[id])
 
-/** Remembers what `ids` have before they all get `status`; only those it would change. */
-export function bulkMark(marks: AttendanceMarks, ids: readonly string[], status: AttendanceStatus): BulkMark {
-  const changed = ids.filter((id) => marks[id] !== status)
-  return { ids: changed, status, before: Object.fromEntries(changed.map((id) => [id, marks[id] ?? null])) }
+/**
+ * Everyone in `ids` present, except a child whose family reported them away or
+ * late: that one keeps the mark they have, or gets the reported one.
+ */
+export function bulkPresent(marks: AttendanceMarks, ids: readonly string[], reported: ReportedMarks = {}): BulkMark {
+  const given: SavedAttendance = {}
+  for (const id of ids) {
+    const said = reported[id]
+    const next = said ? (marks[id] ?? said.status) : 'PRESENT'
+    if (marks[id] !== next) given[id] = next
+  }
+  return { given, before: Object.fromEntries(Object.keys(given).map((id) => [id, marks[id] ?? null])) }
+}
+
+export const applyBulk = (marks: AttendanceMarks, bulk: BulkMark): AttendanceMarks => ({ ...marks, ...bulk.given })
+
+/** "12 marked present", "11 marked present, 2 as reported by their families". */
+export function bulkWords({ given }: BulkMark): string {
+  const all = Object.values(given)
+  const present = all.filter((s) => s === 'PRESENT').length
+  const reported = all.length - present
+  if (reported === 0) return `${present} marked present`
+  const family = reported === 1 ? 'their family' : 'their families'
+  return present === 0 ? `${reported} marked as reported by ${family}` : `${present} marked present, ${reported} as reported by ${family}`
+}
+
+/** The family's reason filled in for each of `ids` that now has the reported mark and no reason of its own. */
+export function withReportedReasons(details: MarkDetails, marks: AttendanceMarks, ids: readonly string[], reported: ReportedMarks): MarkDetails {
+  const next = { ...details }
+  for (const id of ids) {
+    const said = reported[id]
+    if (said?.reasonId && marks[id] === said.status && !next[id]?.reasonId) next[id] = { reasonId: said.reasonId, note: next[id]?.note ?? null }
+  }
+  return next
 }
 
 /** Takes a bulk mark back. A student given another mark since keeps that one. */
 export function undoBulk(marks: AttendanceMarks, bulk: BulkMark): AttendanceMarks {
   const next = { ...marks }
-  for (const id of bulk.ids) if (marks[id] === bulk.status) next[id] = bulk.before[id] ?? null
+  for (const [id, status] of Object.entries(bulk.given)) if (marks[id] === status) next[id] = bulk.before[id] ?? null
   return next
 }
 

@@ -16,6 +16,8 @@ interface ParentPageShellProps {
   back?: React.ReactNode
   /** The page's own buttons and pickers, e.g. a term picker. */
   actions?: React.ReactNode
+  /** The page's one main button. */
+  primary?: React.ReactNode
   children: React.ReactNode
 }
 
@@ -23,14 +25,14 @@ interface ParentPageShellProps {
  * Standard scaffold for every parent-portal page: sidebar, the title row with
  * Ask Muley, and the phone tab bar below lg.
  */
-export default function ParentPageShell({ title, meta, lead, back, actions, children }: ParentPageShellProps) {
+export default function ParentPageShell({ title, meta, lead, back, actions, primary, children }: ParentPageShellProps) {
   return (
     <>
       <Navbar />
       <Sidebar />
       {/* pb-24: room for the phone tab bar below lg. */}
       <main className={`${PAGE} pb-24 lg:pb-0`}>
-        <PageHeader title={title} meta={meta} back={back} actions={actions} />
+        <PageHeader title={title} meta={meta} back={back} actions={actions} primary={primary} />
         <div className={`${PAGE_BODY} max-w-7xl`}>
           {lead && <p className={PAGE_LEAD}>{lead}</p>}
           {children}

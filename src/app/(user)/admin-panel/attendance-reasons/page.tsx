@@ -1,7 +1,7 @@
 'use client'
 
-// Attendance Reasons: the school's own list of why a student was absent or
-// late, offered on every attendance roll. A reason on saved attendance can't
+// Attendance Settings: what families can do and are told (FamilySwitches), and
+// the school's own list of why a student was absent or late, offered on every attendance roll. A reason on saved attendance can't
 // be deleted, only retired: old days keep showing it, rolls stop offering it.
 
 import { useCallback, useEffect, useState } from 'react'
@@ -10,6 +10,7 @@ import Navbar from '@/components/navbar/Navbar'
 import Sidebar from '@/components/sidebar/Sidebar'
 import Spinner from '@/components/Spinner'
 import AdminBackLink from '@/components/adminPanel/AdminBackLink'
+import FamilySwitches from '@/components/attendance/reports/FamilySwitches'
 import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer/ConfirmDialog'
 import Modal from '@/components/shared/modal'
 import { Button, Field, ModalBody, ModalFooter, ModalHeader, inputClass } from '@/components/shared/modalKit'
@@ -23,7 +24,7 @@ import {
 } from '@/services/attendanceService'
 import type { AttendanceReason } from '@/services/types/attendance'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import PageHeader, { PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, headerPrimary } from '@/components/shell/PageHeader'
 
 const iconButton =
   'inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500'
@@ -106,7 +107,7 @@ export default function AttendanceReasonsPage() {
       title: 'Delete this reason?',
       message: (
         <>
-          <strong>{r.label}</strong> will be deleted. No saved attendance uses it.
+          <strong>{r.label}</strong> will be deleted. Nothing uses it.
         </>
       ),
       confirmLabel: 'Delete reason',
@@ -162,7 +163,7 @@ export default function AttendanceReasonsPage() {
         )}
         <button
           type="button"
-          title={r.inUse ? 'On saved attendance, so it can’t be deleted' : 'Delete'}
+          title={r.inUse ? 'On saved attendance or a family’s report, so it can’t be deleted' : 'Delete'}
           aria-label={`Delete ${r.label}`}
           disabled={busy || r.inUse}
           onClick={() => remove(r)}
@@ -180,7 +181,7 @@ export default function AttendanceReasonsPage() {
       <Sidebar />
       <main className="min-h-screen bg-white pt-page-top lg:ml-sidebar">
         <PageHeader
-          title="Attendance reasons"
+          title="Attendance settings"
           back={<AdminBackLink />}
           primary={(
             <button type="button" onClick={() => setDraft({ label: '', excused: true })} disabled={!reasons} className={headerPrimary}>
@@ -189,7 +190,9 @@ export default function AttendanceReasonsPage() {
           )}
         />
         <div className={`${PAGE_BODY} max-w-3xl`}>
-          <p className={PAGE_LEAD}>Offered when a student is marked absent or late. Families see the reason and whether it is excused.</p>
+          <FamilySwitches />
+          <h2 className="font-display text-lg font-semibold text-slate-900">Reasons</h2>
+          <p className="mb-4 mt-1 max-w-[68ch] text-sm text-slate-600">Offered when a student is marked absent or late. Families see the reason and whether it is excused.</p>
 
           {!reasons && !failed && (
             <div className="flex justify-center py-24">

@@ -8,7 +8,7 @@ import AttendanceRoll from '@/components/attendance/AttendanceRoll';
 import { savedDayFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
 import { getGradeLabel } from '@/lib/schoolUtils';
 import { getStudentsInClass, getClassById } from '@/services/classService';
-import { getClassAttendanceByDate, submitClassAttendance } from '@/services/attendanceService';
+import { getClassAbsenceReports, getClassAttendanceByDate, submitClassAttendance } from '@/services/attendanceService';
 import { classAttendanceTopic, generalAttendanceTopic } from '@/lib/muley/dataChanges';
 import type { ClassPayload } from '@/services/types/class';
 import { useUserStore } from '@/store/useUserStore';
@@ -47,6 +47,8 @@ function ClassAttendanceContent() {
     [classId],
   );
 
+  const loadReports = useCallback((date: string) => getClassAbsenceReports(classId, date), [classId]);
+
   const save = useCallback(
     async (date: string, changes: AttendanceChanges) => {
       const res = await submitClassAttendance({ classId, attendanceDate: date, ...changes, school: school! });
@@ -73,6 +75,7 @@ function ClassAttendanceContent() {
       back={{ to: '/attendance/class', label: 'All classes' }}
       loadRoster={loadRoster}
       loadMarks={loadMarks}
+      loadReports={loadReports}
       save={save}
       changeTopics={changeTopics}
     />

@@ -148,8 +148,8 @@ const META: Record<string, ToolMeta> = {
     icon: 'photo',
   },
   '/admin-panel/attendance-reasons': {
-    description: 'The reasons offered when a student is absent or late, and which are excused.',
-    keywords: ['absence', 'absent', 'late', 'excused', 'unexcused', 'sick'],
+    description: 'The reasons for an absence, whether parents can report one, and whether they are told.',
+    keywords: ['absence', 'absent', 'late', 'excused', 'unexcused', 'sick', 'reasons', 'report an absence', 'tell parents', 'notify'],
     icon: 'tag',
   },
   '/admin-panel/courses': {

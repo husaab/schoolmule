@@ -29,6 +29,8 @@ export const PAGE_LEAD = 'mb-5 max-w-[68ch] text-sm text-slate-500'
 const HEADER_BUTTON = 'inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9'
 /** The title row's one main button, for a button or a link. */
 export const headerPrimary = `${HEADER_BUTTON} bg-accent text-on-accent hover:bg-accent-strong`
+/** The same in the parent portal's amber. */
+export const headerPrimaryParent = `${HEADER_BUTTON} bg-amber-700 text-white hover:bg-amber-800 focus-visible:ring-amber-600`
 /** Any other button in the title row. */
 export const headerButton = `${HEADER_BUTTON} bg-fill text-slate-900 hover:bg-slate-200`
 

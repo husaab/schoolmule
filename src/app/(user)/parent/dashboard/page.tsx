@@ -5,10 +5,13 @@ import Link from 'next/link'
 import { UserGroupIcon, AcademicCapIcon } from '@heroicons/react/24/outline'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
-import { useVisibleChildren } from '@/store/useSelectedChildStore'
+import { useSelectedChildStore, useVisibleChildren } from '@/store/useSelectedChildStore'
 import { getParentSummary, getRecentPublications } from '@/services/parentPortalService'
 import { ChildSummary } from '@/services/types/parentPortal'
 import ParentPageShell from '@/components/parent/ParentPageShell'
+import { headerPrimaryParent } from '@/components/shell/PageHeader'
+import FamilyReportModal, { type ReportStart } from '@/components/attendance/reports/FamilyReportModal'
+import { useFamilyReports } from '@/hooks/useFamilyReports'
 import ClosedNotice from '@/components/shell/ClosedNotice'
 import ParentFilterBar from '@/components/parent/ParentFilterBar'
 import ParentEmptyState from '@/components/parent/ParentEmptyState'
@@ -94,6 +97,11 @@ const ParentDashboardPage: React.FC = () => {
     }
   }, [user.id, selectedYearId])
 
+  // Telling the school a child is away, where the school takes reports here.
+  const { info: reporting, reload: reloadReports } = useFamilyReports()
+  const family = useSelectedChildStore((s) => s.children)
+  const [reportStart, setReportStart] = useState<ReportStart | null>(null)
+
   const visibleIds = new Set(visibleChildren.map((c) => c.studentId))
   const visibleSummaries =
     visibleChildren.length > 0
@@ -106,7 +114,13 @@ const ParentDashboardPage: React.FC = () => {
     <ParentPageShell
       title={`${timeGreeting()}, ${user.username || 'there'}`}
       meta={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+      primary={reporting && visibleChildren.length > 0 && (
+        <button type="button" onClick={() => setReportStart({ studentId: visibleChildren.length === 1 ? visibleChildren[0].studentId : undefined })} className={headerPrimaryParent}>
+          Report an absence
+        </button>
+      )}
     >
+      {reporting && <FamilyReportModal start={reportStart} info={reporting} family={family} onClose={() => setReportStart(null)} onDone={reloadReports} />}
       <ParentFilterBar />
 
       {loading && (

@@ -6,11 +6,14 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from '@heroicons/react/24/outline'
-import { ChildLite, useVisibleChildren } from '@/store/useSelectedChildStore'
+import { ChildLite, useSelectedChildStore, useVisibleChildren } from '@/store/useSelectedChildStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { getChildAttendance } from '@/services/parentPortalService'
 import { ChildAttendance } from '@/services/types/parentPortal'
 import ParentPageShell from '@/components/parent/ParentPageShell'
+import { headerPrimaryParent } from '@/components/shell/PageHeader'
+import FamilyReportList from '@/components/attendance/reports/FamilyReportList'
+import FamilyReportModal, { type ReportStart } from '@/components/attendance/reports/FamilyReportModal'
 import ChildSections from '@/components/parent/ChildSections'
 import ChildJumpNav from '@/components/parent/ChildJumpNav'
 import ParentFilterBar from '@/components/parent/ParentFilterBar'
@@ -18,7 +21,11 @@ import ParentEmptyState from '@/components/parent/ParentEmptyState'
 import AttendanceMonthGrid from '@/components/parent/AttendanceMonthGrid'
 import TermPicker from '@/components/parent/TermPicker'
 import Spinner from '@/components/Spinner'
+import { EXPLAIN_DAYS, kindWords, toldAbout } from '@/lib/absenceReports'
+import { shiftDay } from '@/lib/attendanceRoll'
 import { reasonLine } from '@/lib/attendanceReasons'
+import { useFamilyReports } from '@/hooks/useFamilyReports'
+import type { FamilyReports } from '@/services/types/attendance'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import CourseAttendanceList from '@/components/highSchool/family/CourseAttendanceList'
 
@@ -51,10 +58,15 @@ const StatTile: React.FC<{ label: string; value: string; accent?: string }> = ({
   </div>
 )
 
-const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = ({
-  child,
-  termId,
-}) => {
+interface ChildAttendanceSectionProps {
+  child: ChildLite
+  termId: string
+  /** What the school takes reports with; null where it doesn't. */
+  reporting: FamilyReports | null
+  onReport: (studentId: string, day: string) => void
+}
+
+const ChildAttendanceSection: React.FC<ChildAttendanceSectionProps> = ({ child, termId, reporting, onReport }) => {
   const [attendance, setAttendance] = useState<ChildAttendance | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [viewMonth, setViewMonth] = useState<Month | null>(null)
@@ -129,6 +141,18 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
     .filter((d) => d.status === 'ABSENT' || d.status === 'LATE')
     .map((d) => ({ ...d, date: d.date.slice(0, 10) }))
     .sort((a, b) => b.date.localeCompare(a.date))
+  /** What was told to the school about a day that has no reason yet, or whether it can still be. */
+  const explaining = (day: string) => {
+    if (!reporting) return null
+    const told = toldAbout(reporting.reports, child.studentId, day)
+    if (told) return <span className="block text-slate-500">{told.mine ? 'You told the school' : 'Told to the school'}: {told.reason ?? kindWords(told)}</span>
+    if (day < shiftDay(reporting.today, -EXPLAIN_DAYS)) return null
+    return (
+      <button type="button" onClick={() => onReport(child.studentId, day)} className="cursor-pointer rounded font-medium text-amber-800 hover:text-amber-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
+        Tell the school why
+      </button>
+    )
+  }
   const canPrev = range && viewMonth ? monthKey(viewMonth) > monthKey(range.first) : false
   const canNext = range && viewMonth ? monthKey(viewMonth) < monthKey(range.last) : false
 
@@ -186,6 +210,7 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
                     {new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}
                   </span>
                   <span className="block text-slate-500">{reasonLine(d.reason, d.excused)}</span>
+                  {!d.reason && explaining(d.date)}
                 </span>
                 <span
                   className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -205,10 +230,12 @@ const ChildAttendanceSection: React.FC<{ child: ChildLite; termId: string }> = (
   )
 }
 
-const ParentAttendanceContent: React.FC = () => {
+type Reporting = ReturnType<typeof useFamilyReports> & { start: ReportStart | null; setStart: (start: ReportStart | null) => void }
+
+const ParentAttendanceContent: React.FC<Reporting> = ({ info, reload, start, setStart }) => {
   // The term lives in the URL (?termId=) so Back, refresh and the sidebar's
   // filter memory all restore it.
-  const { get, setParams } = useFilterParams()
+  const { get, setParams } = useFilterParams({ transient: ['report', 'day'] })
   const termId = get('termId')
   const visibleChildren = useVisibleChildren()
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
@@ -223,8 +250,22 @@ const ParentAttendanceContent: React.FC = () => {
     setParams({ termId: null })
   }, [selectedYearId, setParams])
 
+  // The email's "Tell the school why" (?report=<child>&day=): opens the dialog
+  // on that child and day, unless it was told already, and then lets go of the
+  // address so a refresh doesn't open it again.
+  const family = useSelectedChildStore((s) => s.children)
+  const [asked, askedDay] = [get('report'), get('day')]
+  useEffect(() => {
+    if (!asked || !info || family.length === 0) return
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) ? askedDay : info.today
+    if (!toldAbout(info.reports, asked, day) && family.some((c) => c.studentId === asked)) setStart({ studentId: asked, day })
+    setParams({ report: null, day: null })
+  }, [asked, askedDay, info, family, setParams, setStart])
+  const visibleIds = new Set(visibleChildren.map((c) => c.studentId))
+
   return (
     <>
+      {info && <FamilyReportModal start={start} info={info} family={family} onClose={() => setStart(null)} onDone={reload} />}
       <ParentFilterBar>
         {/* Attendance is a per-term day grid — no "all terms" view */}
         <TermPicker
@@ -235,22 +276,44 @@ const ParentAttendanceContent: React.FC = () => {
         />
       </ParentFilterBar>
 
+      {info && (
+        <FamilyReportList
+          reports={info.reports.filter((r) => visibleIds.has(r.studentId))}
+          named={family.length > 1}
+          today={info.today}
+          onEdit={(report) => setStart({ report })}
+          onChanged={reload}
+        />
+      )}
+
       <ChildSections
-        renderChild={(child) => <ChildAttendanceSection child={child} termId={termId} />}
+        renderChild={(child) => (
+          <ChildAttendanceSection child={child} termId={termId} reporting={info} onReport={(studentId, day) => setStart({ studentId, day })} />
+        )}
       />
       <ChildJumpNav />
     </>
   )
 }
 
-const ParentAttendancePage: React.FC = () => (
-  <ParentPageShell
-    title="Attendance"
-  >
-    <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
-      <ParentAttendanceContent />
-    </Suspense>
-  </ParentPageShell>
-)
+const ParentAttendancePage: React.FC = () => {
+  const reports = useFamilyReports()
+  const visible = useVisibleChildren()
+  const [start, setStart] = useState<ReportStart | null>(null)
+  return (
+    <ParentPageShell
+      title="Attendance"
+      primary={reports.info && visible.length > 0 && (
+        <button type="button" onClick={() => setStart({ studentId: visible.length === 1 ? visible[0].studentId : undefined })} className={headerPrimaryParent}>
+          Report an absence
+        </button>
+      )}
+    >
+      <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
+        <ParentAttendanceContent {...reports} start={start} setStart={setStart} />
+      </Suspense>
+    </ParentPageShell>
+  )
+}
 
 export default ParentAttendancePage

@@ -73,7 +73,7 @@ export const ADMIN_PANEL_GROUPS: readonly PanelGroup[] = [
       { href: '/admin-panel/billing', label: 'Plan and billing', icon: CreditCardIcon, feature: 'billing' },
       { href: '/admin-panel/import', label: 'Bring in your lists', icon: ArrowUpTrayIcon, feature: 'listImport' },
       { href: '/admin-panel/school-calendar', label: 'School Calendar', icon: CalendarDaysIcon },
-      { href: '/admin-panel/attendance-reasons', label: 'Attendance Reasons', icon: TagIcon },
+      { href: '/admin-panel/attendance-reasons', label: 'Attendance Settings', icon: TagIcon },
       { href: '/admin-panel/bells', label: 'School Bells', icon: BellAlertIcon },
       { href: '/admin-panel/school-assets', label: 'School Assets', icon: PhotoIcon },
       { href: '/admin-panel/report-templates', label: 'Report Templates', icon: DocumentTextIcon },

@@ -30,6 +30,8 @@ export interface AbsenceRow {
   reason: string | null;
   excused: boolean | null;
   note: string | null;
+  /** While the mark has no reason: what the family reported for that day. */
+  reported?: { reasonId: string | null; reason: string | null; excused: boolean | null; note: string | null } | null;
 }
 
 export interface AbsenceSummary {
@@ -89,4 +91,61 @@ export interface SavedAttendanceEntry extends AttendanceEntry {
 export interface GetAttendanceResponse {
   status: string;
   data: SavedAttendanceEntry[];
+}
+
+// ── What families report ──
+
+/** Away, arriving late, or picked up early. */
+export type ReportKind = 'absent' | 'late' | 'early';
+
+/** A report as it is written. Days are yyyy-mm-dd, the time is HH:MM. */
+export interface ReportDraft {
+  kind: ReportKind;
+  from: string;
+  to: string;
+  time: string | null;
+  reasonId: string | null;
+  note: string | null;
+}
+
+interface ReportBase extends ReportDraft {
+  reportId: string;
+  studentId: string;
+  studentName: string;
+  reason: string | null;
+  /** Written down by the office, e.g. after a phone call. */
+  byStaff: boolean;
+  createdAt: string;
+}
+
+/** A report as staff see it. */
+export interface AbsenceReport extends ReportBase {
+  grade: string | null;
+  excused: boolean | null;
+  /** Who wrote it; null when the account is gone. */
+  by: string | null;
+}
+
+/** A report as a guardian sees it: another person's has no note and can't be changed. */
+export interface FamilyReport extends ReportBase {
+  mine: boolean;
+}
+
+/** What the parent portal needs to report an absence. `enabled` is the school's own switch. */
+export interface FamilyReports {
+  enabled: boolean;
+  /** Today where the school is. */
+  today: string;
+  reasons: { reasonId: string; label: string }[];
+  reports: FamilyReport[];
+}
+
+/** A school's switches, all off until it turns them on. */
+export interface AbsenceSettings {
+  /** Parents can report an absence. */
+  familiesReport: boolean;
+  /** Parents are told when their child is marked absent. */
+  notifyAbsent: boolean;
+  /** Also when marked late. Only together with notifyAbsent. */
+  notifyLate: boolean;
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   attendanceChanges,
-  bulkMark,
+  applyBulk,
+  bulkPresent,
+  bulkWords,
   countChanges,
   countMarks,
   dayFromKey,
@@ -10,7 +12,6 @@ import {
   detailsSavedElsewhere,
   fromGeneralAfterSave,
   isDayKey,
-  markAll,
   savedDayFromEntries,
   savedFrom,
   savedFromEntries,
@@ -19,6 +20,7 @@ import {
   toggleMark,
   undoBulk,
   unmarkedOf,
+  withReportedReasons,
   withSavedElsewhere,
 } from './attendanceRoll'
 
@@ -38,20 +40,7 @@ describe('toggleMark', () => {
   })
 })
 
-describe('markAll', () => {
-  it('marks only the listed students and keeps everyone else', () => {
-    const before = { s1: 'ABSENT' as const, s2: null, s9: 'LATE' as const }
-    expect(markAll(before, ['s1', 's2', 's3'], 'PRESENT')).toEqual({
-      s1: 'PRESENT',
-      s2: 'PRESENT',
-      s3: 'PRESENT',
-      s9: 'LATE',
-    })
-    expect(before.s1).toBe('ABSENT')
-  })
-})
-
-describe('bulkMark and undoBulk', () => {
+describe('bulkPresent and undoBulk', () => {
   const before = { s1: 'ABSENT' as const, s2: null, s3: 'PRESENT' as const }
 
   it('finds who is not marked yet', () => {
@@ -59,16 +48,47 @@ describe('bulkMark and undoBulk', () => {
   })
 
   it('remembers only the students it changes', () => {
-    expect(bulkMark(before, ['s1', 's2', 's3', 's4'], 'PRESENT')).toEqual({
-      ids: ['s1', 's2', 's4'],
-      status: 'PRESENT',
+    expect(bulkPresent(before, ['s1', 's2', 's3', 's4'])).toEqual({
+      given: { s1: 'PRESENT', s2: 'PRESENT', s4: 'PRESENT' },
       before: { s1: 'ABSENT', s2: null, s4: null },
     })
   })
 
+  it('marks only the listed students and keeps everyone else', () => {
+    const marks = { ...before, s9: 'LATE' as const }
+    expect(applyBulk(marks, bulkPresent(marks, ['s1', 's2']))).toEqual({ s1: 'PRESENT', s2: 'PRESENT', s3: 'PRESENT', s9: 'LATE' })
+    expect(marks.s1).toBe('ABSENT')
+  })
+
+  it('never marks a child present whose family said they are away', () => {
+    const reported = { s1: { status: 'LATE' as const, reasonId: null }, s2: { status: 'ABSENT' as const, reasonId: 'r1' }, s3: { status: 'ABSENT' as const, reasonId: null } }
+    const bulk = bulkPresent(before, ['s1', 's2', 's3', 's4'], reported)
+    // Someone marked already keeps that mark: the teacher has seen them.
+    expect(bulk).toEqual({ given: { s2: 'ABSENT', s4: 'PRESENT' }, before: { s2: null, s4: null } })
+    const marks = applyBulk(before, bulk)
+    expect(withReportedReasons({ s1: { reasonId: null, note: 'x' } }, marks, ['s1', 's2', 's4'], reported)).toEqual({
+      s1: { reasonId: null, note: 'x' },
+      s2: { reasonId: 'r1', note: null },
+    })
+    expect(undoBulk(marks, bulk)).toEqual({ ...before, s4: null })
+  })
+
+  it('keeps a reason already picked over the family’s', () => {
+    const reported = { s1: { status: 'ABSENT' as const, reasonId: 'r1' } }
+    expect(withReportedReasons({ s1: { reasonId: 'r2', note: null } }, { s1: 'ABSENT' }, ['s1'], reported).s1?.reasonId).toBe('r2')
+    expect(withReportedReasons({}, { s1: 'LATE' }, ['s1'], reported)).toEqual({})
+  })
+
+  it('says what was marked', () => {
+    const words = (given: Record<string, 'PRESENT' | 'ABSENT' | 'LATE'>) => bulkWords({ given, before: {} })
+    expect(words({ a: 'PRESENT', b: 'PRESENT' })).toBe('2 marked present')
+    expect(words({ a: 'PRESENT', b: 'ABSENT', c: 'LATE' })).toBe('1 marked present, 2 as reported by their families')
+    expect(words({ b: 'ABSENT' })).toBe('1 marked as reported by their family')
+  })
+
   it('puts everyone back, and keeps a mark given since', () => {
-    const bulk = bulkMark(before, ['s1', 's2', 's3', 's4'], 'PRESENT')
-    const after = { ...markAll(before, bulk.ids, 'PRESENT'), s4: 'LATE' as const }
+    const bulk = bulkPresent(before, ['s1', 's2', 's3', 's4'])
+    const after = { ...applyBulk(before, bulk), s4: 'LATE' as const }
     expect(undoBulk(after, bulk)).toEqual({ s1: 'ABSENT', s2: null, s3: 'PRESENT', s4: 'LATE' })
   })
 })

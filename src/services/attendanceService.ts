@@ -7,6 +7,9 @@ import {
   AbsenceFilters,
   AbsenceList,
   AttendanceReason,
+  AbsenceReport,
+  AbsenceSettings,
+  ReportDraft,
 } from './types/attendance';
 
 /**
@@ -97,3 +100,20 @@ export const createAttendanceReason = (reason: { label: string; excused: boolean
 export const updateAttendanceReason = (id: string, patch: { label?: string; excused?: boolean; retired?: boolean }) => reasonsCall(`/${id}`, 'PATCH', patch);
 export const orderAttendanceReasons = (reasonIds: string[]) => reasonsCall('/order', 'PUT', { reasonIds });
 export const deleteAttendanceReason = (id: string) => reasonsCall(`/${id}`, 'DELETE');
+
+// ── What families report, and the school's switches ──────────────────────────
+
+const data = async <T>(path: string, method = 'GET', body?: unknown): Promise<T> =>
+  (await apiClient<{ data: T }>(`/attendance${path}`, { method, ...(body !== undefined && { body }) } as Parameters<typeof apiClient>[1])).data;
+
+export const getAbsenceSettings = () => data<AbsenceSettings>('/settings');
+export const saveAbsenceSettings = (patch: Partial<AbsenceSettings>) => data<AbsenceSettings>('/settings', 'PUT', patch);
+
+/** Every report that covers any of these days, the whole school's. */
+export const getAbsenceReports = (from: string, to: string = from) => data<AbsenceReport[]>(`/general/reports?from=${from}&to=${to}`);
+/** The same for one class on one day. */
+export const getClassAbsenceReports = (classId: string, date: string) => data<AbsenceReport[]>(`/class/${encodeURIComponent(classId)}/reports?date=${date}`);
+/** The office writes one down for a family. */
+export const createAbsenceReport = (studentIds: string[], report: ReportDraft) => data<AbsenceReport[]>('/general/reports', 'POST', { studentIds, ...report });
+export const updateAbsenceReport = (reportId: string, report: ReportDraft) => data<AbsenceReport>(`/general/reports/${reportId}`, 'PATCH', report);
+export const deleteAbsenceReport = (reportId: string) => data<{ reportId: string }>(`/general/reports/${reportId}`, 'DELETE');

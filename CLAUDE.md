@@ -69,12 +69,21 @@ A save on General Attendance (`POST /api/attendance/general`, web, app or Muley)
 #### Absence reasons and notes (2026-12-25)
 An Absent or Late mark may carry a `reason_id` and a `note` (CHECK: on no other mark), in both tables; `class_attendance` also keeps the teacher's own under a daily copy (`teacher_reason_id`, `teacher_note`). They travel with their mark: copied into classes, kept underneath, brought back when the daily mark is cleared.
 
-- **Reasons**: `attendance_reasons`, a list per school (label, excused, order, `retired_at`), edited in Admin Panel → School setup → Attendance Reasons (`school_setup`). A new school gets the eight defaults from a trigger on `schools`. A used reason can't be deleted (foreign keys, 409 `REASON_IN_USE`), only retired. Excused is read live from the reason, so changing it changes past days. No reason ("No reason given") counts as neither.
+- **Reasons**: `attendance_reasons`, a list per school (label, excused, order, `retired_at`), edited in Admin Panel → School setup → Attendance Settings (`/admin-panel/attendance-reasons`, `school_setup`). A new school gets the eight defaults from a trigger on `schools`. A used reason can't be deleted (foreign keys, 409 `REASON_IN_USE`), only retired. Excused is read live from the reason, so changing it changes past days. No reason ("No reason given") counts as neither.
 - **Saves**: an entry may name `reasonId` and `note`. A key left out (an older app, Muley) keeps what is stored while the mark is the same and clears it when the mark changes; Present always clears.
 - **The note is for staff only.** Never select it in the parent or student queries. Families get the reason's label and `excused` (`/parent-portal/students/:id/attendance`). Muley is given neither; its saves keep them and its undo restores them (`actions/kinds.js` `writeMarks`).
 - **Absences** (`/attendance/absences`, `attendance.daily`): `GET /api/attendance/general/absences` and `.csv`, up to 400 days, filtered on the server.
 - Reports and analytics still count absences as before; they don't read reasons.
 - `scripts/importAbsenceReasons.js` fills them from a DreamClass attendance export (dry run by default). Migration: `attendance_reasons_migration.sql`. Rules on the client: `lib/attendanceRoll.ts` (details), `lib/attendanceReasons.ts`.
+
+#### Families report absences, and are told about them (2027-01-02)
+Two switches per school in Attendance Settings (`school_absence_settings`, no row means off; `GET`/`PUT /api/attendance/settings`). Both are off until the school turns them on, because the second writes to families. Design: `docs/superpowers/specs/2027-01-02-absence-loop-design.md` in the workspace.
+
+- **A report never marks anyone** (`absence_reports`: absent, late or early; days; time; reason; note). A parent writes one on their home or Attendance page (`/parent-portal/absence-reports`), the office writes one down after a call (Absences → Reported by families, `attendance.daily`, whether or not parents can). It belongs to who wrote it: another guardian sees it without its note and can't change it. Taking one back keeps the row (`cancelled_at`).
+- **The rolls show it** under the child's name (`AttendanceRoll`'s `loadReports`). "Mark rest present" gives that child the reported mark, never Present (`bulkPresent` in `lib/attendanceRoll.ts`), and picking the reported mark fills in the family's reason. When the reports can't be read the roll says so. Any new way to mark many students must do the same.
+- **A reason given after the mark** is offered on the roll and on the Absences page ("Use this reason"), never applied by itself.
+- **Telling families** (`schoolmule-backend/services/absences/notices.js`, outbox kind `absence_notice`): a save of General Attendance for today queues one email and push per guardian for each child marked absent (and late, when switched on), held ten minutes and built from the marks as they are then. Nobody is written to when the family reported it, the mark has an excused reason, or it was put right. Once told "absent", a change to Late or Present sends "is at school". Class attendance tells nobody. The email's button opens `/parent/attendance?report=<studentId>&day=`, which opens the dialog.
+- Rules in the server's words: `services/absences/rules.js`. Words on the client: `lib/absenceReports.ts` (the app has a copy). Migration: `absence_reports_migration.sql`.
 
 ### Report Cards
 

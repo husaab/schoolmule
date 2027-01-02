@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
@@ -8,12 +8,13 @@ import AttendanceRoll from '@/components/attendance/AttendanceRoll';
 import { headerButton } from '@/components/shell/PageHeader';
 import { savedDayFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
 import { getAllStudents } from '@/services/studentService';
-import { getGeneralAttendanceByDate, submitGeneralAttendance } from '@/services/attendanceService';
+import { getAbsenceReports, getAbsenceSettings, getGeneralAttendanceByDate, submitGeneralAttendance } from '@/services/attendanceService';
 import { useUserStore } from '@/store/useUserStore';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import { generalAttendanceTopic } from '@/lib/muley/dataChanges';
 
 const changeTopics = (date: string) => [generalAttendanceTopic(date)];
+const loadReports = (date: string) => getAbsenceReports(date);
 
 function GeneralAttendanceContent() {
   const school = useUserStore((state) => state.user.school);
@@ -42,6 +43,12 @@ function GeneralAttendanceContent() {
     [school],
   );
 
+  // Whoever takes attendance should know that saving writes to families.
+  const [tells, setTells] = useState<'' | 'absent' | 'absent or late'>('');
+  useEffect(() => {
+    getAbsenceSettings().then((s) => setTells(s.notifyLate ? 'absent or late' : s.notifyAbsent ? 'absent' : ''), () => {});
+  }, []);
+
   if (!school) return null;
 
   return (
@@ -49,10 +56,11 @@ function GeneralAttendanceContent() {
     <AttendanceRoll
       key={selectedYearId ?? 'current'}
       title="General Attendance"
-      note="Each saved mark also goes into the student's classes that day."
+      note={`Each saved mark also goes into the student's classes that day.${tells ? ` Families of students marked ${tells} today hear about it 10 minutes after you save, unless they told the school.` : ''}`}
       extra={<Link href="/attendance/absences" className={headerButton}>Absences</Link>}
       loadRoster={loadRoster}
       loadMarks={loadMarks}
+      loadReports={loadReports}
       changeTopics={changeTopics}
       save={save}
       byGrade
