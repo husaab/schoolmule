@@ -9,13 +9,18 @@ interface Props {
   register: UseFormRegister<Record<string, string>>;
   errors: FieldErrors<Record<string, string>>;
   index: number;
+  /** Where the answer is kept, when it isn't the question's own id (a child's answer). */
+  slot?: string;
+  /** What to say beside an option that has no seats left; `closed` ones can't be picked. */
+  noteFor?: (option: string) => string | null;
+  closed?: boolean;
 }
 
 /** A question's card: its number, label, instructions, the way to answer, and what is wrong with it. */
-export function QuestionCard({ field, index, error, children }: { field: FormFieldType; index: number; error?: string | null; children: ReactNode }) {
+export function QuestionCard({ field, index, error, slot = field.fieldId, children }: { field: FormFieldType; index: number; error?: string | null; slot?: string; children: ReactNode }) {
   return (
-    <div id={`question-${field.fieldId}`} role="group" aria-labelledby={`label-${field.fieldId}`} className="scroll-mt-4 bg-white rounded-xl border border-slate-200 p-6">
-      <p id={`label-${field.fieldId}`} className="text-sm font-medium text-slate-800 mb-3">
+    <div id={`question-${slot}`} role="group" aria-labelledby={`label-${slot}`} className="scroll-mt-4 bg-white rounded-xl border border-slate-200 p-6">
+      <p id={`label-${slot}`} className="text-sm font-medium text-slate-800 mb-3">
         {index + 1}. {field.label}
         {field.isRequired && <span className="text-red-500 ml-1">*</span>}
       </p>
@@ -48,8 +53,9 @@ export function TickBoxes({ field, value, onChange }: { field: FormFieldType; va
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-export default function FormField({ field, register, errors, index }: Props) {
-  const error = errors[field.fieldId];
+export default function FormField({ field, register, errors, index, slot = field.fieldId, noteFor, closed = false }: Props) {
+  const error = errors[slot];
+  const inputId = `answer-${slot}`;
   const label = `${index + 1}. ${field.label}`;
 
   // Validate as email if the field type is 'email' OR the label contains 'email'
@@ -60,8 +66,8 @@ export default function FormField({ field, register, errors, index }: Props) {
   const errorClass = error ? 'border-red-400 focus:ring-red-500' : '';
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6">
-      <label className="block text-sm font-medium text-slate-800 mb-3">
+    <div id={`question-${slot}`} className="scroll-mt-4 bg-white rounded-xl border border-slate-200 p-6">
+      <label htmlFor={field.fieldType === 'radio' ? undefined : inputId} id={`label-${slot}`} className="block text-sm font-medium text-slate-800 mb-3">
         {label}
         {field.isRequired && <span className="text-red-500 ml-1">*</span>}
       </label>
@@ -71,9 +77,10 @@ export default function FormField({ field, register, errors, index }: Props) {
       {/* Text / Email / Phone */}
       {(field.fieldType === 'text' || field.fieldType === 'email' || field.fieldType === 'phone') && (
         <input
+          id={inputId}
           type={isEmailField ? 'email' : field.fieldType === 'phone' ? 'tel' : 'text'}
           placeholder={field.placeholder || (isEmailField ? 'example@email.com' : 'Your answer')}
-          {...register(field.fieldId, {
+          {...register(slot, {
             required: field.isRequired ? 'This field is required' : false,
             ...(isEmailField && {
               pattern: { value: EMAIL_REGEX, message: 'Please enter a valid email address' },
@@ -86,8 +93,9 @@ export default function FormField({ field, register, errors, index }: Props) {
       {/* Date */}
       {field.fieldType === 'date' && (
         <input
+          id={inputId}
           type="date"
-          {...register(field.fieldId, { required: field.isRequired ? 'This field is required' : false })}
+          {...register(slot, { required: field.isRequired ? 'This field is required' : false })}
           className={`${baseInputClass} ${errorClass}`}
         />
       )}
@@ -95,9 +103,10 @@ export default function FormField({ field, register, errors, index }: Props) {
       {/* Textarea */}
       {field.fieldType === 'textarea' && (
         <textarea
+          id={inputId}
           rows={4}
           placeholder={field.placeholder || 'Your answer'}
-          {...register(field.fieldId, { required: field.isRequired ? 'This field is required' : false })}
+          {...register(slot, { required: field.isRequired ? 'This field is required' : false })}
           className={`${baseInputClass} ${errorClass} resize-y`}
         />
       )}
@@ -105,29 +114,31 @@ export default function FormField({ field, register, errors, index }: Props) {
       {/* Select (Dropdown) */}
       {field.fieldType === 'select' && (
         <select
-          {...register(field.fieldId, { required: field.isRequired ? 'This field is required' : false })}
+          id={inputId}
+          {...register(slot, { required: field.isRequired ? 'This field is required' : false })}
           className={`${baseInputClass} ${errorClass}`}
           defaultValue=""
         >
           <option value="" disabled>Select an option</option>
           {field.options?.map((opt, i) => (
-            <option key={i} value={opt}>{opt}</option>
+            <option key={i} value={opt} disabled={closed && Boolean(noteFor?.(opt))}>{noteFor?.(opt) ? `${opt} (${noteFor(opt)})` : opt}</option>
           ))}
         </select>
       )}
 
       {/* Radio */}
       {field.fieldType === 'radio' && (
-        <div className="space-y-3 mt-1">
+        <div role="radiogroup" aria-labelledby={`label-${slot}`} className="space-y-3 mt-1">
           {field.options?.map((opt, i) => (
             <label key={i} className="flex items-center gap-3 cursor-pointer group">
               <input
                 type="radio"
                 value={opt}
-                {...register(field.fieldId, { required: field.isRequired ? 'This field is required' : false })}
+                disabled={closed && Boolean(noteFor?.(opt))}
+                {...register(slot, { required: field.isRequired ? 'This field is required' : false })}
                 className="w-4 h-4 text-cyan-600 border-slate-300 focus:ring-cyan-500"
               />
-              <span className="text-sm text-slate-700 group-hover:text-slate-900">{opt}</span>
+              <span className="text-sm text-slate-700 group-hover:text-slate-900">{opt}{noteFor?.(opt) && <span className="ml-1.5 text-slate-500">({noteFor(opt)})</span>}</span>
             </label>
           ))}
         </div>

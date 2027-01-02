@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
   arrayMove,
 } from '@dnd-kit/sortable';
-import type { FormField, FieldType, RegistrationFormWithFields } from '@/services/types/registration';
+import type { FormField, FieldType, RegistrationFormWithFields, WhenFull } from '@/services/types/registration';
 import type { LiveTaxRate } from '@/services/types/payments';
 import FieldCard from './FieldCard';
 import FieldEditor from './FieldEditor';
@@ -27,6 +27,9 @@ import { useNotificationStore } from '@/store/useNotificationStore';
 import * as registrationService from '@/services/registrationService';
 import { prepareUploads, uploadSizeLabel } from '@/lib/uploadPrep';
 import { defaultPaymentConfig } from '@/lib/paymentField';
+import { admissionsQuestions, formLimitsProblem, hasSeats, parseSeats } from '@/lib/formSeats';
+import { gradeLabel } from '@/lib/studentAccounts';
+import { useSchoolGrades } from '@/hooks/useSchoolGrades';
 import Link from 'next/link';
 import { CreditCardIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import dynamic from 'next/dynamic';
@@ -49,6 +52,14 @@ export default function FormBuilder({ form, onSaved }: Props) {
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
 
+  // When it takes responses, and how many
+  const [opensOn, setOpensOn] = useState(form.opensOn ?? '');
+  const [closesOn, setClosesOn] = useState(form.closesOn ?? '');
+  const [seatsTotal, setSeatsTotal] = useState(form.seatsTotal ? String(form.seatsTotal) : '');
+  const [whenFull, setWhenFull] = useState<WhenFull>(form.whenFull ?? 'waitlist');
+  const limitsProblem = formLimitsProblem({ opensOn, closesOn, seats: seatsTotal });
+  const grades = useSchoolGrades();
+
   // Fields state
   const [fields, setFields] = useState<FormField[]>(form.fields || []);
   const [editingField, setEditingField] = useState<FormField | null>(null);
@@ -64,7 +75,9 @@ export default function FormBuilder({ form, onSaved }: Props) {
   const [paymentsOnline, setPaymentsOnline] = useState<boolean | null>(null);
   const [taxRates, setTaxRates] = useState<LiveTaxRate[] | null>(null);
   const hasPayment = fields.some((f) => f.fieldType === 'payment');
-  const hasEmail = fields.some((f) => f.fieldType === 'email');
+  // Where the receipt goes: an email question, or the guardians' own addresses.
+  const hasEmail = fields.some((f) => f.fieldType === 'email' || (f.fieldType === 'guardians' && f.isRequired));
+  const isLimited = Boolean(seatsTotal.trim()) || fields.some(hasSeats);
   const paymentField = fields.find((f) => f.fieldType === 'payment');
   useEffect(() => {
     if (!hasPayment || paymentsOnline !== null) return;
@@ -109,10 +122,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
     const newField: FormField = {
       fieldId: crypto.randomUUID(),
       fieldType: type,
-      label: type === 'payment' ? 'Payment' : type === 'signature' ? 'Signature' : '',
+      label: type === 'payment' ? 'Payment' : type === 'signature' ? 'Signature' : type === 'guardians' ? 'Parents and guardians' : '',
       placeholder: null,
       helpText: null,
-      isRequired: type === 'signature',
+      isRequired: type === 'signature' || type === 'guardians',
       options: (type === 'select' || type === 'radio') ? [''] : null,
       payment: type === 'payment' ? defaultPaymentConfig() : null,
       sortOrder: fields.length,
@@ -121,6 +134,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
     setEditingField(newField);
     setEditorOpen(true);
   }, [fields, showNotification]);
+
+  const startWithAdmissions = () => setFields(admissionsQuestions(grades.codes.map(gradeLabel)).map((q, i) => ({
+    fieldId: crypto.randomUUID(), placeholder: null, helpText: null, options: null, payment: null, ...q, sortOrder: i,
+  })));
 
   const editField = useCallback((fieldId: string) => {
     const field = fields.find((f) => f.fieldId === fieldId);
@@ -162,6 +179,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
       title: title.trim(),
       slug: slug.trim(),
       description: description || undefined,
+      opensOn: opensOn || null,
+      closesOn: closesOn || null,
+      seatsTotal: parseSeats(seatsTotal) ?? null,
+      whenFull,
     });
 
     // Save fields
@@ -176,6 +197,8 @@ export default function FormBuilder({ form, onSaved }: Props) {
         isRequired: f.isRequired,
         options: f.options,
         payment: f.fieldType === 'payment' ? f.payment ?? null : null,
+        perChild: Boolean(f.perChild),
+        seats: f.seats ?? null,
         sortOrder: i,
       }))
     );
@@ -203,6 +226,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
       showNotification('All fields must have a label', 'error');
       return;
     }
+    if (limitsProblem) {
+      showNotification(limitsProblem, 'error');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -225,6 +252,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
     }
     if (!title.trim() || !slug.trim()) {
       showNotification('Title and URL slug are required', 'error');
+      return;
+    }
+    if (limitsProblem) {
+      showNotification(limitsProblem, 'error');
       return;
     }
 
@@ -390,12 +421,47 @@ export default function FormBuilder({ form, onSaved }: Props) {
             </div>
           </div>
 
+          {/* Days and seats */}
+          <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-700">Days and seats</h3>
+              <p className="mt-0.5 text-xs text-slate-500">All optional. Without them a published form stays open and takes everyone.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="form-opens" className="mb-1 block text-sm font-medium text-slate-700">First day</label>
+                <input id="form-opens" type="date" value={opensOn} onChange={(e) => setOpensOn(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+              </div>
+              <div>
+                <label htmlFor="form-closes" className="mb-1 block text-sm font-medium text-slate-700">Last day</label>
+                <input id="form-closes" type="date" value={closesOn} min={opensOn || undefined} onChange={(e) => setClosesOn(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+              </div>
+              <div>
+                <label htmlFor="form-seats" className="mb-1 block text-sm font-medium text-slate-700">Seats on the whole form</label>
+                <input id="form-seats" type="text" inputMode="numeric" value={seatsTotal} placeholder="No limit" onChange={(e) => setSeatsTotal(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">For seats in each grade, edit the grade question and choose Limit the seats.</p>
+            {isLimited && (
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-sm font-medium text-slate-700">When the seats are gone</legend>
+                {([['waitlist', 'Families can still send the form and join the waitlist'], ['close', 'The form takes nobody else']] as const).map(([value, text]) => (
+                  <label key={value} className="flex items-start gap-2.5 text-sm text-slate-700">
+                    <input type="radio" name="when-full" checked={whenFull === value} onChange={() => setWhenFull(value)} className="mt-0.5 h-4 w-4 border-slate-300 text-cyan-600 focus:ring-cyan-500" />
+                    <span>{text}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {limitsProblem && <p role="alert" className="text-sm text-rose-600">{limitsProblem}</p>}
+          </div>
+
           {/* What a form that asks for payment still needs */}
           {hasPayment && (!hasEmail || (paymentsOnline === false && !paymentField?.payment?.allowOffline)) && (
             <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
               <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-amber-500" />
               <div className="space-y-1">
-                {!hasEmail && <p>Add an <strong>Email</strong> field: the receipt for the payment is sent there.</p>}
+                {!hasEmail && <p>Add an <strong>Email</strong> field or a required <strong>Guardians</strong> question: the receipt for the payment is sent there.</p>}
                 {paymentsOnline === false && !paymentField?.payment?.allowOffline && (
                   <p>
                     Card payments are off for your school.{' '}
@@ -421,7 +487,10 @@ export default function FormBuilder({ form, onSaved }: Props) {
 
             {fields.length === 0 ? (
               <div className="text-center py-12 text-slate-400">
-                <p className="text-sm">No fields yet. Click a field type on the left to add one.</p>
+                <p className="text-sm text-slate-500">No fields yet. Choose a field type to add one, or start from a ready form.</p>
+                <button type="button" onClick={startWithAdmissions} className="mt-4 min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                  Start with an admissions form
+                </button>
               </div>
             ) : (
               <DndContext
@@ -472,6 +541,7 @@ export default function FormBuilder({ form, onSaved }: Props) {
         onSave={saveField}
         paymentsOnline={paymentsOnline}
         taxRates={taxRates}
+        seatsElsewhere={fields.find((f) => f.fieldId !== editingField?.fieldId && hasSeats(f))?.label ?? null}
       />
     </div>
   );

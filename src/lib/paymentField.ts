@@ -54,6 +54,8 @@ export function paymentConfigProblem(config: PaymentFieldConfig | null | undefin
       return `“${label}” needs a price between ${formatCents(MIN_ITEM_CENTS)} and ${formatCents(MAX_ITEM_CENTS)}`
     }
   }
+  const off = config?.siblingPercentOff ?? 0
+  if (!Number.isInteger(off) || off < 0 || off > 100) return 'What comes off for brothers and sisters is a whole number from 0 to 100'
   return null
 }
 

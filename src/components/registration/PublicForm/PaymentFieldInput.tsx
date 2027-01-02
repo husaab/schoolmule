@@ -2,18 +2,24 @@
 
 // The payment field as a family fills it in: the items (required ones ticked
 // and fixed, optional ones to tick), the total with any tax, and how they
-// will pay. The server works out the real total from the form's own prices.
+// will pay. Where the payment is for each child, every child has their own
+// items and there is one total. The server works out the real total from the
+// form's own prices.
 
 import type { FormField } from '@/services/types/registration';
 import { formatCents } from '@/lib/paymentField';
-import { priceWithTax, taxBreakdown } from '@/lib/paymentTax';
+import { taxBreakdown, type FamilyPrice } from '@/lib/paymentTax';
 import { LockClosedIcon } from '@heroicons/react/24/outline';
 
 interface Props {
   field: FormField;
   index: number;
-  picked: string[];
-  onPick: (ids: string[]) => void;
+  /** The children who pay, where the payment is for each child; otherwise one entry for the family. */
+  payers: { key: string; name: string | null; picked: string[] }[];
+  onPick: (key: string, ids: string[]) => void;
+  price: FamilyPrice;
+  /** Said where nobody on the form pays: they are all on a waitlist. */
+  nothingToPay?: string | null;
   method: 'card' | 'offline';
   onMethod: (method: 'card' | 'offline') => void;
   /** Whether the school can take card payments right now. */
@@ -21,44 +27,59 @@ interface Props {
   schoolName: string;
 }
 
-export default function PaymentFieldInput({ field, index, picked, onPick, method, onMethod, online, schoolName }: Props) {
+export default function PaymentFieldInput({ field, index, payers, onPick, price, nothingToPay = null, method, onMethod, online, schoolName }: Props) {
   const config = field.payment;
   if (!config) return null;
-  const price = priceWithTax(config, picked);
-  const total = price.totalCents;
-  const tax = taxBreakdown(total, price.taxes);
+  const total = price.family.totalCents;
+  const tax = taxBreakdown(total, price.family.taxes);
   const allowOffline = config.allowOffline;
   const noWayToPay = total > 0 && !online && !allowOffline;
-
-  const toggle = (id: string) => onPick(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6">
       <p className="block text-sm font-medium text-slate-800 mb-3">{`${index + 1}. ${field.label}`}</p>
 
-      <ul className="space-y-2.5">
-        {config.items.map((item) => {
-          const checked = item.required || picked.includes(item.id);
-          return (
-            <li key={item.id}>
-              <label className={`flex items-center gap-3 ${item.required ? '' : 'cursor-pointer group'}`}>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={item.required}
-                  onChange={() => toggle(item.id)}
-                  className="w-4 h-4 rounded text-cyan-600 border-slate-300 focus:ring-cyan-500 disabled:opacity-70"
-                />
-                <span className="flex-1 text-sm text-slate-700 group-hover:text-slate-900">
-                  {item.label}
-                  {!item.required && <span className="ml-1.5 text-xs text-slate-400">optional</span>}
-                </span>
-                <span className="text-sm font-medium text-slate-900 tabular-nums">{formatCents(item.amountCents)}</span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
+      {nothingToPay && <p className="text-sm text-slate-600">{nothingToPay}</p>}
+
+      {payers.map(({ key, name, picked }, at) => {
+        const lines = price.each[at]?.lines ?? [];
+        const percentOff = price.each[at]?.percentOff ?? 0;
+        return (
+          <div key={key} className={at > 0 ? 'mt-4 border-t border-slate-100 pt-4' : ''}>
+            {name && (
+              <p className="mb-2 text-sm font-medium text-slate-800">
+                {name}
+                {percentOff > 0 && <span className="ml-2 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{percentOff}% off</span>}
+              </p>
+            )}
+            <ul className="space-y-2.5">
+              {config.items.map((item) => {
+                const checked = item.required || picked.includes(item.id);
+                const cents = lines.find((l) => l.id === item.id)?.amountCents ?? Math.round((item.amountCents * (100 - percentOff)) / 100);
+                return (
+                  <li key={item.id}>
+                    <label className={`flex items-center gap-3 ${item.required ? '' : 'cursor-pointer group'}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={item.required}
+                        onChange={() => onPick(key, checked ? picked.filter((p) => p !== item.id) : [...picked, item.id])}
+                        className="w-4 h-4 rounded text-cyan-600 border-slate-300 focus:ring-cyan-500 disabled:opacity-70"
+                      />
+                      <span className="flex-1 text-sm text-slate-700 group-hover:text-slate-900">
+                        {item.label}
+                        {!item.required && <span className="ml-1.5 text-xs text-slate-400">optional</span>}
+                      </span>
+                      {cents !== item.amountCents && <s className="text-sm text-slate-400 tabular-nums"><span className="sr-only">Instead of </span>{formatCents(item.amountCents)}</s>}
+                      <span className="text-sm font-medium text-slate-900 tabular-nums">{formatCents(cents)}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
 
       {tax.addedRows.length > 0 && (
         <div className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-sm">

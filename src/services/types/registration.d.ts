@@ -1,7 +1,7 @@
 // ─── Enums ──────────────────────────────────────────────────────────
 
 export type FormStatus = 'draft' | 'published' | 'closed';
-export type FieldType = 'text' | 'email' | 'phone' | 'date' | 'select' | 'radio' | 'textarea' | 'payment' | 'file' | 'checkbox' | 'signature';
+export type FieldType = 'text' | 'email' | 'phone' | 'date' | 'select' | 'radio' | 'textarea' | 'payment' | 'file' | 'checkbox' | 'signature' | 'guardians';
 
 // ─── Payment field ──────────────────────────────────────────────────
 
@@ -42,6 +42,8 @@ export interface PaymentFieldConfig {
   currency?: string;
   /** One mode for the whole field. Missing means 'added'. */
   taxMode?: TaxMode;
+  /** Off every price after the first child who pays, 1 to 100. Missing means nothing comes off. */
+  siblingPercentOff?: number;
 }
 
 /** Where a response's payment stands. Staff without `finance` see a waived fee as 'settled'. */
@@ -88,6 +90,34 @@ export interface RegistrationForm {
   publishedAt: string | null;
   closedAt: string | null;
   newSubmissionsCount: number;
+  /** The first and last day it takes responses ('YYYY-MM-DD'); null for no such day. */
+  opensOn?: string | null;
+  closesOn?: string | null;
+  /** How many responses may take a seat on the whole form; null for no limit. */
+  seatsTotal?: number | null;
+  whenFull?: WhenFull;
+}
+
+/** What a full form does: takes families on a waitlist, or takes nobody else. */
+export type WhenFull = 'waitlist' | 'close';
+
+/** How many seats are taken, for the office. `options`: the answers that have a limit. */
+export interface SeatCounts {
+  whenFull: WhenFull;
+  total: number | null;
+  taken: number;
+  waiting: number;
+  fieldId: string | null;
+  fieldLabel: string | null;
+  options: { option: string; seats: number; taken: number; waiting: number }[];
+}
+
+/** Somebody who looks after a child, as a family names them on a form. */
+export interface Guardian {
+  name: string;
+  relation: string;
+  email: string;
+  phone: string;
 }
 
 export interface FormField {
@@ -102,11 +132,17 @@ export interface FormField {
   options: string[] | null;
   /** The price list, on a 'payment' field only. */
   payment?: PaymentFieldConfig | null;
+  /** Asked for each child, on a form for a family. Never on a signature. */
+  perChild?: boolean;
+  /** Seats for each answer of one dropdown or choice question; an answer left out has no limit. Never sent to families. */
+  seats?: Record<string, number> | null;
   sortOrder: number;
 }
 
 export interface RegistrationFormWithFields extends RegistrationForm {
   fields: FormField[];
+  /** Null when nothing limits the form. */
+  seatCounts?: SeatCounts | null;
 }
 
 // ─── Files and signatures ───────────────────────────────────────────
@@ -150,8 +186,8 @@ export interface SubmissionSignature {
   wording?: SignedWording | null;
 }
 
-/** An answer as staff save it: text, or the ticked options of a list. */
-export type AnswerValue = string | string[];
+/** An answer as staff save it: text, the ticked options of a list, or the people on a guardians question. */
+export type AnswerValue = string | string[] | Guardian[];
 
 /** A signature as a family gives it. */
 export interface SignatureAnswer {
@@ -173,6 +209,8 @@ export interface FormSubmission {
   answers: Record<string, string>;
   /** The options ticked, for each tick list. */
   choices?: Record<string, string[]>;
+  /** The people named, for each guardians question. */
+  guardians?: Record<string, Guardian[]>;
   files?: SubmissionFile[];
   signatures?: SubmissionSignature[];
   /** Set once staff change an answer. */
@@ -195,6 +233,16 @@ export interface FormSubmission {
   payment?: SubmissionPayment | null;
   /** Set when the office entered this response for a family (Record a payment); the staff member's name. */
   enteredByName?: string | null;
+  /** The other children the family sent on the same form. Null for one child alone. */
+  family?: SubmissionFamily | null;
+}
+
+export interface SubmissionFamily {
+  /** 1 for the first child on the form. */
+  position: number;
+  /** The response that carries the family's one payment, when it isn't this one. */
+  paidWith: string | null;
+  others: { submissionId: string; name: string; status: string }[];
 }
 
 // Whether to show all submissions, only those already imported, or only those
@@ -250,9 +298,33 @@ export interface PublicFormData extends RegistrationFormWithFields {
   uploads?: UploadRules | null;
   /** On a form with a signature: which wording this is. Sent back with the answers. */
   wordingVersion?: string | null;
+  /** On a form with questions for each child: how many children fit on it. */
+  children?: { max: number } | null;
+  /** On a form with seats: which answers are full, never how many are left. */
+  seats?: PublicSeats | null;
   /** On a form with a payment field: whether the family can pay by card right now. */
   /** `testMode`: whether this server takes payments in Stripe's test mode (null without Stripe). */
   payments?: { online: boolean; currency: string; testMode?: boolean | null } | null;
+}
+
+/** What a family is told about places on a form. */
+export interface PublicSeats {
+  whenFull: WhenFull;
+  allFull: boolean;
+  /** The question whose answers have seats, and the answers with none left. */
+  fieldId: string | null;
+  full: string[];
+}
+
+/** One child on a family's form, with their own answers. */
+export interface PublicChild {
+  answers: Record<string, PublicAnswer>;
+  /** The student they are, when a signed-in parent said. */
+  studentId: string | null;
+  /** The optional items ticked for them, where the payment is for each child. */
+  itemIds: string[];
+  /** The family knows this child joins the waitlist. */
+  waitlist: boolean;
 }
 
 export interface UploadRules {
@@ -293,6 +365,8 @@ export interface PublicSubmitResponse {
   message: string;
   data: {
     submissionId: string;
+    /** One for each child, in the order they were sent. */
+    children?: { submissionId: string; waiting: boolean }[];
     /**
      * Null when nothing is owed. `checkoutUrl` is Stripe's page; null for paying at the office, or when Stripe couldn't open one (use payPath).
      * `totalCents` is what the family owes, with any added tax; `taxCents` is all the tax in it.
@@ -312,6 +386,11 @@ export interface UpdateFormBody {
   title: string;
   slug?: string;
   description?: string;
+  /** '' or null takes the day, or the limit, away. */
+  opensOn?: string | null;
+  closesOn?: string | null;
+  seatsTotal?: number | null;
+  whenFull?: WhenFull;
 }
 
 export interface UpsertFieldsBody {
