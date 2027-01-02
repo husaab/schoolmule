@@ -1,4 +1,6 @@
 import apiClient from './apiClient';
+import { postForPdf } from '@/lib/pdfDownload';
+import type { ExportColumn, ExportFormat } from '@/lib/studentExport';
 import { StudentResponse, AllStudentsResponse, StudentWriteBody, ArchiveStudentResponse } from './types/student';
 
 export const getAllStudents = async (
@@ -142,3 +144,11 @@ export const restoreStudent = async (
   id: string
 ): Promise<{ status: string; message: string; data: { studentId: string; isArchived: boolean } }> =>
   apiClient(`/students/${id}/restore`, { method: 'POST' })
+
+/** The columns this person may export: SchoolMule's, then the school's own fields. */
+export const getExportColumns = async (): Promise<ExportColumn[]> =>
+  (await apiClient<{ data: { columns: ExportColumn[] } }>('/students/export/columns')).data.columns;
+
+/** Saves these students as a spreadsheet with the picked columns. */
+export const exportStudents = (what: { studentIds: string[]; columns: string[]; format: ExportFormat }, filename: string) =>
+  postForPdf('/students/export', what, filename);

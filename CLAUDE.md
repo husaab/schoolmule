@@ -238,6 +238,16 @@ One window adds everybody: `components/adminUsers/addPeople/AddPeopleModal.tsx`,
 - **Student accounts → Invite all N who are ready** (`readyToInvite` in `lib/studentAccounts.ts`).
 - **A new class starts on the current term** (`lib/defaultTerm.ts`), and an empty Stream asks for students and a first assessment (`lib/classFirstSteps.ts`). `/start` asks how the year is split (2 terms chosen already); the server makes the terms.
 
+## Export students (2027-01-02)
+
+Students → Export (Active and Archived): the students the list shows, search and grade applied, as Excel or CSV with the columns the person ticks. `components/student/export/StudentExportModal.tsx`, rules and words in `lib/studentExport.ts` (the app has a copy).
+
+- **Its own permission, `students.export`**: administrators have it, teachers don't (they hold `students`), and a school can add it to any role. Never offer it by `students`: a copy of every family's contact details is more than opening one file.
+- **The server owns the columns** (`schoolmule-backend/services/students/exportStudents.js` `COLUMNS`, then the school's own fields as `custom:<fieldId>`). `GET /students/export/columns` answers only what this person may have (the student's email needs `users`), and the file is made from the same list. A new column on a student goes there once.
+- **Medical notes and health card numbers are `private`**: never ticked by default and never remembered (`startingColumns`). The other ticks are kept per person on the device (`sm.studentExport:<userId>`).
+- An account's own phone is never in the file, only the number the school typed for a guardian.
+- All or nothing: a student who is gone since the page loaded answers 409. Each export is in `audit_log` (`student.export`) with its columns and how many students, never a value. A read-only school may still export.
+
 ## Bring in your lists (2026-12-29)
 
 A full admin drops in the school's own spreadsheets (students, staff, parents, classes); the server says what it understood, they correct it, check it, bring it in, and can undo it for 30 days. The API is `/api/list-import`, open only while the backend's `LIST_IMPORT` is `on`.

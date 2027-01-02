@@ -26,6 +26,8 @@ export const PERMISSIONS = [
   // Grades 9 to 12: lock and correct final marks, credits and diploma progress, transcripts.
   'high_school_records',
   'students',
+  // A copy of the whole list at once: not for every teacher.
+  'students.export',
   'users',
   'attendance.daily',
   'attendance.classes',
