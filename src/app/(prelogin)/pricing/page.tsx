@@ -46,7 +46,7 @@ const INCLUDED: { view: ViewKey; title: string; items: Included[] }[] = [
     view: 'leaders',
     title: 'The office',
     items: [
-      ['pink', DocumentChartBarIcon, 'Report cards, JK to Grade 8'],
+      ['pink', DocumentChartBarIcon, 'Report cards, JK to Grade 12'],
       ['orange', TableCellsIcon, 'Timetable planner'],
       ['blue', IdentificationIcon, 'Staff hours and check-in'],
       ['orange', ClipboardDocumentListIcon, 'Online forms with signatures'],

@@ -12,7 +12,7 @@ const FROM = 'christian-schools'
 
 export const metadata: Metadata = pageMetadata({
   title: 'Christian School Management Software in Ontario',
-  description: 'Bible beside Math on one report card, attendance, registration and messages home, for small Christian schools in Ontario, JK to Grade 8. Free for 30 days.',
+  description: 'Bible beside Math on one report card, attendance, registration and messages home, for small Christian schools in Ontario, JK to Grade 12. Free for 30 days.',
   path: '/for/christian-schools',
 })
 
@@ -46,7 +46,7 @@ export default function ChristianSchoolsPage() {
         path="/for/christian-schools"
         pill="For Christian schools in Ontario"
         title={<>Bible and Math, <Accent className="text-brand-ink">on the same report card.</Accent></>}
-        lead="Your own subjects beside Ontario’s, registration without paper, and one calm place for messages home. For small Christian schools, JK to Grade 8."
+        lead="Your own subjects beside Ontario’s, registration without paper, and one calm place for messages home. For small Christian schools, JK to Grade 12."
       >
         <HeroScreen
           src="/marketing/screens/admin-calendar.jpg"

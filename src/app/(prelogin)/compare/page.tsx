@@ -45,7 +45,7 @@ export default function ComparePage() {
         <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
           <H2 id="compare-limits-title">Look somewhere else if you need</H2>
           <Bullets>
-            <li>Grades 9 to 12, with credits and transcripts. <A href="/high-school">We’re working on it</A>, and it isn’t ready.</li>
+            <li>A high school outside Ontario, a GPA, or reporting to OnSIS. <A href="/high-school">What our high school covers</A>.</li>
             <li>Invoices and tuition payments in the same system. SchoolMule reads tuition from QuickBooks Online.</li>
             <li>Screens in French or Arabic.</li>
             <li>Lesson and observation records for a Montessori classroom. <A href="/for/montessori-schools">Two products do that well</A>.</li>

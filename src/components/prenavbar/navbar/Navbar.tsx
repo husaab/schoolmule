@@ -157,7 +157,7 @@ const NavBar: FC = () => {
                     </Link>
                   ))}
                   <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                    Made for small private schools in Ontario, JK to Grade 8.
+                    Made for small private schools in Ontario, JK to Grade 12.
                   </p>
                 </div>
               </div>

@@ -11,7 +11,7 @@ import { CONTACT_EMAIL, FOUNDER, USAGE_CLAIM } from '@/lib/marketing/site'
 
 export const metadata: Metadata = pageMetadata({
   title: 'About SchoolMule, School Software Made in Ontario',
-  description: `SchoolMule is school management software for small private schools in Ontario, JK to Grade 8, built by ${FOUNDER.name}. ${USAGE_CLAIM}.`,
+  description: `SchoolMule is school management software for small private schools in Ontario, JK to Grade 12, built by ${FOUNDER.name}. ${USAGE_CLAIM}.`,
   path: '/about',
 })
 

@@ -43,7 +43,7 @@ const Footer: FC = () => {
         <div className="grid content-start gap-4">
           <Logo />
           <p className="max-w-xs leading-relaxed text-slate-600">
-            School management software for small private schools in Ontario, JK to Grade 8.
+            School management software for small private schools in Ontario, JK to Grade 12.
           </p>
           <a
             href={`mailto:${CONTACT_EMAIL}`}

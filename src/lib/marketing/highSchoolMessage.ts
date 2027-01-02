@@ -7,8 +7,6 @@ export interface HighSchoolAnswers {
   terms: string
   students: string
   now: string
-  /** They ticked "Email me when high school opens". Never email the list to anyone who didn't. */
-  notify: boolean
 }
 
 export function highSchoolMessage(a: HighSchoolAnswers): string {
@@ -18,7 +16,6 @@ export function highSchoolMessage(a: HighSchoolAnswers): string {
     ['Grants OSSD credits', a.credits],
     ['Year', a.terms],
     ['Students, high school grades', a.students],
-    ['Email me when it opens', a.notify ? 'Yes' : 'No'],
   ]
   return [
     'From the high school page.',

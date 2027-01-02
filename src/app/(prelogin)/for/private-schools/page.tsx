@@ -16,7 +16,7 @@ const FROM = 'private-schools'
 
 export const metadata: Metadata = pageMetadata({
   title: 'Private School Management Software in Ontario',
-  description: 'School management software for small private schools in Ontario, JK to Grade 8: attendance, gradebook, report cards, registration and parent messages.',
+  description: 'School management software for small private schools in Ontario, JK to Grade 12: attendance, gradebook, report cards, registration and parent messages.',
   path: '/for/private-schools',
 })
 
@@ -37,7 +37,7 @@ const KINDS = [
   { href: '/for/christian-schools', title: 'Christian schools', text: 'Bible as a subject of its own, and roles for your board and volunteers.' },
   { href: '/for/montessori-schools', title: 'Montessori schools', text: 'The office side, beside the lesson records you already keep.' },
   { href: '/for/micro-schools', title: 'Micro-schools', text: 'Under 30 students, mixed grades, and one small price.' },
-  { href: '/high-school', title: 'High schools', text: 'Grades 9 to 12 are coming. Tell us what your school needs.' },
+  { href: '/high-school', title: 'High schools', text: 'Credits, locked marks, secondary report cards and transcripts.' },
 ]
 
 const FAQ: FaqItem[] = [
@@ -47,7 +47,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'Do we have to follow the Ontario curriculum to use it?',
-    a: 'No. You name your own subjects and set how each class is marked. Report cards go from JK and SK, which are reported on skills, to Grade 8.',
+    a: 'No. You name your own subjects and set how each class is marked. Report cards go from JK and SK, which are reported on skills, to Grade 12.',
   },
   {
     q: 'Can we move our lists from what we use now?',
@@ -55,7 +55,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'Do you have a high school version?',
-    a: 'Not yet. Grades 9 to 12 are coming, and there are no credits, course codes or transcripts today. If you have JK to Grade 12, you can start with JK to Grade 8.',
+    a: 'Yes, in the same system. Turn on Grades 9 to 12 in School Settings when you need them, and JK to Grade 8 stays as it is.',
   },
 ]
 
@@ -66,7 +66,7 @@ export default function PrivateSchoolsPage() {
         from={FROM}
         name="Private schools"
         path="/for/private-schools"
-        pill="For private schools, JK to Grade 8"
+        pill="For private schools, JK to Grade 12"
         title={<>Private school software, <Accent className="text-brand-ink">made in Ontario.</Accent></>}
         lead="Attendance, marks, report cards, registration and every message home, in one system made for schools with under 300 students."
       >
@@ -128,7 +128,7 @@ export default function PrivateSchoolsPage() {
           <div>
             <H2 id="private-fit-title">It suits you if</H2>
             <Bullets>
-              <li>you have up to about 300 students, from JK to Grade 8</li>
+              <li>you have up to about 300 students, from JK to Grade 12</li>
               <li>teachers keep their marks in different places</li>
               <li>you teach subjects of your own beside the Ontario ones</li>
               <li>you want to set it up yourself and see it before you pay</li>
@@ -137,7 +137,7 @@ export default function PrivateSchoolsPage() {
           <div>
             <H2>It doesn’t if</H2>
             <Bullets>
-              <li>you need credits and transcripts for Grades 9 to 12 today</li>
+              <li>your high school has to report to OnSIS from the same system</li>
               <li>you want to send invoices and collect tuition in the same system (SchoolMule shows tuition from QuickBooks Online)</li>
               <li>you need text messages, or screens in French</li>
             </Bullets>

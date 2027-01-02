@@ -9,7 +9,7 @@ import { useContactSend } from './useContactSend'
 const CREDITS = ['Yes', 'We’re applying', 'No']
 const TERMS = ['Semesters', 'Full year', 'Quadmesters', 'Not sure yet']
 
-const EMPTY: HighSchoolAnswers = { school: '', role: '', credits: '', terms: '', students: '', now: '', notify: false }
+const EMPTY: HighSchoolAnswers = { school: '', role: '', credits: '', terms: '', students: '', now: '' }
 
 function Labelled({ id, label, optional, children }: { id: string; label: string; optional?: boolean; children: ReactNode }) {
   return (
@@ -23,7 +23,7 @@ function Labelled({ id, label, optional, children }: { id: string; label: string
   )
 }
 
-/** "Tell us what you need", for a school with Grades 9 to 12. It arrives as a message, like the contact form. */
+/** A question from a school with Grades 9 to 12. It arrives as a message, like the contact form. */
 export default function HighSchoolForm() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -44,7 +44,6 @@ export default function HighSchoolForm() {
         <p className="text-2xl font-semibold tracking-[-0.02em] text-ink">Thank you.</p>
         <p className="leading-relaxed text-slate-600">
           We read every one of these, and we’ll write back if we have a question.
-          {answers.notify && ' We’ll email you when high school opens.'}
         </p>
       </div>
     )
@@ -86,10 +85,6 @@ export default function HighSchoolForm() {
       <Labelled id="hs-now" label="What do you use now, and what’s the worst part of it?">
         <textarea id="hs-now" name="now" rows={4} required value={answers.now} onChange={(e) => set('now', e.target.value)} className={cx(field, 'resize-y')} />
       </Labelled>
-      <label className="flex items-start gap-3 leading-relaxed text-slate-700">
-        <input type="checkbox" checked={answers.notify} onChange={(e) => set('notify', e.target.checked)} className="mt-1 size-5 shrink-0 accent-brand-ink" />
-        <span>Email me when high school opens. You can ask us to stop at any time.</span>
-      </label>
       <Honeypot value={website} onChange={setWebsite} />
       {status === 'error' && <NotSent error={error} />}
       <button type="submit" disabled={status === 'sending'} className={cx(buttonStyles.primary, 'w-full disabled:opacity-60 sm:w-fit')}>

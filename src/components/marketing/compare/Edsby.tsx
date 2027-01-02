@@ -52,7 +52,6 @@ export const edsby: Comparison = {
     'You already have a student records system and want to keep it.',
     'Your families need screens in French, Arabic or another language.',
     'You need your existing report card copied exactly.',
-    'You teach Grades 9 to 12.',
   ],
   chooseUs: [
     'You have under 300 students and no records system yet.',

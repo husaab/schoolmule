@@ -28,7 +28,7 @@ import { SCHOOL_LINKS, USAGE_CLAIM } from '@/lib/marketing/site'
 export const metadata: Metadata = pageMetadata({
   title: 'School Software for Ontario Private Schools | SchoolMule',
   description:
-    'Attendance, grades, report cards and parent messages for small private schools in Ontario, JK to Grade 8. Set up your school yourself, free for 30 days.',
+    'Attendance, grades, report cards and parent messages for small private schools in Ontario, JK to Grade 12. Set up your school yourself, free for 30 days.',
   path: '/',
 })
 
@@ -43,11 +43,11 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'Which grades does it cover?',
-    a: 'JK to Grade 8. Grades 9 to 12 are coming: there are no credits, course codes or transcripts yet.',
+    a: 'JK to Grade 12. High school has Ontario course codes, credits, secondary report cards and transcripts, and a school turns it on when it needs it.',
   },
   {
     q: 'Can it make our report card?',
-    a: 'SchoolMule makes report cards for Grades 1 to 8 and skill-based report cards for JK and SK, as PDFs with your school’s logo. If your school uses its own format, bring it to the demo call.',
+    a: 'SchoolMule makes skill-based report cards for JK and SK and report cards for Grades 1 to 8, as PDFs with your school’s logo. Grades 9 to 12 have Ontario’s secondary layout, or a plainer one you can change. If your school uses its own format, bring it to the demo call.',
   },
   {
     q: 'Can you bring in our current records?',
@@ -106,7 +106,7 @@ export default function HomePage() {
           <div className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-16">
           <div className="grid max-w-[46rem] justify-items-start gap-6">
             <div className="mk-rise mk-rise-1">
-              <Pill>For Ontario private schools, JK to Grade 8</Pill>
+              <Pill>For Ontario private schools, JK to Grade 12</Pill>
             </div>
             <H1 id="hero-title" className="mk-lift">
               Your whole school, <Accent className="text-brand-ink sm:block">in one place.</Accent>

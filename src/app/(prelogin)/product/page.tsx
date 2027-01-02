@@ -18,7 +18,7 @@ import { CHAPTERS, formatTime, HERO_LOOP } from '@/lib/marketing/site'
 export const metadata: Metadata = pageMetadata({
   title: 'Report Cards, Gradebook and Attendance in One',
   description:
-    'See what SchoolMule does for a small private school: gradebook, report cards for JK to Grade 8, attendance, registration forms, messages and timetables.',
+    'See what SchoolMule does for a small private school: gradebook, report cards for JK to Grade 12, attendance, registration forms, messages and timetables.',
   path: '/product',
 })
 
@@ -30,7 +30,7 @@ const GROUPS = [
 ]
 
 const NOT_YET = [
-  ['Grades 9 to 12', 'High school is coming. There are no credits, course codes or transcripts yet.'],
+  ['OnSIS', 'SchoolMule doesn’t send high school records to the Ministry’s system.'],
   ['Invoices and payments', 'Tuition is read from QuickBooks Online, and invoicing stays there.'],
   ['A French or Arabic interface', 'SchoolMule’s screens are in English. Any subject can be taught and graded.'],
   ['Montessori observation records', 'Kindergarten is reported on skills. There are no lesson-by-lesson observation records.'],

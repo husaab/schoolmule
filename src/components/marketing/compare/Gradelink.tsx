@@ -54,7 +54,7 @@ export const gradelink: Comparison = {
     'You want a company with a long record and a lot of schools behind it.',
     'You want to phone someone when something goes wrong.',
     'You need text or voice messages to parents in Canada.',
-    'You have high school grades.',
+    'Your high school needs a GPA on its transcripts.',
     'You want tuition collected in the same system.',
   ],
   chooseUs: [

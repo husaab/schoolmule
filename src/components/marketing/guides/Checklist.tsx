@@ -66,7 +66,7 @@ function Body() {
       </Note>
 
       <StartBox from="guide-checklist" title="Or keep these records in one place.">
-        SchoolMule has the student files, attendance, marks and report cards on this list, for JK to Grade 8. Registration forms go online, and an accepted family becomes a student record. Free for 30 days, with no card.
+        SchoolMule has the student files, attendance, marks and report cards on this list, for JK to Grade 12. Registration forms go online, and an accepted family becomes a student record. Free for 30 days, with no card.
       </StartBox>
     </>
   )

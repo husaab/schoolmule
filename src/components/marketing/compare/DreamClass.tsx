@@ -21,7 +21,7 @@ export const dreamClass: Comparison = {
   card: 'From US$99 a month for up to 100 students. Covers high school, tuition plans and homeschool groups.',
   inShort: (
     <P>
-      DreamClass covers more kinds of school: high school transcripts, tuition instalments and homeschool groups. SchoolMule covers one kind, a small Ontario private school from JK to Grade 8, and costs less for a school with under 50 students.
+      DreamClass covers more kinds of school, homeschool groups included, and collects tuition in instalments. SchoolMule covers one kind, a small Ontario private school from JK to Grade 12, and costs less for a school with under 50 students.
     </P>
   ),
   whoFor: {
@@ -53,7 +53,7 @@ export const dreamClass: Comparison = {
     { what: 'Free trial', them: <A href={PRICING}>30 days, no card</A>, us: OURS.trial },
   ],
   chooseThem: [
-    'You teach Grades 9 to 12 and need transcripts.',
+    'Your high school is outside Ontario.',
     'You want tuition plans in the same system as your marks.',
     'You run a homeschool group or a vocational school.',
     'You want parents told automatically when a child is absent.',

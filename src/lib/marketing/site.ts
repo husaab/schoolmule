@@ -94,7 +94,7 @@ export const SCHOOL_LINKS = [
   { href: '/for/christian-schools', label: 'Christian schools' },
   { href: '/for/montessori-schools', label: 'Montessori schools' },
   { href: '/for/micro-schools', label: 'Micro-schools' },
-  { href: '/high-school', label: 'High schools (coming)' },
+  { href: '/high-school', label: 'High schools' },
 ]
 
 /** The footer's reading list. */

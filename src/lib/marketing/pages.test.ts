@@ -111,17 +111,16 @@ describe('what other software costs', () => {
 describe('high school', () => {
   const words = readFileSync(path.join(APP, 'high-school/page.tsx'), 'utf8')
 
-  it('says it isn’t ready', () => {
-    expect(words).toContain('it isn’t ready to use')
-    expect(words).toContain('No. There are no credits, course codes, transcripts or secondary report cards yet.')
+  it('says what it does and what isn’t there', () => {
+    for (const line of ['Ministry course code', 'progress toward the diploma', 'Reporting to OnSIS', 'Only the Ministry can let a school grant credits']) expect(words).toContain(line)
+    expect(words).not.toMatch(/coming|isn’t ready/)
   })
 
-  it('sends what a school told us, and whether it asked to hear more', () => {
-    const answers = { school: 'Brightwater', role: '', credits: 'We’re applying', terms: 'Semesters', students: '40', now: ' Excel ', notify: false }
+  it('sends what a school told us', () => {
+    const answers = { school: 'Brightwater', role: '', credits: 'We’re applying', terms: 'Semesters', students: '40', now: ' Excel ' }
     expect(highSchoolMessage(answers)).toBe(
-      'From the high school page.\n\nSchool: Brightwater\nGrants OSSD credits: We’re applying\nYear: Semesters\nStudents, high school grades: 40\nEmail me when it opens: No\n\nWhat they use now, and the worst part of it:\nExcel',
+      'From the high school page.\n\nSchool: Brightwater\nGrants OSSD credits: We’re applying\nYear: Semesters\nStudents, high school grades: 40\n\nWhat they use now, and the worst part of it:\nExcel',
     )
-    expect(highSchoolMessage({ ...answers, notify: true })).toContain('Email me when it opens: Yes')
   })
 })
 

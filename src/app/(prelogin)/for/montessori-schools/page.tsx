@@ -90,7 +90,7 @@ export default function MontessoriSchoolsPage() {
             rows={[
               [<A key="tc" href={classroom.href}>Transparent Classroom</A>, 'Lesson records and planning', classroom.published],
               [<A key="mc" href={compass.href}>Montessori Compass</A>, 'Lesson records and planning', compass.published],
-              ['SchoolMule', 'The office, families and report cards, JK to Grade 8', <A key="sm" href="/pricing">By the size of the school</A>],
+              ['SchoolMule', 'The office, families and report cards, JK to Grade 12', <A key="sm" href="/pricing">By the size of the school</A>],
             ]}
           />
           <p className="mt-4 text-[0.95rem] text-slate-600">Their prices were read on their own pages on {longDate(PRICES_CHECKED)}.</p>

@@ -46,7 +46,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: 'We’re opening with Grade 9. Can we use it?',
-    a: 'Not for Grades 9 to 12. There are no credits, course codes or transcripts yet. High school is coming, and you can tell us what you need on the high school page.',
+    a: 'Yes. Grades 9 to 12 have courses, locked marks, report cards and transcripts. Only the Ministry can let a school grant credits, after its own inspection. Until then your courses have marks and no credits.',
   },
 ]
 

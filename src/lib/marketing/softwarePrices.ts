@@ -89,7 +89,7 @@ export const PUBLISHED_PRICES: SoftwarePrice[] = [
   },
   {
     key: 'schoolmule',
-    name: 'SchoolMule (ours; Ontario, JK to Grade 8)',
+    name: 'SchoolMule (ours; Ontario, JK to Grade 12)',
     href: '/pricing',
     how: 'By school size',
     published: `C${small} a month under 50 students, C${medium} for 50 to 150, C${large} for 151 to 300. Pay by the year and it is ten months’ price.`,

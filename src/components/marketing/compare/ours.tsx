@@ -6,10 +6,10 @@ import { A, DataTable, P } from '../article/prose'
 // shipped (docs/research/landing-revamp/notes/feature-verification.md).
 
 export const OURS = {
-  grades: 'JK to Grade 8. No credits or transcripts.',
+  grades: 'JK to Grade 12, with Ontario credits and transcripts. No GPA',
   attendance: 'Yes',
   gradebook: 'Yes, with weighted categories',
-  reportCards: 'Yes. Grades 1 to 8, and skills reports for JK and SK, as PDFs with your logo',
+  reportCards: 'Yes, as PDFs. Skills reports for JK and SK, Grades 1 to 8 with your logo, and Ontario’s secondary layout for Grades 9 to 12',
   registration: 'Yes. Online forms with signatures, and an accepted family becomes student records',
   tuition: 'Shows what is owed and paid, read from QuickBooks Online. No invoices or payments',
   messages: 'Yes, in the app and on the website, with an email when something is new. No text messages',
@@ -19,7 +19,7 @@ export const OURS = {
   trial: '30 days, no card',
 } as const
 
-export const OUR_SCHOOLS = 'Small private schools in Ontario, JK to Grade 8, up to about 300 students.'
+export const OUR_SCHOOLS = 'Small private schools in Ontario, JK to Grade 12, up to about 300 students.'
 
 export const NOT_SEEN = 'We didn’t see this on the pages we read'
 

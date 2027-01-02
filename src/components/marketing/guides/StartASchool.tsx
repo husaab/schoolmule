@@ -100,7 +100,7 @@ function Body() {
         All of it fits on one page: here is <A href={TO.checklist.href}>the records checklist</A>, free to print. Paper and spreadsheets work for ten students. They get hard somewhere around thirty, usually the week report cards are due.
       </P>
       <StartBox from="guide-start-records" title="Or have it all in one place by tonight.">
-        SchoolMule keeps your student files, attendance, marks, report cards and messages together, from JK to Grade 8. Set it up yourself. {FREE_THEN_LINE}, with no card.
+        SchoolMule keeps your student files, attendance, marks, report cards and messages together, from JK to Grade 12. Set it up yourself. {FREE_THEN_LINE}, with no card.
       </StartBox>
 
       <Heading id="calendar">A calendar for opening in September</Heading>
