@@ -33,8 +33,10 @@ export interface AcceptRow {
   guardians: Guardian[];
   /** A student of the current year, when the children are accepted into a later one. */
   returning: AcceptStudent | null;
-  /** How many classes their grade has in that year. */
+  /** How many classes of their grade they would join. */
   classes: number;
+  /** A student who is in classes already, and keeps those. */
+  hasClasses?: boolean;
   hasHomeroom: boolean;
 }
 

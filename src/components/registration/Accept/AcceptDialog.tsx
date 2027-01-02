@@ -206,7 +206,7 @@ function ChildRow({ row, open, withClasses, disabled, onChoose }: { row: AcceptR
       </div>
       <p className={`mt-1 text-sm ${warn ? 'text-amber-800' : 'text-slate-500'}`}>{row.reason}{withClasses && joins && ` ${classesLine(row)}.`}</p>
       {joins && (lines.length > 0 || row.guardians.length > 0) && (
-        <details open={open} className="mt-2 text-sm">
+        <details open={open || row.action === 'update'} className="mt-2 text-sm">
           <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-900">What goes on the file</summary>
           <dl className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
             {lines.map((l) => (

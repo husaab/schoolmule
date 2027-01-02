@@ -7,6 +7,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { FormField as FormFieldType, Guardian, PublicAnswer, PublicFormChildren, PublicFormData, PublicSeats } from '@/services/types/registration';
 import { getPublicFormChildren, PublicFormError, submitPublicForm } from '@/services/registrationPublicService';
+import { isForNewStudents } from '@/lib/acceptForm';
 import { formatCents } from '@/lib/paymentField';
 import { showDay } from '@/lib/calendarDay';
 import { priceFamily } from '@/lib/paymentTax';
@@ -43,7 +44,8 @@ export default function PublicFormRenderer({ form, onReload }: Props) {
 
   // The children on the form. A form without questions for each child has one, unnamed.
   const several = form.children ?? null;
-  const isFamily = several !== null;
+  // A form for children who may be new: nobody is picked for the parent there.
+  const mayBeNew = isForNewStudents(form.fields);
   const [family, setFamily] = useState<Child[]>([newChild(1)]);
   const made = useRef(1);
   const change = (key: string, update: Partial<Child>) => setFamily((all) => all.map((c) => (c.key === key ? { ...c, ...update } : c)));
@@ -138,11 +140,10 @@ export default function PublicFormRenderer({ form, onReload }: Props) {
     getPublicFormChildren(form.schoolSlug, form.slug).then((r) => {
       if (!live || !r.signedIn) return;
       setKids(r.children);
-      // On a family's form the child is often a new one, so nobody is picked for them.
-      if (r.children.length === 1 && !isFamily) setFamily((all) => all.map((c, i) => (i === 0 ? { ...c, studentId: r.children[0].studentId } : c)));
+      if (r.children.length === 1 && !mayBeNew) setFamily((all) => all.map((c, i) => (i === 0 ? { ...c, studentId: r.children[0].studentId } : c)));
     });
     return () => { live = false; };
-  }, [form.schoolSlug, form.slug, isFamily]);
+  }, [form.schoolSlug, form.slug, mayBeNew]);
 
   /** Which of their own children it is. Their name is typed for them, unless they typed another. */
   const pickKid = (child: Child, studentId: string | null) => {

@@ -44,6 +44,7 @@ describe('the button', () => {
     expect(classesLine(row())).toBe('Joins 6 classes of Grade 2')
     expect(classesLine(row({ classes: 0, grade: 'JK' }))).toBe('JK has no classes yet')
     expect(classesLine(row({ grade: null }))).toBe('No grade, so no classes')
+    expect(classesLine(row({ action: 'update', student: adam, classes: 0, hasClasses: true }))).toBe('Keeps the classes they are in')
   })
 })
 

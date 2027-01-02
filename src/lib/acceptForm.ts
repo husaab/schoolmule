@@ -70,6 +70,7 @@ export function acceptBlocker(rows: AcceptRow[]): string | null {
 
 /** Which classes a child would join, in words. */
 export const classesLine = (row: AcceptRow): string => {
+  if (row.hasClasses) return 'Keeps the classes they are in'
   const grade = row.student?.grade ?? row.grade
   if (!grade) return 'No grade, so no classes'
   return row.classes ? `Joins ${count(row.classes, 'class', 'classes')} of ${gradeLabel(grade)}` : `${gradeLabel(grade)} has no classes yet`
