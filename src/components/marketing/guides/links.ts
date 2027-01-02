@@ -39,17 +39,17 @@ export const TO = {
     text: 'What it does for a small Ontario school, and which schools it doesn’t suit.',
   },
   gradebook: {
-    href: '/product/gradebook',
+    href: '/features/gradebook',
     title: 'The gradebook',
     text: 'Weighted categories, marks that save as you type, and what an empty box really means.',
   },
   makeReportCards: {
-    href: '/product/report-cards',
+    href: '/features/report-cards',
     title: 'Report cards, a whole class at once',
     text: 'Made from your teachers’ marks and comments, in your own design, and emailed home.',
   },
   registration: {
-    href: '/product/registration',
+    href: '/features/registration',
     title: 'Online registration',
     text: 'Your own form, one link for families, and a student record for each child you accept.',
   },

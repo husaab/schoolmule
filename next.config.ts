@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/features', destination: '/product', permanent: true },
+      // Their address for their first few minutes.
+      { source: '/product/:page(gradebook|report-cards|registration)', destination: '/features/:page', permanent: true },
       { source: '/book-a-demo', destination: '/demo', permanent: true },
       { source: '/for', destination: '/product', permanent: false },
       { source: '/islamic-schools', destination: '/for/islamic-schools', permanent: true },

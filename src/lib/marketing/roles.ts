@@ -80,7 +80,7 @@ export const ROLE_PAGES: RolePageData[] = [
         src: '/marketing/screens/report-cards-term.jpg',
         alt: 'Term 1 report cards: how many are made, ready to email and emailed, for each grade',
         url: 'schoolmule.ca/report-cards',
-        more: { href: '/product/report-cards', label: 'How report cards are made' },
+        more: { href: '/features/report-cards', label: 'How report cards are made' },
       },
       {
         title: 'Timetables from your rules, or by hand',
@@ -164,7 +164,7 @@ export const ROLE_PAGES: RolePageData[] = [
         src: '/marketing/screens/gradebook-class.jpg',
         alt: 'The Grade 5 Math gradebook with projects, homework, quizzes and unit tests',
         url: 'schoolmule.ca/classes/grade-5-math',
-        more: { href: '/product/gradebook', label: 'A closer look at the gradebook' },
+        more: { href: '/features/gradebook', label: 'A closer look at the gradebook' },
       },
       {
         title: 'Publish & Notify',

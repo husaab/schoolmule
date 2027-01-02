@@ -61,9 +61,9 @@ export const WEBSITE_PATHS = [
   '/',
   '/about',
   '/product',
-  '/product/gradebook',
-  '/product/report-cards',
-  '/product/registration',
+  '/features/gradebook',
+  '/features/report-cards',
+  '/features/registration',
   '/pricing',
   '/contact',
   '/demo',
@@ -126,7 +126,7 @@ export const newsWaits = (path: string): boolean => opensInAnySession(path) || p
 // Every folder under src/app/(user) must be listed, or its two-segment pages
 // look like /{school}/{form} and open up; authRouting.test.ts enforces that.
 const KNOWN_APP_ROUTES = [
-  'login', 'signup', 'about', 'product', 'pricing', 'contact', 'demo', 'guides', 'compare', 'high-school',
+  'login', 'signup', 'about', 'product', 'features', 'pricing', 'contact', 'demo', 'guides', 'compare', 'high-school',
   'forgot-password', 'reset-password', 'dashboard', 'students', 'classes',
   'gradebook', 'attendance', 'reports', 'report-cards',
   'admin-panel', 'billing', 'settings', 'support',

@@ -89,7 +89,7 @@ const NavBar: FC = () => {
     }
   }, [menuOpen])
 
-  const productActive = pathname === '/product' || pathname?.startsWith('/product/') || pathname?.startsWith('/for/')
+  const productActive = pathname === '/product' || pathname?.startsWith('/features/') || pathname?.startsWith('/for/')
   const linkClass = (active: boolean) =>
     cx(
       'rounded-full px-3.5 py-2 text-[0.95rem] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30',

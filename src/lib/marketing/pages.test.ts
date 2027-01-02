@@ -84,10 +84,10 @@ describe('guides and comparisons', () => {
 })
 
 describe('pages about one part of SchoolMule, or one kind of school', () => {
-  const made = [...readdirSync(path.join(APP, 'product'), { withFileTypes: true })].filter((f) => f.isDirectory()).map((f) => `/product/${f.name}`)
+  const made = [...readdirSync(path.join(APP, 'features'), { withFileTypes: true })].filter((f) => f.isDirectory()).map((f) => `/features/${f.name}`)
   const schools = readdirSync(path.join(APP, 'for')).filter((f) => f.endsWith('-schools')).map((f) => `/for/${f}`)
 
-  it('the menu has every page under /product', () => {
+  it('the menu has every page under /features', () => {
     expect(FEATURE_LINKS.map((l) => l.href).sort()).toEqual(made.sort())
   })
 

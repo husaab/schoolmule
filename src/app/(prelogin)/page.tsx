@@ -273,7 +273,7 @@ export default function HomePage() {
             <p className="max-w-xl leading-relaxed text-slate-600">
               Report cards for Grades 1 to 8, skill-based report cards for JK and SK, and progress reports in the middle of the term.
             </p>
-            <TextLink href="/product/report-cards">How report cards are made</TextLink>
+            <TextLink href="/features/report-cards">How report cards are made</TextLink>
           </div>
           <div className="lg:order-1">
             <ReportSamples from="home" />
@@ -290,7 +290,7 @@ export default function HomePage() {
           </div>
           <FeatureRows features={OPERATIONS} />
           <p className="mt-8 max-w-3xl leading-relaxed text-slate-600">
-            Also: <A href="/product/registration">online forms and registration</A>, tuition read from QuickBooks Online, analytics with a list of students to check in on, and a guided start to each new school year.
+            Also: <A href="/features/registration">online forms and registration</A>, tuition read from QuickBooks Online, analytics with a list of students to check in on, and a guided start to each new school year.
           </p>
           <TextLink href="/for/school-leaders" className="mt-5">
             How it works for school leaders

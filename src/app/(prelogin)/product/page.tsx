@@ -23,10 +23,10 @@ export const metadata: Metadata = pageMetadata({
 })
 
 const GROUPS: { id: string; title: string; lead: string; features: Feature[]; more?: { href: string; label: string } }[] = [
-  { id: 'classroom', title: 'In the classroom', lead: 'Attendance, grades and classwork, ready for families the moment a teacher publishes.', features: CLASSROOM, more: { href: '/product/gradebook', label: 'A closer look at the gradebook' } },
+  { id: 'classroom', title: 'In the classroom', lead: 'Attendance, grades and classwork, ready for families the moment a teacher publishes.', features: CLASSROOM, more: { href: '/features/gradebook', label: 'A closer look at the gradebook' } },
   { id: 'families', title: 'With families', lead: 'Private messages with context, announcements, and a short summary of each week.', features: COMMUNICATION },
-  { id: 'reports', title: 'Report cards', lead: 'Comments written in the gradebook, and a whole class printed at once.', features: REPORTING, more: { href: '/product/report-cards', label: 'A closer look at report cards' } },
-  { id: 'office', title: 'In the office', lead: 'Timetables, staff hours, approvals and the rest of the running of the school.', features: OPERATIONS, more: { href: '/product/registration', label: 'Online registration, from the form to the student record' } },
+  { id: 'reports', title: 'Report cards', lead: 'Comments written in the gradebook, and a whole class printed at once.', features: REPORTING, more: { href: '/features/report-cards', label: 'A closer look at report cards' } },
+  { id: 'office', title: 'In the office', lead: 'Timetables, staff hours, approvals and the rest of the running of the school.', features: OPERATIONS, more: { href: '/features/registration', label: 'Online registration, from the form to the student record' } },
 ]
 
 const NOT_YET = [

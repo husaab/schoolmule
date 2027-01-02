@@ -17,7 +17,7 @@ const FROM = 'gradebook'
 export const metadata: Metadata = pageMetadata({
   title: 'Small School Gradebook, Report Cards Included',
   description: 'An online gradebook for small schools, JK to Grade 8. Weighted categories, marks that save as you type, and report cards made from the same marks.',
-  path: '/product/gradebook',
+  path: '/features/gradebook',
 })
 
 const EMPTY: [EmptyBox, string, string][] = [
@@ -64,7 +64,7 @@ export default function GradebookPage() {
       <SchoolHero
         from={FROM}
         name="Gradebook"
-        path="/product/gradebook"
+        path="/features/gradebook"
         under={{ name: 'Product', path: '/product' }}
         pill="For small schools, JK to Grade 8"
         title={<>A gradebook for small schools that <Accent className="text-brand-ink">fills in the report card.</Accent></>}
@@ -156,7 +156,7 @@ export default function GradebookPage() {
         <Lead>
           Work habits, behaviour and a comment, next to each student’s mark. AI can write a first draft from the marks and the teacher’s ratings, and the teacher edits it.
         </Lead>
-        <TextLink href="/product/report-cards">How the report cards are made</TextLink>
+        <TextLink href="/features/report-cards">How the report cards are made</TextLink>
       </Split>
 
       <Section labelledBy="gradebook-also-title">

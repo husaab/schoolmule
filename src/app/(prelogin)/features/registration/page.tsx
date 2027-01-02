@@ -16,7 +16,7 @@ const FROM = 'registration'
 export const metadata: Metadata = pageMetadata({
   title: 'Online Registration Forms for Private Schools',
   description: 'Put your school’s registration form online, with signatures and documents. Accept a child, and their answers become a student record. Free for 30 days.',
-  path: '/product/registration',
+  path: '/features/registration',
 })
 
 const ASK: [string, string, string][] = [
@@ -72,7 +72,7 @@ export default function RegistrationPage() {
       <SchoolHero
         from={FROM}
         name="Online registration"
-        path="/product/registration"
+        path="/features/registration"
         under={{ name: 'Product', path: '/product' }}
         pill="For private schools, JK to Grade 8"
         title={<>Online registration for <Accent className="text-brand-ink">private schools.</Accent></>}

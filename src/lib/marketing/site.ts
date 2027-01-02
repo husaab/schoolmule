@@ -87,11 +87,11 @@ export const PRODUCT_LINKS = [
   { href: '/for/students', label: 'Students', blurb: 'Classwork, quizzes and feedback', view: 'students' as ViewKey },
 ]
 
-/** The pages about one part of SchoolMule, under /product. */
+/** The pages about one part of SchoolMule. Under /features and not /product, which installed apps claim: a phone would open the app, which has no such page. */
 export const FEATURE_LINKS = [
-  { href: '/product/gradebook', label: 'Gradebook' },
-  { href: '/product/report-cards', label: 'Report cards' },
-  { href: '/product/registration', label: 'Online registration' },
+  { href: '/features/gradebook', label: 'Gradebook' },
+  { href: '/features/report-cards', label: 'Report cards' },
+  { href: '/features/registration', label: 'Online registration' },
 ]
 
 export const SCHOOL_LINKS = [
@@ -118,9 +118,9 @@ export const RESOURCE_LINKS = [
 export const MARKETING_PAGES = [
   '/',
   '/product',
-  '/product/gradebook',
-  '/product/report-cards',
-  '/product/registration',
+  '/features/gradebook',
+  '/features/report-cards',
+  '/features/registration',
   '/pricing',
   '/for/school-leaders',
   '/for/teachers',
@@ -165,9 +165,9 @@ export type WebsitePage = (typeof MARKETING_PAGES)[number] | (typeof OPEN_PAGES)
 export const PAGE_UPDATED: Record<WebsitePage, string> = {
   '/': '2027-01-02',
   '/product': '2027-01-02',
-  '/product/gradebook': '2027-01-02',
-  '/product/report-cards': '2027-01-02',
-  '/product/registration': '2027-01-02',
+  '/features/gradebook': '2027-01-02',
+  '/features/report-cards': '2027-01-02',
+  '/features/registration': '2027-01-02',
   '/pricing': '2027-01-02',
   '/for/school-leaders': '2027-01-02',
   '/for/teachers': '2027-01-02',

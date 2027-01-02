@@ -22,7 +22,7 @@ const FORMS = 'https://www.ontario.ca/page/elementary-and-secondary-report-card-
 export const metadata: Metadata = pageMetadata({
   title: 'Report Card Software for Ontario Private Schools',
   description: 'Make a whole class’s report cards at once from your teachers’ marks and comments, with your school’s logo and design. JK to Grade 8. Free for 30 days.',
-  path: '/product/report-cards',
+  path: '/features/report-cards',
 })
 
 const BY_GRADE: [string, string, string][] = [
@@ -73,7 +73,7 @@ export default function ReportCardsPage() {
       <SchoolHero
         from={FROM}
         name="Report cards"
-        path="/product/report-cards"
+        path="/features/report-cards"
         under={{ name: 'Product', path: '/product' }}
         pill="For private schools, JK to Grade 8"
         title={<>Report card software for <Accent className="text-brand-ink">small Ontario schools.</Accent></>}

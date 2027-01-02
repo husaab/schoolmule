@@ -13,7 +13,7 @@ import { SampleData, ScreenFrame } from '../frames'
 import { Container, H1, H2, Lead, Pill, Section, TextLink, cx } from '../ui'
 
 // The pieces a page for one kind of school (app/(prelogin)/for/*-schools) or
-// one part of SchoolMule (app/(prelogin)/product/*) is made of.
+// one part of SchoolMule (app/(prelogin)/features/*) is made of.
 // The pieces repeat; what a page says must not. A page that would only swap one
 // kind of school's name for another shouldn't exist: give each its own sample,
 // its own questions, and one thing no other page has.
