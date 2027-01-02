@@ -438,6 +438,16 @@ export default function DesignerCanvas({ data }: Props) {
   const inv = 1 / zoom;
   const selectedBlock = selection?.kind === 'block' && doc ? findBlock(doc, selection.id)?.block : null;
 
+  // A page on its side is wider than the room for it: it opens as large as fits.
+  const landscape = doc?.page.orientation === 'landscape';
+  useEffect(() => {
+    const room = hostRef.current?.closest<HTMLElement>('[data-testid="designer-scroll"]')?.clientWidth;
+    if (!landscape || !room) return;
+    const { setZoom } = useDesignerStore.getState();
+    setZoom(Math.min(1, (room - 64) / size.width));
+    return () => setZoom(1);
+  }, [landscape, size.width]);
+
   const blockAction = (fn: 'up' | 'down' | 'dup' | 'del') => {
     if (!doc || selection?.kind !== 'block') return;
     if (fn === 'up') commit(moveBlock(doc, selection.id, -1));

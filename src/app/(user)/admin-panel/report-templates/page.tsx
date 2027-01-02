@@ -385,7 +385,7 @@ function CoverageMatrix({ table, testId }: { table: CoverageTable; testId: strin
         <tbody>
           {table.grades.map((g) => (
             <tr key={g} className="border-b border-slate-50 last:border-0">
-              <td className="px-4 py-2 font-semibold text-slate-700">{gradeName(g)}</td>
+              <td className="whitespace-nowrap px-4 py-2 font-semibold text-slate-700">{gradeName(g)}</td>
               {table.terms.map((t) => {
                 const c = cell(g, t);
                 const tone = c?.source === 'assignment' ? 'bg-accent-soft text-accent-strong' : c?.source === 'default' ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800';
