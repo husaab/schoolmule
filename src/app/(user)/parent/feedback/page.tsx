@@ -20,6 +20,7 @@ import {
 import { useNotificationStore } from '@/store/useNotificationStore'
 import ParentPageShell from '@/components/parent/ParentPageShell'
 import ChildSections from '@/components/parent/ChildSections'
+import SchoolNotes from '@/components/parent/SchoolNotes'
 import ChildJumpNav from '@/components/parent/ChildJumpNav'
 import ParentFilterBar from '@/components/parent/ParentFilterBar'
 import ParentEmptyState from '@/components/parent/ParentEmptyState'
@@ -287,7 +288,7 @@ const TermNameFilter: React.FC<{
 const ParentFeedbackContent: React.FC = () => {
   // Filters live in the URL (?term=&subject=) so Back, refresh and the
   // sidebar's filter memory all restore them.
-  const { get, setParams } = useFilterParams()
+  const { get, setParams } = useFilterParams({ transient: ['note'] })
   const termFilter = get('term')
   const subjectFilter = get('subject')
   const [subjectsByChild, setSubjectsByChild] = useState<Record<string, string[]>>({})
@@ -341,6 +342,7 @@ const ParentFeedbackContent: React.FC = () => {
         />
         <TermNameFilter value={termFilter} extra={periods} onChange={(name) => setParams({ term: name || null })} />
       </ParentFilterBar>
+      <SchoolNotes openId={get('note') || null} />
 
       <ChildSections
         renderChild={(child) => (
@@ -360,7 +362,7 @@ const ParentFeedbackContent: React.FC = () => {
 const ParentFeedbackPage: React.FC = () => (
   <ParentPageShell
     title="Teacher Feedback"
-    lead="Work habits, behavior and comments from the reports the school has sent you."
+    lead="Notes from the school, and the work habits, behavior and comments from the reports it has sent you."
   >
     <Suspense fallback={<div className="h-[520px] rounded-2xl border border-stone-200/70 bg-white" />}>
       <ParentFeedbackContent />

@@ -28,6 +28,8 @@ export const PERMISSIONS = [
   'students',
   // A copy of the whole list at once: not for every teacher.
   'students.export',
+  // Every note and incident about a student; without it, one's own and what the student's teachers can see.
+  'student_notes',
   'users',
   'attendance.daily',
   'attendance.classes',
@@ -279,6 +281,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/analytics', rule: NEEDS('analytics') },
   { path: '/students', rule: NEEDS('students') },
   { path: '/student-views', rule: NEEDS('students') },
+  { path: '/student-notes', rule: NEEDS('students', 'student_notes') },
   { path: '/attendance/general', rule: NEEDS('attendance.daily') },
   { path: '/attendance/absences', rule: NEEDS('attendance.daily') },
   { path: '/attendance/arrivals', rule: NEEDS('attendance.daily') },

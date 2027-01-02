@@ -95,6 +95,18 @@ The office's log of who came in late, left early and came back: Attendance → A
 - **Who collected a child, and the note, are for staff only.** Parents see the times alone, and only where the school turned `familiesSeeTimes` on (`timesForFamily` is the one place that reads them for a parent). A day nobody marked comes apart, in `otherTimes`, because apps read `days` as marks. The dialog gets the guardians' names, never their contact details.
 - A removed entry stays in the table, and a change or removal is in `audit_log` (`sign_in.change`, `sign_in.remove`). Migration: `student_sign_ins_migration.sql`.
 
+### Notes and incidents (2027-01-02)
+
+What staff write down about students: a private note, or an incident (kind, day, time, place, who was in it and how, what was done; open until the office closes it). `/student-notes` (`students` or `student_notes`), and the student profile's Notes tab. API `/api/student-notes`, tables `student_notes`, `student_note_students`, `incident_types`, `student_note_settings`. Design: `docs/superpowers/specs/2027-01-02-notes-incidents-design.md` in the workspace.
+
+- **Who sees one** is decided in one place (`schoolmule-backend/services/studentNotes/reach.js`): its writer, people with the `student_notes` permission (full administrators by default, never the Office Staff preset by itself), and, when `teachers_see`, whoever teaches a student in it this year. Anyone else gets a 404, for reading and for changing. A new query takes its `WHERE` from there.
+- **It belongs to the child, not to a school year**, so the routes are mounted before `resolveSchoolYear` and older rows of the same child are included.
+- **A family never sees the record.** They read `family_text`, words somebody wrote for that one child's family (`FamilyShare`), on their Feedback page and in one email held five minutes (`family_note`, built from what is shared then). Never send a parent `body`, `action_taken`, the kind, the place or another child. Words that name another child in the record are asked about first (409 `NAMES_OTHERS`).
+- **Who may share** is the school's choice (`family_sharing`: off, office, staff; off until a school turns it on). Turning it off leaves what was shared; it can still be taken back.
+- **New words** reset "Got it" and email nobody. A child whose family was told can't be taken out of the record (409 `FAMILY_TOLD`) until sharing stops.
+- **The office's email** about a new incident (`incident_report`) says the kind and the day only, never who or what.
+- Every change is in the activity log without its words. Rules and words on the client: `lib/studentNotes.ts` (the app has a copy). Migration: `student_notes_migration.sql`.
+
 ### Report Cards
 
 #### report_cards

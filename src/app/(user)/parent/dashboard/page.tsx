@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { UserGroupIcon, AcademicCapIcon } from '@heroicons/react/24/outline'
+import { UserGroupIcon, AcademicCapIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
 import { useUserStore } from '@/store/useUserStore'
 import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useSelectedChildStore, useVisibleChildren } from '@/store/useSelectedChildStore'
@@ -12,6 +12,8 @@ import ParentPageShell from '@/components/parent/ParentPageShell'
 import { headerPrimaryParent } from '@/components/shell/PageHeader'
 import FamilyReportModal, { type ReportStart } from '@/components/attendance/reports/FamilyReportModal'
 import { useFamilyReports } from '@/hooks/useFamilyReports'
+import { useSchoolNotes } from '@/hooks/useSchoolNotes'
+import { unreadNotes, unreadWords } from '@/lib/studentNotes'
 import ClosedNotice from '@/components/shell/ClosedNotice'
 import ParentFilterBar from '@/components/parent/ParentFilterBar'
 import ParentEmptyState from '@/components/parent/ParentEmptyState'
@@ -102,6 +104,9 @@ const ParentDashboardPage: React.FC = () => {
   const family = useSelectedChildStore((s) => s.children)
   const [reportStart, setReportStart] = useState<ReportStart | null>(null)
 
+  // What the school wrote to them about a child, until they say they read it.
+  const unread = unreadNotes(useSchoolNotes().notes ?? [])
+
   const visibleIds = new Set(visibleChildren.map((c) => c.studentId))
   const visibleSummaries =
     visibleChildren.length > 0
@@ -145,6 +150,12 @@ const ParentDashboardPage: React.FC = () => {
                   <><strong className="font-semibold">{nextEvent.title}</strong>, {formatEventDate(nextEvent.startDate)}{nextEvent.isSchoolClosed && '. School is closed'}</>
                 )}
               </ClosedNotice>
+            </Link>
+          )}
+
+          {unread.length > 0 && (
+            <Link href={`/parent/feedback?note=${unread[0].noteId}`} className="mb-5 block rounded-lg transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
+              <ClosedNotice Icon={ChatBubbleLeftRightIcon}><strong className="font-semibold">{unreadWords(unread)}.</strong> Read it</ClosedNotice>
             </Link>
           )}
 

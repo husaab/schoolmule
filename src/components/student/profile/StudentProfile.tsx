@@ -42,6 +42,7 @@ import HighSchoolTab from '@/components/highSchool/record/HighSchoolTab'
 import AttendanceTab from './AttendanceTab'
 import ReportsTab from './ReportsTab'
 import MessagesTab from './MessagesTab'
+import NotesTab from './NotesTab'
 import { Card, EmptyState, type GradebookLink } from './ui'
 
 type ModalKind = 'edit' | 'archive' | 'unarchive' | 'delete' | 'message'
@@ -296,6 +297,8 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
           <HighSchoolTab studentId={studentId} reloadKey={reloadKey} onEditStudent={archived || !canManageStudent ? undefined : () => setModal('edit')} />
         ) : tab === 'attendance' ? (
           <AttendanceTab overview={overview} />
+        ) : tab === 'notes' ? (
+          <NotesTab student={student} />
         ) : tab === 'reports' ? (
           <ReportsTab overview={overview} />
         ) : (

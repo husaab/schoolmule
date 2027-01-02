@@ -21,6 +21,7 @@ import {
   QuestionMarkCircleIcon,
   SparklesIcon,
   TrophyIcon,
+  PencilSquareIcon,
   CalendarDaysIcon,
   ChatBubbleLeftRightIcon,
   ClockIcon,
@@ -144,8 +145,9 @@ const Sidebar = () => {
   const canClassAttendance = allowed('/attendance/class');
   const canReports = allowed('/reports');
   const canStudentViews = allowed('/student-views');
+  const canStudentNotes = allowed('/student-notes');
   const canReportCards = allowed('/report-cards');
-  const hasToolsBlock = canGeneralAttendance || canClassAttendance || canReports || canStudentViews || canReportCards;
+  const hasToolsBlock = canGeneralAttendance || canClassAttendance || canReports || canStudentNotes || canStudentViews || canReportCards;
   const listImport = useListImportOn();
   const adminPanel = adminPanelNavFor(user, { listImport, billing: billingPageShows(user), highSchool: Boolean(user.highSchool) });
   const showAdminPanel = adminPanel.show;
@@ -353,6 +355,8 @@ const Sidebar = () => {
             )}
 
             {canReports && <NavItem href="/reports" label="Reports" icon={ChartBarIcon} isActive={pathname.startsWith('/reports')} />}
+
+            {canStudentNotes && <NavItem href="/student-notes" label="Notes and incidents" icon={PencilSquareIcon} isActive={pathname.startsWith('/student-notes')} />}
 
             {/* Student Views — custom filtered lists for awards/recognition */}
             {canStudentViews && <NavItem href="/student-views" label="Student Views" icon={TrophyIcon} isActive={pathname.startsWith('/student-views')} />}

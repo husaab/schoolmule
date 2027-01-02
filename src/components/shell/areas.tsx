@@ -9,7 +9,7 @@ import { usePathname } from 'next/navigation'
 import {
   AcademicCapIcon, BanknotesIcon, BookOpenIcon, CalendarDaysIcon, ChartBarIcon, ChatBubbleLeftRightIcon,
   ClipboardDocumentCheckIcon, ClipboardDocumentListIcon, ClockIcon, Cog6ToothIcon, DocumentChartBarIcon, HomeIcon,
-  IdentificationIcon, InboxIcon, PhotoIcon, PresentationChartLineIcon, QuestionMarkCircleIcon, RocketLaunchIcon, ShieldCheckIcon,
+  IdentificationIcon, InboxIcon, PencilSquareIcon, PhotoIcon, PresentationChartLineIcon, QuestionMarkCircleIcon, RocketLaunchIcon, ShieldCheckIcon,
   ShoppingBagIcon, SparklesIcon, TrophyIcon, UserCircleIcon, UserGroupIcon,
 } from '@heroicons/react/20/solid'
 
@@ -30,6 +30,7 @@ const AREAS: Record<string, Area> = {
   '/attendance': at('green', ClipboardDocumentCheckIcon),
   '/reports': at('sky', ChartBarIcon),
   '/student-views': at('amber', TrophyIcon),
+  '/student-notes': at('indigo', PencilSquareIcon),
   '/report-cards': at('pink', DocumentChartBarIcon),
   '/my-schedule': at('teal', CalendarDaysIcon),
   '/school-schedule': at('orange', CalendarDaysIcon),

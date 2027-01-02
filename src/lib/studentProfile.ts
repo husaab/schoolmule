@@ -6,13 +6,14 @@ import { showDay } from '@/lib/calendarDay'
 import type { AssessmentScoreCell, StudentData } from '@/services/types/analytics'
 import type { AttendanceDay, AttendanceStatus, ProfileTerm } from '@/services/types/studentProfile'
 
-export type ProfileTab = 'overview' | 'grades' | 'high-school' | 'attendance' | 'reports' | 'messages'
+export type ProfileTab = 'overview' | 'grades' | 'high-school' | 'attendance' | 'notes' | 'reports' | 'messages'
 
 export const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'grades', label: 'Grades' },
   { key: 'high-school', label: 'High school' },
   { key: 'attendance', label: 'Attendance' },
+  { key: 'notes', label: 'Notes' },
   { key: 'reports', label: 'Reports' },
   { key: 'messages', label: 'Messages' },
 ]

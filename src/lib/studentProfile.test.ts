@@ -52,12 +52,12 @@ describe('parseTab', () => {
 
   it('sends ?profileTab=grades to Overview for a viewer without analytics', () => {
     const tabs = profileTabsFor({ grades: false })
-    expect(tabs.map((t) => t.key)).toEqual(['overview', 'attendance', 'reports', 'messages'])
+    expect(tabs.map((t) => t.key)).toEqual(['overview', 'attendance', 'notes', 'reports', 'messages'])
     expect(parseTab('grades', tabs)).toBe('overview')
     expect(parseTab('attendance', tabs)).toBe('attendance')
     expect(profileTabsFor({ grades: true }).map((t) => t.key)).toContain('grades')
     expect(profileTabsFor({ grades: true }).map((t) => t.key)).not.toContain('high-school')
-    expect(profileTabsFor({ grades: false, highSchool: true }).map((t) => t.key)).toEqual(['overview', 'high-school', 'attendance', 'reports', 'messages'])
+    expect(profileTabsFor({ grades: false, highSchool: true }).map((t) => t.key)).toEqual(['overview', 'high-school', 'attendance', 'notes', 'reports', 'messages'])
   })
 })
 
