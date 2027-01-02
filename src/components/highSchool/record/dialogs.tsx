@@ -221,16 +221,17 @@ export function NotesDialog({ data, attempt, onClose, onSaved }: DialogProps & {
 /** Which requirement a course fills, when the principal decides it. */
 export function CountsAsDialog({ data, attempt, onClose, onSaved }: DialogProps & { attempt: CourseAttempt }) {
   const [slot, setSlot] = useState(attempt.countsAs ?? '')
-  const [substitution, setSubstitution] = useState(attempt.substitution)
   const [reason, setReason] = useState('')
   const { used, allowed } = data.progress.substitutions
+  // Where it isn't made to go, it only counts as a substitution.
+  const substitution = slot !== '' && !attempt.fits.includes(slot)
   return (
     <RecordDialog
       title={`What ${attempt.code ?? attempt.title} counts toward`}
       subtitle="SchoolMule places each course where it helps most. Choose here only when the principal decides otherwise."
       onClose={onClose}
       onSaved={onSaved}
-      onSave={() => setCountsAs(data.studentId, attempt.attemptId, { countsAs: slot || null, substitution: Boolean(slot) && substitution, reason: reason.trim() })}
+      onSave={() => setCountsAs(data.studentId, attempt.attemptId, { countsAs: slot || null, substitution, reason: reason.trim() })}
     >
       <Field label="Requirement" htmlFor="counts-slot">
         <select id="counts-slot" value={slot} onChange={(e) => setSlot(e.target.value)} className={selectClass}>
@@ -238,14 +239,10 @@ export function CountsAsDialog({ data, attempt, onClose, onSaved }: DialogProps 
           {data.options.slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
       </Field>
-      {slot && (
-        <label className="flex cursor-pointer items-start gap-3 text-sm">
-          <input type="checkbox" checked={substitution} onChange={(e) => setSubstitution(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-cyan-600" />
-          <span>
-            <span className="block font-medium text-slate-900">This is a substitution</span>
-            <span className="block text-slate-500">The course replaces a compulsory one it isn’t made for. {used} of {allowed} used. The transcript says so.</span>
-          </span>
-        </label>
+      {substitution && (
+        <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+          {attempt.code ?? attempt.title} doesn’t meet this requirement by itself, so it will count as a substitution, and the transcript will say so. {used} of {allowed} used.
+        </p>
       )}
       <Field label="Why" htmlFor="counts-why"><input id="counts-why" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className={inputClass} /></Field>
     </RecordDialog>

@@ -2,6 +2,7 @@
 // One student's mark, learning skills and comment: in the sheet, and in the
 // dialog that corrects a locked one.
 
+import { useState } from 'react'
 import { inputClass, selectClass, textareaClass } from '@/components/shared/modalKit'
 import { COMMENT_MAX, LEARNING_SKILLS, SKILL_LEVELS, markProblem, type MarkEntry } from '@/lib/courseMarks'
 import type { MarkSheetStudent, SkillLevel } from '@/services/types/highSchool'
@@ -19,6 +20,8 @@ export default function MarkFields({ student, entry, onChange, disabled, locked 
   const id = `mark-${student.attemptId}${locked ? '-fix' : ''}`
   const wrong = markProblem(entry.mark)
   const follows = !locked && entry.mark.trim() === ''
+  // The box keeps what is being typed while it has the cursor: a save in between answers without the space at the end.
+  const [typing, setTyping] = useState<string | null>(null)
   return (
     <div className="grid gap-x-4 gap-y-3 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
       <div>
@@ -64,7 +67,7 @@ export default function MarkFields({ student, entry, onChange, disabled, locked 
         </div>
         <label className="mt-3 block text-xs font-medium text-slate-600">
           <span className="mb-1 block">Comment: strengths and next steps</span>
-          <textarea rows={2} maxLength={COMMENT_MAX} value={entry.comment} disabled={disabled} onChange={(e) => onChange({ comment: e.target.value })} className={`${textareaClass} font-normal`} />
+          <textarea rows={2} maxLength={COMMENT_MAX} value={disabled ? entry.comment : typing ?? entry.comment} disabled={disabled} onChange={(e) => { setTyping(e.target.value); onChange({ comment: e.target.value }) }} onBlur={() => setTyping(null)} className={`${textareaClass} font-normal`} />
         </label>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-700">
           {([['esl', 'ESL or ELD'], ['iep', 'IEP']] as const).map(([k, label]) => (

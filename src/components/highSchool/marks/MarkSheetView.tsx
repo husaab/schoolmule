@@ -18,6 +18,7 @@ import type { MarkSheet, MarkSheetStudent } from '@/services/types/highSchool'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { wordsOf } from '../words'
 import CorrectMarkModal from './CorrectMarkModal'
+import LateMarksModal from './LateMarksModal'
 import MarkFields from './MarkFields'
 import { useMarkSheet } from './useMarkSheet'
 
@@ -36,6 +37,7 @@ export default function MarkSheetView({ classId, periodId, onSheet }: MarkSheetV
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
   const [returning, setReturning] = useState<string | null>(null)
   const [correcting, setCorrecting] = useState<MarkSheetStudent | null>(null)
+  const [adding, setAdding] = useState<MarkSheetStudent | null>(null)
   /** Missing things are named once somebody tries to submit, or when the office has the sheet. */
   const [tried, setTried] = useState(false)
   const { sheet } = marks
@@ -101,7 +103,7 @@ export default function MarkSheetView({ classId, periodId, onSheet }: MarkSheetV
           {sheet.median !== null && <> · class median {sheet.median}%</>}
           <span className="mt-1 block text-slate-500">Learning skills: {SKILL_KEY}.</span>
         </p>
-        {editable && <SavedPill status={marks.status} failedCount={marks.failedCount} onRetry={() => void marks.retry()} onDiscard={marks.discard} />}
+        {editable && <SavedPill status={marks.status} failedCount={marks.failed.length} onRetry={() => void marks.retry()} onDiscard={marks.discard} />}
         <div className="flex flex-wrap gap-2">
           {sheet.status === 'submitted' && (office
             ? <Button type="button" variant="secondary" disabled={busy} onClick={() => setReturning('')}>Return to the teacher</Button>
@@ -111,6 +113,12 @@ export default function MarkSheetView({ classId, periodId, onSheet }: MarkSheetV
         </div>
       </div>
 
+      {!editable && marks.failed.length > 0 && (
+        <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-900">
+          What was typed last for {marks.failed.length === 1 ? sheet.students.find((s) => s.attemptId === marks.failed[0].attemptId)?.name ?? 'one student' : `${marks.failed.length} students`} didn’t save. {marks.failed[0].message}{' '}
+          <button type="button" onClick={marks.discard} className="cursor-pointer font-medium underline">Leave it out</button>
+        </p>
+      )}
       {sheet.returnedNote && (
         <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"><strong>The office returned these marks:</strong> {sheet.returnedNote}</p>
       )}
@@ -124,7 +132,8 @@ export default function MarkSheetView({ classId, periodId, onSheet }: MarkSheetV
 
       <ul>
         {sheet.students.map((s) => {
-          const entry = marks.entryFor(s)
+          // Once nobody can type here, only what the school holds is shown.
+          const entry = editable ? marks.entryFor(s) : entryOf(s)
           const failure = marks.failureOf(s.attemptId)
           // What the server found goes away as soon as the student is being fixed.
           const missing = showProblems && sameEntry(entry, entryOf(s)) ? problemsFor(sheet.problems, s.attemptId) : []
@@ -135,17 +144,23 @@ export default function MarkSheetView({ classId, periodId, onSheet }: MarkSheetV
                 <p className="mt-0.5 text-sm text-slate-500">{attendanceWords(s.attendance)}</p>
                 {s.waitingFor.length > 0 && sheet.status !== 'locked' && <p className="mt-0.5 text-sm text-slate-500">Nothing yet for {s.waitingFor.join(', ')}</p>}
                 {missing.map((m) => <p key={m} className="mt-1 text-sm text-amber-800">{s.name.split(' ')[0]} {m}.</p>)}
-                {sheet.status === 'locked' && office && (
+                {sheet.status === 'locked' && !s.late && office && (
                   <button type="button" onClick={() => setCorrecting(s)} className="mt-1 cursor-pointer text-sm font-medium text-accent hover:text-accent-strong">Correct…</button>
                 )}
               </div>
-              <MarkFields student={s} entry={sheet.status === 'locked' ? { ...entry, mark: s.markCode ?? String(s.mark ?? '') } : entry} onChange={(patch) => marks.change(s, patch)} disabled={!editable || busy} />
+              {s.late ? (
+                <div className="self-center text-sm text-slate-600">
+                  <p>Joined after these marks were locked, so nothing is reported for {s.name.split(' ')[0]} yet.{!office && ' The office can add their marks.'}</p>
+                  {office && <Button type="button" variant="secondary" onClick={() => setAdding(s)} className="mt-2">Add marks</Button>}
+                </div>
+              ) : <MarkFields student={s} entry={sheet.status === 'locked' ? { ...entry, mark: s.markCode ?? String(s.mark ?? '') } : entry} onChange={(patch) => marks.change(s, patch)} disabled={!editable || busy} />}
             </li>
           )
         })}
       </ul>
 
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
+      <LateMarksModal student={adding} sheet={sheet} onClose={() => setAdding(null)} onSaved={(next, name) => { marks.setSheet(next); setAdding(null); notify(`${name}’s marks were added and locked.`, 'success') }} />
       <CorrectMarkModal student={correcting} final={final} onClose={() => setCorrecting(null)} onSaved={(next) => { marks.setSheet(next); setCorrecting(null); notify('The correction was saved.', 'success') }} />
       <Modal isOpen={returning !== null} onClose={() => setReturning(null)} size="md">
         <form

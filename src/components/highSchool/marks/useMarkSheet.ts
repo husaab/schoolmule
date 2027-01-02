@@ -9,8 +9,9 @@ import { createAutosaver, PartialSaveError } from '@/lib/scoreAutosaver'
 import { statusOf } from '@/lib/scoreAutosaveQueue'
 import { entryInput, entryOf, markProblem, sameEntry, type MarkEntry } from '@/lib/courseMarks'
 import { autosaverFor, useBoundAutosaver } from '@/hooks/autosaverBinding'
+import { isApiError } from '@/services/apiClient'
 import { getMarkSheet, saveMarks } from '@/services/highSchoolService'
-import type { MarkSheet, MarkSheetStudent } from '@/services/types/highSchool'
+import type { MarkEntryInput, MarkSheet, MarkSheetStudent } from '@/services/types/highSchool'
 import { useUserStore } from '@/store/useUserStore'
 import { wordsOf } from '../words'
 
@@ -26,6 +27,20 @@ export function useMarkSheet(classId: string, periodId: string) {
   useEffect(() => { void load() }, [load])
   const setSheet = useCallback((sheet: MarkSheet) => setLoaded({ key, sheet, error: null }), [key])
 
+  const send = useCallback(async (students: MarkEntryInput[], opts: { keepalive?: boolean }): Promise<MarkSheet> => {
+    try {
+      return await saveMarks(classId, periodId, students, opts)
+    } catch (err) {
+      if (!isApiError(err) || err.status !== 409) throw err
+      // The sheet changed while they typed: submitted, locked, or somebody left the class. Show it as it is now.
+      const now = await getMarkSheet(classId, periodId)
+      setSheet(now)
+      const here = students.filter((e) => now.students.some((s) => s.attemptId === e.attemptId))
+      if (here.length === students.length) throw err
+      return here.length ? saveMarks(classId, periodId, here, opts) : now
+    }
+  }, [classId, periodId, setSheet])
+
   const autosaver = useMemo(() => autosaverFor(
     key,
     () => createAutosaver<MarkEntry, MarkSheet | null>({
@@ -33,7 +48,7 @@ export function useMarkSheet(classId: string, periodId: string) {
         // A mark that can't be one waits for the teacher; the rest of the batch saves.
         const wrong = batch.filter(([, e]) => markProblem(e.mark))
         const good = batch.filter(([, e]) => !markProblem(e.mark))
-        const sheet = good.length ? await saveMarks(classId, periodId, good.map(([attemptId, e]) => entryInput(attemptId, e)), opts) : null
+        const sheet = good.length ? await send(good.map(([attemptId, e]) => entryInput(attemptId, e)), opts) : null
         if (wrong.length) throw new PartialSaveError(wrong.map(([attemptId]) => attemptId), 'A mark is a whole number from 0 to 100, or I.', sheet ? { res: sheet } : undefined)
         return sheet
       },
@@ -41,7 +56,7 @@ export function useMarkSheet(classId: string, periodId: string) {
       debounceMs: 800,
     }),
     (count) => `Marks for ${count} student${count === 1 ? '' : 's'} didn't save. Open the class's marks to try again.`,
-  ), [key, classId, periodId])
+  ), [key, send])
   const state = useBoundAutosaver(autosaver, (sheet) => { if (sheet) setSheet(sheet) })
 
   const sheet = loaded?.key === key ? loaded.sheet : null
@@ -54,7 +69,7 @@ export function useMarkSheet(classId: string, periodId: string) {
     change: (s: MarkSheetStudent, patch: Partial<MarkEntry>) => autosaver.queue(s.attemptId, { ...entryFor(s), ...patch }, entryOf(s)),
     failureOf: (attemptId: string) => state.failed[attemptId]?.message ?? null,
     status: statusOf(state),
-    failedCount: Object.keys(state.failed).length,
+    failed: Object.entries(state.failed).map(([attemptId, f]) => ({ attemptId, message: f.message })),
     retry: () => autosaver.retry(),
     discard: () => autosaver.discard(),
     /** True once everything typed is with the server. */

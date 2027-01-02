@@ -49,7 +49,7 @@ const TermEditModal: React.FC<TermEditModalProps> = ({
     highSchool: false,
   })
   const [loading, setLoading] = useState(false)
-  const hasHighSchool = useSchoolGrades().topGrade !== null || (split && formData.highSchool)
+  const hasHighSchool = useSchoolGrades().topGrade !== null || (split && term.highSchool === true)
 
   // Populate form when term changes or modal opens
   useEffect(() => {

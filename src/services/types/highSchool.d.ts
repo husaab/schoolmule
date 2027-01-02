@@ -183,6 +183,8 @@ export interface MarkSheetStudent {
   /** Parts of the mark with nothing in them. */
   waitingFor: string[]
   attendance: { missed: number; total: number; late: number }
+  /** On a locked sheet: in the class now, but not when it was locked. */
+  late: boolean
 }
 
 export interface MarkSheet {
@@ -240,6 +242,8 @@ export interface CourseAttempt {
   /** The requirement the office counts it toward; null lets SchoolMule work it out. */
   countsAs: string | null
   substitution: boolean
+  /** The requirements it meets by itself; anywhere else it counts only as a substitution. */
+  fits: string[]
   otherSchool: string | null
   reason: string | null
   locked: boolean

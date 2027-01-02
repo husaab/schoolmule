@@ -4,7 +4,7 @@ import { attemptStatus, byYear, correctionWords, countsWords, coursesLine, earne
 
 const attempt = (o: Partial<CourseAttempt> = {}): CourseAttempt => ({
   attemptId: 'a1', source: 'class', classId: 'c1', code: 'ENL1W', title: 'English', grade: '9', courseType: 'W', subjectArea: 'english', isMinistry: true, creditValue: 1, creditEarned: 1,
-  online: false, span: 'semester', status: 'completed', startedOn: '2026-09-08', endedOn: '2027-01-31', completedOn: '2027-01-31', mark: 82, compulsoryCredits: null, countsAs: null,
+  online: false, span: 'semester', status: 'completed', startedOn: '2026-09-08', endedOn: '2027-01-31', completedOn: '2027-01-31', mark: 82, compulsoryCredits: null, countsAs: null, fits: [],
   substitution: false, otherSchool: null, reason: null, locked: true, corrections: 0, markCorrected: false, transcriptNotes: [], ...o,
 })
 const progress = (o: Partial<DiplomaProgress> = {}): DiplomaProgress => ({

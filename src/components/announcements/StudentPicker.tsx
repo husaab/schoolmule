@@ -8,6 +8,7 @@ import React, { useMemo, useState } from 'react'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import SearchInput from '@/components/teacherAttendance/SearchInput'
 import SearchableSelect from '@/components/ui/SearchableSelect'
+import { gradeRank } from '@/lib/grades'
 import type { PickableStudent } from '@/services/types/announcement'
 
 interface Props {
@@ -18,6 +19,9 @@ interface Props {
 }
 
 const MAX_CHIPS = 8
+
+/** JK to Grade 12 in order, anything else after. */
+const byGrade = (a: string | null, b: string | null) => (gradeRank(a) ?? 99) - (gradeRank(b) ?? 99) || (a ?? '').localeCompare(b ?? '')
 
 /** "Amina Rahman" → "Amina R." */
 export const shortName = (name: string) => {
@@ -32,13 +36,13 @@ const StudentPicker: React.FC<Props> = ({ students, value, onChange, loading = f
   const selected = useMemo(() => new Set(value), [value])
 
   const grades = useMemo(
-    () => [...new Set(students.map((s) => s.grade).filter(Boolean) as string[])].sort((a, b) => a.length - b.length || a.localeCompare(b)),
+    () => [...new Set(students.map((s) => s.grade).filter(Boolean) as string[])].sort(byGrade),
     [students],
   )
   const classes = useMemo(() => {
     const byId = new Map<string, { classId: string; subject: string; grade: string | null }>()
     students.forEach((s) => s.classes.forEach((c) => byId.set(c.classId, { ...c, grade: s.grade })))
-    return [...byId.values()].sort((a, b) => (a.grade ?? '').localeCompare(b.grade ?? '') || a.subject.localeCompare(b.subject))
+    return [...byId.values()].sort((a, b) => byGrade(a.grade, b.grade) || a.subject.localeCompare(b.subject))
   }, [students])
 
   const visible = useMemo(() => {

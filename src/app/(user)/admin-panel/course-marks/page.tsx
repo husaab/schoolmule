@@ -27,6 +27,7 @@ import { getTermsBySchool } from '@/services/termService'
 import type { ClassWithoutCourse, MarkSheetStatus, PeriodClass, ReportingPeriod } from '@/services/types/highSchool'
 import type { TermPayload } from '@/services/types/term'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { useSchoolYearStore } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
 import { termsForGrade } from '@/lib/terms'
 
@@ -52,12 +53,19 @@ function CourseMarks() {
   const [modal, setModal] = useState<{ period: ReportingPeriod | null } | null>(null)
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
 
-  const load = useCallback(() => getReportingPeriods().then((list) => { setPeriods(list); setFailed(false) }, () => setFailed(true)), [])
+  // A period belongs to a term, so the page needs both.
+  const load = useCallback(async () => {
+    if (!school) return
+    try {
+      const [list, { data }] = await Promise.all([getReportingPeriods(), getTermsBySchool(school)])
+      setPeriods(list)
+      setTerms(termsForGrade(data ?? [], '9'))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }, [school])
   useEffect(() => { if (topGrade) void load() }, [load, topGrade])
-  useEffect(() => {
-    if (!topGrade || !school) return
-    getTermsBySchool(school).then((r) => setTerms(termsForGrade(r.data ?? [], '9')), () => undefined)
-  }, [topGrade, school])
 
   const wanted = filters.get('period')
   const open = useMemo(() => periods?.find((p) => p.periodId === wanted) ?? currentPeriod(periods ?? [], todayIso()), [periods, wanted])
@@ -222,12 +230,13 @@ function CourseMarks() {
 }
 
 export default function CourseMarksPage() {
+  const yearId = useSchoolYearStore((s) => s.selectedYearId)
   return (
     <>
       <Navbar />
       <Sidebar />
       <main className={PAGE}>
-        <Suspense><CourseMarks /></Suspense>
+        <Suspense><CourseMarks key={yearId ?? 'current'} /></Suspense>
       </main>
     </>
   )

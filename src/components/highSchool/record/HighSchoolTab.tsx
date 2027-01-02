@@ -36,9 +36,11 @@ interface HighSchoolTabProps {
   studentId: string
   /** Opens the student's own details (education number, birth date); left out for whoever can't change them. */
   onEditStudent?: () => void
+  /** Goes up when the student's details were changed: the transcript checks some of them. */
+  reloadKey?: number
 }
 
-export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTabProps) {
+export default function HighSchoolTab({ studentId, onEditStudent, reloadKey }: HighSchoolTabProps) {
   const notify = useNotificationStore((s) => s.showNotification)
   const [state, setState] = useState<{ studentId: string; data: HighSchoolRecord | null; none: boolean } | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
@@ -48,7 +50,7 @@ export default function HighSchoolTab({ studentId, onEditStudent }: HighSchoolTa
     (data) => setState({ studentId, data, none: false }),
     (err: unknown) => setState({ studentId, data: null, none: isApiError(err) && err.status === 404 }),
   ), [studentId])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void load() }, [load, reloadKey])
 
   if (state?.studentId !== studentId) return <div className="flex justify-center py-16"><Spinner size="lg" /></div>
   const { data } = state

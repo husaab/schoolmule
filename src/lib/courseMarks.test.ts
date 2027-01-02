@@ -5,7 +5,7 @@ import { attendanceWords, correctionInput, currentPeriod, entryInput, entryOf, m
 const skills = { responsibility: 'G', organization: 'G', independentWork: 'S', collaboration: 'E', initiative: 'G', selfRegulation: 'N' } as const
 const student = (o: Partial<MarkSheetStudent> = {}): MarkSheetStudent => ({
   attemptId: 'a1', studentId: 's1', name: 'Test Student', grade: '9', resultId: 'r1', calculated: 78.4, mark: 78, typed: false, markCode: null,
-  skills, comment: 'Works with care.', esl: false, iep: false, waitingFor: [], attendance: { missed: 0, total: 0, late: 0 }, ...o,
+  skills, comment: 'Works with care.', esl: false, iep: false, waitingFor: [], attendance: { missed: 0, total: 0, late: 0 }, late: false, ...o,
 })
 const period = (o: Partial<ReportingPeriod> = {}): ReportingPeriod => ({
   periodId: 'p1', termId: 't1', termName: 'Semester 1', name: 'Semester 1 Final', startsOn: '2026-09-01', endsOn: '2027-01-31', issuedOn: '2027-02-07',

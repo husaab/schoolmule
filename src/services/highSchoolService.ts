@@ -101,6 +101,10 @@ export const reopenMarks = act('reopen')
 /** Locks them. A final becomes the student's permanent record. */
 export const lockMarks = act('lock')
 
+/** Marks for one student who joined after the sheet was locked; theirs are locked at once. 409 INCOMPLETE while something is missing. */
+export const addLateMarks = async (classId: string, periodId: string, entry: MarkEntryInput) =>
+  (await apiClient<Envelope<MarkSheet>>(`${sheet(classId, periodId)}/late`, { method: 'POST', body: entry, expected: sheetRefusals })).data
+
 /** Corrects one locked entry; the reason is kept with it. */
 export const correctMark = async (resultId: string, body: Omit<MarkEntryInput, 'attemptId'> & { reason: string }) =>
   (await apiClient<Envelope<MarkSheet>>(`${base}/results/${resultId}`, { method: 'PATCH', body, expected: sheetRefusals })).data
