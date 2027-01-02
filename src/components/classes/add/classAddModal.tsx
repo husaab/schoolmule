@@ -13,7 +13,8 @@ import { getTeachersBySchool } from '@/services/teacherService'
 import type { TeacherPayload } from '@/services/types/teacher'
 import { getTermsBySchool } from '@/services/termService'
 import type { TermPayload } from '@/services/types/term'
-import { getGradeDisplayName, getGradeOptions, GradeValue } from '@/lib/schoolUtils'
+import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import {
   Button,
   Field,
@@ -34,6 +35,7 @@ interface ClassAddModalProps {
 
 const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd }) => {
   const user = useUserStore((state) => state.user)
+  const gradeOptions = useSchoolGrades().options
   const showNotification = useNotificationStore((state) => state.showNotification)
   // Without classes.manage you create classes you lead yourself (the API's rule).
   const { canAny } = useAccess()
@@ -213,7 +215,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                     <option value="" disabled>
                       Select grade
                     </option>
-                    {getGradeOptions().map((gradeOption) => (
+                    {gradeOptions.map((gradeOption) => (
                       <option key={gradeOption.value} value={gradeOption.value}>
                         {gradeOption.label}
                       </option>

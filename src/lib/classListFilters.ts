@@ -4,7 +4,7 @@
 // their own subjects and grades. The Teacher filter is admin-only.
 
 import type { ClassPayload } from '@/services/types/class'
-import { getGradeOptions, type GradeOption } from '@/lib/schoolUtils'
+import { GRADE_OPTIONS, type GradeOption } from '@/lib/schoolUtils'
 import type { SearchableOption } from '@/components/ui/SearchableSelect'
 
 export interface ClassListFilterValues {
@@ -39,7 +39,7 @@ export const teacherOptions = (classes: ClassPayload[]): SearchableOption[] => {
 /** Grades that have at least one class, in school order (JK, SK, 1…8). */
 export const gradeOptions = (classes: ClassPayload[]): GradeOption[] => {
   const present = new Set(classes.map((c) => String(c.grade)))
-  return getGradeOptions().filter((g) => present.has(String(g.value)))
+  return GRADE_OPTIONS.filter((g) => present.has(String(g.value)))
 }
 
 /** The value if it is one of the known options, else '' (= all). */

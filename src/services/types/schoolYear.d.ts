@@ -38,6 +38,8 @@ export type RolloverPreview = {
   students: RolloverPreviewStudent[];
   classes: RolloverPreviewClass[];
   terms: RolloverPreviewTerm[];
+  /** The grades the school has; absent from an older server (JK to 8). */
+  grades?: string[];
 };
 
 export type RolloverRequest = {

@@ -60,7 +60,9 @@ describe('grades', () => {
     expect(gradeRank('JK')).toBe(-1)
     expect(gradeRank('SK')).toBe(0)
     expect(gradeRank('5')).toBe(5)
-    expect(gradeRank('9')).toBeNull()
+    expect(gradeRank('9')).toBe(9)
+    expect(gradeRank('12')).toBe(12)
+    expect(gradeRank('13')).toBeNull()
     expect(gradeRank(null)).toBeNull()
   })
 

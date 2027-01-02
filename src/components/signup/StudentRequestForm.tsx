@@ -10,7 +10,7 @@ import { useForm, SubmitHandler } from 'react-hook-form'
 import Link from 'next/link'
 import { requestStudentAccount } from '@/services/authService'
 import type { SignupSchool } from '@/lib/schoolUtils'
-import { GRADE_OPTIONS } from '@/lib/studentAccounts'
+import { gradeOptionsFor } from '@/lib/studentAccounts'
 import { requestSubmitError, validateRequestForm, type RequestFormValues } from '@/lib/studentRequests'
 import type { GradeCode } from '@/services/types/studentAccount'
 import { AcademicCapIcon, CheckCircleIcon, EnvelopeIcon, ExclamationCircleIcon, UserIcon } from '@heroicons/react/24/outline'
@@ -104,7 +104,7 @@ const StudentRequestForm: FC<{ school: SignupSchool }> = ({ school }) => {
           <div className={iconClass}><AcademicCapIcon className="h-5 w-5 text-slate-400" /></div>
           <select id="grade" {...register('grade', field('grade'))} className={`${inputClass} appearance-none`}>
             <option value="" disabled>Choose your grade</option>
-            {GRADE_OPTIONS.map((o) => (
+            {gradeOptionsFor(school.topGrade).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>

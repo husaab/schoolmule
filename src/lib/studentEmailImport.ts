@@ -56,7 +56,7 @@ export const parseGrade = (raw: string): GradeCode | null => {
   const m = /^(?:grade|gr|g)?\.?\s*(\d{1,2})$/.exec(tail.trim())
   if (!m) return null
   const n = Number(m[1])
-  return n >= 1 && n <= 8 ? (String(n) as GradeCode) : null
+  return n >= 1 && n <= 12 ? (String(n) as GradeCode) : null
 }
 
 /** One CSV-ish line into cells, honouring double quotes. */

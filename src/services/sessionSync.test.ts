@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SchoolBilling } from './types/billing'
+import type { SessionHighSchool } from './types/highSchool'
 import type { SchoolYear } from './types/schoolYear'
 
 // startSession is what every fresh sign-in (password, Google, signup) runs,
@@ -39,6 +40,7 @@ const extras = {
   schoolTrialEndsAt: '2027-01-28T15:00:00.000Z',
   schoolSetupOpen: true,
   schoolBilling: { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z' } as SchoolBilling | null,
+  highSchool: { topGrade: '12', credits: false } as SessionHighSchool | null,
 }
 
 const signIn = {

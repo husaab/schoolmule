@@ -9,7 +9,7 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import { getClassesByTeacherId, getAllClasses } from '@/services/classService';
 import { useRouter } from 'next/navigation';
 import { ClassPayload } from '@/services/types/class';
-import { getGradeOptions } from '@/lib/schoolUtils';
+import { useSchoolGrades } from '@/hooks/useSchoolGrades';
 import { ClipboardDocumentCheckIcon, } from '@heroicons/react/24/outline';
 import Spinner from '@/components/Spinner';
 import { useFilterParams } from '@/hooks/useFilterParams';
@@ -73,7 +73,7 @@ const ClassAttendanceDashboardContent = () => {
   const activeTerm = terms.find((t) => t.isActive);
   const termClasses = currentTermClasses(classes, activeTerm?.name);
 
-  const availableGrades = getGradeOptions();
+  const availableGrades = useSchoolGrades().options;
 
   const filteredClasses = termClasses.filter((c) => {
     return gradeFilter === '' || String(c.grade) === gradeFilter;

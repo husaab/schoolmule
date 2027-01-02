@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { findSchoolBySlug, searchSchools } from './publicSchoolService'
 
 const row = { code: 'MAPLEGROVE', slug: 'maplegrove', name: 'Maple Grove Academy', logoUrl: null }
-const maple = { schoolCode: 'MAPLEGROVE', name: 'Maple Grove Academy', logoUrl: null }
+const maple = { schoolCode: 'MAPLEGROVE', name: 'Maple Grove Academy', logoUrl: null, topGrade: null }
 const answer = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body })
 const fetchMock = vi.fn()
 

@@ -13,6 +13,8 @@ export interface DirectorySchool {
   name: string
   logoUrl: string | null
   position: number | null
+  /** Its highest grade where it has a high school. Only when asked for by its link. */
+  topGrade?: string | null
 }
 
 /** A school found by link or by search: the same, without a place in the list. */

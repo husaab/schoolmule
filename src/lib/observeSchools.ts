@@ -3,6 +3,7 @@
 // mirrors the backend's services/schools/schoolCode.js: the preview under the
 // name field must match the code the server makes.
 
+import type { ObserveHighSchool } from '@/services/types/highSchool'
 import type { AdminInviteInput, ObserveSchool, SchoolSignupCounts, SchoolSignupState } from '@/services/types/observeSchools'
 
 export const SCHOOL_NAME_MIN = 2
@@ -85,3 +86,9 @@ export const signupStateLabel = (state: SchoolSignupState): string => SIGNUP_STA
 /** "Last 7 days: 12 started, 8 proved their email, 1 made a school". */
 export const signupCountsLine = ({ started, proven, created }: SchoolSignupCounts): string =>
   started ? `Last 7 days: ${started} started, ${proven} proved their email, ${created} made a school` : 'Last 7 days: nobody'
+
+/** The High school column: how far up the school goes, and where its credits stand. */
+export const highSchoolCell = (high: ObserveHighSchool): { label: string; credits: string } => ({
+  label: high.enabled ? `To Grade ${high.topGrade}` : 'Off',
+  credits: high.creditRequestedAt ? 'Asked for credits' : high.periods.some((p) => !p.endedOn) ? 'Credits on' : 'No credits',
+})

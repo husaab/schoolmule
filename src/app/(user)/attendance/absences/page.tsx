@@ -19,7 +19,8 @@ import { useDebouncedParam, useFilterParams } from '@/hooks/useFilterParams'
 import { NO_REASON, excusedLabel } from '@/lib/attendanceReasons'
 import { ATTENDANCE_STATUS_LABEL, dayFromKey, dayKey, isDayKey, shiftDay } from '@/lib/attendanceRoll'
 import { canOpenPath } from '@/lib/permissions'
-import { getGradeLabel, getGradeOptions, type GradeValue } from '@/lib/schoolUtils'
+import { getGradeLabel, type GradeValue } from '@/lib/schoolUtils'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import { downloadAbsences, getAbsences, getAttendanceReasons } from '@/services/attendanceService'
 import type { AbsenceFilters, AbsenceList, AbsenceRow, AttendanceReason } from '@/services/types/attendance'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -54,6 +55,7 @@ function AbsencesContent() {
   const { get, setParams } = filters
   const notify = useNotificationStore((s) => s.showNotification)
   const canSetUp = canOpenPath('/admin-panel/attendance-reasons', useUserStore((s) => s.user))
+  const gradeOptions = useSchoolGrades().options
 
   const today = dayKey(new Date())
   const to = isDayKey(get('to')) ? get('to') : today
@@ -181,7 +183,7 @@ function AbsencesContent() {
             onChange={(v) => set({ grade: v })}
             allLabel="All grades"
             ariaLabel="Filter by grade"
-            options={getGradeOptions().map((g) => ({ value: String(g.value), label: `Grade ${g.label}` }))}
+            options={gradeOptions.map((g) => ({ value: String(g.value), label: `Grade ${g.label}` }))}
           />
         </div>
 

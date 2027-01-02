@@ -9,6 +9,7 @@ import type {
   AdminInviteInput, CreateSchoolResult, ObserveSchool, SchoolAdmin, SchoolLogoResult, SchoolMediaLibrary, SchoolSignups,
 } from './types/observeSchools'
 import type { AgreedTerm } from './types/billing'
+import type { ObserveHighSchool } from './types/highSchool'
 
 type Envelope<T> = { status: string; message?: string; data: T }
 const base = '/observe/schools'
@@ -27,6 +28,14 @@ export const moveSchool = async (code: string, direction: 'up' | 'down') =>
 
 export const setSchoolMediaLibrary = async (code: string, patch: { enabled?: boolean; familiesEnabled?: boolean; limitGb?: number }) =>
   (await apiClient<Envelope<SchoolMediaLibrary>>(`${at(code)}/media-library`, { method: 'PATCH', body: patch })).data
+
+type CreditPeriodInput = { grantedOn: string; endedOn: string | null; note: string | null }
+/** The school may grant Ontario credits in this period. 409 OVERLAPS beside another one. */
+export const addCreditPeriod = (code: string, body: CreditPeriodInput) =>
+  apiClient<Envelope<ObserveHighSchool>>(`${at(code)}/credit-authority`, { method: 'POST', body, expected: [400, 409] })
+/** Corrects a period, or ends it by giving its last day. */
+export const changeCreditPeriod = (code: string, authorityId: string, body: CreditPeriodInput) =>
+  apiClient<Envelope<ObserveHighSchool>>(`${at(code)}/credit-authority/${encodeURIComponent(authorityId)}`, { method: 'PATCH', body, expected: [400, 409] })
 
 export const deleteSchool = async (code: string) =>
   (await apiClient<Envelope<{ code: string }>>(at(code), { method: 'DELETE' })).data

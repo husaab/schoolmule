@@ -6,13 +6,12 @@
 // (studentRequests.test.ts).
 
 import { isApiError } from '@/services/apiClient'
-import type { GradeCode } from '@/services/types/studentAccount'
+import { ALL_GRADES } from '@/lib/grades'
 import type { RequestCandidate, RequestProblem, StudentRequest } from '@/services/types/studentRequest'
 
 export const NAME_MAX = 60
 export const EMAIL_MAX = 254
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const GRADE_CODES: readonly GradeCode[] = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8']
 
 export interface RequestFormValues {
   firstName: string
@@ -33,7 +32,7 @@ export const validateRequestForm = (v: RequestFormValues): RequestFormErrors => 
   else if (first.length > NAME_MAX) errors.firstName = `Up to ${NAME_MAX} characters`
   if (!last) errors.lastName = 'Enter your last name'
   else if (last.length > NAME_MAX) errors.lastName = `Up to ${NAME_MAX} characters`
-  if (!(GRADE_CODES as readonly string[]).includes(v.grade)) errors.grade = 'Choose your grade'
+  if (!(ALL_GRADES as readonly string[]).includes(v.grade)) errors.grade = 'Choose your grade'
   if (!email || email.length > EMAIL_MAX || !EMAIL_RE.test(email)) errors.email = 'Enter your school email address'
   return errors
 }

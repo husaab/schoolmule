@@ -12,7 +12,8 @@ import { Field, FieldRow, FormSection, inputClass, selectClass } from '@/compone
 import { saveClassroomSettings } from '@/services/classroomSettingsService'
 import type { ClassroomSettings, ClassroomSettingsInput, GradeCode } from '@/services/types/studentAccount'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { DAY_NAMES, GRADE_OPTIONS, classroomSettingsInput, gradeRank, parseDomainList } from '@/lib/studentAccounts'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
+import { DAY_NAMES, gradeOptionsFor, classroomSettingsInput, gradeRank, parseDomainList } from '@/lib/studentAccounts'
 
 function Toggle({
   id,
@@ -99,6 +100,7 @@ type FormState = ReturnType<typeof useClassroomSettingsForm>
 
 /** Every field, in sections; the host adds its own buttons. */
 export function ClassroomSettingsFields({ form, set, domainsText, setDomainsText }: Pick<FormState, 'form' | 'set' | 'domainsText' | 'setDomainsText'>) {
+  const gradeOptions = gradeOptionsFor(useSchoolGrades().topGrade)
   const qrBelowLogin = (gradeRank(form.qrUntilGrade) ?? 0) < (gradeRank(form.loginFromGrade) ?? 0)
 
   return (
@@ -119,7 +121,7 @@ export function ClassroomSettingsFields({ form, set, domainsText, setDomainsText
               onChange={(e) => set('loginFromGrade', e.target.value as GradeCode)}
               className={selectClass}
             >
-              {GRADE_OPTIONS.map((o) => (
+              {gradeOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
@@ -133,7 +135,7 @@ export function ClassroomSettingsFields({ form, set, domainsText, setDomainsText
               onChange={(e) => set('qrUntilGrade', e.target.value as GradeCode)}
               className={selectClass}
             >
-              {GRADE_OPTIONS.map((o) => (
+              {gradeOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
@@ -225,7 +227,7 @@ export function ClassroomSettingsFields({ form, set, domainsText, setDomainsText
               className={selectClass}
             >
               <option value="">Off</option>
-              {GRADE_OPTIONS.map((o) => (
+              {gradeOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>

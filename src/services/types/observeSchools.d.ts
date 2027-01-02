@@ -33,6 +33,8 @@ export interface ObserveSchool {
   deleteBlockedReason: string | null
   /** Null while the server has no Media Library tables. */
   mediaLibrary?: SchoolMediaLibrary | null
+  /** Null for a school that never touched high school grades. */
+  highSchool?: import('./highSchool').ObserveHighSchool | null
   /** Absent on a server without plans, null while plans are off. */
   billing?: import('./billing').ObserveSchoolBilling | null
 }

@@ -22,11 +22,12 @@ import SchoolBillingModal, { type SchoolBillingAction } from '@/components/obser
 import SchoolPlanCell from '@/components/observe/schools/SchoolPlanCell'
 import SchoolAdminsModal from '@/components/observe/schools/SchoolAdminsModal'
 import SchoolMediaModal from '@/components/observe/schools/SchoolMediaModal'
+import SchoolCreditsModal from '@/components/observe/schools/SchoolCreditsModal'
 import SchoolSignupsPanel from '@/components/observe/schools/SchoolSignupsPanel'
 import SchoolStatusModal from '@/components/observe/schools/SchoolStatusModal'
 import { formatSize } from '@/lib/media/library'
 import DeleteSchoolModal from '@/components/observe/schools/DeleteSchoolModal'
-import { adminSummary } from '@/lib/observeSchools'
+import { adminSummary, highSchoolCell } from '@/lib/observeSchools'
 import { trialLabel } from '@/lib/schoolSetup'
 import { SIZE_BANDS } from '@/lib/schoolStart'
 import { getSchoolSlug } from '@/lib/schoolUtils'
@@ -45,6 +46,7 @@ export default function ObserveSchoolsPage() {
   const [form, setForm] = useState<{ open: boolean; school: ObserveSchool | null }>({ open: false, school: null })
   const [adminsFor, setAdminsFor] = useState<ObserveSchool | null>(null)
   const [mediaFor, setMediaFor] = useState<ObserveSchool | null>(null)
+  const [creditsFor, setCreditsFor] = useState<ObserveSchool | null>(null)
   const [billingFor, setBillingFor] = useState<{ school: ObserveSchool; action: SchoolBillingAction } | null>(null)
   const [statusFor, setStatusFor] = useState<ObserveSchool | null>(null)
   const [deleting, setDeleting] = useState<ObserveSchool | null>(null)
@@ -130,6 +132,19 @@ export default function ObserveSchoolsPage() {
           <SchoolPlanCell school={school} onAction={(action) => setBillingFor({ school, action })} />
         </td>
       )}
+      <td className="px-3 py-3 text-xs text-slate-400">
+        {school.highSchool ? (
+          <button
+            type="button"
+            onClick={() => setCreditsFor(school)}
+            aria-label={`High school of ${school.name}: ${highSchoolCell(school.highSchool).label}`}
+            className="-mx-2 cursor-pointer rounded-lg px-2 py-1 text-left transition-colors hover:bg-white/[0.06] hover:text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <span className={`block font-medium ${school.highSchool.enabled ? 'text-emerald-300' : 'text-slate-500'}`}>{highSchoolCell(school.highSchool).label}</span>
+            <span className={`block ${school.highSchool.creditRequestedAt ? 'text-amber-300' : 'text-slate-500'}`}>{highSchoolCell(school.highSchool).credits}</span>
+          </button>
+        ) : '–'}
+      </td>
       <td className="px-3 py-3 text-xs tabular-nums text-slate-400">
         {school.mediaLibrary ? (
           <button
@@ -187,6 +202,7 @@ export default function ObserveSchoolsPage() {
             <th scope="col" className="px-3 py-2 font-semibold">Administrators</th>
             <th scope="col" className="px-3 py-2 font-semibold">People</th>
             {plans && <th scope="col" className="px-3 py-2 font-semibold">Plan</th>}
+            <th scope="col" className="px-3 py-2 font-semibold">High school</th>
             <th scope="col" className="px-3 py-2 font-semibold">Media Library</th>
             <th scope="col" className="px-5 py-2 text-right font-semibold"><span className="sr-only">Actions</span></th>
           </tr>
@@ -236,6 +252,7 @@ export default function ObserveSchoolsPage() {
         onSaved={() => void load()}
       />
       <SchoolAdminsModal school={adminsFor} onClose={() => setAdminsFor(null)} onChanged={() => void load()} />
+      <SchoolCreditsModal school={creditsFor} onClose={() => setCreditsFor(null)} onChanged={() => void load()} />
       <SchoolMediaModal school={mediaFor} onClose={() => setMediaFor(null)} onChanged={() => void load()} />
       <SchoolBillingModal open={billingFor} onClose={() => setBillingFor(null)} onChanged={() => void load()} />
       <SchoolStatusModal school={statusFor} onClose={() => setStatusFor(null)} onChanged={() => void load()} />

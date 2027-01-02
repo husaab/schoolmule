@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   buildFeed,
   dayKeyLabel,
@@ -17,6 +17,10 @@ import {
 } from './classStream'
 import type { AnnouncementItem } from '@/services/types/announcement'
 import type { StreamNotice } from '@/services/types/classroom'
+
+// A date names its year only outside the current one, so the tests keep to 2026.
+beforeAll(() => { vi.useFakeTimers({ now: new Date('2026-10-20T16:00:00Z') }) })
+afterAll(() => { vi.useRealTimers() })
 
 const post = (id: string, publishedAt: string, extra: Partial<AnnouncementItem> = {}): AnnouncementItem => ({
   announcementId: id,

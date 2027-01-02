@@ -5,7 +5,8 @@ import Modal from '../../../shared/modal' // adjust path if needed
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { bulkEnrollStudentsToClass } from '@/services/classService'
 import { StudentPayload } from '@/services/types/student'
-import { GradeValue, getGradeOptions, getGradeDisplayName } from '@/lib/schoolUtils'
+import { GradeValue, getGradeDisplayName } from '@/lib/schoolUtils'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import {
   Button,
   Field,
@@ -47,6 +48,7 @@ const ClassEnrollStudentModal: React.FC<ClassEnrollStudentModalProps> = ({
   onEnrolled,
 }) => {
   const showNotification = useNotificationStore((s) => s.showNotification)
+  const gradeOptions = useSchoolGrades().options
   const [loading, setLoading] = useState(false)
 
   // “Enroll all in this grade?” checkbox
@@ -216,7 +218,7 @@ const ClassEnrollStudentModal: React.FC<ClassEnrollStudentModalProps> = ({
               <div className="w-40">
                 <Field label="Grade">
                   <SearchableSelect
-                    options={getGradeOptions().map((g) => ({ value: g.value.toString(), label: getGradeDisplayName(g.value) }))}
+                    options={gradeOptions.map((g) => ({ value: g.value.toString(), label: getGradeDisplayName(g.value) }))}
                     value={filterGradeValue}
                     onChange={setFilterGradeValue}
                     allLabel="All grades"

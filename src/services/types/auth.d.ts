@@ -51,6 +51,8 @@ export interface SessionExtras {
   schoolSetupOpen?: boolean;
   /** The school's plan with SchoolMule; null where plans are off, and for a school that never pays here. */
   schoolBilling?: import('./billing').SchoolBilling | null;
+  /** The school's high school grades; null for a JK to Grade 8 school. */
+  highSchool?: import('./highSchool').SessionHighSchool | null;
 }
 
 export interface RegisterRequest {

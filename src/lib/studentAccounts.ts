@@ -4,6 +4,7 @@
 // batching of long invite/print runs. Unit-tested (studentAccounts.test.ts);
 // the page and its modals only render what these decide.
 
+import { ALL_GRADES, gradeRank, gradesUpTo } from '@/lib/grades'
 import type {
   AccountStatus,
   ClassroomSettings,
@@ -14,21 +15,23 @@ import type {
   StudentInvite,
 } from '@/services/types/studentAccount'
 
-export const GRADE_CODES: readonly GradeCode[] = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8']
+/** Every grade there is; a picker shows only the school's own (gradeOptionsFor). */
+export const GRADE_CODES: readonly GradeCode[] = ALL_GRADES
 
-/** JK → -1, SK → 0, '1'..'8' → 1..8, anything else → null (the backend's gradeRank). */
-export const gradeRank = (grade: string | null | undefined): number | null => {
-  if (grade === 'JK') return -1
-  if (grade === 'SK') return 0
-  if (grade && /^[1-8]$/.test(grade)) return Number(grade)
-  return null
-}
+/** JK → -1, SK → 0, '1'..'12' → 1..12, anything else → null. */
+export { gradeRank }
 
 /** 'JK' / 'SK' as they are, otherwise 'Grade 5'. */
 export const gradeLabel = (grade: string): string => (grade === 'JK' || grade === 'SK' ? grade : `Grade ${grade}`)
 
 /** Option label for a grade picker: 'JK', 'SK', 'Grade 1'… */
 export const GRADE_OPTIONS = GRADE_CODES.map((g) => ({ value: g, label: gradeLabel(g) }))
+
+/** The same, for a school whose highest grade is `topGrade` (null: JK to 8). */
+export const gradeOptionsFor = (topGrade: string | null | undefined) => {
+  const grades: readonly string[] = gradesUpTo(topGrade)
+  return GRADE_OPTIONS.filter((o) => grades.includes(o.value))
+}
 
 /**
  * The classroom settings form's values from the saved settings. The parents'
@@ -83,7 +86,7 @@ const gradeSpan = (from: GradeCode, to: GradeCode): string =>
  * The page subtitle, e.g. "Invite students with the email they already have.
  * Grades 1–8 can sign in; Grades 1–3 can also use a QR card."
  */
-export const settingsSummary = (settings: Pick<ClassroomSettings, 'loginFromGrade' | 'qrUntilGrade'>): string => {
+export const settingsSummary = (settings: Pick<ClassroomSettings, 'loginFromGrade' | 'qrUntilGrade'>, topGrade: string | null = null): string => {
   const from = settings.loginFromGrade
   const fromRank = gradeRank(from) ?? 1
   const qrRank = gradeRank(settings.qrUntilGrade) ?? -2
@@ -91,7 +94,7 @@ export const settingsSummary = (settings: Pick<ClassroomSettings, 'loginFromGrad
     qrRank < fromRank
       ? 'No grade uses a QR card.'
       : `${gradeSpan(from, settings.qrUntilGrade)} can also use a QR card.`
-  const signIn = `${gradeSpan(from, '8')} can sign in`
+  const signIn = `${gradeSpan(from, (topGrade ?? '8') as GradeCode)} can sign in`
   return qrRank < fromRank
     ? `Invite students with the email they already have. ${signIn}. ${qr}`
     : `Invite students with the email they already have. ${signIn}; ${qr}`

@@ -3,6 +3,7 @@ import { createJSONStorage, persist, PersistOptions } from 'zustand/middleware';
 import { clearRefusedAnswers } from '@/lib/answerSaveFailure';
 import { clearFilterMemory, getFilterMemoryStorage } from '@/lib/filterMemory';
 import type { SchoolBilling } from '@/services/types/billing';
+import type { SessionHighSchool } from '@/services/types/highSchool'
 import type { AvatarSpec } from '@/services/types/profile';
 import type { AccessRoleRef } from '@/lib/permissions';
 
@@ -54,6 +55,8 @@ export type User = {
     schoolSetupOpen?: boolean;
     // The school's plan with SchoolMule (null: nothing to say about one).
     schoolBilling?: SchoolBilling | null;
+    // Its high school grades (null: JK to Grade 8). Read through useSchoolGrades().
+    highSchool?: SessionHighSchool | null;
 }
 
 type UserStore = {

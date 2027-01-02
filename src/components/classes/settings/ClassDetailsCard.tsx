@@ -10,7 +10,8 @@ import { useUserStore } from '@/store/useUserStore'
 import { useAccess } from '@/hooks/useAccess'
 import { pickableTeachers } from '@/lib/classTeacherChoices'
 import { useNotificationStore } from '@/store/useNotificationStore'
-import { getGradeDisplayName, getGradeOptions, GradeValue } from '@/lib/schoolUtils'
+import { getGradeDisplayName, GradeValue } from '@/lib/schoolUtils'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import {
   AcademicCapIcon,
   CalendarDaysIcon,
@@ -41,6 +42,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
 }) => {
   const showNotification = useNotificationStore((s) => s.showNotification)
   const selfId = useUserStore((s) => s.user.id)
+  const gradeOptions = useSchoolGrades().options
   // Handing the class to another teacher is classes.manage (the API's rule);
   // otherwise an edit keeps the current lead.
   const { canAny } = useAccess()
@@ -223,7 +225,7 @@ const ClassDetailsCard: React.FC<ClassDetailsCardProps> = ({
                   <option value="" disabled>
                     Select grade
                   </option>
-                  {getGradeOptions().map((gradeOption) => (
+                  {gradeOptions.map((gradeOption) => (
                     <option key={gradeOption.value} value={gradeOption.value}>
                       {gradeOption.label}
                     </option>

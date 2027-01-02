@@ -1,15 +1,17 @@
 // src/lib/classGradeSections.ts
 // How the Classes home separates grades: the order of grades (JK, SK, then
-// Grades 1 to 8), when cards sit under grade sections and when they stay one
+// Grades 1 to 12), when cards sit under grade sections and when they stay one
 // grid, the Archived section, the Grade row's options, which cards need their
 // teacher or term to tell twins apart, and the remembered collapsed grades.
 // Teachers keep one grid (their classes are few, often one per grade);
 // admins, and the List view, get sections once two or more grades show.
 
+import { ALL_GRADES } from '@/lib/grades'
+
 const TZ = 'America/Toronto'
 
-/** School order; anything else sorts after Grade 8, and no grade last. */
-const GRADE_ORDER = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8']
+/** School order; anything else sorts after Grade 12, and no grade last. */
+const GRADE_ORDER: readonly string[] = ALL_GRADES
 const NONE = 'none'
 export const ARCHIVED_KEY = 'archived'
 

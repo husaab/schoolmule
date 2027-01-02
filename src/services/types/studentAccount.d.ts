@@ -2,7 +2,7 @@
 // Admin Panel → Student accounts (/api/admin/student-accounts) and the
 // school's classroom settings (/api/admin/classroom-settings).
 
-export type GradeCode = 'JK' | 'SK' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8';
+export type GradeCode = 'JK' | 'SK' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | '11' | '12';
 
 /** not_eligible = the grade is below loginFromGrade (JK/SK by default). */
 export type AccountStatus = 'not_invited' | 'invited' | 'active' | 'archived' | 'not_eligible';

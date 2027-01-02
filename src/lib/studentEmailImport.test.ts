@@ -43,12 +43,12 @@ describe('guessRole', () => {
 
 describe('parseGrade', () => {
   it.each([
-    ['5', '5'], ['Grade 5', '5'], ['Gr. 5', '5'], ['gr5', '5'], ['/Students/Grade 5', '5'], ['G8', '8'],
+    ['5', '5'], ['Grade 5', '5'], ['Gr. 5', '5'], ['gr5', '5'], ['/Students/Grade 5', '5'], ['G8', '8'], ['Grade 9', '9'], ['12', '12'],
     ['JK', 'JK'], ['Junior Kindergarten', 'JK'], ['sk', 'SK'], ['Senior Kindergarten', 'SK'],
   ])('reads %p as %p', (raw, grade) => {
     expect(parseGrade(raw)).toBe(grade)
   })
-  it.each([['Kindergarten'], [''], ['Grade 9'], ['12'], ['Staff']])('cannot read %p', (raw) => {
+  it.each([['Kindergarten'], [''], ['Grade 13'], ['Staff']])('cannot read %p', (raw) => {
     expect(parseGrade(raw)).toBeNull()
   })
 })

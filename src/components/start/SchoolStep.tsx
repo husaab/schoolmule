@@ -214,7 +214,7 @@ export default function SchoolStep({
           {logoLost && <p role="status" className="mt-2 text-sm font-medium text-amber-800">{LOGO_AGAIN}</p>}
         </div>
 
-        <p className="text-sm text-slate-600">School year {year} · Built for Ontario schools, JK to Grade 8</p>
+        <p className="text-sm text-slate-600">School year {year} · Built for Ontario schools, JK to Grade 12</p>
 
         <div>
           <label htmlFor="start-terms" className="flex cursor-pointer items-start gap-3 text-sm text-slate-700">

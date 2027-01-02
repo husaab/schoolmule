@@ -26,7 +26,7 @@ describe('validateRequestForm (same rules as the server)', () => {
       grade: 'Choose your grade',
       email: 'Enter your school email address',
     })
-    expect(validateRequestForm({ ...FORM, lastName: 'x'.repeat(61), grade: '9' })).toEqual({
+    expect(validateRequestForm({ ...FORM, lastName: 'x'.repeat(61), grade: '13' })).toEqual({
       lastName: 'Up to 60 characters', grade: 'Choose your grade',
     })
   })

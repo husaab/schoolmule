@@ -46,7 +46,7 @@ import type {
   TemplateAssignment,
 } from '@/services/types/reportTemplate';
 import { defaultTemplate } from '@/reportkit/defaults';
-import { GRADES } from '@/reportkit/format';
+import { useSchoolGrades } from '@/hooks/useSchoolGrades';
 import type { DocType } from '@/reportkit/types';
 import TemplateThumb from '@/components/report-designer/TemplateThumb';
 import SubjectHeadingsTab from '@/components/report-designer/SubjectHeadingsTab';
@@ -361,6 +361,7 @@ function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomiz
 // ─────────────────────────────────────────────── which template prints ──
 
 function PrintingTab() {
+  const schoolGrades = useSchoolGrades().codes;
   const notify = useNotificationStore((s) => s.showNotification);
   const { get, setParams } = useFilterParams();
   const docParam = get('doc', 'progress_report');
@@ -471,7 +472,7 @@ function PrintingTab() {
             </tr>
           </thead>
           <tbody>
-            {(coverage?.grades ?? GRADES).map((g) => (
+            {(coverage?.grades ?? schoolGrades).map((g) => (
               <tr key={g} className="border-b border-slate-50 last:border-0">
                 <td className="px-4 py-2 font-semibold text-slate-700">{gradeName(g)}</td>
                 {coverage?.terms.map((t) => {
@@ -537,7 +538,7 @@ function PrintingTab() {
             </Field>
             <Field label="For these grades (none = all)">
               <div className="flex flex-wrap gap-1">
-                {GRADES.map((g) => {
+                {schoolGrades.map((g) => {
                   const on = (editing.grades ?? []).includes(g);
                   return (
                     <button key={g} type="button" onClick={() => setEditing({ ...editing, grades: on ? (editing.grades ?? []).filter((x) => x !== g) : [...(editing.grades ?? []), g] })} className={`min-w-[38px] rounded-lg border px-2 py-1 text-xs font-semibold ${on ? 'border-accent bg-accent text-white' : 'border-slate-200 text-slate-600'}`} data-testid={`rule-grade-${g}`}>
@@ -582,6 +583,7 @@ function PrintingTab() {
 // ─────────────────────────────────────────────────────── report fields ──
 
 function FieldsTab() {
+  const schoolGrades = useSchoolGrades().codes;
   const notify = useNotificationStore((s) => s.showNotification);
   const user = useUserStore((s) => s.user);
   const { get, setParams } = useFilterParams();
@@ -657,7 +659,7 @@ function FieldsTab() {
         <label className="text-xs font-medium text-slate-600">
           Grade
           <select className={`${selectClass} mt-1`} value={grade} onChange={(e) => setGrade(e.target.value)} data-testid="fields-grade">
-            {GRADES.map((g) => (
+            {schoolGrades.map((g) => (
               <option key={g} value={g}>
                 {gradeName(g)}
               </option>

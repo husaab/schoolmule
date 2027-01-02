@@ -3,6 +3,7 @@
 // One sheet of what was dropped: what it holds, where each column goes, how
 // its grades were read, and its first rows. Everything can be changed.
 
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import { useId, useState } from 'react'
 import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Segmented from '@/components/shared/Segmented'
@@ -95,7 +96,9 @@ function Values({ sheet, reading: { field, values: now }, disabled, onChange }: 
   const values = keepPlaces(drawn, now)
   if (values === now && drawn !== now) setDrawn(now)
   const id = useId()
-  const { none, options } = valueChoices(field)
+  const { codes } = useSchoolGrades()
+  // A grade we read that the school doesn't have stays on show, so Check can say so.
+  const { none, options } = valueChoices(field, [...codes, ...values.map((v) => v.to ?? '')])
   const shown = all ? values : values.slice(0, FEW)
   return (
     <section aria-labelledby={id} className="border-t border-line px-4 py-4">

@@ -13,7 +13,8 @@ import { getTeachersBySchool } from '@/services/teacherService'
 import type { TeacherPayload } from '@/services/types/teacher'
 import { getTermsBySchool } from '@/services/termService'
 import type { TermPayload } from '@/services/types/term'
-import { getGradeOptions, GradeValue } from '@/lib/schoolUtils'
+import { GradeValue } from '@/lib/schoolUtils'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import {
   Button,
   Field,
@@ -40,6 +41,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
   onDuplicated,
 }) => {
   const user = useUserStore((state) => state.user)
+  const gradeOptions = useSchoolGrades().options
   // Without classes.manage a copy is yours to lead (the API's rule).
   const { canAny } = useAccess()
   const managesClasses = canAny('classes.manage', 'classes.all')
@@ -210,7 +212,7 @@ const ClassDuplicateModal: React.FC<ClassDuplicateModalProps> = ({
                     className={selectClass}
                   >
                     <option value="" disabled>Select grade</option>
-                    {getGradeOptions().map((opt) => (
+                    {gradeOptions.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                   </select>

@@ -39,10 +39,11 @@ import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useSchoolYearStore, useSelectedYear } from '@/store/useSchoolYearStore'
 import { useUserStore } from '@/store/useUserStore'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import { can } from '@/lib/permissions'
 import {
   GRADE_CODES,
-  GRADE_OPTIONS,
+  gradeOptionsFor,
   NEEDS_ATTENTION_LABEL,
   STATUS_LABELS,
   STATUS_ORDER,
@@ -92,6 +93,7 @@ const StudentAccountsContent = () => {
   const selectedYearId = useSchoolYearStore((s) => s.selectedYearId)
   const yearLabel = useSelectedYear()?.label ?? null
   const school = useUserStore((s) => s.user.school)
+  const { topGrade } = useSchoolGrades()
   // Accounts are the `users` area; the classroom settings behind the header
   // button are school setup (the API refuses a save without it).
   const canEditSettings = useUserStore((s) => can(s.user, 'school_setup'))
@@ -373,7 +375,7 @@ const StudentAccountsContent = () => {
           )}
         />
         <div className={PAGE_BODY}>
-          <p className={PAGE_LEAD}>{settings ? settingsSummary(settings) : 'Invite students with the email they already have.'}</p>
+          <p className={PAGE_LEAD}>{settings ? settingsSummary(settings, topGrade) : 'Invite students with the email they already have.'}</p>
 
           {settings && !settings.enabled && (
             <div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -443,7 +445,7 @@ const StudentAccountsContent = () => {
                 <SearchableSelect
                   value={grade}
                   onChange={(v) => setParams({ grade: v || null })}
-                  options={GRADE_OPTIONS}
+                  options={gradeOptionsFor(topGrade)}
                   allLabel="All grades"
                   ariaLabel="Filter by grade"
                   className="sm:w-40"

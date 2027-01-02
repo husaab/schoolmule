@@ -7,6 +7,7 @@
 // the backend's (services/schoolSignup/rules.js). Which names are taken or
 // reserved is the server's to say.
 
+import { ALL_GRADES, ELEMENTARY_GRADES } from '@/lib/grades'
 import { cleanSchoolName, codeFromName, SCHOOL_NAME_MAX, SCHOOL_NAME_MIN } from '@/lib/observeSchools'
 import type { CodeSent, LinkNameCheck, SignupProof, SizeBand } from '@/services/types/schoolSignup'
 
@@ -19,7 +20,9 @@ export const SIZE_BANDS: { value: SizeBand; label: string }[] = [
   { value: 'over_300', label: 'Over 300' },
 ]
 
-export const START_GRADES = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8']
+export const START_GRADES: readonly string[] = ALL_GRADES
+/** What is ticked to begin with: a school with a high school adds its grades. */
+const FIRST_GRADES: readonly string[] = ELEMENTARY_GRADES
 
 /** The school year a new school starts in, as the server picks it: from July on, the one that begins that September. "2026–27". */
 export function startSchoolYear(now: Date): string {
@@ -129,7 +132,7 @@ export const blankProgress = (): StartProgress => ({
   signupId: null,
   resendAt: null,
   ticket: null,
-  school: { name: '', linkName: null, grades: [...START_GRADES], sizeBand: null },
+  school: { name: '', linkName: null, grades: [...FIRST_GRADES], sizeBand: null },
   logoPicked: false,
 })
 
@@ -175,7 +178,7 @@ function readProgress(raw: string | null): StartProgress | null {
     school: {
       name: text(saved.school?.name),
       linkName: textOrNull(saved.school?.linkName),
-      grades: Array.isArray(grades) ? START_GRADES.filter((g) => grades.includes(g)) : [...START_GRADES],
+      grades: Array.isArray(grades) ? START_GRADES.filter((g) => grades.includes(g)) : [...FIRST_GRADES],
       sizeBand: SIZE_BANDS.find((b) => b.value === saved.school?.sizeBand)?.value ?? null,
     },
     logoPicked: saved.logoPicked === true,

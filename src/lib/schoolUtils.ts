@@ -1,5 +1,7 @@
 // src/lib/schoolUtils.ts
 
+import { ALL_GRADES, gradeRank, gradesUpTo } from '@/lib/grades';
+
 export const schoolDisplayNames: Record<string, string> = {
   PLAYGROUND:             'Playground School',
   ALHAADIACADEMY:         'Al Haadi Academy',
@@ -98,6 +100,8 @@ export interface SignupSchool {
   schoolCode: string;
   name: string;
   logoUrl?: string | null;
+  /** Its highest grade where it has a high school; null or absent is JK to 8. */
+  topGrade?: string | null;
 }
 
 /**
@@ -138,8 +142,8 @@ export function findSignupSchoolBySlug(slug: string, schools: SignupSchool[] = S
  * short form families know it by; every other name is the school's own.
  */
 const DIRECTORY_LABELS: Record<string, string> = { JCC: 'Jaffari Community Centre (JCC)' };
-export function signupSchoolsFrom(rows: { code: string; name: string; logoUrl: string | null }[]): SignupSchool[] {
-  return rows.map(r => ({ schoolCode: r.code, name: DIRECTORY_LABELS[r.code] ?? r.name, logoUrl: r.logoUrl }));
+export function signupSchoolsFrom(rows: { code: string; name: string; logoUrl: string | null; topGrade?: string | null }[]): SignupSchool[] {
+  return rows.map(r => ({ schoolCode: r.code, name: DIRECTORY_LABELS[r.code] ?? r.name, logoUrl: r.logoUrl, topGrade: r.topGrade ?? null }));
 }
 
 /**
@@ -156,7 +160,7 @@ export function searchSignupSchools(directory: SignupSchool[], query: string, fo
 }
 
 // Grade types and utilities
-export type GradeValue = 'JK' | 'SK' | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type GradeValue = 'JK' | 'SK' | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 export interface GradeOption {
   value: GradeValue;
@@ -164,24 +168,19 @@ export interface GradeOption {
   numericValue?: number;
 }
 
-export const GRADE_OPTIONS: GradeOption[] = [
-  { value: 'JK', label: 'JK', numericValue: -1 },
-  { value: 'SK', label: 'SK', numericValue: 0 },
-  { value: 1, label: '1', numericValue: 1 },
-  { value: 2, label: '2', numericValue: 2 },
-  { value: 3, label: '3', numericValue: 3 },
-  { value: 4, label: '4', numericValue: 4 },
-  { value: 5, label: '5', numericValue: 5 },
-  { value: 6, label: '6', numericValue: 6 },
-  { value: 7, label: '7', numericValue: 7 },
-  { value: 8, label: '8', numericValue: 8 },
-];
+/** Every grade there is. A picker shows only the school's own: useSchoolGrades(). */
+export const GRADE_OPTIONS: GradeOption[] = ALL_GRADES.map((g) => ({
+  value: (/^\d/.test(g) ? Number(g) : g) as GradeValue,
+  label: g,
+  numericValue: gradeRank(g) as number,
+}));
 
 /**
- * Get all available grade options for dropdowns/selects
+ * The grades of a school whose highest is `topGrade`; without one, JK to 8.
  */
-export function getGradeOptions(): GradeOption[] {
-  return GRADE_OPTIONS;
+export function getGradeOptions(topGrade: string | null = null): GradeOption[] {
+  const grades: readonly string[] = gradesUpTo(topGrade);
+  return GRADE_OPTIONS.filter((o) => grades.includes(o.label));
 }
 
 /**

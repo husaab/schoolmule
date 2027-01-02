@@ -21,6 +21,7 @@ import TermDeleteModal from '@/components/terms/delete/termDeleteModal'
 import SchoolLogoForm from '@/components/branding/SchoolLogoForm'
 import ChecklistAgain from '@/components/getStarted/ChecklistAgain'
 import SchoolYearsSection from '@/components/school-years/SchoolYearsSection'
+import HighSchoolCard from '@/components/highSchool/HighSchoolCard'
 import ClassroomSettingsCard from '@/components/studentAccounts/ClassroomSettingsCard'
 import StudentCustomFieldsCard from '@/components/settings/StudentCustomFieldsCard'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
@@ -529,6 +530,8 @@ const SchoolSettingsPage = () => {
           </div>
 
           {/* Classroom & parent emails: the same settings as Student accounts → Classroom settings */}
+          <HighSchoolCard />
+
           <ClassroomSettingsCard />
 
           {/* The school's own fields on every student */}

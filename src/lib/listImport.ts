@@ -318,8 +318,11 @@ const VALUE_CHOICES: Record<ReadField, { none: string; options: { value: string;
   role: { none: 'Not sure', options: [{ value: 'TEACHER', label: 'Teacher' }, { value: 'ADMIN', label: 'Administrator' }] },
 }
 
-/** What a value can be read as; `none` is the choice for null. */
-export const valueChoices = (field: ReadField) => VALUE_CHOICES[field]
+/** What a value can be read as; `none` is the choice for null. `grades` are the school's own (useSchoolGrades). */
+export const valueChoices = (field: ReadField, grades?: readonly string[]) => {
+  const all = VALUE_CHOICES[field]
+  return field === 'grade' && grades ? { ...all, options: all.options.filter((o) => grades.includes(o.value)) } : all
+}
 
 // ── Changing a sheet ───────────────────────────────────────────────────────
 
@@ -479,7 +482,7 @@ export const PROBLEM_CODES = [
   'MISSING_NAME',
   'MISSING_GRADE',
   'GRADE_NOT_READ',
-  'GRADE_OUTSIDE_RANGE',
+  'GRADE_OUTSIDE_RANGE', 'GRADE_NOT_OFFERED',
   'MISSING_EMAIL',
   'BAD_EMAIL',
   'EMAIL_OTHER_SCHOOL',
@@ -535,7 +538,8 @@ const SENTENCES: Record<ProblemCode, (field: string, value: string, message: str
   MISSING_NAME: () => 'There is no full name in this row.',
   MISSING_GRADE: () => 'There is no grade in this row.',
   GRADE_NOT_READ: (_f, v) => (v ? `We couldn't read ${v} as a grade.` : "We couldn't read the grade."),
-  GRADE_OUTSIDE_RANGE: (_f, v) => `${v && `${v}: `}SchoolMule covers JK to Grade 8 today.`,
+  GRADE_OUTSIDE_RANGE: (_f, v) => `${v && `${v}: `}SchoolMule starts at JK.`,
+  GRADE_NOT_OFFERED: (_f, v) => v ? `${v}: your school doesn't have this grade on SchoolMule. Turn on high school, or raise your highest grade, in School Settings.` : "Your school doesn't have this grade on SchoolMule. Turn on high school, or raise your highest grade, in School Settings.",
   MISSING_EMAIL: () => 'There is no email in this row. Staff sign in with theirs.',
   BAD_EMAIL: (f, v) => (v ? `${v}${f && f !== 'email' ? ` (${f})` : ''} isn't a whole email address.` : `The ${f || 'email'} isn't a whole email address.`),
   EMAIL_OTHER_SCHOOL: (_f, v) => `${v ? `${v} belongs` : 'This email belongs'} to another school.`,

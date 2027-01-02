@@ -108,9 +108,9 @@ describe('the steps', () => {
   const waiting = codeSent(started, { signupId: 'signup-1', resendInSeconds: 60 }, NOW)
   const proven = emailProven(waiting, { ticket: 'ticket-1', email: 'admin@example.test', fullName: 'Test Admin' })
 
-  it('starts on the account, every grade ticked', () => {
+  it('starts on the account, JK to 8 ticked', () => {
     expect(blankProgress()).toMatchObject({ step: 'account', signupId: null, ticket: null })
-    expect(blankProgress().school).toEqual({ name: '', linkName: null, grades: START_GRADES, sizeBand: null })
+    expect(blankProgress().school).toEqual({ name: '', linkName: null, grades: START_GRADES.slice(0, 10), sizeBand: null })
   })
 
   it('a sent code opens the code step and says when another may be sent', () => {
@@ -207,7 +207,7 @@ describe('what a refresh brings back', () => {
       sessionStorage.setItem(key, junk)
       expect(loadProgress(), junk).toBeNull()
     }
-    sessionStorage.setItem(key, JSON.stringify({ step: 'account', school: { grades: ['9', '1', 'JK'], sizeBand: 'huge' } }))
+    sessionStorage.setItem(key, JSON.stringify({ step: 'account', school: { grades: ['13', '1', 'JK'], sizeBand: 'huge' } }))
     expect(loadProgress()?.school).toEqual({ name: '', linkName: null, grades: ['JK', '1'], sizeBand: null })
   })
 })
@@ -252,7 +252,7 @@ describe('the forms', () => {
       { value: '150_300', label: '151 to 300' },
       { value: 'over_300', label: 'Over 300' },
     ])
-    expect(START_GRADES).toEqual(['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'])
+    expect(START_GRADES).toEqual(['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'])
   })
 
   it('shows the school year the server will start the school in', () => {

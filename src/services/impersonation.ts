@@ -79,6 +79,7 @@ export const startImpersonation = (
     schoolTrialEndsAt: preview.schoolTrialEndsAt ?? null,
     schoolSetupOpen: preview.schoolSetupOpen,
     schoolBilling: preview.schoolBilling ?? null,
+    highSchool: preview.highSchool ?? null,
     // The previewed account's access, so menus and routing match what they
     // see. A preview is never a full admin (roles, "View as" and making
     // admins stay with the admin behind it), so the flag is always false; a

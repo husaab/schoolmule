@@ -3,7 +3,8 @@
 
 import React from 'react'
 import { TeacherPayload } from '@/services/types/teacher'
-import { getGradeOptions, GradeValue } from '@/lib/schoolUtils'
+import { GradeValue } from '@/lib/schoolUtils'
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 import {
   Field,
   FieldRow,
@@ -84,6 +85,7 @@ const StudentFormFields: React.FC<StudentFormFieldsProps> = ({
   showStudentEmail = false,
 }) => {
   const id = (field: string) => `${idPrefix}-${field}`
+  const gradeOptions = useSchoolGrades().options
 
   return (
     <>
@@ -111,7 +113,7 @@ const StudentFormFields: React.FC<StudentFormFieldsProps> = ({
               <option value="" disabled>
                 Select grade
               </option>
-              {getGradeOptions().map((option) => (
+              {gradeOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

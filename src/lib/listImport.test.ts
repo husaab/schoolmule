@@ -7,6 +7,7 @@ import {
   problemAdvice, problemText, problemTotals, readings, rowCounts, rowsIn, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, sheetTitle, splitProblems, stillNeeded, summaryLine, undoFailure,
   unreadBySheet, valueChoices, withPatch, yearNote,
 } from './listImport'
+import { gradesUpTo } from './grades'
 import type { ImportCheck, ImportColumn, ImportProblem, ImportSheet } from '@/services/types/listImport'
 
 const column = (index: number, mappedTo: string | null, over: Partial<ImportColumn> = {}): ImportColumn => ({
@@ -216,7 +217,9 @@ describe('how grades, genders and roles were read', () => {
   })
 
   it('offers what each can be read as, and says what leaving it does', () => {
-    expect(valueChoices('grade').options.map((o) => o.label)).toEqual(['JK', 'SK', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8'])
+    const grades = (top: string | null) => valueChoices('grade', gradesUpTo(top)).options.map((o) => o.label)
+    expect(grades(null)).toEqual(['JK', 'SK', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8'])
+    expect(grades('10').slice(-3)).toEqual(['Grade 8', 'Grade 9', 'Grade 10'])
     expect(valueChoices('grade').none).toBe('Not a grade we have')
     expect(valueChoices('gender')).toEqual({ none: 'Leave blank', options: [{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }] })
     expect(valueChoices('role').options).toEqual([{ value: 'TEACHER', label: 'Teacher' }, { value: 'ADMIN', label: 'Administrator' }])
@@ -352,7 +355,7 @@ describe('problems', () => {
     }
     expect(new Set(said).size).toBe(PROBLEM_CODES.length)
     expect(PROBLEM_CODES).toEqual(expect.arrayContaining([
-      'MISSING_NAME', 'MISSING_GRADE', 'GRADE_OUTSIDE_RANGE', 'BAD_EMAIL', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
+      'MISSING_NAME', 'MISSING_GRADE', 'GRADE_OUTSIDE_RANGE', 'GRADE_NOT_OFFERED', 'BAD_EMAIL', 'EMAIL_OTHER_SCHOOL', 'EMAIL_NOT_ALLOWED',
       'DUPLICATE_IN_FILE', 'TEACHER_NOT_FOUND', 'HOMEROOM_NOT_FOUND', 'MISSING_SUBJECT', 'NO_MAPPING_FOR_REQUIRED',
       'POSSIBLE_DUPLICATE', 'OEN_OF_ANOTHER', 'OEN_SHARED', 'OEN_UNUSUAL', 'GENDER_NOT_READ', 'STUDENT_EMAIL_NOT_ALLOWED', 'ALREADY_AS_OTHER_ROLE',
       'ALREADY_HERE_UNSURE', 'EMAIL_HELD_BY_OTHER', 'TEACHER_DOES_NOT_TEACH', 'ROWS_WITHOUT_MAPPED_DATA',
@@ -362,7 +365,8 @@ describe('problems', () => {
   })
 
   it('shows what is in the cell when the server sends it', () => {
-    expect(problemText(problem('GRADE_OUTSIDE_RANGE', { value: 'Grade 9' }), 'students')).toBe('“Grade 9”: SchoolMule covers JK to Grade 8 today.')
+    expect(problemText(problem('GRADE_OUTSIDE_RANGE', { value: 'Pre-K' }), 'students')).toBe('“Pre-K”: SchoolMule starts at JK.')
+    expect(problemText(problem('GRADE_NOT_OFFERED', { value: 'Grade 9' }), 'students')).toMatch(/^“Grade 9”: your school doesn't have this grade/)
     expect(problemText(problem('TEACHER_NOT_FOUND', { value: 'Test Teacher' }), 'classes')).toBe("“Test Teacher” isn't in your staff list or at your school yet.")
     expect(problemText(problem('HOMEROOM_NOT_FOUND', { value: 'Test Teacher' }), 'students')).toBe("“Test Teacher” (homeroom teacher) isn't in your staff list or at your school yet.")
     expect(problemText(problem('BAD_EMAIL', { field: 'motherEmail', value: 'nope' }), 'students')).toBe("“nope” (mother's email) isn't a whole email address.")

@@ -11,10 +11,11 @@ import type {
   RosterStudent,
 } from '@/services/types/payments';
 import type { TaxMode } from '@/services/types/registration';
+import { ALL_GRADES } from './grades';
 import { formatCents, parseDollars } from './paymentField';
 import { linesWithTax, type PriceWithTax } from './paymentTax';
 
-export const GRADE_ORDER = ['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'];
+export const GRADE_ORDER: readonly string[] = ALL_GRADES;
 
 /** "Grade 5", "JK". */
 export const gradeLabel = (grade: string | null | undefined): string =>

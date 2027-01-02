@@ -8,8 +8,7 @@ import type {
   CrossTermAggregation,
 } from '@/services/types/studentView'
 import type { TermPayload } from '@/services/types/term'
-
-const NUMERIC_GRADES = ['1', '2', '3', '4', '5', '6', '7', '8']
+import { useSchoolGrades } from '@/hooks/useSchoolGrades'
 
 interface Props {
   name: string
@@ -36,6 +35,8 @@ export default function CriteriaBuilder({
   onIsSharedChange,
   onCriteriaChange,
 }: Props) {
+  // Kindergarten has no marks to search by.
+  const numericGrades = useSchoolGrades().codes.filter((g) => g !== 'JK' && g !== 'SK')
   const setCriteria = (patch: Partial<StudentViewCriteria>) =>
     onCriteriaChange({ ...criteria, ...patch })
 
@@ -190,7 +191,7 @@ export default function CriteriaBuilder({
       {/* Grade levels */}
       <Field label="Grade levels (leave blank = all)">
         <div className="flex flex-wrap gap-2">
-          {NUMERIC_GRADES.map((g) => {
+          {numericGrades.map((g) => {
             const checked = (criteria.gradeLevels || []).includes(g)
             return (
               <button

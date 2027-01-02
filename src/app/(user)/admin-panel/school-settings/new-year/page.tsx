@@ -11,6 +11,7 @@ import type { RolloverPreview, RolloverSummary } from '@/services/types/schoolYe
 import { CheckCircleIcon, ArrowLeftIcon, ArrowRightIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import PageHeader, { PAGE_BODY } from '@/components/shell/PageHeader'
 import HeaderBack from '@/components/shell/HeaderBack'
+import { ELEMENTARY_GRADES } from '@/lib/grades'
 
 const STEPS = ['Year', 'Students', 'Classes', 'Terms & extras', 'Review'] as const
 
@@ -279,7 +280,7 @@ export default function NewYearWizard() {
                                   })}
                                   className="ml-2 border border-slate-200 rounded-lg px-2 py-1 text-xs bg-white">
                                   {s.isGraduating && <option value="">—</option>}
-                                  {['JK', 'SK', '1', '2', '3', '4', '5', '6', '7', '8'].map((g) => (
+                                  {(preview.grades ?? ELEMENTARY_GRADES).map((g) => (
                                     <option key={g} value={g}>{g}</option>
                                   ))}
                                 </select>
