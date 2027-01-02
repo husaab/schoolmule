@@ -84,6 +84,12 @@ test('a trip can’t be published until its blanks are filled in', async ({ page
   await shot(page, '9-trip-blanks');
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/^Still blank: Add the place/)).toBeVisible();
+  // Typed in, they go from the list one by one, and then it can be published.
+  const editor = page.locator('.ql-editor');
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('We are going skating. [Add the time]');
+  await expect(page.getByRole('status').filter({ hasText: 'Fill these in' }).getByRole('listitem')).toHaveText(['Add the time']);
   await expect(dialog(page, 'Share this form')).toHaveCount(0);
 });
 

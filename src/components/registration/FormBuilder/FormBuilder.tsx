@@ -291,15 +291,9 @@ export default function FormBuilder({ form, onSaved }: Props) {
       // Save first, then change status
       await doSave();
       await registrationService.updateFormStatus(form.formId, newStatus);
-      showNotification(
-        newStatus === 'published'
-          ? 'Form published! It is now live.'
-          : newStatus === 'closed'
-          ? 'Form closed. No more submissions accepted.'
-          : 'Form moved back to draft.',
-        'success'
-      );
+      // Publishing opens the window with its link, which says so itself.
       if (newStatus === 'published') setSharing('published');
+      else showNotification(newStatus === 'closed' ? 'Form closed. No more submissions accepted.' : 'Form moved back to draft.', 'success');
       onSaved();
     } catch (error) {
       showNotification(error instanceof Error ? error.message : 'Error changing status', 'error');
@@ -376,6 +370,17 @@ export default function FormBuilder({ form, onSaved }: Props) {
 
         {/* Right: Form Settings + Fields */}
         <div className="lg:col-span-3 space-y-6">
+          {/* Blanks a ready-made form leaves to the school */}
+          {blanks.length > 0 && (
+            <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-amber-500" />
+              <div>
+                <p className="font-medium">Fill these in before you publish</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">{blanks.map((b) => <li key={b}>{b}</li>)}</ul>
+              </div>
+            </div>
+          )}
+
           {/* Form Settings */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
             <h3 className="text-sm font-semibold text-slate-700">Form Settings</h3>
@@ -493,17 +498,6 @@ export default function FormBuilder({ form, onSaved }: Props) {
             {limitsProblem && <p role="alert" className="text-sm text-rose-600">{limitsProblem}</p>}
           </div>
 
-          {/* Blanks a ready-made form leaves to the school */}
-          {blanks.length > 0 && (
-            <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-amber-500" />
-              <div>
-                <p className="font-medium">Fill these in before you publish</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">{blanks.map((b) => <li key={b}>{b}</li>)}</ul>
-              </div>
-            </div>
-          )}
-
           {/* What a form that asks for payment still needs */}
           {hasPayment && (!hasEmail || (paymentsOnline === false && !paymentField?.payment?.allowOffline)) && (
             <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -592,7 +586,7 @@ export default function FormBuilder({ form, onSaved }: Props) {
         seatsElsewhere={fields.find((f) => f.fieldId !== editingField?.fieldId && hasSeats(f))?.label ?? null}
       />
 
-      <Modal isOpen={choosing && !starter} onClose={() => setChoosing(false)} closeOnEscape size="2xl" fullScreenOnMobile maxHeightClass="max-h-[100dvh] sm:max-h-[88vh]" ariaLabel="Start from a ready-made form">
+      <Modal isOpen={choosing} onClose={() => setChoosing(false)} closeOnEscape size="2xl" fullScreenOnMobile maxHeightClass="max-h-[100dvh] sm:max-h-[88vh]" ariaLabel="Start from a ready-made form">
         <ModalHeader title="Start from a ready-made form" />
         <ModalBody>
           <FormGallery onPick={setStarter} onBlank={() => setChoosing(false)} />

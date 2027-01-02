@@ -20,6 +20,9 @@ describe('blanks', () => {
   it('are found in the description and the questions, each once', () => {
     expect(blanksLeft(form('<p>[Add the place]</p><p>[Add the place]</p>', '[Add a question]'))).toEqual(['Add the place', 'Add a question'])
   })
+  it('are found as the editor saves them, and when part of one is bold', () => {
+    expect(blanksLeft(form('<p><strong>Where:</strong>&nbsp;[Add&nbsp;the&nbsp;place]</p><p>[Add the <strong>real</strong> risks]</p>'))).toEqual(['Add the place', 'Add the real risks'])
+  })
   it('are not the brackets a school types itself', () => {
     expect(blanksLeft(form('Lunch [optional] [Additional notes]'))).toEqual([])
     expect(blanksLeft(form(null))).toEqual([])

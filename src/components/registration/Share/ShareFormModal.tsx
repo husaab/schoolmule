@@ -71,7 +71,7 @@ function ShareForm({ formId, justPublished, onClose }: { formId: string; justPub
           <>
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-slate-900">Link</h3>
-              <LinkField path={share.path} viewLabel="Open form" ariaLabel="Link to the form" />
+              <LinkField path={share.path} viewLabel="Open form" ariaLabel="Link to the form" stacked />
               <p className="text-sm text-slate-500">Anyone with the link can fill it in. Families don’t need an account.</p>
             </section>
             <section className="space-y-2">

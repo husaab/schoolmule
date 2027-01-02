@@ -17,11 +17,13 @@ export const starterFields = (starter: Pick<FormStarter, 'fields'>, makeId: () =
 
 export const questionCount = (n: number): string => `${n} ${n === 1 ? 'question' : 'questions'}`
 
+/** As a person reads it: the editor writes spaces as &nbsp;, and part of a blank may be bold. */
+const readable = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;|\u00a0/g, ' ')
 /** The server's own check (blanksIn): "[Add the date]" → "Add the date", each once. */
 const BLANK = /\[Add [^\]<]{1,120}\]/g
 export function blanksLeft(form: { title: string; description: string | null; fields: Pick<FormField, 'label' | 'helpText'>[] }): string[] {
   const texts = [form.title, form.description, ...form.fields.flatMap((f) => [f.label, f.helpText])]
-  return [...new Set(texts.flatMap((t) => t?.match(BLANK) ?? []).map((b) => b.slice(1, -1)))]
+  return [...new Set(texts.flatMap((t) => readable(t ?? '').match(BLANK) ?? []).map((b) => b.slice(1, -1)))]
 }
 
 /** A form that was started blank and still has the link name it was given. */

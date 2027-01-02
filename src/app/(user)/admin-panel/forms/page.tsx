@@ -148,10 +148,10 @@ export default function RegistrationFormsPage() {
                         <button
                           type="button"
                           onClick={() => setSharing(form.formId)}
-                          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-accent transition-colors hover:bg-fill hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium text-accent transition-colors hover:bg-fill hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           <ShareIcon className="h-4 w-4" aria-hidden="true" />
-                          Share<span className="sr-only"> {form.title}</span>
+                          <span className="sr-only sm:not-sr-only">Share</span><span className="sr-only"> {form.title}</span>
                         </button>
                       )}
                       {form.status === 'draft' && (
@@ -177,7 +177,7 @@ export default function RegistrationFormsPage() {
         </div>
       </main>
 
-      <Modal isOpen={choosing && !starter} onClose={() => setChoosing(false)} closeOnEscape size="2xl" fullScreenOnMobile maxHeightClass="max-h-[100dvh] sm:max-h-[88vh]" ariaLabel="New form">
+      <Modal isOpen={choosing} onClose={() => setChoosing(false)} closeOnEscape size="2xl" fullScreenOnMobile maxHeightClass="max-h-[100dvh] sm:max-h-[88vh]" ariaLabel="New form">
         <ModalHeader title="New form" />
         <ModalBody>
           <FormGallery onPick={setStarter} onBlank={() => void startBlank()} busy={making} />

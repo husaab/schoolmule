@@ -205,6 +205,15 @@ Built on the same registration forms; one that uses none of it is as it was. Des
 - **Older apps** don't send `?v=2`: a guardians question reaches them as a long text question, and they send one child.
 - Migration: `admissions_migration.sql`. It also gives every school its built-in statuses.
 
+## Ready-made forms, describing one, and Share (2027-01-02)
+
+- **The wording lives on the server** (`schoolmule-backend/services/forms/templates.js`), so the website and the app show the same six forms with the school's own grades. Labels are worded so an import fills student files (`SUGGEST_RULES`). `readFirst` is for the school, never for families. No health card, SIN, waiver or "required by law" wording.
+- **Nothing is saved until "Use this form"** (`startForm`: the form, then its questions; the form is taken away again if they fail). `components/registration/Start` is the gallery, the look first, and the public form's own questions to try out.
+- **Blanks** read `[Add the date]`. A form with one left can't be published (400 `BLANKS_LEFT`; `blanksLeft` here, `blanksIn` there). Compare words, never the HTML: the editor saves every space as `&nbsp;`.
+- **Describe it** (`POST /registration/form-drafts`, `services/forms/draft.js`): OpenAI is sent the school's name, its grades and the words typed, and the privacy policy says so. The server, not the AI, writes names, grades, guardians, signatures and trip permission, leaves a trip's risks blank, and drops what a school shouldn't ask, saying what in `checks`.
+- **Share** (`components/registration/Share`): link, QR code and a note, after Publish and from a published form. The note can go out as an announcement (`presetTitle`, `presetBody`); nothing is sent by itself.
+- Browser test: `e2e/form-start.spec.ts`.
+
 ## Media Library (2026-12-25)
 
 A photo and file drive for staff: `/media-library`. **People see only what they own or what has been shared with them.** `media` (Admin by default; off for teachers) gives a page of one's own: folders, uploads, sharing what one owns. `media.manage` (Admin) sees and manages everything. Someone with neither gets the page only while something is shared with them, showing only that. Design: `docs/superpowers/specs/2026-12-25-media-library-design.md`.
