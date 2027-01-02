@@ -10,8 +10,8 @@ import { CONTACT_EMAIL, FOUNDER, USAGE_CLAIM } from '@/lib/marketing/site'
 // team members wait until the founder writes them (plan.md §7).
 
 export const metadata: Metadata = pageMetadata({
-  title: 'About',
-  description: `SchoolMule is school management for small independent schools in Ontario, built by ${FOUNDER.name}. ${USAGE_CLAIM}.`,
+  title: 'About SchoolMule, School Software Made in Ontario',
+  description: `SchoolMule is school management software for small private schools in Ontario, JK to Grade 8, built by ${FOUNDER.name}. ${USAGE_CLAIM}.`,
   path: '/about',
 })
 
@@ -42,7 +42,7 @@ export default function AboutPage() {
               Built for schools <Accent className="text-brand-ink">like yours.</Accent>
             </H1>
             <Lead className="mk-rise mk-rise-2">
-              SchoolMule is school management for small independent schools in Ontario: the office, the classroom and home, on one set of records.
+              SchoolMule is school management software for small private schools in Ontario: the office, the classroom and home, on one set of records.
             </Lead>
           </div>
         </Container>

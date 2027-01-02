@@ -86,7 +86,7 @@ export function ReportPage({ src, alt, caption }: { src: string; alt: string; ca
   return (
     <figure className="mx-auto w-full max-w-[36rem]">
       <div className="-rotate-1 overflow-hidden rounded-lg bg-white shadow-[0_30px_60px_-28px_rgba(11,19,36,0.5)] ring-1 ring-ink/[0.07] max-sm:rotate-0">
-        <Image src={src} alt={alt} width={1700} height={1540} quality={60} sizes="(min-width: 1024px) 560px, 92vw" className="block h-auto w-full" />
+        <Image src={src} alt={alt} width={1700} height={1500} quality={60} sizes="(min-width: 1024px) 560px, 92vw" className="block h-auto w-full" />
       </div>
       <figcaption className="mt-5 text-xs text-slate-600">{caption} Printed by SchoolMule as a PDF, for a demo school with sample data.</figcaption>
     </figure>

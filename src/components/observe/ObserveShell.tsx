@@ -9,6 +9,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Squares2X2Icon, PresentationChartLineIcon, UsersIcon, RectangleStackIcon, ExclamationTriangleIcon,
   KeyIcon, ServerStackIcon, ArrowUturnLeftIcon, SignalIcon, BellAlertIcon, ChatBubbleLeftRightIcon, BuildingLibraryIcon, DevicePhoneMobileIcon,
+  CalendarDaysIcon,
 } from '@heroicons/react/24/outline'
 import { useObserveStore, WINDOW_KEYS, isWindowKey } from '@/store/useObserveStore'
 import { useUserStore } from '@/store/useUserStore'
@@ -23,6 +24,7 @@ const NAV = [
   { href: '/observe/users', label: 'Users', icon: UsersIcon },
   { href: '/observe/app-users', label: 'App users', icon: DevicePhoneMobileIcon },
   { href: '/observe/schools', label: 'Schools', icon: BuildingLibraryIcon },
+  { href: '/observe/timetable-leads', label: 'Timetable leads', icon: CalendarDaysIcon },
   { href: '/observe/features', label: 'Features', icon: RectangleStackIcon },
   { href: '/observe/muley', label: 'Muley', icon: ChatBubbleLeftRightIcon },
   { href: '/observe/scanner', label: 'Scanner', icon: SignalIcon },

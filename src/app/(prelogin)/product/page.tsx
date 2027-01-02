@@ -6,6 +6,7 @@ import FilmPlayer from '@/components/marketing/film/FilmPlayer'
 import WatchFilmButton from '@/components/marketing/film/WatchFilmButton'
 import { SampleData, Tray } from '@/components/marketing/frames'
 import JsonLd from '@/components/marketing/JsonLd'
+import StartLink from '@/components/marketing/StartLink'
 import { Accent, Container, H1, H2, Lead, Section } from '@/components/marketing/ui'
 import { CLASSROOM, COMMUNICATION, OPERATIONS, REPORTING } from '@/lib/marketing/features'
 import { breadcrumbSchema, filmSchema, pageMetadata, softwareSchema } from '@/lib/marketing/seo'
@@ -15,9 +16,9 @@ import { CHAPTERS, formatTime, HERO_LOOP } from '@/lib/marketing/site'
 // in a modal. Ends with what SchoolMule doesn't do yet, said plainly.
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Features: Gradebook, Report Cards, Attendance and Parent Portal',
+  title: 'Report Cards, Gradebook and Attendance in One',
   description:
-    'Everything SchoolMule does for a small school: gradebook, attendance, report cards, JK and SK skills reports, parent and teacher messages, announcements, timetables, staff hours and more.',
+    'See what SchoolMule does for a small private school: gradebook, report cards for JK to Grade 8, attendance, registration forms, messages and timetables.',
   path: '/product',
 })
 
@@ -29,9 +30,10 @@ const GROUPS = [
 ]
 
 const NOT_YET = [
+  ['Grades 9 to 12', 'High school is coming. There are no credits, course codes or transcripts yet.'],
   ['Invoices and payments', 'Tuition is read from QuickBooks Online, and invoicing stays there.'],
   ['A French or Arabic interface', 'SchoolMule’s screens are in English. Any subject can be taught and graded.'],
-  ['Montessori observation records', 'Kindergarten is reported on skills; there are no lesson-by-lesson observation records.'],
+  ['Montessori observation records', 'Kindergarten is reported on skills. There are no lesson-by-lesson observation records.'],
   ['A Hifz tracker', 'Quran can be a class with its own gradebook and report card line.'],
 ]
 
@@ -49,7 +51,8 @@ export default function ProductPage() {
             </H1>
             <Lead className="mk-rise mk-rise-2">One system for the office, the classroom and home, with a view for each person in your school.</Lead>
             <div className="mk-rise mk-rise-3 flex w-full flex-wrap gap-3 max-sm:[&>*]:w-full">
-              <DemoLink from="product-hero" />
+              <StartLink from="product-hero">Start your school free</StartLink>
+              <DemoLink from="product-hero" variant="secondary" />
             </div>
           </div>
 

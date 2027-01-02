@@ -20,15 +20,15 @@ import { PhoneFrame, SampleData, Tray } from '@/components/marketing/frames'
 import { Accent, Container, H1, H2, Lead, Pill, Section, TextLink } from '@/components/marketing/ui'
 import { PRICE_ANSWER, PRICING_PATH, pricedSoftwareSchema } from '@/lib/marketing/pricing'
 import { filmSchema, pageMetadata, websiteSchema } from '@/lib/marketing/seo'
-import { USAGE_CLAIM } from '@/lib/marketing/site'
+import { SCHOOL_LINKS, USAGE_CLAIM } from '@/lib/marketing/site'
 
 // The homepage. Every section, and why it's here, is in
 // docs/research/landing-revamp/plan.md §3.1.
 
 export const metadata: Metadata = pageMetadata({
-  title: 'SchoolMule: School Management for Ontario Independent Schools',
+  title: 'School Software for Ontario Private Schools | SchoolMule',
   description:
-    'Attendance, grades, report cards and parent messages in one system, with a view for your office, teachers, parents and students. Built for independent schools in Ontario, JK to Grade 8.',
+    'Attendance, grades, report cards and parent messages for small private schools in Ontario, JK to Grade 8. Set up your school yourself, free for 30 days.',
   path: '/',
 })
 
@@ -42,12 +42,16 @@ const FAQ: FaqItem[] = [
     a: 'No. Families get an email when something new is published, and the link in it signs them in with one tap. SchoolMule works in any browser, on a phone or a computer, and families who’d like an app can sign in to the SchoolMule app with the same account.',
   },
   {
+    q: 'Which grades does it cover?',
+    a: 'JK to Grade 8. Grades 9 to 12 are coming: there are no credits, course codes or transcripts yet.',
+  },
+  {
     q: 'Can it make our report card?',
     a: 'SchoolMule makes report cards for Grades 1 to 8 and skill-based report cards for JK and SK, as PDFs with your school’s logo. If your school uses its own format, bring it to the demo call.',
   },
   {
     q: 'Can you bring in our current records?',
-    a: 'Yes. Send us your student, family and class lists in whatever form you keep them, and we’ll bring them in.',
+    a: 'Yes. Import your students, parents and staff from a spreadsheet, and SchoolMule matches the columns for you. Or send us your lists in whatever form you keep them, and we’ll bring them in.',
   },
   {
     q: 'Will our teachers manage it?',
@@ -102,13 +106,13 @@ export default function HomePage() {
           <div className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-16">
           <div className="grid max-w-[46rem] justify-items-start gap-6">
             <div className="mk-rise mk-rise-1">
-              <Pill>For Ontario independent schools, JK to Grade 8</Pill>
+              <Pill>For Ontario private schools, JK to Grade 8</Pill>
             </div>
             <H1 id="hero-title" className="mk-lift">
               Your whole school, <Accent className="text-brand-ink sm:block">in one place.</Accent>
             </H1>
             <Lead className="mk-rise mk-rise-2">
-              Attendance, grades, report cards and parent messages in one simple system, with a view for your office, teachers, parents and students.
+              School management software for small private schools in Ontario: attendance, grades, report cards and parent messages, with a view for everyone in your school.
             </Lead>
             <div className="mk-rise mk-rise-3 flex w-full flex-wrap gap-3 max-sm:[&>*]:w-full">
               <StartLink from="hero">Start your school free</StartLink>
@@ -306,9 +310,13 @@ export default function HomePage() {
               </div>
             ))}
           </dl>
-          <TextLink href="/for/islamic-schools" className="mt-10">
-            SchoolMule for Islamic schools
-          </TextLink>
+          <ul className="mt-12 flex flex-wrap gap-x-8 gap-y-3" aria-label="SchoolMule for your kind of school">
+            {SCHOOL_LINKS.map((l) => (
+              <li key={l.href}>
+                <TextLink href={l.href}>{l.label}</TextLink>
+              </li>
+            ))}
+          </ul>
         </Container>
       </Section>
 
@@ -328,12 +336,12 @@ export default function HomePage() {
         <Container>
           <div className="mb-12 grid max-w-3xl gap-4">
             <H2 id="switch-title">How switching works.</H2>
-            <Lead>No big migration project. Most of it is on us.</Lead>
+            <Lead>Start tonight by yourself, or send us your lists and we’ll do it with you. It’s free for 30 days either way.</Lead>
           </div>
           <ol className="grid gap-10 md:grid-cols-3">
             {[
-              ['Send us what you have', 'Student, family and class lists, in whatever form you keep them. We bring them in.'],
-              ['We set up your year', 'Your terms, subjects, classes and report card, ready before your teachers sign in.'],
+              ['Bring your lists', 'Import your students, parents and staff from a spreadsheet. Or send us what you have, in whatever form you keep it, and we bring it in.'],
+              ['Set up your year', 'Terms, subjects, classes and your logo, with a list of steps to follow. Stuck on one? Write to us and we’ll help.'],
               ['Your school starts', 'Teachers begin with attendance and grades. Families get an email invitation.'],
             ].map(([t, d], i) => (
               <li key={t} className="grid content-start gap-3">
@@ -356,9 +364,10 @@ export default function HomePage() {
             <Lead>By how many students you have. Parents, teachers and office staff don’t count.</Lead>
           </div>
           <PricingPlans from="home" />
-          <TextLink href={PRICING_PATH} className="mt-8">
-            What happens after 30 days, and other questions about paying
-          </TextLink>
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
+            <TextLink href={PRICING_PATH}>What happens after 30 days, and other questions about paying</TextLink>
+            <TextLink href="/compare">How we compare</TextLink>
+          </div>
         </Container>
       </Section>
 

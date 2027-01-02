@@ -11,8 +11,8 @@ import type { Guide } from './types'
 const MANUAL = 'https://files.ontario.ca/edu-private-schools-policy-procedures-manual-2013-en-2021-11-25.pdf'
 
 const EVERY_STUDENT: [string, ReactNode][] = [
-  ['An admission record', <>Legal name, date of birth, address, parents and emergency contacts. Your five students have to be of compulsory school age, so you need their birth dates to show that you are a school.</>],
-  ['Immunization records, or an exemption', <>Ontario’s <A href="https://www.ontario.ca/laws/statute/90i01">school immunization law</A> covers private schools. Parents report vaccines to the health unit, and the health unit can ask you for your list of students.</>],
+  ['An admission record', <>Legal name, date of birth, address, parents, emergency contacts and allergies. Your five students have to be of compulsory school age, so you need their birth dates to show that you are a school.</>],
+  ['What your health unit asks for', <>Ontario’s <A href="https://www.ontario.ca/laws/statute/90i01">school immunization law</A> covers private schools. Parents report vaccines to the health unit, and it can ask you for your list of students. Call yours before you open.</>],
   ['A signed agreement with the family', <>Fees, refunds, photos and trips. Make photos their own yes or no. Keep a copy of any custody order, and note who may pick the child up.</>],
 ]
 

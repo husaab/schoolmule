@@ -2,11 +2,16 @@
 // URL, narrowing the published sessions, and shaping them into the columns
 // TimetableGrid draws — one per teacher / class / room for a single day, or
 // one per weekday for a single teacher / class / room.
+//
+// A combined lesson (Gym for Grade 1 and Grade 2 together) comes once per
+// class. The class view draws each copy in its class; the teacher and room
+// views draw it once, naming both classes (lib/combinedLessons.ts).
 
 import { format } from 'date-fns'
 import type { MySchedule, PublishedSession } from '@/services/types/schedulePlanner'
 import type { TimetableBlock, TimetableColumn, TimetableSession } from './TimetableGrid'
 import { breaksForColumn, groupIdsOf } from '@/lib/scheduleBreaks'
+import { lessonClassIds, lessonClassesText, uniqueLessons } from '@/lib/combinedLessons'
 import { closureOn, dateForDay, weekDaysFor } from './myScheduleUtils'
 import { dayLabel } from './timeUtils'
 
@@ -83,6 +88,13 @@ export const applyFilters = (
 }
 
 /**
+ * The rows a view draws, after the filters: the class view has a combined
+ * lesson in each of its classes, the teacher and room views have it once.
+ */
+export const rowsForView = (sessions: PublishedSession[], by: ViewBy): PublishedSession[] =>
+  by === 'class' ? sessions : uniqueLessons(sessions)
+
+/**
  * What a card says beneath the course, given what the column already names.
  * A teacher's column needn't repeat the teacher; a room's column needn't
  * repeat the room.
@@ -98,10 +110,10 @@ const toTimetableSession = (
   course: s.courseName,
   lines:
     by === 'teacher'
-      ? [s.classGroupName]
+      ? [lessonClassesText(s)]
       : by === 'class'
         ? [s.teacherName]
-        : [s.classGroupName, s.teacherName],
+        : [lessonClassesText(s), s.teacherName],
   room: by === 'room' ? null : s.roomName,
   mine: Boolean(userId) && s.teacherUserId === userId,
 })
@@ -117,6 +129,13 @@ const blocksFor = (data: MySchedule, day: number, groupIds: string[]): Timetable
   return breaksForColumn(data.fixedBlocks, day, groupIds, (id) => names.get(id))
 }
 
+/**
+ * The classes a column's periods are for: a class column's own class, or
+ * every class of the lessons in a teacher's or a room's column.
+ */
+const columnGroupIds = (rows: PublishedSession[], by: ViewBy): string[] =>
+  by === 'class' ? groupIdsOf(rows) : [...new Set(rows.flatMap(lessonClassIds))]
+
 const fillableOn = (data: MySchedule, day: number) =>
   data.dayTemplates.find((d) => d.dayOfWeek === day)?.fillableRanges
 
@@ -129,7 +148,7 @@ export const dayColumns = (
   userId: string | null,
   isToday: boolean
 ): TimetableColumn[] => {
-  const daySessions = sessions.filter((s) => s.dayOfWeek === day)
+  const daySessions = rowsForView(sessions, by).filter((s) => s.dayOfWeek === day)
   const closure = closureOn(data.closures, dateForDay(data.weekStart, day))
   return entityNames(daySessions, by).map((name) => {
     const own = daySessions.filter((s) => entityName(s, by) === name)
@@ -137,7 +156,7 @@ export const dayColumns = (
       key: name,
       label: name,
       sessions: own.map((s) => toTimetableSession(s, by, userId)),
-      fixedBlocks: blocksFor(data, day, groupIdsOf(own)),
+      fixedBlocks: blocksFor(data, day, columnGroupIds(own, by)),
       fillableRanges: fillableOn(data, day),
       closure: closure?.title ?? null,
       today: isToday,
@@ -154,7 +173,7 @@ export const weekColumns = (
   userId: string | null,
   todayIso: number
 ): TimetableColumn[] => {
-  const own = sessions.filter((s) => entityName(s, by) === focus)
+  const own = rowsForView(sessions, by).filter((s) => entityName(s, by) === focus)
   // A class takes its breaks whether or not it has a period that day.
   const classGroupIds = by === 'class' ? groupIdsOf(own).slice(0, 1) : null
   return weekDaysFor(data).map((day) => {
@@ -165,7 +184,7 @@ export const weekColumns = (
       label: dayLabel(day),
       sublabel: format(date, 'MMM d'),
       sessions: daySessions.map((s) => toTimetableSession(s, by, userId)),
-      fixedBlocks: blocksFor(data, day, classGroupIds ?? groupIdsOf(daySessions)),
+      fixedBlocks: blocksFor(data, day, classGroupIds ?? columnGroupIds(daySessions, by)),
       fillableRanges: fillableOn(data, day),
       closure: closureOn(data.closures, date)?.title ?? null,
       today: day === todayIso,

@@ -121,7 +121,7 @@ export default function AccountStep({ fullName, email, onChange, returning, noti
           <FieldError id="start-name-error">{problems.fullName}</FieldError>
         </div>
         <div>
-          <label htmlFor="start-email" className={labelClass}>Work email</label>
+          <label htmlFor="start-email" className={labelClass}>Email</label>
           <input
             id="start-email"
             type="email"

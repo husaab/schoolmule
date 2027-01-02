@@ -61,7 +61,7 @@ export default function ChristianSchoolsPage() {
         media={
           <ReportPage
             src="/marketing/reports/report-card-bible-p2.jpg"
-            alt="A page of a Grade 4 report card with Bible, Math and Language Arts, each with a mark, work habits and a teacher's comment"
+            alt="A page of a Grade 4 report card with Bible and Math, each with a mark, work habits and a teacher's comment"
             caption="A Grade 4 report card."
           />
         }

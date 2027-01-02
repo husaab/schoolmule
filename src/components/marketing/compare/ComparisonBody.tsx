@@ -51,7 +51,7 @@ export default function ComparisonBody({ data }: { data: Comparison }) {
       {moving}
 
       <StartBox from={`compare-${slug}`} title="See it with your own class.">
-        Set up your school, add one class and print a report card. It’s free for 30 days, with no card, and nobody will call you unless you ask.
+        Set up your school, add one class and print a report card. It’s free for 30 days, with no card.
       </StartBox>
     </>
   )

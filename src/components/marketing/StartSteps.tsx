@@ -1,5 +1,5 @@
 const STEPS = [
-  { title: 'Create your account', text: 'Google or your work email. One minute.' },
+  { title: 'Create your account', text: 'With Google or your email. One minute.' },
   { title: 'Name your school', text: 'You get your own sign-up page straight away.' },
   { title: 'Add your students and staff', text: 'Add them now or later.' },
 ]

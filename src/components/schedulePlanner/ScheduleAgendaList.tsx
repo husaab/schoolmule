@@ -2,12 +2,15 @@
 
 // The phone-width fallback for the school timetable: a day's periods as a
 // list grouped by start time, since a dozen columns will never fit on a
-// 400px screen. Same data and filters as the grid, just stacked.
+// 400px screen. Same data and filters as the grid, just stacked: a combined
+// lesson is listed once, naming its classes, except in the class view, which
+// lists it under each class the way its grid does.
 
 import React from 'react'
 import { MapPinIcon } from '@heroicons/react/24/outline'
 import type { PublishedSession } from '@/services/types/schedulePlanner'
 import { colorForLabel, formatMin } from './timeUtils'
+import { lessonClassesText, uniqueLessons } from '@/lib/combinedLessons'
 
 interface ScheduleAgendaListProps {
   /** One day's sessions, already filtered. */
@@ -16,6 +19,8 @@ interface ScheduleAgendaListProps {
   nowMin?: number | null
   userId?: string | null
   emptyText?: string
+  /** The class view: each class's own copy of a combined lesson, as its grid shows them. */
+  perClass?: boolean
 }
 
 const ScheduleAgendaList: React.FC<ScheduleAgendaListProps> = ({
@@ -23,14 +28,16 @@ const ScheduleAgendaList: React.FC<ScheduleAgendaListProps> = ({
   nowMin = null,
   userId = null,
   emptyText = 'No periods to show.',
+  perClass = false,
 }) => {
-  if (sessions.length === 0) {
+  const rows = perClass ? sessions : uniqueLessons(sessions)
+  if (rows.length === 0) {
     return <p className="px-4 py-8 text-center text-sm text-slate-400">{emptyText}</p>
   }
 
   // Group by start time so a bell with six classes reads as one moment.
   const groups = new Map<number, PublishedSession[]>()
-  for (const s of [...sessions].sort((a, b) => a.startMin - b.startMin)) {
+  for (const s of [...rows].sort((a, b) => a.startMin - b.startMin)) {
     groups.set(s.startMin, [...(groups.get(s.startMin) ?? []), s])
   }
 
@@ -71,7 +78,7 @@ const ScheduleAgendaList: React.FC<ScheduleAgendaListProps> = ({
                         </p>
                       </div>
                       <p className="truncate text-xs font-medium text-slate-800">
-                        {s.classGroupName} · {s.teacherName}
+                        {perClass ? s.classGroupName : lessonClassesText(s)} · {s.teacherName}
                       </p>
                       {s.roomName && (
                         <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">

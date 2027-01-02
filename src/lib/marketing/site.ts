@@ -127,9 +127,11 @@ export const MARKETING_PAGES = [
   '/contact',
 ] as const
 
-// Pages people come to read, whoever they are: a teacher whose school uses
-// SchoolMule can open a guide from Google without being sent to the dashboard.
-export const READING_PAGES = [
+// Pages for anyone, signed in or not: a teacher whose school uses SchoolMule
+// can open a guide or the timetable generator from Google without being sent
+// to the dashboard.
+export const OPEN_PAGES = [
+  '/timetable-generator',
   '/guides',
   '/guides/start-a-private-school-in-ontario',
   '/guides/new-school-records-checklist',
@@ -145,7 +147,7 @@ export const READING_PAGES = [
   '/terms',
 ] as const
 
-export type WebsitePage = (typeof MARKETING_PAGES)[number] | (typeof READING_PAGES)[number]
+export type WebsitePage = (typeof MARKETING_PAGES)[number] | (typeof OPEN_PAGES)[number]
 
 // When each page's words last changed, for the sitemap's <lastmod>. Google
 // only trusts lastmod when it is accurate, so bump a page's date when you
@@ -178,7 +180,8 @@ export const PAGE_UPDATED: Record<WebsitePage, string> = {
   '/about': '2027-01-02',
   '/demo': '2026-12-30',
   '/contact': '2026-10-25',
-  '/privacy': '2026-12-29',
+  '/timetable-generator': '2026-12-29',
+  '/privacy': '2027-01-02',
   '/terms': '2026-10-25',
 }
 
