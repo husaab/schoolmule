@@ -1,5 +1,6 @@
 import { CalendarEventPayload } from './calendarEvent';
 import type { AssessmentCellStatus, GradeCoverage } from './analytics';
+import type { SignInTime } from './attendance';
 import type { CourseAttendance, LearningSkill, SkillLevel } from './highSchool';
 
 export type { AssessmentCellStatus, GradeCoverage };
@@ -161,6 +162,8 @@ export interface AttendanceDay {
   /** Why, on an absence or late (null: no reason given), and whether the school excuses it. */
   reason?: string | null;
   excused?: boolean | null;
+  /** When the office signed the child in or out, at a school that shows it. */
+  times?: SignInTime[];
 }
 
 export interface ChildAttendance {
@@ -175,6 +178,8 @@ export interface ChildAttendance {
     pct: number | null;
   };
   days: AttendanceDay[];
+  /** Days the office signed the child in or out that have no mark on daily attendance. */
+  otherTimes?: { date: string; times: SignInTime[] }[];
   /** Grades 9 to 12 only: what each course's own roll says. */
   byCourse?: CourseAttendance[];
 }

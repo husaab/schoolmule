@@ -77,13 +77,23 @@ An Absent or Late mark may carry a `reason_id` and a `note` (CHECK: on no other 
 - `scripts/importAbsenceReasons.js` fills them from a DreamClass attendance export (dry run by default). Migration: `attendance_reasons_migration.sql`. Rules on the client: `lib/attendanceRoll.ts` (details), `lib/attendanceReasons.ts`.
 
 #### Families report absences, and are told about them (2027-01-02)
-Two switches per school in Attendance Settings (`school_absence_settings`, no row means off; `GET`/`PUT /api/attendance/settings`). Both are off until the school turns them on, because the second writes to families. Design: `docs/superpowers/specs/2027-01-02-absence-loop-design.md` in the workspace.
+Switches per school in Attendance Settings (`school_absence_settings`, no row means off; `GET`/`PUT /api/attendance/settings`), all off until the school turns them on: parents report, parents are told (and also when late), parents see arrival and pickup times (next section). Design: `docs/superpowers/specs/2027-01-02-absence-loop-design.md` in the workspace.
 
 - **A report never marks anyone** (`absence_reports`: absent, late or early; days; time; reason; note). A parent writes one on their home or Attendance page (`/parent-portal/absence-reports`), the office writes one down after a call (Absences → Reported by families, `attendance.daily`, whether or not parents can). It belongs to who wrote it: another guardian sees it without its note and can't change it. Taking one back keeps the row (`cancelled_at`).
 - **The rolls show it** under the child's name (`AttendanceRoll`'s `loadReports`). "Mark rest present" gives that child the reported mark, never Present (`bulkPresent` in `lib/attendanceRoll.ts`), and picking the reported mark fills in the family's reason. When the reports can't be read the roll says so. Any new way to mark many students must do the same.
 - **A reason given after the mark** is offered on the roll and on the Absences page ("Use this reason"), never applied by itself.
 - **Telling families** (`schoolmule-backend/services/absences/notices.js`, outbox kind `absence_notice`): a save of General Attendance for today queues one email and push per guardian for each child marked absent (and late, when switched on), held ten minutes and built from the marks as they are then. Nobody is written to when the family reported it, the mark has an excused reason, or it was put right. Once told "absent", a change to Late or Present sends "is at school". Class attendance tells nobody. The email's button opens `/parent/attendance?report=<studentId>&day=`, which opens the dialog.
 - Rules in the server's words: `services/absences/rules.js`. Words on the client: `lib/absenceReports.ts` (the app has a copy). Migration: `absence_reports_migration.sql`.
+
+#### Arrivals and pickups (2027-01-02)
+The office's log of who came in late, left early and came back: Attendance → Arrivals and pickups (`/attendance/arrivals`, `attendance.daily`), table `student_sign_ins`, `/api/attendance/general/sign-ins`. Design: `docs/superpowers/specs/2027-01-02-arrivals-pickups-design.md` in the workspace.
+
+- **A log, not two times a day**: each entry is `in` or `out`, so a child can leave and come back. In after in (or out after out) is refused (409 `ALREADY_SIGNED`): it is the same thing written twice. An entry can't be for a time that hasn't come; planning ahead is an absence report.
+- **It marks nobody unless asked**: signing in a late arrival offers "Mark Late on General Attendance" (`markLate`), which saves the mark in the same transaction, copies it into classes and may tell the family, as any save there does. Leaving early never changes a mark.
+- **Expected today** (`expectedOf` in `lib/signIns.ts`) is the late arrivals and early pickups families reported, until the child is signed in or out.
+- **Both rolls say it** under the child's name (`AttendanceRoll`'s `loadSignIns`).
+- **Who collected a child, and the note, are for staff only.** Parents see the times alone, and only where the school turned `familiesSeeTimes` on (`timesForFamily` is the one place that reads them for a parent). A day nobody marked comes apart, in `otherTimes`, because apps read `days` as marks. The dialog gets the guardians' names, never their contact details.
+- A removed entry stays in the table, and a change or removal is in `audit_log` (`sign_in.change`, `sign_in.remove`). Migration: `student_sign_ins_migration.sql`.
 
 ### Report Cards
 

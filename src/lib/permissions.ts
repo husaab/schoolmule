@@ -280,6 +280,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/student-views', rule: NEEDS('students') },
   { path: '/attendance/general', rule: NEEDS('attendance.daily') },
   { path: '/attendance/absences', rule: NEEDS('attendance.daily') },
+  { path: '/attendance/arrivals', rule: NEEDS('attendance.daily') },
   { path: '/reports', rule: NEEDS('report_cards') },
   { path: '/report-cards', rule: NEEDS('report_cards') },
 

@@ -23,6 +23,9 @@
 // What a family reported for the day stands under the child's name. It marks
 // nobody by itself: "Mark rest present" gives that child the reported mark
 // instead of Present, and picking it fills in the family's reason.
+//
+// Who the office signed in or out that day stands there too ("Left at 1:15
+// p.m."), so nobody looks for a child who went home.
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -79,8 +82,9 @@ import { gradeChips } from '@/lib/gradeChips'
 import { guardedLinkTarget } from '@/lib/leaveGuard'
 import { onDataChange } from '@/lib/muley/dataChanges'
 import { getGradeLabel, getGradeNumericValue, type GradeValue } from '@/lib/schoolUtils'
+import { signInLine, signInsByStudent } from '@/lib/signIns'
 import { getAttendanceReasons } from '@/services/attendanceService'
-import type { AbsenceReport, AttendanceReason, AttendanceStatus } from '@/services/types/attendance'
+import type { AbsenceReport, AttendanceReason, AttendanceStatus, SignIn } from '@/services/types/attendance'
 import type { AvatarSpec } from '@/services/types/profile'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
@@ -107,6 +111,8 @@ interface AttendanceRollProps {
   loadMarks: (date: string) => Promise<SavedDay>
   /** What families reported for a day. */
   loadReports: (date: string) => Promise<AbsenceReport[]>
+  /** Who the office signed in or out on a day. */
+  loadSignIns: (date: string) => Promise<SignIn[]>
   /** Stores what changed. Throws when it could not be saved. */
   save: (date: string, changes: AttendanceChanges) => Promise<void>
   /** One section per grade, with the grade filter (the whole school's roll). */
@@ -150,11 +156,13 @@ interface StudentRowProps {
   reports: readonly AbsenceReport[]
   /** The mark those reports stand for. */
   said: ReportedMark | undefined
+  /** "Left at 1:15 p.m."; empty for a child the office didn't sign in or out. */
+  seen: string
   onPick: (studentId: string, status: AttendanceStatus) => void
   onDetail: (studentId: string, patch: Partial<MarkDetail>) => void
 }
 
-const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disabled, showGrade, detail, reasons, reports, said, onPick, onDetail }: StudentRowProps) {
+const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disabled, showGrade, detail, reasons, reports, said, seen, onPick, onDetail }: StudentRowProps) {
   const [editing, setEditing] = useState(false)
   const grade = showGrade && student.grade !== null ? `Grade ${getGradeLabel(student.grade)}` : null
   const detailed = takesDetail(status)
@@ -188,9 +196,10 @@ const StudentRow = memo(function StudentRow({ student, status, fromGeneral, disa
           })}
         </div>
       </div>
-      {reports.length > 0 && (
+      {(reports.length > 0 || seen) && (
         // Under the whole row: beside the name there is no room for it on a phone.
         <div className="-mt-1 pb-2 pl-11 text-xs text-slate-700">
+          {seen && <p className="font-medium text-slate-900">{seen}</p>}
           {reports.map((r) => (
             <p key={r.reportId} className="break-words">
               {reportLine(r)}
@@ -232,6 +241,8 @@ interface LoadedDay extends SavedDay {
   typed: Details
   /** What families reported for the day; null when it couldn't be read. */
   reports: AbsenceReport[] | null
+  /** Each child's "Left at 1:15 p.m."; null when it couldn't be read. */
+  seen: Record<string, string> | null
 }
 interface LoadFailure {
   loader: unknown
@@ -244,7 +255,10 @@ const NO_ONE: ReadonlySet<string> = new Set()
 const NO_DETAILS: Details = {}
 const NO_REPORTS: AbsenceReport[] = []
 
-export default function AttendanceRoll({ title, subtitle, extra, note, back, loadRoster, loadMarks, loadReports, save, byGrade = false, changeTopics }: AttendanceRollProps) {
+const seenLines = (entries: readonly SignIn[]): Record<string, string> =>
+  Object.fromEntries(Object.entries(signInsByStudent(entries)).map(([studentId, day]) => [studentId, signInLine(day)]))
+
+export default function AttendanceRoll({ title, subtitle, extra, note, back, loadRoster, loadMarks, loadReports, loadSignIns, save, byGrade = false, changeTopics }: AttendanceRollProps) {
   const router = useRouter()
   const filters = useFilterParams()
   const { get, setParams } = filters
@@ -277,15 +291,15 @@ export default function AttendanceRoll({ title, subtitle, extra, note, back, loa
   const [dayAttempt, setDayAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
-    // The marks can be taken without the reports, but never as if there were none: `reports` is then null.
-    Promise.all([loadMarks(date), loadReports(date).catch(() => null)]).then(
-      ([fresh, reports]) => !cancelled && setDay({ loader: loadMarks, date, ...fresh, marks: { ...fresh.saved }, typed: fresh.details, reports }),
+    // The marks can be taken without the reports and the office's log, but never as if there were none: they are then null.
+    Promise.all([loadMarks(date), loadReports(date).catch(() => null), loadSignIns(date).then(seenLines, () => null)]).then(
+      ([fresh, reports, seen]) => !cancelled && setDay({ loader: loadMarks, date, ...fresh, marks: { ...fresh.saved }, typed: fresh.details, reports, seen }),
       () => !cancelled && setDayFailure({ loader: loadMarks, date, attempt: dayAttempt }),
     )
     return () => {
       cancelled = true
     }
-  }, [loadMarks, loadReports, date, dayAttempt])
+  }, [loadMarks, loadReports, loadSignIns, date, dayAttempt])
 
   // The school's reasons. Without them the roll still works; a saved reason just can't be named.
   const [reasons, setReasons] = useState<AttendanceReason[]>([])
@@ -339,6 +353,7 @@ export default function AttendanceRoll({ title, subtitle, extra, note, back, loa
   const reports = ready && day ? day.reports : NO_REPORTS
   const reportsOf = useMemo(() => reportsByStudent(reports ?? NO_REPORTS), [reports])
   const reported = useMemo(() => reportedMarks(reports ?? NO_REPORTS), [reports])
+  const seen = ready && day ? day.seen : null
 
   // ── The list ──────────────────────────────────────────────────────────────
   const shown = useMemo(() => {
@@ -569,6 +584,18 @@ export default function AttendanceRoll({ title, subtitle, extra, note, back, loa
                 </button>
               </p>
             )}
+            {ready && seen === null && (
+              <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900" role="status">
+                Who the office signed in or out on this day couldn&apos;t be loaded.
+                <button
+                  type="button"
+                  onClick={() => loadSignIns(date).then((fresh) => setDay((d) => (d && d.loader === loadMarks && d.date === date ? { ...d, seen: seenLines(fresh) } : d)), () => {})}
+                  className="cursor-pointer rounded font-medium underline focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                >
+                  Try again
+                </button>
+              </p>
+            )}
 
             {rosterError ? (
               <EmptyState
@@ -637,6 +664,7 @@ export default function AttendanceRoll({ title, subtitle, extra, note, back, loa
                             reasons={reasons}
                             reports={reportsOf[student.studentId] ?? NO_REPORTS}
                             said={reported[student.studentId]}
+                            seen={seen?.[student.studentId] ?? ''}
                             onPick={pick}
                             onDetail={writeDetail}
                           />

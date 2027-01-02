@@ -347,6 +347,7 @@ const Sidebar = () => {
               >
                 {canGeneralAttendance && <SubNavItem href="/attendance/general" label="General Attendance" isActive={isAt('/attendance/general')} />}
                 {canClassAttendance && <SubNavItem href="/attendance/class" label="Class Attendance" isActive={isAt('/attendance/class')} />}
+                {canGeneralAttendance && <SubNavItem href="/attendance/arrivals" label="Arrivals and pickups" isActive={isAt('/attendance/arrivals')} />}
                 {canGeneralAttendance && <SubNavItem href="/attendance/absences" label="Absences" isActive={isAt('/attendance/absences')} />}
               </NavSection>
             )}

@@ -22,8 +22,9 @@ import AttendanceMonthGrid from '@/components/parent/AttendanceMonthGrid'
 import TermPicker from '@/components/parent/TermPicker'
 import Spinner from '@/components/Spinner'
 import { EXPLAIN_DAYS, kindWords, toldAbout } from '@/lib/absenceReports'
-import { shiftDay } from '@/lib/attendanceRoll'
+import { ATTENDANCE_STATUS_LABEL, shiftDay } from '@/lib/attendanceRoll'
 import { reasonLine } from '@/lib/attendanceReasons'
+import { notableDays, signInLine, wantsReason } from '@/lib/signIns'
 import { useFamilyReports } from '@/hooks/useFamilyReports'
 import type { FamilyReports } from '@/services/types/attendance'
 import { useFilterParams } from '@/hooks/useFilterParams'
@@ -125,22 +126,8 @@ const ChildAttendanceSection: React.FC<ChildAttendanceSectionProps> = ({ child, 
     )
   }
   const byCourse = attendance?.byCourse?.some((c) => c.total > 0) ? <CourseAttendanceList courses={attendance.byCourse} /> : null
-  if (!attendance || attendance.summary.totalDays === 0) {
-    // A high school may take attendance only in its classes.
-    return byCourse ?? (
-      <ParentEmptyState
-        icon={ClipboardDocumentCheckIcon}
-        title="No attendance yet"
-        message="No attendance has been recorded for this term yet."
-      />
-    )
-  }
-
-  const { summary } = attendance
-  const missed = attendance.days
-    .filter((d) => d.status === 'ABSENT' || d.status === 'LATE')
-    .map((d) => ({ ...d, date: d.date.slice(0, 10) }))
-    .sort((a, b) => b.date.localeCompare(a.date))
+  // Away, late, or signed in or out during the day.
+  const missed = attendance ? notableDays(attendance) : []
   /** What was told to the school about a day that has no reason yet, or whether it can still be. */
   const explaining = (day: string) => {
     if (!reporting) return null
@@ -153,6 +140,47 @@ const ChildAttendanceSection: React.FC<ChildAttendanceSectionProps> = ({ child, 
       </button>
     )
   }
+  const notable = missed.length > 0 ? (
+    <div>
+      <h4 className="mb-3 text-base font-semibold text-slate-900">{missed.some((d) => d.times?.length) ? 'Absences, arrivals and pickups' : 'Absences and late arrivals'}</h4>
+      <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto rounded-2xl border border-stone-200/70 bg-white shadow-sm">
+        {missed.map((d) => (
+          <li key={d.date} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
+            <span className="min-w-0">
+              <span className="block font-medium text-slate-900">
+                {new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}
+              </span>
+              {d.times && <span className="block text-slate-700">{signInLine(d.times)}</span>}
+              {wantsReason(d) && <span className="block text-slate-500">{reasonLine(d.reason, d.excused)}</span>}
+              {wantsReason(d) && !d.reason && explaining(d.date)}
+            </span>
+            {d.status && (
+              <span
+                className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  d.status === 'ABSENT' ? 'bg-rose-100 text-rose-800' : d.status === 'LATE' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
+                }`}
+              >
+                {ATTENDANCE_STATUS_LABEL[d.status]}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : null
+  if (!attendance || attendance.summary.totalDays === 0) {
+    // A high school may take attendance only in its classes, and the office may sign a child out before anybody is marked.
+    if (notable || byCourse) return <div className="space-y-4">{notable}{byCourse}</div>
+    return (
+      <ParentEmptyState
+        icon={ClipboardDocumentCheckIcon}
+        title="No attendance yet"
+        message="No attendance has been recorded for this term yet."
+      />
+    )
+  }
+
+  const { summary } = attendance
   const canPrev = range && viewMonth ? monthKey(viewMonth) > monthKey(range.first) : false
   const canNext = range && viewMonth ? monthKey(viewMonth) < monthKey(range.last) : false
 
@@ -199,31 +227,7 @@ const ChildAttendanceSection: React.FC<ChildAttendanceSectionProps> = ({ child, 
         </div>
       )}
 
-      {missed.length > 0 && (
-        <div>
-          <h4 className="mb-3 text-base font-semibold text-slate-900">Absences and late arrivals</h4>
-          <ul className="max-h-96 divide-y divide-stone-100 overflow-y-auto rounded-2xl border border-stone-200/70 bg-white shadow-sm">
-            {missed.map((d) => (
-              <li key={d.date} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
-                <span className="min-w-0">
-                  <span className="block font-medium text-slate-900">
-                    {new Date(`${d.date}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}
-                  </span>
-                  <span className="block text-slate-500">{reasonLine(d.reason, d.excused)}</span>
-                  {!d.reason && explaining(d.date)}
-                </span>
-                <span
-                  className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    d.status === 'ABSENT' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'
-                  }`}
-                >
-                  {d.status === 'ABSENT' ? 'Absent' : 'Late'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {notable}
 
       {byCourse}
     </div>

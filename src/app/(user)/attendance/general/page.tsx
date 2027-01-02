@@ -8,13 +8,14 @@ import AttendanceRoll from '@/components/attendance/AttendanceRoll';
 import { headerButton } from '@/components/shell/PageHeader';
 import { savedDayFromEntries, type AttendanceChanges } from '@/lib/attendanceRoll';
 import { getAllStudents } from '@/services/studentService';
-import { getAbsenceReports, getAbsenceSettings, getGeneralAttendanceByDate, submitGeneralAttendance } from '@/services/attendanceService';
+import { getAbsenceReports, getAbsenceSettings, getGeneralAttendanceByDate, getSignIns, submitGeneralAttendance } from '@/services/attendanceService';
 import { useUserStore } from '@/store/useUserStore';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import { generalAttendanceTopic } from '@/lib/muley/dataChanges';
 
 const changeTopics = (date: string) => [generalAttendanceTopic(date)];
 const loadReports = (date: string) => getAbsenceReports(date);
+const loadSignIns = (date: string) => getSignIns(date);
 
 function GeneralAttendanceContent() {
   const school = useUserStore((state) => state.user.school);
@@ -61,6 +62,7 @@ function GeneralAttendanceContent() {
       loadRoster={loadRoster}
       loadMarks={loadMarks}
       loadReports={loadReports}
+      loadSignIns={loadSignIns}
       changeTopics={changeTopics}
       save={save}
       byGrade

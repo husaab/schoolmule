@@ -1,8 +1,8 @@
 'use client'
 
 // Attendance Settings → Families: whether parents can report an absence here,
-// and whether they are told when their child is marked absent. Both are off
-// until the school turns them on, because the second writes to every family.
+// are told when their child is marked absent, and see when the office signed
+// their child in or out. All off until the school turns them on.
 
 import { useEffect, useState } from 'react'
 import { Switch } from '@/components/bells/parts'
@@ -23,6 +23,11 @@ const ROWS: { key: keyof AbsenceSettings; label: string; hint: string }[] = [
     hint: 'By email and on their phone, 10 minutes after General Attendance is saved for today. Not when the family told the school, the mark has an excused reason, or it was corrected in the meantime.',
   },
   { key: 'notifyLate', label: 'Also when a child is marked late', hint: 'The same way, for a Late mark.' },
+  {
+    key: 'familiesSeeTimes',
+    label: 'Parents see arrival and pickup times',
+    hint: 'When the office signs a child in or out, the time shows on the parents’ Attendance page. Never who collected the child, nor the staff note.',
+  },
 ]
 
 export default function FamilySwitches() {

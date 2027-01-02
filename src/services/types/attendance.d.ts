@@ -148,4 +148,43 @@ export interface AbsenceSettings {
   notifyAbsent: boolean;
   /** Also when marked late. Only together with notifyAbsent. */
   notifyLate: boolean;
+  /** Parents see when the office signed their child in or out. */
+  familiesSeeTimes: boolean;
+}
+
+// ── Coming in and going out ──
+
+/** A time in a child's day, HH:MM where the school is. */
+export interface SignInTime {
+  direction: 'in' | 'out';
+  time: string;
+}
+
+export interface SignInDraft extends SignInTime {
+  day: string;
+  /** Who came for the child; only when they left. */
+  collectedBy: string | null;
+  reasonId: string | null;
+  note: string | null;
+}
+
+/** An entry in the office's log. */
+export interface SignIn extends SignInDraft {
+  entryId: string;
+  studentId: string;
+  studentName: string;
+  grade: string | null;
+  reason: string | null;
+  excused: boolean | null;
+  /** Who wrote it down; null when the account is gone. */
+  by: string | null;
+  createdAt: string;
+}
+
+/** What the dialog needs about one child. */
+export interface SignInStudent {
+  /** The guardians on file, by name only. */
+  collectors: { name: string; relation: string | null }[];
+  /** The child's mark on General Attendance that day. */
+  status: AttendanceStatus | null;
 }
