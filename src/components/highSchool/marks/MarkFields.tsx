@@ -57,7 +57,7 @@ export default function MarkFields({ student, entry, onChange, disabled, locked 
                 className={`${selectClass} !px-2.5 !py-2`}
               >
                 <option value="">–</option>
-                {SKILL_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.id} · {l.label}</option>)}
+                {SKILL_LEVELS.map((l) => <option key={l.id} value={l.id} title={l.label}>{l.id}</option>)}
               </select>
             </label>
           ))}

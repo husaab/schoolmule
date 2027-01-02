@@ -11,7 +11,7 @@ import { ConfirmDialog, type ConfirmRequest } from '@/components/report-designer
 import Modal from '@/components/shared/modal'
 import { Button, Field, ModalBody, ModalFooter, ModalHeader, textareaClass } from '@/components/shared/modalKit'
 import { useAccess } from '@/hooks/useAccess'
-import { STATUS_TONE, attendanceWords, dayWords, entryOf, problemsFor, roleLabel, sameEntry, statusWords } from '@/lib/courseMarks'
+import { SKILL_KEY, STATUS_TONE, attendanceWords, dayWords, entryOf, problemsFor, roleLabel, sameEntry, statusWords } from '@/lib/courseMarks'
 import { creditWords } from '@/lib/courses'
 import { lockMarks, reopenMarks, submitMarks } from '@/services/highSchoolService'
 import type { MarkSheet, MarkSheetStudent } from '@/services/types/highSchool'
@@ -99,6 +99,7 @@ export default function MarkSheetView({ classId, periodId, onSheet }: MarkSheetV
           </span>
           {roleLabel(sheet.period.role)} · marks to {dayWords(sheet.period.endsOn)}
           {sheet.median !== null && <> · class median {sheet.median}%</>}
+          <span className="mt-1 block text-slate-500">Learning skills: {SKILL_KEY}.</span>
         </p>
         {editable && <SavedPill status={marks.status} failedCount={marks.failedCount} onRetry={() => void marks.retry()} onDiscard={marks.discard} />}
         <div className="flex flex-wrap gap-2">

@@ -21,6 +21,8 @@ export const SKILL_LEVELS: readonly { id: SkillLevel; label: string }[] = [
   { id: 'S', label: 'Satisfactory' },
   { id: 'N', label: 'Needs improvement' },
 ]
+/** Said once over a sheet, as its boxes show the letters only. */
+export const SKILL_KEY = SKILL_LEVELS.map((l) => `${l.id} ${l.label.toLowerCase()}`).join(', ')
 /** The server's limit. */
 export const COMMENT_MAX = 1500
 

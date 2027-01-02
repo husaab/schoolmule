@@ -130,9 +130,9 @@ export default function HighSchoolTab({ studentId, children }: { studentId: stri
                         {[earnedWords(a), fills && `${a.substitution ? 'Substituted for' : 'Counts as'} ${fills}`, a.otherSchool, a.corrections > 0 && 'Corrected'].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    <span className="w-12 text-right font-semibold tabular-nums text-slate-900">{a.mark === null ? '' : `${a.mark}%`}</span>
+                    <span className={`w-12 text-right font-semibold tabular-nums text-slate-900 ${a.mark === null ? 'hidden sm:block' : ''}`}>{a.mark === null ? '' : `${a.mark}%`}</span>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${TONE[status.tone]}`}>{status.label}</span>
-                    <span className="w-9 shrink-0">{items.length > 0 && <MenuButton label={`More for ${a.code ?? a.title}`} items={items} />}</span>
+                    <span className={`w-9 shrink-0 ${items.length === 0 ? 'hidden sm:block' : ''}`}>{items.length > 0 && <MenuButton label={`More for ${a.code ?? a.title}`} items={items} />}</span>
                   </li>
                 )
               })}
