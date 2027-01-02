@@ -468,6 +468,7 @@ function MarksSection() {
         <p className="text-[11px] leading-snug text-slate-500">
           Letters and percentages come from your <GradingPageLink />, so every report shows the same mark the same way.
         </p>
+        <p className="text-[11px] leading-snug text-slate-500">A key to the letters on the page is text: if your letters change, change it here too.</p>
         <Toggle checked={false} onChange={() => setOwn(true)} label="Use different marks on this design" testId="own-marks" />
       </Section>
     );
