@@ -1,6 +1,7 @@
 // File: src/services/schoolAssetService.ts
 
 import apiClient, { handleSessionFailure } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import type {
   SchoolAssetResponse,
   SchoolAssetsListResponse,
@@ -98,7 +99,7 @@ export const uploadSchoolAsset = async (
   if (!response.ok) {
     const errorBody = await response.json();
     await handleSessionFailure(response.status, errorBody, token);
-    throw new Error(errorBody.message || 'Upload failed');
+    throw new Error(refusalText(response.status, errorBody) || 'Upload failed');
   }
 
   return response.json() as Promise<SchoolAssetUploadResponse>;

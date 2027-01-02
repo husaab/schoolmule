@@ -24,7 +24,7 @@ interface FilterChipsProps {
 /** One chip, for a lone on/off filter that sits in the same bar. */
 export const chipClass = (on: boolean): string =>
   `inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent lg:h-8 ${
-    on ? 'bg-accent-soft font-medium text-slate-900' : 'text-slate-600 hover:bg-fill hover:text-slate-900'
+    on ? 'bg-(--tone) font-medium text-white' : 'text-slate-600 hover:bg-fill hover:text-slate-900'
   }`
 
 export default function FilterChips({ label, options, value, onChange, className = '' }: FilterChipsProps) {
@@ -35,7 +35,7 @@ export default function FilterChips({ label, options, value, onChange, className
         return (
           <button key={o.value || 'all'} type="button" aria-pressed={on} aria-label={o.name} onClick={() => onChange(o.value)} className={chipClass(on)}>
             {o.label}
-            {o.count != null && <span className={`text-xs tabular-nums ${on ? 'text-slate-600' : 'text-slate-500'}`}>{o.count}</span>}
+            {o.count != null && <span className={`text-xs tabular-nums ${on ? 'text-white/90' : 'text-slate-500'}`}>{o.count}</span>}
           </button>
         )
       })}

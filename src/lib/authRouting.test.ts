@@ -9,10 +9,13 @@ import {
   isAccessDenied,
   isPublicFormPath,
   isPublicShopPath,
+  newsWaits,
+  opensInAnySession,
   type RouteState,
   type RouteUser,
 } from './authRouting'
 import { PERMISSIONS, can, isTeachingStaff } from './permissions'
+import { isWebsiteSection } from './publicRoutes'
 import { appRoutes, guardedRoutes } from '@/test/routeDiscovery'
 
 // Every page in the app, discovered from the filesystem so a route added
@@ -24,7 +27,7 @@ const GUARDED_ROUTES = guardedRoutes()
 // Guarded pages a signed-out visitor may still open.
 // /qr is the QR sign-in card's link: it must open signed out (and from any session).
 const isSignedOutPage = (p: string) =>
-  ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email-token', '/qr', '/student-invite', '/email-login'].includes(p) ||
+  ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email-token', '/qr', '/student-invite', '/email-login', '/start'].includes(p) ||
   p.startsWith('/signup/')
 
 // Follows redirects until the user settles; throws on a loop.
@@ -122,13 +125,15 @@ describe('guarded pages stay protected', () => {
         r !== '/qr' &&
         r !== '/student-invite' &&
         r !== '/email-login' &&
+        r !== '/start' &&
+        r !== '/reset-password' &&
         !['/parent', '/settings', '/support', '/contact-us'].some((pre) => r === pre || r.startsWith(`${pre}/`)) &&
         resolveRedirect(r, { hasToken: true, user: p }) === null,
     )
     expect(leaks).toEqual([])
   })
 
-  it('a student is kept out of every guarded page except the student portal, /qr and /student-invite', () => {
+  it('a student is kept out of every guarded page except the student portal and the pages open to any session', () => {
     const s = { id: 's1', role: 'STUDENT', isVerifiedEmail: true, isVerifiedSchool: true }
     const leaks = GUARDED_ROUTES.filter(
       (r) =>
@@ -136,6 +141,8 @@ describe('guarded pages stay protected', () => {
         r !== '/qr' &&
         r !== '/student-invite' &&
         r !== '/email-login' &&
+        r !== '/start' &&
+        r !== '/reset-password' &&
         !(r === '/student' || r.startsWith('/student/')) &&
         resolveRedirect(r, { hasToken: true, user: s }) === null,
     )
@@ -270,6 +277,9 @@ const PAGE_REDIRECTS: { from: string; to: string; signedIn: boolean; roles: (str
   { from: '/verify-email-token', to: '/login', signedIn: true, roles: ROLES },
   { from: '/verify-email-token', to: '/login', signedIn: false, roles: [null] },
   { from: '/reset-password', to: '/login?next=%2Fdashboard', signedIn: false, roles: [null] },
+  // Signed in: the password is set, or the address carries no link. Both go home.
+  { from: '/reset-password', to: '/dashboard', signedIn: true, roles: ROLES },
+  { from: '/reset-password', to: '/login', signedIn: true, roles: ROLES },
   { from: '/signup/x-schoolSlug', to: '/signup/x-schoolSlug/parent', signedIn: false, roles: [null] },
   // Logout and delete-account: token removed, then a push to /login or /signup.
   { from: '/verify-email', to: '/login', signedIn: false, roles: [null] },
@@ -277,6 +287,8 @@ const PAGE_REDIRECTS: { from: string; to: string; signedIn: boolean; roles: (str
   // A QR card sign-in lands the student in the portal; a refused card offers /login.
   { from: '/qr', to: '/student', signedIn: true, roles: ['STUDENT'] },
   { from: '/qr', to: '/login', signedIn: false, roles: [null] },
+  // A new school's founder goes from the last step to Get started.
+  { from: '/start', to: '/get-started', signedIn: true, roles: ['ADMIN'] },
 ]
 
 describe('page-level redirects', () => {
@@ -481,6 +493,39 @@ describe("a parent email's portal link opened signed out", () => {
     expect(landingFor(parent(), nextOf(detour))).not.toContain('media-library')
   })
 
+  it('a new school’s founder opens the welcome email’s button on another device, and signs in to Get started', () => {
+    const detour = signInDetourFor('/get-started', '')
+    expect(detour).toBe('/login?next=%2Fget-started')
+    const next = nextOf(detour)
+    const admin: RouteUser = { id: 'f1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null }
+    expect(landingFor({ ...admin, schoolSetupOpen: true }, next)).toBe('/get-started')
+    // The checklist is hidden, or the school never had one.
+    expect(landingFor({ ...admin, schoolSetupOpen: false }, next)).toBe('/dashboard')
+    expect(landingFor(admin, next)).toBe('/dashboard')
+    const office = { ...admin, isFullAdmin: false, accessRole: { id: 'r', name: 'Everything' }, schoolSetupOpen: true }
+    expect(landingFor(office, next)).toBe('/dashboard')
+    expect(landingFor({ ...admin, role: 'TEACHER', isFullAdmin: false, schoolSetupOpen: true }, next)).toBe('/dashboard')
+    expect(landingFor(parent({ schoolSetupOpen: true }), next)).toBe('/parent/dashboard')
+    expect(landingFor({ ...admin, role: 'STUDENT', schoolSetupOpen: true }, next)).toBe('/student')
+    // Only the page itself: nothing under it, and nothing that merely starts the same.
+    expect(signInDetourFor('/get-started/x', '')).toBeNull()
+    expect(signInDetourFor('/get-startedx', '')).toBeNull()
+  })
+
+  it('a billing email’s button, or a bank, opens Plan and billing: signed out, through sign-in', () => {
+    const admin: RouteUser = { id: 'f1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null }
+    expect(resolveRedirect('/billing', { hasToken: false, user: anonymous })).toBe('/')
+    expect(signInDetourFor('/billing', '')).toBe('/login?next=%2Fbilling')
+    expect(landingFor(admin, nextOf(signInDetourFor('/billing', '?done=1')))).toBe('/billing?done=1')
+    // Full admins only, as the page in the Admin Panel is.
+    expect(landingFor({ ...admin, isFullAdmin: false, accessRole: { id: 'r', name: 'Office' } }, '/billing')).toBe('/dashboard')
+    expect(landingFor({ ...admin, role: 'TEACHER', isFullAdmin: false }, '/billing')).toBe('/dashboard')
+    expect(landingFor(parent(), '/billing')).toBe('/parent/dashboard')
+    // Never a school's own page, and never a school's name.
+    expect(isPublicFormPath('/billing/trip')).toBe(false)
+    expect(isWebsiteSection('billing')).toBe(true)
+  })
+
   it('leaves pages outside the parent portal going to the front page', () => {
     expect(signInDetourFor('/dashboard', '?thread=t1')).toBeNull()
     expect(signInDetourFor('/settings', '')).toBeNull()
@@ -657,5 +702,85 @@ describe('the bell screen', () => {
   })
   it('is not a school’s form', () => {
     expect(isPublicFormPath('/bell/setup')).toBe(false)
+  })
+})
+
+// "Email me a link" in Settings and the welcome email's "Choose a password"
+// are opened by people who are signed in, often as someone else on that computer.
+describe('a password link', () => {
+  const visitor = (over: Partial<RouteUser>): RouteUser => ({ id: 'u1', role: 'TEACHER', isVerifiedEmail: true, isVerifiedSchool: true, ...over })
+
+  it('opens signed out and from any session, half-finished ones too', () => {
+    expect(resolveRedirect('/reset-password', { hasToken: false, user: anonymous })).toBeNull()
+    expect(resolveRedirect('/reset-password', { hasToken: true, user: anonymous })).toBeNull()
+    for (const role of ROLES) {
+      expect(resolveRedirect('/reset-password', signedInState(visitor({ role }))), String(role)).toBeNull()
+      expect(resolveRedirect('/reset-password', signedInState(visitor({ role, isVerifiedEmail: false, isVerifiedSchool: false }))), String(role)).toBeNull()
+    }
+  })
+
+  it('once the password is set, everyone lands at home and stays there', () => {
+    for (const user of users) {
+      const landed = landingFor(user, null)
+      expect(landed).toBe(homeFor(user))
+      expect(settle(landed, signedInState(user))).toBe(landed)
+      expect(settle('/login', signedInState(user))).toBe(landed)
+    }
+  })
+
+  it('asking for another link is still for people who are signed out', () => {
+    expect(resolveRedirect('/forgot-password', signedInState(visitor({})))).toBe('/dashboard')
+    // So a signed-in person with a dead link is pointed at Settings, where there is one.
+    expect(landingFor(visitor({ role: 'ADMIN' }), '/settings')).toBe('/settings')
+    expect(landingFor(visitor({ role: 'PARENT' }), '/settings')).toBe('/settings')
+    expect(landingFor(visitor({ role: 'STUDENT' }), '/settings')).toBe('/student')
+  })
+
+  it('is one of the pages a dead session doesn’t take anyone away from', () => {
+    for (const p of ['/reset-password', '/start', '/student-invite', '/email-login', '/bell']) expect(opensInAnySession(p), p).toBe(true)
+    for (const p of ['/', '/login', '/forgot-password', '/dashboard', '/settings', '/student']) expect(opensInAnySession(p), p).toBe(false)
+  })
+})
+
+describe('What’s New', () => {
+  it('waits while someone is on their way in or setting up their school', () => {
+    for (const p of ['/start', '/get-started', '/reset-password', '/student-invite', '/email-login', '/bell']) expect(newsWaits(p), p).toBe(true)
+    for (const p of ['/dashboard', '/parent/dashboard', '/students', '/settings', '/admin-panel/sign-up-page']) expect(newsWaits(p), p).toBe(false)
+  })
+})
+
+describe('starting a school', () => {
+  const signedOutState: RouteState = { hasToken: false, user: anonymous }
+  const visitor = (over: Partial<RouteUser>): RouteUser => ({ id: 'u1', role: 'TEACHER', isVerifiedEmail: true, isVerifiedSchool: true, ...over })
+  const founder: RouteUser = { id: 'f1', role: 'ADMIN', isVerifiedEmail: true, isVerifiedSchool: true, isPlatformOwner: false, isFullAdmin: true, permissions: [...PERMISSIONS], accessRole: null, teachesClasses: false }
+
+  it('/start opens signed out and from any session, half-finished ones too (the page says who is signed in)', () => {
+    expect(resolveRedirect('/start', signedOutState)).toBeNull()
+    for (const role of ROLES) {
+      expect(resolveRedirect('/start', signedInState(visitor({ role }))), String(role)).toBeNull()
+      expect(resolveRedirect('/start', signedInState(visitor({ role, isVerifiedEmail: false, isVerifiedSchool: false }))), String(role)).toBeNull()
+    }
+  })
+
+  it('the session that starts on /start stays there until the page moves on, and Get started keeps the founder', () => {
+    expect(resolveRedirect('/start', signedInState(founder))).toBeNull()
+    expect(resolveRedirect('/get-started', signedInState(founder))).toBeNull()
+  })
+
+  it('/get-started is for full admins', () => {
+    expect(resolveRedirect('/get-started', signedOutState)).toBe('/')
+    expect(resolveRedirect('/get-started', signedInState(visitor({ role: 'TEACHER' })))).toBe('/dashboard')
+    expect(resolveRedirect('/get-started', signedInState(visitor({ role: 'PARENT' })))).toBe('/parent/dashboard')
+    expect(resolveRedirect('/get-started', signedInState(visitor({ role: 'STUDENT' })))).toBe('/student')
+    const restricted = visitor({ role: 'ADMIN', isFullAdmin: false, permissions: [...PERMISSIONS], accessRole: { id: 'r', name: 'Everything' } })
+    expect(resolveRedirect('/get-started', signedInState(restricted))).toBe('/dashboard')
+  })
+
+  it('neither word is a school’s address', () => {
+    for (const word of ['start', 'get-started']) {
+      expect(isPublicFormPath(`/${word}/anything`), word).toBe(false)
+      expect(isPublicShopPath(`/${word}/shop`), word).toBe(false)
+      expect(isWebsiteSection(word), word).toBe(true)
+    }
   })
 })

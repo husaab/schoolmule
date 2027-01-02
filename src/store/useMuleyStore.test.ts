@@ -45,6 +45,20 @@ describe('the Muley store', () => {
     expect(streamTurn.mock.calls[1][0]).toMatchObject({ conversationId: 'conv-1' })
   })
 
+  it('at a read-only school says Muley is off, with nothing to try again, for a question and for the note', async () => {
+    const message = "AI features aren't available at your school right now."
+    setMuleyClient({ streamTurn: vi.fn(async () => { throw new TurnRefused(429, 'AI_LIMIT_SCHOOL_PAUSED', message) }) })
+    await useMuleyStore.getState().send('one')
+    expect(useMuleyStore.getState().thread.error).toEqual({ code: 'AI_LIMIT_SCHOOL_PAUSED', message, retryable: false })
+
+    setMuleyClient({ acceptNotice: vi.fn(async () => { throw new ApiError(message, { status: 429, code: 'AI_LIMIT_SCHOOL_PAUSED' }) }) })
+    await useMuleyStore.getState().acceptNotice(1)
+    expect(useMuleyStore.getState()).toMatchObject({ noticeProblem: message, noticePaused: true })
+    setMuleyClient({ acceptNotice: vi.fn(async () => { throw new Error('offline') }) })
+    await useMuleyStore.getState().acceptNotice(1)
+    expect(useMuleyStore.getState()).toMatchObject({ noticeProblem: 'offline', noticePaused: false })
+  })
+
   it('shows a refusal and a dropped connection, and can try again', async () => {
     setMuleyClient({ streamTurn: vi.fn(async () => { throw new TurnRefused(429, 'AI_LIMIT_USER_DAILY', "You've reached today's limit.") }) })
     await useMuleyStore.getState().send('one')

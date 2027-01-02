@@ -47,6 +47,7 @@ import {
   type KindergartenSnapshot,
 } from '@/lib/kindergartenSave'
 import { aiFetch } from '@/services/aiClient'
+import { aiFailure, refusedBy } from '@/lib/aiFailure'
 import { ClassHeaderActions } from '@/components/classes/page/ClassHeader'
 import Segmented from '@/components/shared/Segmented'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
@@ -349,7 +350,7 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
         term: term || 'Current Term',
       })
 
-      if (!response.ok) throw new Error('Failed to generate comment')
+      if (!response.ok) throw await refusedBy(response, 'Failed to generate comment')
 
       const data = await response.json()
       if (data.comment) {
@@ -364,7 +365,8 @@ export default function JKGradebookWorkspace({ classId, classData, commentRules,
       }
     } catch (err) {
       console.error('AI generation failed:', err)
-      showNotification('Failed to generate comment. Please try again.', 'error')
+      const { text, paused } = aiFailure(err, 'Failed to generate comment. Please try again.')
+      showNotification(text, paused ? 'info' : 'error')
     } finally {
       setGeneratingAI((prev) => {
         const updated = new Set(prev)

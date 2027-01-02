@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { SparklesIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import type { AttendanceTrendPoint, DashboardSummaryData } from '@/services/types/dashboard'
 import { aiFetch } from '@/services/aiClient'
+import { aiFailure, refusedBy, type AiFailure } from '@/lib/aiFailure'
 
 interface DailyBriefingProps {
   /** Holds `analytics`. Without it the model is never told the grade average. */
@@ -67,7 +68,7 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
 
   const [briefing, setBriefing] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<AiFailure | null>(null)
 
   const generate = useCallback(
     async (force = false) => {
@@ -84,11 +85,11 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
       }
 
       setLoading(true)
-      setError(null)
+      setFailure(null)
       try {
         const res = await aiFetch('/api/ai/dashboard-briefing', { context: buildContext(props) })
+        if (!res.ok) throw await refusedBy(res, 'Failed to generate briefing')
         const data = await res.json()
-        if (!res.ok) throw new Error(data.error || 'Failed to generate briefing')
         setBriefing(data.briefing)
         try {
           localStorage.setItem(cacheKey, data.briefing)
@@ -96,7 +97,7 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
           // Cache is an optimisation, not a requirement.
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to generate briefing')
+        setFailure(aiFailure(err, err instanceof Error ? err.message : 'Failed to generate briefing'))
       } finally {
         setLoading(false)
       }
@@ -120,7 +121,7 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
         </h2>
         <button
           onClick={() => generate(true)}
-          disabled={loading}
+          disabled={loading || failure?.paused}
           title="Write a new briefing"
           className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-fill transition-colors disabled:opacity-40 cursor-pointer"
         >
@@ -134,15 +135,17 @@ const DailyBriefing: React.FC<DailyBriefingProps> = (props) => {
           <div className="h-3 rounded bg-slate-200/70 w-11/12" />
           <div className="h-3 rounded bg-slate-200/70 w-3/5" />
         </div>
-      ) : error ? (
+      ) : failure ? (
         <p className="text-sm text-slate-500">
-          {error}{' '}
-          <button
-            onClick={() => generate(true)}
-            className="text-accent font-medium hover:underline cursor-pointer"
-          >
-            Try again
-          </button>
+          {failure.text}{' '}
+          {failure.retry && (
+            <button
+              onClick={() => generate(true)}
+              className="text-accent font-medium hover:underline cursor-pointer"
+            >
+              Try again
+            </button>
+          )}
         </p>
       ) : (
         <p className="text-sm leading-relaxed text-slate-700">{briefing}</p>

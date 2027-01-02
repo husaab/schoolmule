@@ -46,7 +46,7 @@ const ChildSwitcher: React.FC = () => {
 
   const rowClass = (active: boolean) =>
     `flex w-full min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-1 text-left text-[15px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 lg:min-h-11 ${
-      active ? 'bg-amber-100 font-medium text-amber-800' : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+      active ? 'bg-amber-100 font-medium text-amber-800' : 'text-(--side-text) hover:bg-(--side-hover) hover:text-(--side-strong)'
     }`
 
   return (
@@ -65,12 +65,12 @@ const ChildSwitcher: React.FC = () => {
             <button key={child.studentId} type="button" aria-pressed={active} onClick={() => selectChild(child.studentId)} className={rowClass(active)}>
               <Avatar student name={child.name} avatar={child.avatar} photoUrl={child.photoUrl} size={28} />
               <span className="min-w-0 flex-1 truncate">{child.name}</span>
-              {child.grade != null && <span className={`shrink-0 text-xs font-normal ${active ? 'text-amber-800' : 'text-slate-500'}`}>{/^\d/.test(String(child.grade)) ? `Grade ${child.grade}` : child.grade}</span>}
+              {child.grade != null && <span className={`shrink-0 text-xs font-normal ${active ? 'text-amber-800' : 'text-(--side-muted)'}`}>{/^\d/.test(String(child.grade)) ? `Grade ${child.grade}` : child.grade}</span>}
             </button>
           )
         })}
       </div>
-      <div className="mx-3 my-2.5 border-t border-line" />
+      <div className="mx-3 my-2.5 border-t border-(--side-line)" />
     </div>
   )
 }

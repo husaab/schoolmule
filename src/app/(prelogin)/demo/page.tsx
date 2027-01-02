@@ -22,7 +22,7 @@ export const metadata: Metadata = pageMetadata({
 const STEPS = [
   'Tell us how your school runs today: your grades, your report cards, how families hear from you.',
   'See the parts that matter to you, on a demo school.',
-  'Get a clear price for your school and what happens next.',
+  'Ask anything about plans and what happens next.',
 ]
 
 export default function DemoPage() {

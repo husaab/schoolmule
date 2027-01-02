@@ -19,6 +19,10 @@ export const RolePill = ({ role }: { role: string | null }) => (role ? <span cla
 
 export const SchoolPill = ({ school }: { school: string | null }) => (school ? <span className={`${base} bg-white/[0.05] text-slate-400 normal-case`}>{school.toLowerCase()}</span> : null)
 
+/** A school its own founder made on /start. Schools made here carry no label. */
+export const SelfServePill = () => <span className={`${base} bg-cyan-400/15 text-cyan-300`}>self-serve</span>
+export const SuspendedPill = () => <span className={`${base} bg-rose-400/15 text-rose-300`}>suspended</span>
+
 export const SourcePill = ({ source }: { source: 'server' | 'client' }) => (
   <span className={`${base} ${source === 'server' ? 'bg-violet-400/15 text-violet-300' : 'bg-pink-400/15 text-pink-300'}`}>{source}</span>
 )

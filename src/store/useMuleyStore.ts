@@ -13,6 +13,7 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import { muleyReducer } from '@/lib/muley/reducer'
 import { EMPTY_THREAD, type ActionConflict, type ActionProblem, type ProposedAction, type StreamEvent, type ThreadState } from '@/lib/muley/types'
 import { announceDataChange } from '@/lib/muley/dataChanges'
+import { saysSchoolIsPaused } from '@/lib/readOnly'
 import { isApiError } from '@/services/apiClient'
 import {
   acceptNotice,
@@ -124,6 +125,8 @@ type MuleyStore = {
   lastSent: TurnBody | null
   /** Why pressing Continue on the AI notice didn't go through. */
   noticeProblem: string | null
+  /** That it is because the school's AI is off: a plain notice. */
+  noticePaused: boolean
 
   claim: (owner: string | null) => void
   loadConfig: () => Promise<void>
@@ -151,7 +154,7 @@ type MuleyStore = {
   reset: () => void
 }
 
-const FRESH = { open: false, view: 'chat' as const, draft: '', attachments: [] as DraftAttachment[], thread: EMPTY_THREAD, conversations: null, lastSent: null, noticeProblem: null }
+const FRESH = { open: false, view: 'chat' as const, draft: '', attachments: [] as DraftAttachment[], thread: EMPTY_THREAD, conversations: null, lastSent: null, noticeProblem: null, noticePaused: false }
 
 export const useMuleyStore = create<MuleyStore>()(
   persist(
@@ -213,11 +216,14 @@ export const useMuleyStore = create<MuleyStore>()(
         },
 
         acceptNotice: async (version) => {
-          set({ noticeProblem: null })
+          set({ noticeProblem: null, noticePaused: false })
           try {
             setNotice(await client.acceptNotice(version))
           } catch (err) {
-            set({ noticeProblem: err instanceof Error && err.message ? err.message : "Muley couldn't be reached. Check your connection and try again." })
+            set({
+              noticeProblem: err instanceof Error && err.message ? err.message : "Muley couldn't be reached. Check your connection and try again.",
+              noticePaused: isApiError(err) && saysSchoolIsPaused(err.code),
+            })
             // A newer notice than the one shown: read which one is current now.
             if (isApiError(err) && err.status === 409) await get().loadConfig()
           }

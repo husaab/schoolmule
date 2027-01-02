@@ -8,9 +8,11 @@
 //
 // Both calls fail open: a backend that can't be reached, or one that predates
 // these endpoints, never switches an AI feature off. Only a clear "limit
-// reached" answer stops a request.
+// reached", "this school is suspended" or "this school is read-only" answer stops
+// a request.
 
 import { NextResponse } from 'next/server'
+import { isReadOnlyRefusal, refusalText } from '@/lib/readOnly'
 import type { AiSession } from '@/lib/server/aiSession'
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BASE_URL
@@ -41,21 +43,26 @@ const post = (path: string, token: string, body: unknown) =>
     cache: 'no-store',
   })
 
+// AI_LIMIT_SCHOOL_PAUSED is a read-only school's: its AI is off (an older backend says 402).
+// Other 429s (the backend's general rate limiter) and 403s (a preview session) let the request go ahead.
+const stops = (status: number, code: string) =>
+  (status === 429 && code.startsWith('AI_LIMIT_')) || (status === 403 && code === 'SCHOOL_SUSPENDED') || isReadOnlyRefusal(status, { code })
+
 /**
  * Call before spending the key. Null when the request may go ahead; otherwise
- * the 429 response to send back, carrying the backend's message.
+ * the response to send back, in the backend's words (429 at a limit, 403 for a
+ * suspended school) or in ours (402, an older backend's read-only school).
  */
 export async function startAiRequest(session: AiSession, feature: AiFeature): Promise<NextResponse | null> {
   if (!BACKEND_URL || !session.token) return null
   try {
     const res = await post('/ai-usage/start', session.token, { feature })
-    if (res.status !== 429) return null
+    if (res.ok) return null
     const data = await res.json().catch(() => null)
-    // The backend's general rate limiter also answers 429; only its AI limits stop a request.
-    if (typeof data?.code !== 'string' || !data.code.startsWith('AI_LIMIT_')) return null
+    if (typeof data?.code !== 'string' || !stops(res.status, data.code)) return null
     return NextResponse.json(
-      { error: typeof data.message === 'string' ? data.message : 'AI limit reached', code: data.code },
-      { status: 429 },
+      { error: refusalText(res.status, data) || 'AI features are not available right now', code: data.code },
+      { status: res.status },
     )
   } catch (err) {
     console.error('AI usage: the limit could not be checked', err)

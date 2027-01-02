@@ -5,6 +5,7 @@
 // updates them all. Kept per person: a different account starts over.
 
 import { create } from 'zustand'
+import { saysSchoolIsPaused } from '@/lib/readOnly'
 import { isApiError } from '@/services/apiClient'
 import { getCheckInToday, markAbsentToday, tapCheckIn } from '@/services/staffCheckInService'
 import type { CheckInDay } from '@/services/types/staffCheckIn'
@@ -14,6 +15,8 @@ export interface TapOutcome {
   ok: boolean
   /** What to tell the person: the server's sentence when it refused. */
   message: string
+  /** The school became read-only under an open page: nothing they did wrong, and nothing to try again. */
+  unavailable?: boolean
 }
 
 interface StaffCheckInState {
@@ -43,9 +46,10 @@ export const useStaffCheckInStore = create<StaffCheckInState>((set, get) => {
     } catch (err) {
       const refusedDay = isApiError(err) && err.code === 'OFF_NETWORK' ? (err.data as CheckInDay | null) : null
       set({ busy: false, ...(refusedDay && same() ? { day: refusedDay } : {}) })
-      // Already in / not in: the screen was out of date. Catch up.
-      if (isApiError(err) && err.status === 409 && get().userId) void get().load(get().userId!, true)
-      return { ok: false, message: errorText(err, fallback) }
+      const unavailable = isApiError(err) && saysSchoolIsPaused(err.code)
+      // Already in / not in, or no check-in any more: the screen was out of date. Catch up.
+      if (isApiError(err) && (err.status === 409 || unavailable) && get().userId) void get().load(get().userId!, true)
+      return { ok: false, message: errorText(err, fallback), ...(unavailable && { unavailable }) }
     }
   }
 

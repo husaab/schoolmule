@@ -5,14 +5,17 @@
 // turned off here. The words come from lib/paymentsConnection.
 
 import React from 'react'
+import Link from 'next/link'
 import { ArrowTopRightOnSquareIcon, CheckIcon, CreditCardIcon, ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
-import { connectionCopy, payoutsPaused, type ConnectionTone } from '@/lib/paymentsConnection'
+import { BY_REQUEST, connectionCopy, payoutsPaused, type ConnectionTone } from '@/lib/paymentsConnection'
 import type { PaymentsConnection } from '@/services/types/payments'
 
 interface StripeConnectionCardProps {
   connection: PaymentsConnection | null
   /** Waiting for the link to Stripe's sign-up. */
   connecting: boolean
+  /** The server said SchoolMule switches card payments on for this school. */
+  byRequest: boolean
   /** Re-reading the account from Stripe. */
   checking: boolean
   onConnect: () => void
@@ -41,7 +44,7 @@ const POINTS = [
 
 const STRIPE_DASHBOARD = 'https://dashboard.stripe.com/'
 
-const StripeConnectionCard: React.FC<StripeConnectionCardProps> = ({ connection, connecting, checking, onConnect, onCheck, onDisconnect }) => {
+const StripeConnectionCard: React.FC<StripeConnectionCardProps> = ({ connection, connecting, byRequest, checking, onConnect, onCheck, onDisconnect }) => {
   const copy = connectionCopy(connection)
   const account = connection?.account ?? null
   const settingUp = copy.state === 'not_connected' || copy.state === 'onboarding'
@@ -94,7 +97,17 @@ const StripeConnectionCard: React.FC<StripeConnectionCardProps> = ({ connection,
           )}
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            {copy.action && (
+            {byRequest && (
+              <p role="alert" className="flex w-full gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+                <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {BY_REQUEST.text}{' '}
+                  <Link href="/contact-us" className="font-medium underline underline-offset-2">{BY_REQUEST.contact}</Link>{' '}
+                  {BY_REQUEST.after}
+                </span>
+              </p>
+            )}
+            {copy.action && !byRequest && (
               <button type="button" onClick={onConnect} disabled={connecting} className={primaryButton}>
                 {connecting ? 'Opening Stripe…' : copy.action}
               </button>

@@ -102,7 +102,8 @@ const NO_ACCESS: AccessInfo = {
   legacy: false,
 }
 
-const isStaffView = (role: string | null | undefined) => role === 'ADMIN' || role === 'TEACHER'
+/** Whether this view is a teacher's or the office's. */
+export const isStaffView = (role: string | null | undefined) => role === 'ADMIN' || role === 'TEACHER'
 
 /** Everything the UI needs to know about what this user may do. */
 export const accessInfo = (user: AccessUser | null | undefined): AccessInfo => {
@@ -206,7 +207,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/media-library', rule: OPEN },
   { path: '/settings', rule: OPEN },
   { path: '/support', rule: OPEN },
-  { path: '/contact-us', rule: OPEN },
+  { path: '/contact-us', rule: OPEN }, // forwards to /support
   { path: '/whats-new', rule: OPEN },
   { path: '/my-attendance', rule: OPEN },
   { path: '/my-schedule', rule: OPEN },
@@ -216,6 +217,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   // Sign-in, onboarding and the other portals: authRouting's own rules
   { path: '/login', rule: PORTAL },
   { path: '/signup', rule: PORTAL },
+  { path: '/start', rule: PORTAL },
   { path: '/forgot-password', rule: PORTAL },
   { path: '/reset-password', rule: PORTAL },
   { path: '/verify-email', rule: PORTAL },
@@ -228,12 +230,16 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/student', rule: PORTAL },
   { path: '/observe', rule: PORTAL },
 
+  // Setting up a new school
+  { path: '/get-started', rule: FULL_ADMIN },
+
   // Admin Panel
   { path: '/admin-panel', exact: true, rule: NEEDS(...ADMIN_PANEL_KEYS) },
   { path: '/admin-panel', rule: FULL_ADMIN }, // any admin page not listed below: fail closed
   { path: '/admin-panel/users', rule: NEEDS('users') },
   { path: '/admin-panel/staff-directory', rule: NEEDS('users') },
   { path: '/admin-panel/student-accounts', rule: NEEDS('users') },
+  { path: '/admin-panel/sign-up-page', rule: NEEDS('users') },
   { path: '/admin-panel/approvals', rule: NEEDS('users') },
   { path: '/admin-panel/relations', rule: NEEDS('users') },
   { path: '/admin-panel/messages', rule: NEEDS('messages.all') },
@@ -255,6 +261,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { path: '/admin-panel/roles', rule: FULL_ADMIN },
   { path: '/admin-panel/patch-notes', rule: FULL_ADMIN },
   { path: '/admin-panel/muley', rule: FULL_ADMIN },
+  { path: '/admin-panel/import', rule: FULL_ADMIN },
+  { path: '/admin-panel/billing', rule: FULL_ADMIN },
+  { path: '/billing', rule: FULL_ADMIN }, // the same page, at an address no app claims (lib/billing BILLING_WEB_PATH)
 
   // School-wide areas
   { path: '/staff-attendance', rule: NEEDS('staff_attendance') },

@@ -5,7 +5,8 @@
 // itself. Stops on its own after two minutes.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { transcribeAudio } from '@/services/muleyService'
+import { saysSchoolIsPaused } from '@/lib/readOnly'
+import { TranscribeRefused, transcribeAudio } from '@/services/muleyService'
 
 const MAX_SECONDS = 120
 
@@ -13,7 +14,7 @@ export type VoiceState =
   | { status: 'idle' }
   | { status: 'recording'; seconds: number }
   | { status: 'transcribing' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; message: string; /** The school's AI is off: a plain notice. */ paused?: boolean }
 
 /** Whether this browser can record at all (it may still be refused permission). */
 export const canRecord = () =>
@@ -75,7 +76,7 @@ export function useVoiceNote(onText: (text: string) => void) {
         onTextRef.current(text)
         setState({ status: 'idle' })
       } catch (err) {
-        setState({ status: 'error', message: err instanceof Error && err.message ? err.message : "Your recording couldn't be turned into text." })
+        setState({ status: 'error', message: err instanceof Error && err.message ? err.message : "Your recording couldn't be turned into text.", paused: err instanceof TranscribeRefused && saysSchoolIsPaused(err.code) })
       }
     }
     recorder.current = rec

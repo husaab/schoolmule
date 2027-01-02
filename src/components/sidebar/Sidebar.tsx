@@ -26,7 +26,8 @@ import {
   InboxIcon,
   BanknotesIcon,
   ShoppingBagIcon,
-  PhotoIcon
+  PhotoIcon,
+  RocketLaunchIcon
 } from '@heroicons/react/24/outline';
 import { useState, useEffect, Fragment } from 'react';
 import { useUserStore } from '@/store/useUserStore'
@@ -42,18 +43,21 @@ import { HANDOUT_PATH } from '@/lib/shopOrders'
 import { currentOfficeEvents, officeMeetingsHref, useMeetingsStore, upcomingMeetingCount } from '@/store/useMeetingsStore'
 import { inboxBadgeCount, inboxBadgeLabel } from '@/components/messaging/formatters'
 import { getNewSubmissionCount } from '@/services/registrationService'
-import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
 import ChildSwitcher from '@/components/parent/ChildSwitcher'
 import ScheduleMenu from '@/components/schedulePlanner/ScheduleMenu'
 import HelpMenu from '@/components/tours/HelpMenu'
 import { ViewSwitchRow } from '@/components/navbar/ViewSwitcher'
 import AccountMenu from './AccountMenu'
+import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
 import SchoolMenu from './SchoolMenu'
 import { NavItem, NavRule, NavSection, SubNavGroup, SubNavItem } from './rows'
+import { useListImportOn } from '@/hooks/useListImportOn'
 import { useParentClassesSeen } from '@/lib/parentClassesSeen'
-import { roleHome } from '@/lib/authRouting'
+import { GET_STARTED_PATH, roleHome } from '@/lib/authRouting'
 import { accessInfo, canOpenPath } from '@/lib/permissions'
 import { ADMIN_PANEL_OVERVIEW, adminPanelNavFor } from '@/lib/adminPanelNav'
+import { billingPageShows, menuPath } from '@/lib/billing'
+import { getStartedShows } from '@/lib/schoolSetup'
 import { PARENT_PAYMENTS_ENABLED, PARENT_PAYMENTS_PATH } from '@/lib/parentPayments'
 import { PARENT_SHOP_PATH, shopEntryShows } from '@/lib/parentShop'
 import { PARENT_PHOTOS_PATH, parentAlbumsOwner, useParentAlbumsStore } from '@/store/useParentAlbumsStore'
@@ -78,6 +82,9 @@ const teacherLinks: NavLink[] = [
   { href: '/analytics', label: 'Analytics', icon: PresentationChartLineIcon },
 ];
 
+// First of all for a new school's full admins, until they hide the checklist.
+const getStartedLink: NavLink = { href: GET_STARTED_PATH, label: 'Get started', icon: RocketLaunchIcon };
+
 const parentLinks: NavLink[] = [
   { href: '/parent/dashboard', label: 'Overview', icon: HomeIcon },
   { href: '/parent/classes', label: 'Classes', icon: AcademicCapIcon },
@@ -97,7 +104,7 @@ const parentLinks: NavLink[] = [
 ];
 
 const Sidebar = () => {
-  const pathname = usePathname();
+  const pathname = menuPath(usePathname());
   const user = useUserStore(s => s.user);
   const { isOpen: sidebarOpen, closeSidebar } = useSidebarStore();
   const hasUnread = usePatchNotesStore((s) => s.hasUnread);
@@ -138,7 +145,8 @@ const Sidebar = () => {
   const canStudentViews = allowed('/student-views');
   const canReportCards = allowed('/report-cards');
   const hasToolsBlock = canGeneralAttendance || canClassAttendance || canReports || canStudentViews || canReportCards;
-  const adminPanel = adminPanelNavFor(user);
+  const listImport = useListImportOn();
+  const adminPanel = adminPanelNavFor(user, { listImport, billing: billingPageShows(user) });
   const showAdminPanel = adminPanel.show;
   // Parent–teacher meetings: Meetings (parents), My Meetings (teachers) and
   // the office's Meetings (Setup and the Meetings tab) appear only while there is
@@ -171,9 +179,12 @@ const Sidebar = () => {
   const parentMain: NavLink[] = meetingParentEvents.length
     ? [familyLinks[0], { href: '/parent/meetings', label: 'Meetings', icon: ClockIcon }, ...familyLinks.slice(1)]
     : familyLinks;
-  const staffMain: NavLink[] = meetingLinks.length
-    ? [...teacherLinks.slice(0, 4), ...meetingLinks, ...teacherLinks.slice(4)]
-    : teacherLinks;
+  const staffMain: NavLink[] = [
+    ...(getStartedShows(user) ? [getStartedLink] : []),
+    ...teacherLinks.slice(0, 4),
+    ...meetingLinks,
+    ...teacherLinks.slice(4),
+  ];
   // The Media Library's entry: the server's answer for this very account.
   const canMedia = isStaff && allowed('/media-library');
   const mediaOn = useMediaLibraryStore((s) => s.owner === mediaOwner(user) && s.status !== null);
@@ -275,21 +286,23 @@ const Sidebar = () => {
     {sidebarOpen && <div aria-hidden="true" className="fixed inset-0 z-[56] bg-slate-900/30 lg:hidden" />}
     <aside
       id="mobile-sidebar"
+      data-shell-sidebar="lg"
       className={`
-        fixed inset-y-0 left-0 z-[56] flex w-[min(19rem,86vw)] flex-col border-r border-line bg-side
+        fixed inset-y-0 left-0 z-[56] flex w-[min(19rem,86vw)] flex-col border-r border-line side
         transition-[translate,visibility] duration-300 ease-out lg:w-sidebar print:hidden
         ${sidebarOpen ? 'translate-x-0' : 'max-lg:invisible -translate-x-full'}
         lg:translate-x-0
       `}
     >
-      {/* The school, the year and the view */}
-      <div className="flex items-start gap-1 px-3 pb-1 pt-3">
+      {/* SchoolMule, then the school, the year and the view on a card that rests over the band's edge. */}
+      <div className="side-head">
+        <SchoolMuleHome href={roleHome(user.role)} onClick={closeSidebar} />
         <SchoolMenu />
         <button
           type="button"
           onClick={closeSidebar}
           aria-label="Close menu"
-          className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 lg:hidden"
+          className="absolute right-2 top-2 grid h-11 w-11 cursor-pointer place-items-center rounded-lg text-slate-600 transition-colors hover:bg-white/60 lg:hidden"
         >
           <XMarkIcon className="h-5 w-5" />
         </button>
@@ -325,6 +338,7 @@ const Sidebar = () => {
             {(canGeneralAttendance || canClassAttendance) && (
               <NavSection
                 label="Attendance"
+                path="/attendance"
                 icon={ClipboardDocumentCheckIcon}
                 isOpen={attendanceOpen}
                 onToggle={() => setAttendanceOpen(!attendanceOpen)}
@@ -363,6 +377,7 @@ const Sidebar = () => {
             {canForms && (
               <NavSection
                 label="Forms"
+                path="/admin-panel/forms"
                 icon={ClipboardDocumentListIcon}
                 isOpen={registrationOpen}
                 onToggle={() => setRegistrationOpen(!registrationOpen)}
@@ -376,6 +391,7 @@ const Sidebar = () => {
             {canShop && (
               <NavSection
                 label="Shop"
+                path="/admin-panel/shop"
                 icon={ShoppingBagIcon}
                 isOpen={shopOpen}
                 onToggle={() => setShopOpen(!shopOpen)}
@@ -394,6 +410,7 @@ const Sidebar = () => {
             {handOutOnly && (
               <NavSection
                 label="Shop"
+                path="/admin-panel/shop"
                 icon={ShoppingBagIcon}
                 isOpen={shopOpen}
                 onToggle={() => setShopOpen(!shopOpen)}
@@ -408,12 +425,14 @@ const Sidebar = () => {
             {canFinance && (
               <NavSection
                 label="Finance"
+                path="/finance"
                 icon={BanknotesIcon}
                 isOpen={financeOpen}
                 onToggle={() => setFinanceOpen(!financeOpen)}
                 isActive={isFinancePath}
               >
-                <SubNavItem href="/finance/tuition" label="Tuition" isActive={isAt('/finance/tuition')} />
+                <SubNavItem href="/finance/tuition" label="Tuition" isActive={isAt('/finance/tuition') && !isAt('/finance/tuition/statements')} />
+                <SubNavItem href="/finance/tuition/statements" label="Statements" isActive={isAt('/finance/tuition/statements')} />
                 <SubNavItem href="/finance/payments" label="Payments" isActive={isAt('/finance/payments')} />
               </NavSection>
             )}
@@ -421,6 +440,7 @@ const Sidebar = () => {
             {showAdminPanel && (
               <NavSection
                 label="Admin Panel"
+                path="/admin-panel"
                 icon={ShieldCheckIcon}
                 isOpen={adminPanelOpen}
                 onToggle={() => setAdminPanelOpen(!adminPanelOpen)}
@@ -450,8 +470,7 @@ const Sidebar = () => {
       </nav>
 
       {/* SchoolMule, then the person: settings, the SchoolMule website and signing out. For staff who are also parents, the switch sits above it. */}
-      <div className="space-y-2 border-t border-line px-3 py-(--nav-gap)">
-        <SchoolMuleHome href={roleHome(user.role)} onClick={closeSidebar} />
+      <div className="space-y-2 border-t border-(--side-line) px-3 py-(--nav-gap)">
         <ViewSwitchRow />
         <AccountMenu />
       </div>

@@ -27,12 +27,13 @@ export const sendContactForm = async (
   });
 };
 
-// Payload for authenticated support ticket
+// Help and contact (/support). Who it is from (name, school, role) is the
+// session's: the server fills it in.
 export interface TicketPayload {
-  username:     string;
-  school:       string;
+  /** A topic of lib/supportContact.ts. */
   issueType:    string;
   description:  string;
+  /** Where the reply goes. */
   contactEmail: string;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  adminInviteError, adminSummary, adminsToSend, blankAdmin, codeFromName, logoFileError, schoolNameError,
+  adminInviteError, adminSummary, adminsToSend, blankAdmin, codeFromName, hiddenSchoolNote, logoFileError, schoolNameError, signupCountsLine, signupStateLabel,
 } from './observeSchools'
 
 describe('observeSchools', () => {
@@ -28,5 +28,16 @@ describe('observeSchools', () => {
     expect(logoFileError({ type: 'image/webp', size: 1000 })).toBeNull()
     expect(adminSummary(0, 0)).toBe('No administrator yet')
     expect(adminSummary(1, 2)).toBe('1 joined · 2 invited')
+  })
+
+  it('says what hiding a school does: a school that made itself keeps its own link', () => {
+    expect(hiddenSchoolNote('founder')).toBe("A hidden school can't be signed up for; its administrators still invite people.")
+    expect(hiddenSchoolNote('self_serve')).toBe('Hidden, this school can still be reached by its own link and by search.')
+  })
+
+  it('puts sign-ups into words', () => {
+    expect((['code_sent', 'has_account', 'proven', 'created'] as const).map(signupStateLabel)).toEqual(['Code sent', 'Already had an account', 'Email proven', 'School created'])
+    expect(signupCountsLine({ started: 12, proven: 8, created: 1 })).toBe('Last 7 days: 12 started, 8 proved their email, 1 made a school')
+    expect(signupCountsLine({ started: 0, proven: 0, created: 0 })).toBe('Last 7 days: nobody')
   })
 })

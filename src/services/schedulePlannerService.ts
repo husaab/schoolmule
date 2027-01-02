@@ -1,7 +1,8 @@
 // File: src/services/schedulePlannerService.ts
 // Admin Schedule Planner API (all endpoints are school-scoped by the JWT).
 
-import apiClient from './apiClient';
+import apiClient, { noteReadOnly } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import { useSchoolYearStore } from '@/store/useSchoolYearStore';
 import type {
   ApiResponse,
@@ -280,7 +281,8 @@ const explanationOf = (v: unknown): GenerateExplanation | undefined =>
 export function readGenerateFailure(status: number, body: unknown): Extract<GenerateOutcome, { ok: false }> {
   const b = isLoose(body) ? body : {};
   const data = isLoose(b.data) ? b.data : null;
-  const own = textOf(b.message);
+  // A read-only school's words are the same everywhere (lib/readOnly.ts).
+  const own = textOf(refusalText(status, b as { code?: string | null; message?: string }));
   const fail = (kind: GenerateFailureKind, message: string, failure: GenerateFailureData | null = null) =>
     ({ ok: false as const, kind, status, message, failure });
 
@@ -334,6 +336,7 @@ export const generateSchedules = async (payload: GenerateRequest): Promise<Gener
   } catch {
     return readGenerateFailure(0, null);
   }
+  await noteReadOnly(res, token);
   const body: unknown = await res.json().catch(() => null);
   if (res.ok && isLoose(body)) {
     return { ok: true, result: readGenerateResult(body.data) };

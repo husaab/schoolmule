@@ -42,6 +42,7 @@ import {
   InformationCircleIcon
 } from '@heroicons/react/24/outline'
 import { aiFetch } from '@/services/aiClient'
+import { aiFailure, refusedBy } from '@/lib/aiFailure'
 import { RatingButtons, type RatingOption } from './RatingButtons'
 import { ReportCardDetailsPanel } from './ReportCardDetailsPanel'
 import {
@@ -338,9 +339,7 @@ export default function ReportCardCommentsWorkspace({ classId, classData, rule, 
         ...aiDetailsPayload(detailsOf(studentId)),
       })
 
-      if (!response.ok) {
-        throw new Error('Failed to generate comment')
-      }
+      if (!response.ok) throw await refusedBy(response, 'Failed to generate comment')
 
       const data = await response.json()
 
@@ -360,7 +359,8 @@ export default function ReportCardCommentsWorkspace({ classId, classData, rule, 
       }
     } catch (err) {
       console.error('AI generation failed:', err)
-      showNotification('Failed to generate comment. Please try again.', 'error')
+      const { text, paused } = aiFailure(err, 'Failed to generate comment. Please try again.')
+      showNotification(text, paused ? 'info' : 'error')
     } finally {
       setGeneratingAI((prev) => {
         const updated = new Set(prev)

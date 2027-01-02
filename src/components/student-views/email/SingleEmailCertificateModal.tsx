@@ -9,6 +9,7 @@ import {
   ChatBubbleLeftRightIcon,
   ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline';
+import { emailRefusalText } from '@/lib/emailRefusals';
 import { emailSingleStudentViewCertificate } from '@/services/studentViewService';
 import { getStudentById } from '@/services/studentService';
 import { useNotificationStore } from '@/store/useNotificationStore';
@@ -158,7 +159,7 @@ export default function SingleEmailCertificateModal({
       }
     } catch (error) {
       console.error('Error sending certificate email:', error);
-      showNotification('Failed to send certificate email', 'error');
+      showNotification(emailRefusalText(error, 'Failed to send certificate email'), 'error');
     } finally {
       setLoading(false);
     }

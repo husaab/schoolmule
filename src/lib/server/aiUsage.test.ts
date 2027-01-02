@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { READ_ONLY_MESSAGE } from '@/lib/readOnly'
 
 // The AI routes report to the backend before and after they spend the key.
 // A limit stops the request; nothing else does.
@@ -45,6 +46,42 @@ describe('startAiRequest', () => {
       error: "You've reached today's limit for AI features. It resets tomorrow.",
       code: 'AI_LIMIT_USER_DAILY',
     })
+  })
+
+  it('answers 403 when the school is suspended', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      json(403, { status: 'failed', code: 'SCHOOL_SUSPENDED', message: "This school's account is paused. Contact SchoolMule to restore it." }),
+    ))
+    const { startAiRequest } = await load()
+
+    const refused = await startAiRequest(session, 'analytics_chat')
+    expect(refused?.status).toBe(403)
+    expect(await refused?.json()).toEqual({
+      error: "This school's account is paused. Contact SchoolMule to restore it.",
+      code: 'SCHOOL_SUSPENDED',
+    })
+  })
+
+  it('passes on that the school’s AI is off, in the backend\'s words', async () => {
+    const message = "AI features aren't available at your school right now."
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(429, { success: false, status: 'failed', code: 'AI_LIMIT_SCHOOL_PAUSED', message })))
+    const { startAiRequest } = await load()
+
+    const refused = await startAiRequest(session, 'generate_comment')
+    expect(refused?.status).toBe(429)
+    expect(await refused?.json()).toEqual({ error: message, code: 'AI_LIMIT_SCHOOL_PAUSED' })
+  })
+
+  it('answers 402 when the school is read-only', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      json(402, { status: 'failed', code: 'SCHOOL_READ_ONLY', message: "Your school's plan has ended, so SchoolMule is read-only." }),
+    ))
+    const { startAiRequest } = await load()
+
+    const refused = await startAiRequest(session, 'generate_comment')
+    expect(refused?.status).toBe(402)
+    // Teachers read this one, so not the server's words about a plan.
+    expect(await refused?.json()).toEqual({ error: READ_ONLY_MESSAGE, code: 'SCHOOL_READ_ONLY' })
   })
 
   it.each([

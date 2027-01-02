@@ -2,6 +2,7 @@
 // own time and decides from the request's address whether it came from the
 // school network: nothing here sends a date or a time for one's own tap.
 import apiClient, { ApiError, handleSessionFailure } from "./apiClient";
+import { refusalText } from "@/lib/readOnly";
 import { useSchoolYearStore } from "@/store/useSchoolYearStore";
 import type {
   CheckInBoard,
@@ -107,7 +108,7 @@ export async function downloadCheckInExport(o: CheckInExportOptions): Promise<vo
       // Not JSON: keep our own sentence.
     }
     await handleSessionFailure(res.status, body, token);
-    throw new ApiError(body?.message || failMessage, { status: res.status, code: body?.code ?? null });
+    throw new ApiError(refusalText(res.status, body) || failMessage, { status: res.status, code: body?.code ?? null });
   }
   const name = /filename="?([^";]+)"?/i.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? `staff-check-in.${o.format}`;
   const blob = await res.blob();

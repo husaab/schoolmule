@@ -9,6 +9,8 @@ export interface StudentPayload {
   studentId: string;
   name: string;
   homeroomTeacherId: string | null;
+  /** Only the school's student list sends it. */
+  homeroomTeacherName?: string | null;
   school: string;
   grade: GradeValue | null;
   oen: string | null;

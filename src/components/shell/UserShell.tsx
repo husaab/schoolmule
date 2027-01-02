@@ -2,11 +2,13 @@
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import AuthGuard from '@/components/AuthGuard';
+import { PageTone } from '@/components/shell/areas';
 import Notification from '@/components/shared/notification';
 import ImpersonationBar from '@/components/impersonation/ImpersonationBar';
 import { Analytics } from "@vercel/analytics/next"
 import ClientErrorReporter from '@/components/observe/ClientErrorReporter';
 import StudentProfileHost from '@/components/student/profile/StudentProfileHost';
+import SchoolNotice from '@/components/billing/SchoolNotice';
 import TourHost from '@/components/tours/TourHost';
 import SeenAtSchoolPing from '@/components/staffCheckIn/SeenAtSchoolPing';
 
@@ -27,9 +29,12 @@ export default function UserShell({
     // data-app: the app's own colours and corners (globals.css).
     <div data-app="">
       <Notification />
+      <PageTone />
       <Analytics />
       <ClientErrorReporter />
       <AuthGuard>
+        {/* About the school's plan, above every page. Most schools never have it. */}
+        <SchoolNotice />
         {children}
         {/* The student profile modal, opened over any page by ?profile=. useSearchParams needs Suspense. */}
         <Suspense fallback={null}>

@@ -39,10 +39,18 @@ export interface AccessClaims {
 export interface SessionExtras {
   /** The school's name as the schools table has it (Observe → Schools can rename it). */
   schoolName?: string | null;
-  /** A logo uploaded in Observe → Schools; null means the built-in file or the initial. */
+  /** An uploaded logo (School Settings, or Observe → Schools); null means the built-in file or the initial. */
   schoolLogoUrl?: string | null;
-  /** False when the account has never had a password (joined with Google or Apple). */
+  /** False when the account has never had a password (joined with Google, Apple or an email code). */
   hasPassword?: boolean;
+  /** The end of the school's sign-up page address: /signup/<slug>. */
+  schoolSlug?: string | null;
+  /** When the free trial ends (ISO); null for a school without one. */
+  schoolTrialEndsAt?: string | null;
+  /** The Get started checklist is open, for this person. */
+  schoolSetupOpen?: boolean;
+  /** The school's plan with SchoolMule; null where plans are off, and for a school that never pays here. */
+  schoolBilling?: import('./billing').SchoolBilling | null;
 }
 
 export interface RegisterRequest {

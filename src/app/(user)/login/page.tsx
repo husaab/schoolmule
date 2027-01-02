@@ -9,7 +9,8 @@ import { isApiError } from '@/services/apiClient'
 import { startSession } from '@/services/sessionSync'
 import type { LoginResponse } from '@/services/types/auth'
 import GoogleSignIn from '@/components/auth/GoogleSignIn'
-import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_APPROVED, LOGIN_NOTICE_LINK_EXPIRED } from '@/lib/loginNotice'
+import StartLink from '@/components/marketing/StartLink'
+import { LOGIN_NOTICE_PARAM, loginNoticeFor } from '@/lib/loginNotice'
 import { landingFor } from '@/lib/authRouting'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -23,7 +24,8 @@ import {
   ChartBarIcon,
   UserGroupIcon,
   DocumentTextIcon,
-  CheckCircleIcon
+  CheckCircleIcon,
+  InformationCircleIcon
 } from '@heroicons/react/24/outline'
 
 interface LoginFormInputs {
@@ -31,39 +33,44 @@ interface LoginFormInputs {
   password: string
 }
 
-// Why the user was sent here, keyed by the ?notice= value sessionExpiry sets.
-// It lives in the URL because the forced sign-out is a hard navigation, which
-// drops the in-memory toast store.
-const NOTICES: Record<string, string> = {
-  [LOGIN_NOTICE_APPROVED]: 'Your account has been approved. Please sign in again to continue.',
-  [LOGIN_NOTICE_LINK_EXPIRED]: 'That sign-in link has expired. Sign in to continue.',
-}
-
-// Needs a Suspense boundary (useSearchParams). The message is captured once
-// so it survives stripping the param from the URL.
+// Why the user was sent here (lib/loginNotice), from the ?notice= value
+// sessionExpiry sets. It lives in the URL because the forced sign-out is a
+// hard navigation, which drops the in-memory toast store. Needs a Suspense
+// boundary (useSearchParams). The notice is captured once so it survives
+// stripping the param from the URL.
 const LoginNotice: FC = () => {
   const searchParams = useSearchParams()
-  const [message] = useState<string | null>(
-    () => NOTICES[searchParams.get(LOGIN_NOTICE_PARAM) ?? ''] ?? null
-  )
+  const [notice] = useState(() => loginNoticeFor(searchParams.get(LOGIN_NOTICE_PARAM)))
 
   useEffect(() => {
-    if (!message) return
+    if (!notice) return
     // Strip the param so a refresh or a bookmark doesn't repeat the notice.
     const params = new URLSearchParams(window.location.search)
     params.delete(LOGIN_NOTICE_PARAM)
     const query = params.toString()
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
-  }, [message])
+  }, [notice])
 
-  if (!message) return null
+  if (!notice) return null
+  const warning = notice.tone === 'warning'
+  const Icon = warning ? InformationCircleIcon : CheckCircleIcon
   return (
     <div
       role="status"
-      className="mb-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+      className={`mb-6 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${
+        warning ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+      }`}
     >
-      <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-      <p>{message}</p>
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${warning ? 'text-amber-600' : 'text-emerald-600'}`} aria-hidden="true" />
+      <p>
+        {notice.text}
+        {notice.link && (
+          <>
+            {' '}
+            <Link href={notice.link.href} className="font-semibold underline underline-offset-2">{notice.link.label}</Link>.
+          </>
+        )}
+      </p>
     </div>
   )
 }
@@ -155,7 +162,11 @@ const LoginPage: FC = () => {
                 Don&apos;t have an account?{' '}
                 <Link href="/signup" className="text-cyan-600 hover:text-cyan-700 font-semibold">
                   Sign up
-                </Link>
+                </Link>{' '}
+                or{' '}
+                <StartLink from="login" variant="plain" className="text-cyan-600 hover:text-cyan-700 font-semibold">
+                  start your school
+                </StartLink>
               </p>
             </div>
           </div>

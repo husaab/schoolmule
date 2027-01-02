@@ -10,6 +10,7 @@ import {
   XCircleIcon,
   ClockIcon,
 } from '@heroicons/react/24/outline';
+import { emailRefusalText } from '@/lib/emailRefusals';
 import { emailStudentViewCertificates } from '@/services/studentViewService';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import type {
@@ -140,7 +141,7 @@ export default function EmailCertificatesModal({
       }
     } catch (error) {
       console.error('Error sending certificate emails:', error);
-      showNotification('Failed to send certificate emails', 'error');
+      showNotification(emailRefusalText(error, 'Failed to send certificate emails'), 'error');
     } finally {
       setLoading(false);
     }

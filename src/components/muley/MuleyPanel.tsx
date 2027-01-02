@@ -22,6 +22,7 @@ import { can, isFullAdmin } from '@/lib/permissions'
 import { muleyTone } from './tone'
 import { pageContextFor, pageLabel, startersFor } from '@/lib/muley/pageContext'
 import { noticeFor } from '@/lib/muley/notice'
+import { saysSchoolIsPaused } from '@/lib/readOnly'
 import { dragSheetTop, settleSheet, sheetStops, type SheetStop } from '@/lib/muley/panelSize'
 import type { Block, ChoiceOption } from '@/lib/muley/types'
 
@@ -66,6 +67,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
   const config = useMuleyStore((s) => s.config)
   const attachments = useMuleyStore((s) => s.attachments)
   const noticeProblem = useMuleyStore((s) => s.noticeProblem)
+  const noticePaused = useMuleyStore((s) => s.noticePaused)
   const user = useUserStore((s) => s.user)
   const { attach, removeAttachment, setDraft, send, stop, retry, newConversation, setView, openConversation, deleteConversation, applyAction, undoAction, dismissAction, acceptNotice } = useMuleyStore.getState()
   const writes = config.status === 'ready' && config.writes === true
@@ -151,11 +153,14 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [thread])
 
+  // A read-only school: Muley is off, and nothing went wrong.
+  const paused = saysSchoolIsPaused(thread.error?.code)
+
   // Screen readers hear one short line when an answer is complete, not every word as it streams.
   useEffect(() => {
-    if (wasStreaming.current && !streaming) setAnnounce(thread.error ? 'Muley could not finish.' : 'Muley replied.')
+    if (wasStreaming.current && !streaming) setAnnounce(paused ? '' : thread.error ? 'Muley could not finish.' : 'Muley replied.')
     wasStreaming.current = streaming
-  }, [streaming, thread.error])
+  }, [streaming, thread.error, paused])
 
   const pageContext = { route: page.route, classId: page.classId }
   const submit = (text: string) => {
@@ -279,7 +284,7 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
 
         {noticeWaiting ? (
           <div className="flex-1 overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))] py-4">
-            <MuleyNotice notice={notice} problem={noticeProblem} tone={tone} onContinue={() => acceptNotice(notice.version)} onNotNow={onClose} />
+            <MuleyNotice notice={notice} problem={noticeProblem} paused={noticePaused} tone={tone} onContinue={() => acceptNotice(notice.version)} onNotNow={onClose} />
           </div>
         ) : view === 'history' ? (
           <div className="flex-1 overflow-y-auto px-3 py-3">
@@ -361,7 +366,10 @@ export default function MuleyPanel({ pathname, search = '', firstName, onClose }
                   </div>
                 ))}
                 {thread.error && (
-                  <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                  <div
+                    role={paused ? 'status' : 'alert'}
+                    className={`rounded-xl border px-3 py-2.5 text-sm ${paused ? 'border-line bg-fill text-slate-700' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+                  >
                     <p>{thread.error.message}</p>
                     {thread.error.retryable && (
                       <button type="button" onClick={() => void retry()} className="mt-1.5 cursor-pointer font-medium text-amber-800 underline underline-offset-2 hover:text-amber-950">

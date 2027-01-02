@@ -15,6 +15,7 @@ import { SnapshotData, SnapshotStudent, AtRiskResult } from '@/services/types/an
 import { computeAtRiskScore, coverageTitle, shortCoverage } from '@/lib/analyticsUtils'
 import { UseAnalyticsParams } from '../../_hooks/useAnalyticsParams'
 import { aiFetch } from '@/services/aiClient'
+import { aiFailure, refusedBy, type AiFailure } from '@/lib/aiFailure'
 
 interface AtRiskWatchlistProps {
   snapshot: SnapshotData | null
@@ -38,12 +39,12 @@ const StudentCard: React.FC<{ student: ScoredStudent; params: UseAnalyticsParams
 }) => {
   const [explanation, setExplanation] = useState<string | null>(null)
   const [loadingExplain, setLoadingExplain] = useState(false)
-  const [explainError, setExplainError] = useState(false)
+  const [failure, setFailure] = useState<AiFailure | null>(null)
 
   const explain = async (e: React.MouseEvent) => {
     e.stopPropagation()
     setLoadingExplain(true)
-    setExplainError(false)
+    setFailure(null)
     try {
       const res = await aiFetch('/api/ai/analytics/at-risk-explain', {
         studentName: student.studentName,
@@ -57,11 +58,11 @@ const StudentCard: React.FC<{ student: ScoredStudent; params: UseAnalyticsParams
           ? `Grade ${student.gradeLevel}; weakest subject ${student.lowestSubject} at ${student.lowestPct}%`
           : `Grade ${student.gradeLevel}`,
       })
+      if (!res.ok) throw await refusedBy(res)
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
       setExplanation(data.explanation)
-    } catch {
-      setExplainError(true)
+    } catch (err) {
+      setFailure(aiFailure(err, 'Explanation unavailable — retry'))
     } finally {
       setLoadingExplain(false)
     }
@@ -106,9 +107,11 @@ const StudentCard: React.FC<{ student: ScoredStudent; params: UseAnalyticsParams
       <div className="mt-2">
         {explanation ? (
           <p className="text-xs text-slate-600 italic leading-relaxed bg-slate-50 rounded-lg p-2.5">{explanation}</p>
-        ) : explainError ? (
+        ) : failure && !failure.retry ? (
+          <p className="text-xs text-slate-500">{failure.text}</p>
+        ) : failure ? (
           <button onClick={explain} className="text-xs text-rose-500 hover:text-rose-700">
-            Explanation unavailable — retry
+            {failure.text}
           </button>
         ) : (
           <button

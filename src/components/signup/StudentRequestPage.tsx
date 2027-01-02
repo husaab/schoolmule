@@ -7,16 +7,16 @@ import { FC } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useSignupSchool } from '@/hooks/useSignupSchools'
-import SignupShell, { UnknownSchool } from './SignupShell'
+import SignupShell, { UncheckedSchool, UnknownSchool } from './SignupShell'
 import StudentRequestForm from './StudentRequestForm'
 
 const StudentRequestPage: FC = () => {
   const params = useParams<{ schoolSlug: string }>()
   const slug = params?.schoolSlug ?? ''
-  const { school, pending } = useSignupSchool(slug)
+  const { school, pending, failed, retry } = useSignupSchool(slug)
 
   if (pending) return null
-  if (!school) return <UnknownSchool />
+  if (!school) return failed ? <UncheckedSchool onRetry={retry} /> : <UnknownSchool />
 
   return (
     <SignupShell school={school} variant="student" back={{ href: `/signup/${slug}`, label: 'Not a student?' }}>

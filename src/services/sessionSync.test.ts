@@ -1,33 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SchoolBilling } from './types/billing'
 import type { SchoolYear } from './types/schoolYear'
 
 // startSession is what every fresh sign-in (password, Google, signup) runs,
 // so the three can never store a session differently.
 
 const setToken = vi.fn()
+const validateSession = vi.fn()
 const setUser = vi.fn()
 const setYears = vi.fn()
 const selectYear = vi.fn()
 
 let storedToken: string | null = null
 let storedUser: Record<string, unknown> = {}
+let previewing = false
 
 vi.mock('./authService', () => ({
   getToken: () => storedToken,
   setToken: (...args: unknown[]) => setToken(...args),
   removeToken: vi.fn(),
+  validateSession: () => validateSession(),
 }))
 vi.mock('@/store/useUserStore', () => ({ useUserStore: { getState: () => ({ setUser, user: storedUser }) } }))
 vi.mock('@/store/useSchoolYearStore', () => ({ useSchoolYearStore: { getState: () => ({ setYears, selectYear }) } }))
 vi.mock('@/store/useSelectedChildStore', () => ({ useSelectedChildStore: { getState: () => ({}) } }))
-vi.mock('@/store/useImpersonationStore', () => ({ useImpersonationStore: { getState: () => ({}) } }))
+vi.mock('@/store/useImpersonationStore', () => ({ useImpersonationStore: { getState: () => ({ session: previewing ? { adminToken: 'admin' } : null }) } }))
 
-const { startSession, refreshAccessFlags } = await import('./sessionSync')
+const { startSession, refreshAccessFlags, refreshSession } = await import('./sessionSync')
 
 const year: SchoolYear = { schoolYearId: 'year-1', school: 'TEST', label: '2026-2027', startDate: '2026-09-01', endDate: '2027-06-30', isActive: true }
 
-// The school's name and logo and whether they have a password ride on every session payload.
-const extras = { schoolName: 'Test School', schoolLogoUrl: 'https://cdn.test/school-assets/TEST/brand/logo.webp?v=1', hasPassword: false }
+// The school's name, logo, link and trial, and whether they have a password, ride on every session payload.
+const extras = {
+  schoolName: 'Test School',
+  schoolLogoUrl: 'https://cdn.test/school-assets/TEST/brand/logo.webp?v=1',
+  hasPassword: false,
+  schoolSlug: 'test',
+  schoolTrialEndsAt: '2027-01-28T15:00:00.000Z',
+  schoolSetupOpen: true,
+  schoolBilling: { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z' } as SchoolBilling | null,
+}
 
 const signIn = {
   userId: 'user-1',
@@ -229,7 +241,94 @@ describe("the school's name, logo and password in the session", () => {
     delete older.schoolName
     delete older.schoolLogoUrl
     delete older.hasPassword
+    delete older.schoolSlug
+    delete older.schoolTrialEndsAt
+    delete older.schoolSetupOpen
+    delete older.schoolBilling
     expect(refreshAccessFlags(older as typeof signIn, 'session-token')).toBe(false)
+    expect(setUser).not.toHaveBeenCalled()
+  })
+
+  it('keeps the link, the trial and the open checklist, and a refresh notices each change', () => {
+    const setup = { schoolSlug: 'test', schoolTrialEndsAt: '2027-01-28T15:00:00.000Z', schoolSetupOpen: true }
+    expect(startSession(signIn)).toMatchObject(setup)
+
+    storedToken = 'session-token'
+    storedUser = {
+      id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
+      isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
+      fullName: 'Demo Parent', avatar: null, photoUrl: null, ...extras,
+    }
+    for (const change of [{ schoolSetupOpen: false }, { schoolTrialEndsAt: null }, { schoolSlug: 'test2' }]) {
+      setUser.mockReset()
+      expect(refreshAccessFlags({ ...signIn, ...change }, 'session-token'), Object.keys(change)[0]).toBe(true)
+      expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ ...setup, ...change }))
+    }
+  })
+
+  it('notices the school’s plan changing state, but not the same plan sent again', () => {
+    storedToken = 'session-token'
+    storedUser = {
+      id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'],
+      isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
+      fullName: 'Demo Parent', avatar: null, photoUrl: null, ...extras,
+    }
+    expect(refreshAccessFlags({ ...signIn, schoolBilling: { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z' } }, 'session-token')).toBe(false)
+    const changes: (SchoolBilling | null)[] = [
+      { state: 'read_only', daysLeft: null, until: null },
+      { state: 'trial', daysLeft: 4, until: '2027-01-28T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-02-28T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', ending: true },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', firstChargeOn: '2027-01-28T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', readOnlyFrom: '2027-02-04T15:00:00.000Z' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', lastDay: '2027-01-28' },
+      { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z', cancelledBeforeStart: true },
+      { state: 'invited', daysLeft: null, until: null, ownerSet: true },
+      null,
+    ]
+    for (const schoolBilling of changes) {
+      setUser.mockReset()
+      expect(refreshAccessFlags({ ...signIn, schoolBilling }, 'session-token'), JSON.stringify(schoolBilling)).toBe(true)
+      expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ schoolBilling }))
+    }
+  })
+
+  it('a sign-in on an older API has no plan', () => {
+    expect(startSession({ ...signIn, schoolBilling: undefined }).schoolBilling).toBeNull()
+  })
+
+  it('a sign-in on an older API has no link or trial, and no checklist', () => {
+    const user = startSession({ ...signIn, schoolSlug: undefined, schoolTrialEndsAt: undefined, schoolSetupOpen: undefined })
+    expect(user.schoolSlug).toBeNull()
+    expect(user.schoolTrialEndsAt).toBeNull()
+    expect(user.schoolSetupOpen).toBeFalsy()
+  })
+})
+
+describe('refreshSession', () => {
+  beforeEach(() => {
+    setUser.mockReset()
+    validateSession.mockReset().mockResolvedValue({ success: true, data: { ...signIn, schoolLogoUrl: null, schoolSetupOpen: false } })
+    previewing = false
+    storedToken = 'session-token'
+    storedUser = { id: 'user-1', role: 'TEACHER', baseRole: 'TEACHER', roles: ['TEACHER', 'PARENT'], ...extras }
+  })
+
+  it('reads the session again and stores what changed', async () => {
+    await refreshSession()
+    expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ schoolLogoUrl: null, schoolSetupOpen: false }))
+  })
+
+  it('leaves a preview, a signed-out browser and a failed read alone', async () => {
+    previewing = true
+    await refreshSession()
+    previewing = false
+    storedToken = null
+    await refreshSession()
+    expect(validateSession).not.toHaveBeenCalled()
+    storedToken = 'session-token'
+    validateSession.mockRejectedValue(new Error('offline'))
+    await refreshSession()
     expect(setUser).not.toHaveBeenCalled()
   })
 })

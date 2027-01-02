@@ -46,6 +46,8 @@ export type RouteUser = {
   accessRole?: AccessRoleRef | null
   teachesClasses?: boolean
   isTeachingStaff?: boolean
+  /** A new school's setup checklist is open, for this person. */
+  schoolSetupOpen?: boolean
 }
 
 export type RouteState = {
@@ -59,6 +61,7 @@ export const WEBSITE_PATHS = [
   '/',
   '/about',
   '/product',
+  '/pricing',
   '/contact',
   '/demo',
   '/for/school-leaders',
@@ -70,7 +73,7 @@ export const WEBSITE_PATHS = [
 
 // Pages a signed-out visitor may open. A signed-in user on one of these is
 // sent home (they are entry points, not destinations).
-const AUTH_ENTRY_PATHS = [...WEBSITE_PATHS, '/login', '/signup', '/forgot-password', '/reset-password']
+const AUTH_ENTRY_PATHS = [...WEBSITE_PATHS, '/login', '/signup', '/forgot-password']
 
 // The email link must work in any browser, signed in or not.
 const VERIFY_EMAIL_PATHS = ['/verify-email', '/verify-email-token']
@@ -89,20 +92,41 @@ export const STUDENT_INVITE_PATH = '/student-invite'
 // The bell screen on the tablet or computer by a school's speakers. It has its
 // own pairing code and no session, so whoever is signed in there stays so.
 export const BELL_SCREEN_PATH = '/bell'
+// Starting a school: open signed out and from any session. Nobody is signed in
+// until the school exists, and the page then moves on by itself, so a session
+// that begins here must not be sent anywhere. Someone already signed in is
+// told so on the page.
+export const START_SCHOOL_PATH = '/start'
+// An emailed password link. Someone signed in opens it too: they asked for it
+// in Settings, or it is the button in a new school's welcome email, or someone
+// else uses this computer. The page sends a signed-in person home when the
+// address carries no link.
+export const RESET_PASSWORD_PATH = '/reset-password'
+
+// Where a new school's founder lands from /start: the setup checklist.
+export const GET_STARTED_PATH = '/get-started'
+
+const ANY_SESSION_PATHS = [STUDENT_INVITE_PATH, EMAIL_LOGIN_PATH, BELL_SCREEN_PATH, START_SCHOOL_PATH, RESET_PASSWORD_PATH]
+
+/** Opens signed out and whoever is signed in, half-finished accounts too: the page itself decides what happens next. */
+export const opensInAnySession = (path: string): boolean => ANY_SESSION_PATHS.includes(path)
+
+/** What's New stays closed here: someone is on their way in, or on the first screen of their new school. */
+export const newsWaits = (path: string): boolean => opensInAnySession(path) || path === GET_STARTED_PATH
 
 // Known top-level app route segments (to distinguish from public form slugs).
 // Every folder under src/app/(user) must be listed, or its two-segment pages
 // look like /{school}/{form} and open up; authRouting.test.ts enforces that.
 const KNOWN_APP_ROUTES = [
-  'login', 'signup', 'about', 'product', 'contact', 'demo',
+  'login', 'signup', 'about', 'product', 'pricing', 'contact', 'demo',
   'forgot-password', 'reset-password', 'dashboard', 'students', 'classes',
   'gradebook', 'attendance', 'reports', 'report-cards',
-  'admin-panel', 'settings', 'support',
+  'admin-panel', 'billing', 'settings', 'support',
   'contact-us', 'verify-email', 'verify-email-token', 'school-approval',
   'staff-attendance', 'my-attendance', 'my-schedule', 'my-meetings', 'school-schedule', 'whats-new', 'parent',
   'finance', 'messages', 'observe', 'student-views', 'analytics',
   'student', 'qr', 'student-invite', 'email-login', 'bell', 'media-library',
-  'forbidden', 'api', '_next',
+  'start', 'get-started', 'forbidden', 'api', '_next',
 ]
 
 const segmentsOf = (path: string) => path.split('/').filter(Boolean)
@@ -161,7 +185,7 @@ export const homeFor = (user: RouteUser): string => onboardingStep(user) ?? role
 export const resolveRedirect = (path: string, state: RouteState): string | null => {
   if (!state.hasToken) {
     return AUTH_ENTRY_PATHS.includes(path) || path === '/verify-email-token' || path === QR_SIGN_IN_PATH ||
-      path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH || isOpenPath(path)
+      opensInAnySession(path) || isOpenPath(path)
       ? null
       : '/'
   }
@@ -169,8 +193,8 @@ export const resolveRedirect = (path: string, state: RouteState): string | null 
   // Token but no user yet: AuthGuard is validating the session. Stay put.
   if (!state.user.id) return null
   // Whoever is signed in, the invite page stays (it asks before signing them
-  // out), and so does the email sign-in page (it forwards on its own).
-  if (path === STUDENT_INVITE_PATH || path === EMAIL_LOGIN_PATH || path === BELL_SCREEN_PATH) return null
+  // out), and so do the others on the list (they move on by themselves).
+  if (opensInAnySession(path)) return null
 
   const { user } = state
   const step = onboardingStep(user)
@@ -213,10 +237,13 @@ const prefsQuery = (search: string) => {
   const set = parseSetParam(new URLSearchParams(search).get('set'))
   return set ? `?set=${set}` : ''
 }
-// A copied Media Library link does the same for staff.
+// A copied Media Library link does the same for staff, and so do "Open
+// SchoolMule" in a new school's welcome email and the button in a billing email.
 const MEDIA_LINK_PATH = '/media-library/open'
+// lib/billing BILLING_WEB_PATH, which can't be imported: the app copies this file and leaves that one out.
+const BILLING_LINK_PATH = '/billing'
 export const signInDetourFor = (path: string, search: string): string | null => {
-  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH) return null
+  if (!underPrefix(path, '/parent') && path !== MEDIA_LINK_PATH && path !== GET_STARTED_PATH && path !== BILLING_LINK_PATH) return null
   const query = path === PARENT_PREFS_PATH ? prefsQuery(search) : search
   const next = safeNextPath(`${path}${query}`)
   return next ? `/login?next=${encodeURIComponent(next)}` : null
@@ -248,6 +275,8 @@ export const landingFor = (user: RouteUser, next?: string | null): string => {
   const target = safeNextPath(next)
   if (!target) return home
   const pathname = target.split(/[?#]/)[0]
+  // Once the checklist is hidden, or for a school without one, there is nothing to land on.
+  if (pathname === GET_STARTED_PATH && !user.schoolSetupOpen) return home
   return resolveRedirect(pathname, { hasToken: true, user }) === null ? target : home
 }
 

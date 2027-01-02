@@ -1,6 +1,6 @@
-// src/components/observe/schools/LogoPicker.tsx
-// The logo field of the school dialog: shows the current or picked logo, and
-// picks, replaces or removes one. The upload itself happens on Save.
+// src/components/branding/LogoPicker.tsx
+// A school's logo field: shows the current or picked logo, and picks, replaces
+// or removes one. The upload itself happens when the form is saved.
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -21,9 +21,13 @@ interface Props {
   currentUrl: string | null
   choice: LogoChoice
   onChange: (choice: LogoChoice) => void
+  /** Where the logo shows, in the form's own words. */
+  hint?: string
 }
 
-export default function LogoPicker({ code, name, currentUrl, choice, onChange }: Props) {
+const DEFAULT_HINT = 'Shown on the signup page, in the app header and in emails. Blank edges are trimmed.'
+
+export default function LogoPicker({ code, name, currentUrl, choice, onChange, hint = DEFAULT_HINT }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const preview = useMemo(() => (choice.kind === 'new' ? URL.createObjectURL(choice.file) : null), [choice])
@@ -76,7 +80,7 @@ export default function LogoPicker({ code, name, currentUrl, choice, onChange }:
       <p className="mt-2 text-xs text-slate-400">
         {choice.kind === 'remove'
           ? 'The uploaded logo will be removed on save.'
-          : 'PNG, JPEG or WebP, up to 5 MB. Shown on the signup page, in the app header and in emails. Blank edges are trimmed.'}
+          : `PNG, JPEG or WebP, up to 5 MB. ${hint}`}
       </p>
       {error && <p role="alert" className="mt-1 text-xs text-rose-600">{error}</p>}
     </div>

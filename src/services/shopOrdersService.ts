@@ -1,4 +1,5 @@
 import apiClient, { ApiError, handleSessionFailure } from "./apiClient";
+import { refusalText } from "@/lib/readOnly";
 import { useSchoolYearStore } from "@/store/useSchoolYearStore";
 import type { ApiEnvelope } from "./types/finance";
 import type {
@@ -169,7 +170,7 @@ async function downloadCsv(path: string, fileName: string, failMessage: string):
       // Not JSON: keep our own sentence.
     }
     await handleSessionFailure(res.status, body, token);
-    throw new ApiError(body?.message || failMessage, { status: res.status, code: body?.code ?? null });
+    throw new ApiError(refusalText(res.status, body) || failMessage, { status: res.status, code: body?.code ?? null });
   }
   const blob = await res.blob();
   const url = window.URL.createObjectURL(blob);

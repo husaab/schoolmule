@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation'
 import Modal from '../../shared/modal'
 import { useUserStore } from '@/store/useUserStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
+import { isApiError } from '@/services/apiClient'
 import { deleteUserAccount } from '@/services/userService'
 import { signOutLocally } from '@/services/sessionSync'
 import {
@@ -45,7 +46,8 @@ const DeleteUserModal: React.FC<DeleteUserModalProps> = ({ isOpen, onClose, onDe
       router.replace('/login')
     } catch (err) {
       console.error('Error deleting user:', err)
-      showNotification('Failed to delete account', 'error')
+      // A school's only admin is told why, and what to do first (409 LAST_ADMIN).
+      showNotification(isApiError(err) && err.status === 409 && err.message ? err.message : 'Failed to delete account', 'error', 8000)
     } finally {
       setLoading(false)
     }

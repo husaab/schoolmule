@@ -13,14 +13,16 @@
 //   </main>
 
 import { useEffect, useRef, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import AskMuley from '@/components/muley/AskMuley'
+import { AreaTile, areaOf } from './areas'
 
 /** The page beside the sidebar and under the phone's bar. */
 export const PAGE = 'min-h-screen bg-white pt-page-top lg:ml-sidebar'
 /** The same side margins as the title row. */
 export const PAGE_GUTTER = 'px-4 lg:px-8'
 /** What follows the title row. */
-export const PAGE_BODY = `${PAGE_GUTTER} pb-10 pt-2`
+export const PAGE_BODY = `${PAGE_GUTTER} pb-10 pt-4`
 /** One sentence under the title that says something the title doesn't. */
 export const PAGE_LEAD = 'mb-5 max-w-[68ch] text-sm text-slate-500'
 
@@ -51,6 +53,7 @@ interface PageHeaderProps {
 
 export default function PageHeader({ title, meta, back, icon, actions, primary, children, gutter = PAGE_GUTTER, className = '' }: PageHeaderProps) {
   const ref = useRef<HTMLElement>(null)
+  const area = areaOf(usePathname())
   useEffect(() => {
     const el = ref.current
     const page = el?.parentElement
@@ -72,12 +75,12 @@ export default function PageHeader({ title, meta, back, icon, actions, primary, 
   }, [])
 
   return (
-    <header ref={ref} className={`z-30 bg-white lg:sticky lg:top-0 print:static ${className}`}>
+    <header ref={ref} className={`page-band z-30 lg:sticky lg:top-0 print:static ${className}`}>
       <div className={`flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2 lg:min-h-16 ${gutter}`}>
         {/* One group, so a long title wraps beside the back button and never drops under it. */}
         <div className="flex min-w-0 grow items-center gap-x-3">
           {back}
-          {icon}
+          {icon ?? (!back && area && <AreaTile area={area} size={38} className="max-sm:hidden" />)}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
             <h1 className="min-w-0 font-display text-2xl font-semibold leading-8 text-slate-900">{title}</h1>
             {meta && <div className="min-w-0 text-sm text-slate-500">{meta}</div>}

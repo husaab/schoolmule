@@ -2,12 +2,14 @@
 
 // A yes/no confirmation for destructive finance actions (delete a family,
 // unlink a customer, remove a student or contact). The action's error is
-// shown inside the modal, which stays open so the admin can retry.
+// shown inside the modal, which stays open so the admin can retry. When it was
+// closed while the action was still running, the error comes as a toast.
 
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Modal from '@/components/shared/modal'
 import { Button, ConfirmBody, ModalBody, ModalFooter, ModalHeader } from '@/components/shared/modalKit'
+import { useNotificationStore } from '@/store/useNotificationStore'
 import { errorMessage } from './format'
 
 export interface ConfirmRequest {
@@ -27,19 +29,28 @@ interface ConfirmActionModalProps {
   onClose: () => void
 }
 
-function ConfirmContent({ request, onClose }: { request: ConfirmRequest; onClose: () => void }) {
+function ConfirmContent({ request, isOpen, onClose }: { request: ConfirmRequest; isOpen: boolean; onClose: () => void }) {
+  const notify = useNotificationStore((s) => s.showNotification)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tone = request.tone ?? 'danger'
+  // Read when the action ends: the dialog may be gone by then, or asking something else.
+  const open = useRef(isOpen)
+  useEffect(() => {
+    open.current = isOpen
+    return () => { open.current = false }
+  }, [isOpen])
 
   const confirm = async () => {
     setBusy(true)
     setError(null)
     try {
       await request.onConfirm()
-      onClose()
+      if (open.current) onClose()
     } catch (err) {
-      setError(errorMessage(err, 'Something went wrong'))
+      const text = errorMessage(err, 'Something went wrong')
+      if (open.current) setError(text)
+      else notify(text, 'error')
     } finally {
       setBusy(false)
     }
@@ -59,7 +70,8 @@ function ConfirmContent({ request, onClose }: { request: ConfirmRequest; onClose
         )}
       </ModalBody>
       <ModalFooter>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
+        {/* The keyboard starts inside the dialog, on the safe answer. */}
+        <Button variant="secondary" onClick={onClose} disabled={busy} autoFocus>
           Cancel
         </Button>
         <Button variant={tone === 'danger' ? 'danger' : 'warning'} onClick={confirm} loading={busy}>
@@ -80,8 +92,8 @@ const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({ request, onClos
   }
 
   return (
-    <Modal isOpen={!!request} onClose={onClose} size="md">
-      {shown && <ConfirmContent key={seq} request={shown} onClose={onClose} />}
+    <Modal isOpen={!!request} onClose={onClose} size="md" closeOnEscape ariaLabel={shown?.title}>
+      {shown && <ConfirmContent key={seq} request={shown} isOpen={!!request} onClose={onClose} />}
     </Modal>
   )
 }

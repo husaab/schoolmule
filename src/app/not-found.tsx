@@ -107,7 +107,7 @@ const NotFoundPage: FC = () => {
           <p className="mt-10 text-sm text-slate-500">
             Need help?{' '}
             {/* Signed in, the website's /contact would send them home: use the in-app page. */}
-            <Link href={isLoggedIn ? '/contact-us' : '/contact'} className="text-cyan-600 hover:text-cyan-700 font-medium underline underline-offset-2">
+            <Link href={isLoggedIn ? '/support' : '/contact'} className="text-cyan-600 hover:text-cyan-700 font-medium underline underline-offset-2">
               Contact our support team
             </Link>
           </p>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Navbar from '../../../components/navbar/Navbar';
 import Sidebar from '@/components/sidebar/Sidebar';
+import AssignHomeroomModal from '@/components/student/homeroom/AssignHomeroomModal';
 import StudentAddModal from '@/components/student/add/studentAddModal';
 import StudentDeleteModal from '@/components/student/delete/studentDeleteModal';
 import RecentlyDeletedStudents from '@/components/student/delete/RecentlyDeletedStudents';
@@ -68,6 +69,9 @@ const StudentsContent = () => {
     const [archiveTarget, setArchiveTarget] = useState<StudentPayload | null>(null);
     const [unarchiveTarget, setUnarchiveTarget] = useState<StudentPayload | null>(null);
     const [messageTarget, setMessageTarget] = useState<StudentPayload | null>(null);
+    // Assign homeroom: null is the ordinary list, a set is ticking students.
+    const [picking, setPicking] = useState<ReadonlySet<string> | null>(null);
+    const [choosingTeacher, setChoosingTeacher] = useState(false);
     const router = useRouter();
     // Rows open the student's full profile as a modal over this list.
     const { open: openProfile } = useStudentProfile();
@@ -112,8 +116,26 @@ const StudentsContent = () => {
     const usesHomerooms = !showArchived && students.some((s) => s.homeroomTeacherId);
 
     const view: StudentsView = showDeleted ? 'deleted' : showArchived ? 'archived' : 'active';
-    const setView = (next: StudentsView) =>
+    const setView = (next: StudentsView) => {
+        setPicking(null);
         setParams({ archived: next === 'archived' ? '1' : null, deleted: next === 'deleted' ? '1' : null });
+    };
+    // Offered only while someone in the list has no homeroom.
+    const ticking = view === 'active' && picking !== null;
+    const offersHomeroom = view === 'active' && !ticking && !loading && !error && shown.some((s) => !s.homeroomTeacherId);
+    // Ticks last while the search or grade changes, so a few can be found one by one.
+    const picked = ticking ? students.filter((s) => picking.has(s.studentId)) : [];
+    const pickedOutOfSight = picked.filter((s) => !shown.includes(s)).length;
+    const allPicked = ticking && shown.length > 0 && shown.every((s) => picking.has(s.studentId));
+    const pick = (ids: string[], on: boolean) => setPicking((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+        return next;
+    });
+    const stopPicking = () => {
+        setPicking(null);
+        setChoosingTeacher(false);
+    };
     const filtering = Boolean(needle || gradeFilter);
     const clearFilters = () => setParams({ q: null, grade: null });
 
@@ -149,13 +171,36 @@ const StudentsContent = () => {
                         <SearchField label="Find a student" value={searchTerm} onChange={setSearchTerm} className="w-full sm:w-56" />
                         {chips.length > 2 && <FilterChips label="Grade" options={chips} value={gradeFilter} onChange={(v) => setParams({ grade: v })} />}
                         <Segmented label="Which students" options={VIEWS} value={view} onChange={setView} className="sm:ml-auto" />
-                        {filtering && !showDeleted && !loading && !error && (
-                            <p className="flex w-full items-center gap-3 text-sm text-slate-500">
-                                Showing {shown.length} of {students.length} students
-                                <button type="button" onClick={clearFilters} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                                    Clear filters
-                                </button>
-                            </p>
+                        {((filtering && !showDeleted && !loading && !error) || offersHomeroom) && (
+                            <div className="flex w-full flex-wrap items-center gap-x-3 text-sm text-slate-500">
+                                {filtering && (
+                                    <p className="flex items-center gap-3">
+                                        Showing {shown.length} of {students.length} students
+                                        <button type="button" onClick={clearFilters} className="cursor-pointer rounded font-medium text-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                                            Clear filters
+                                        </button>
+                                    </p>
+                                )}
+                                {offersHomeroom && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setPicking(new Set())}
+                                        className="h-10 cursor-pointer rounded-lg px-2 text-slate-600 transition-colors hover:bg-fill hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent max-sm:-ml-2 sm:-mr-2 sm:ml-auto lg:h-8"
+                                    >
+                                        Assign homeroom
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                        {ticking && (
+                            <div className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-accent-soft py-1.5 pl-3 pr-1.5 text-sm">
+                                <p className="mr-auto font-medium text-slate-900" aria-live="polite">
+                                    {picked.length === 0 ? 'Tick the students to assign' : `${picked.length} selected`}
+                                    {pickedOutOfSight > 0 && <span className="font-normal text-slate-600"> ({pickedOutOfSight} not in this list)</span>}
+                                </p>
+                                <button type="button" onClick={stopPicking} className={`${headerButton} bg-white`}>Cancel</button>
+                                <button type="button" onClick={() => setChoosingTeacher(true)} disabled={picked.length === 0} className={headerPrimary}>Choose teacher</button>
+                            </div>
                         )}
                     </div>
 
@@ -191,50 +236,87 @@ const StudentsContent = () => {
                     ) : (
                         <table className="w-full table-fixed text-left text-sm">
                             <thead>
-                                <tr className="border-b border-slate-300 text-xs text-slate-600 max-md:hidden">
-                                    <th scope="col" className={`${head} pl-0`}>Name</th>
-                                    <th scope="col" className={`${head} w-32`}>Grade</th>
-                                    <th scope="col" className={`${head} w-40 max-lg:hidden`}>OEN</th>
-                                    <th scope="col" className={head}>Parent contact</th>
-                                    {showArchived && <th scope="col" className={`${head} w-32`}>Archived</th>}
-                                    <th scope="col" className={`${head} w-24`}><span className="sr-only">Actions</span></th>
+                                <tr className={`border-b-2 border-(--tone) text-xs text-(--tone-ink) ${ticking ? '' : 'max-md:hidden'}`}>
+                                    {ticking && (
+                                        <th scope="col" className="w-10 p-0">
+                                            <label className="flex h-10 cursor-pointer items-center pl-1">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allPicked}
+                                                    ref={(el) => { if (el) el.indeterminate = !allPicked && shown.some((s) => picking.has(s.studentId)); }}
+                                                    onChange={(e) => pick(shown.map((s) => s.studentId), e.target.checked)}
+                                                    aria-label="Select every student shown"
+                                                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-accent focus:ring-accent"
+                                                />
+                                            </label>
+                                        </th>
+                                    )}
+                                    <th scope="col" className={`${head} pl-0`}>{ticking ? <><span className="md:hidden">Select all</span><span className="max-md:hidden">Name</span></> : 'Name'}</th>
+                                    <th scope="col" className={`${head} w-20 max-md:hidden`}>Grade</th>
+                                    {!showArchived && <th scope="col" className={`${head} w-44 max-md:hidden`}>Homeroom</th>}
+                                    <th scope="col" className={`${head} w-40 max-xl:hidden`}>OEN</th>
+                                    <th scope="col" className={`${head} max-md:hidden`}>Parent contact</th>
+                                    {showArchived && <th scope="col" className={`${head} w-32 max-md:hidden`}>Archived</th>}
+                                    <th scope="col" className={`${head} w-24 max-md:hidden`}><span className="sr-only">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {shown.map((student) => {
                                     const contact = contactOf(student);
+                                    const isPicked = ticking && picking.has(student.studentId);
                                     const homeroomless = usesHomerooms && !student.homeroomTeacherId;
                                     return (
                                         <tr
                                             key={student.studentId}
-                                            onClick={() => openProfile(student.studentId)}
-                                            className="h-14 cursor-pointer border-b border-line transition-colors hover:bg-side"
+                                            onClick={() => (ticking ? pick([student.studentId], !isPicked) : openProfile(student.studentId))}
+                                            className={`h-14 cursor-pointer border-b border-line transition-colors ${isPicked ? 'bg-accent-soft/50' : 'hover:bg-side'}`}
                                         >
+                                            {ticking && (
+                                                <td className="w-10 p-0" onClick={(e) => e.stopPropagation()}>
+                                                    <label className="flex h-12 cursor-pointer items-center pl-1">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isPicked}
+                                                            onChange={(e) => pick([student.studentId], e.target.checked)}
+                                                            aria-label={`Select ${student.name}`}
+                                                            className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-accent focus:ring-accent"
+                                                        />
+                                                    </label>
+                                                </td>
+                                            )}
                                             <td className="py-1.5 pr-3">
                                                 <div className="flex min-w-0 items-center gap-2.5">
                                                     <Avatar student name={student.name} avatar={studentAvatar(student)} photoUrl={student.photoUrl} size={32} />
                                                     <div className="min-w-0">
-                                                        <StudentNameLink studentId={student.studentId} className="block truncate font-medium text-slate-900 hover:underline">
-                                                            {student.name}
-                                                        </StudentNameLink>
+                                                        {ticking ? (
+                                                            <span className="block truncate font-medium text-slate-900">{student.name}</span>
+                                                        ) : (
+                                                            <StudentNameLink studentId={student.studentId} className="block truncate font-medium text-slate-900 hover:underline">
+                                                                {student.name}
+                                                            </StudentNameLink>
+                                                        )}
                                                         <p className="truncate text-xs text-slate-500 md:hidden">
-                                                            {[student.grade ? `Grade ${getGradeLabel(student.grade)}` : null, homeroomless ? 'No homeroom' : null, contact].filter(Boolean).join(' · ')}
+                                                            {[student.grade ? `Grade ${getGradeLabel(student.grade)}` : null, homeroomless ? 'No homeroom' : ticking ? student.homeroomTeacherName : null, ticking ? null : contact].filter(Boolean).join(' · ')}
                                                         </p>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td className={cell}>
                                                 {student.grade ? getGradeLabel(student.grade) : '–'}
-                                                {homeroomless && <span className="ml-2 text-xs text-amber-800">No homeroom</span>}
                                             </td>
-                                            <td className={`${cell} tabular-nums max-lg:hidden`}>{student.oen || '–'}</td>
+                                            {!showArchived && (
+                                                <td className={`${cell} truncate`}>
+                                                    {homeroomless ? <span className="text-amber-800">No homeroom</span> : student.homeroomTeacherName ?? '–'}
+                                                </td>
+                                            )}
+                                            <td className={`${cell} tabular-nums max-xl:hidden`}>{student.oen || '–'}</td>
                                             <td className={`${cell} truncate`}>{contact ?? <span className="text-slate-500">None on file</span>}</td>
                                             {showArchived && (
                                                 <td className={cell}>{student.archivedAt ? new Date(student.archivedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '–'}</td>
                                             )}
                                             {/* The row itself opens the profile, so these keep their clicks to themselves. */}
-                                            <td className="w-24 py-0.5" onClick={(e) => e.stopPropagation()}>
-                                                <div className="flex items-center justify-end">
+                                            <td className={`w-24 py-0.5 ${ticking ? 'max-md:hidden' : ''}`} onClick={(e) => e.stopPropagation()}>
+                                                <div className={`flex items-center justify-end ${ticking ? 'invisible' : ''}`}>
                                                     {!showArchived && (
                                                         <button
                                                             type="button"
@@ -258,6 +340,17 @@ const StudentsContent = () => {
                 </div>
 
                 {/* Modals */}
+                {choosingTeacher && picked.length > 0 && (
+                    <AssignHomeroomModal
+                        students={picked}
+                        onClose={() => setChoosingTeacher(false)}
+                        onSaved={() => {
+                            stopPicking();
+                            loadStudents();
+                        }}
+                    />
+                )}
+
                 <StudentAddModal
                     isOpen={showAddModal}
                     onClose={() => setShowAddModal(false)}

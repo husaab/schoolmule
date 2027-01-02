@@ -27,12 +27,14 @@ import Avatar from '@/components/avatar/Avatar'
 import { bubbleKind, parentsAbsent, senderLabelOf } from '@/components/messaging/formatters'
 import { toneClasses } from '@/components/messaging/tones'
 import { useLoad } from '@/hooks/useLoad'
+import { INVITE_NOTE_MS, inviteLimitNote } from '@/lib/messageInvites'
 import { isApiError } from '@/services/apiClient'
 import { ensureItemThread } from '@/services/gradingService'
 import { getConversation, markRead, postMessage } from '@/services/messagingService'
 import type { ItemThreadStub } from '@/services/types/grading'
 import type { Message, Thread } from '@/services/types/messaging'
 import { useMessagingStore } from '@/store/useMessagingStore'
+import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 
 interface WorkThreadPanelProps {
@@ -143,6 +145,8 @@ export default function WorkThreadPanel({ itemId, studentId, first, includesPare
         reload() // also drops a poll that was already on its way with the thread as it was before this message
       } else setStarted(all)
       setText('')
+      const note = inviteLimitNote(res.data.invites)
+      if (note) useNotificationStore.getState().showNotification(`Message sent. ${note}`, 'info', INVITE_NOTE_MS)
     } catch (err) {
       if (isApiError(err) && err.code === 'ITEM_NOT_POSTED') {
         // The panel now says it where the messages go (and the box is off): no second line for the same words.

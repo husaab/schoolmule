@@ -1,6 +1,7 @@
 // File: src/services/agendaService.ts
 
 import apiClient, { handleSessionFailure } from './apiClient';
+import { refusalText } from '@/lib/readOnly';
 import type {
   AgendasResponse,
   AgendaResponse,
@@ -106,7 +107,7 @@ export const uploadAgendaPage = async (
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({}));
     await handleSessionFailure(response.status, errorBody, token);
-    throw new Error(errorBody.message || 'Upload failed');
+    throw new Error(refusalText(response.status, errorBody) || 'Upload failed');
   }
 
   return response.json() as Promise<AgendaCustomPageResponse>;

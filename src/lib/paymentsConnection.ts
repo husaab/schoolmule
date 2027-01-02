@@ -1,6 +1,7 @@
 // What the Payments page says about a school's Stripe connection. Pure, so
 // the web page and the app's screen read the same words from the same rules.
 
+import { isApiError } from '@/services/apiClient'
 import type { PaymentAccount, PaymentsConnection } from '@/services/types/payments'
 
 /** The connection as the school experiences it. */
@@ -86,6 +87,11 @@ export function connectionCopy(connection: PaymentsConnection | null): Connectio
       }
   }
 }
+
+/** A school on its trial can't connect Stripe by itself. `contact` is the part that links to the contact page. */
+export const BY_REQUEST = { text: 'Card payments are switched on by SchoolMule.', contact: 'Contact us', after: 'to set them up.' }
+
+export const isByRequest = (err: unknown): boolean => isApiError(err) && err.code === 'PAYMENTS_BY_REQUEST'
 
 /** Card payments work but Stripe is not yet paying out to the school's bank. */
 export function payoutsPaused(account: PaymentAccount | null): boolean {

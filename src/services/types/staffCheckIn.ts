@@ -63,6 +63,8 @@ export interface CheckInDay {
   networkCheck: boolean
   onSchoolNetwork: boolean | null
   wifiFree: WifiFree | null
+  /** The school takes no check-in for now (it is read-only): ask nobody for one. */
+  unavailable?: boolean
   /** Would a tap from this device be taken? */
   canTapHere: boolean
   schoolDay: boolean

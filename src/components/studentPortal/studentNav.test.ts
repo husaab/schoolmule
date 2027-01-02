@@ -43,7 +43,6 @@ describe('student nav', () => {
 
   it('uses the indigo student tone', () => {
     expect(studentTone.primary).toBe('bg-indigo-600 hover:bg-indigo-700 text-white')
-    expect(studentTone.navActive).toBe('bg-indigo-50 text-indigo-700 border-indigo-100')
     expect(studentTone.page).toBe('bg-white')
     expect(studentTone.accentText).toBe('text-indigo-700')
   })

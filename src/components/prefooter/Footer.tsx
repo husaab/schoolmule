@@ -17,7 +17,11 @@ const STORE_CREDITS =
 const COLUMNS = [
   {
     title: 'Product',
-    links: [...PRODUCT_LINKS.map(({ href, label }) => ({ href, label })), { href: '/timetable-generator', label: 'Free timetable generator' }],
+    links: [
+      ...PRODUCT_LINKS.map(({ href, label }) => ({ href, label })),
+      { href: '/pricing', label: 'Pricing' },
+      { href: '/timetable-generator', label: 'Free timetable generator' },
+    ],
   },
   { title: 'Schools', links: SCHOOL_LINKS },
   {

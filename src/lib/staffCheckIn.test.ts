@@ -117,6 +117,7 @@ describe('own card', () => {
   it('says whether this device can check in', () => {
     expect(networkLine(day({ networkCheck: false }))).toBeNull()
     expect(networkLine(day())).toEqual({ text: 'On the school Wi-Fi', tone: 'good' })
+    expect(networkLine(day({ unavailable: true, canTapHere: false, onSchoolNetwork: false }))).toBeNull()
     expect(networkLine(day({ onSchoolNetwork: false }))?.tone).toBe('warn')
     expect(networkLine(day({ onSchoolNetwork: false, wifiFree: { startDate: '2027-01-11', endDate: '2027-01-11', reason: 'Internet is down' } })))
       .toEqual({ text: 'Wi-Fi not needed today: Internet is down', tone: 'info' })
@@ -127,6 +128,9 @@ describe('own card', () => {
     expect(shouldPromptCheckIn(null)).toBe(false)
     expect(shouldPromptCheckIn(day({ scheduled: false }))).toBe(false)
     expect(shouldPromptCheckIn(day({ canTapHere: false }))).toBe(false)
+    // A read-only school takes none, whatever else the day says.
+    expect(shouldPromptCheckIn(day({ unavailable: true }))).toBe(false)
+    expect(shouldPromptCheckIn(day({ unavailable: false }))).toBe(true)
     expect(shouldPromptCheckIn(day({ summary: summary({ status: 'absent' }) }))).toBe(false)
   })
 

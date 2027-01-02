@@ -43,13 +43,13 @@ export default function AccountMenu() {
           side="above"
           width={240}
           trigger={(props) => (
-            <button {...props} className="flex w-full cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-slate-200/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
+            <button {...props} className="flex w-full cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-(--side-hover) focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--side-ring)">
               <Avatar name={user.fullName || user.username || 'You'} avatar={user.avatar} photoUrl={user.photoUrl} size={40} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-medium leading-5 text-slate-900">{user.fullName || user.username}</span>
-                <span className="block truncate text-[13px] leading-5 text-slate-500">{under}</span>
+                <span className="block truncate text-[15px] font-medium leading-5 text-(--side-strong)">{user.fullName || user.username}</span>
+                <span className="block truncate text-[13px] leading-5 text-(--side-muted)">{under}</span>
               </span>
-              <ChevronUpDownIcon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <ChevronUpDownIcon className="h-4 w-4 shrink-0 text-(--side-muted)" aria-hidden="true" />
             </button>
           )}
         >

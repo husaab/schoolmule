@@ -10,7 +10,7 @@ import { ArrowRightEndOnRectangleIcon, ClipboardDocumentCheckIcon, InformationCi
 import Modal from '@/components/shared/modal'
 import { ModalHeader, ModalBody, Field, Button, textareaClass } from '@/components/shared/modalKit'
 import { shortDate } from './payPeriodFormat'
-import { useStaffCheckInStore } from '@/store/useStaffCheckInStore'
+import { useStaffCheckInStore, type TapOutcome } from '@/store/useStaffCheckInStore'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { hhmmLabel, networkLine, wifiFreeDetail } from '@/lib/staffCheckIn'
 
@@ -40,9 +40,12 @@ function CheckInBody({ onClose, payDate }: Omit<CheckInModalProps, 'isOpen'>) {
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
 
-  const finish = (outcome: { ok: boolean; message: string }) => {
+  const finish = (outcome: TapOutcome) => {
     if (outcome.ok) {
       notify(outcome.message, 'success')
+      onClose()
+    } else if (outcome.unavailable) {
+      notify(outcome.message, 'info')
       onClose()
     } else if (outcome.message) {
       setProblem(outcome.message)

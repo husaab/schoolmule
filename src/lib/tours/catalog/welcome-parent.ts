@@ -63,7 +63,7 @@ export default defineTour({
       platforms: ['app'],
       optional: true,
       title: 'Everything else is under More',
-      body: 'Grades, attendance, the calendar, report cards, the staff directory, Settings and Help & support.',
+      body: 'Grades, attendance, the calendar, report cards, the staff directory, Settings, and Help and contact.',
     },
     {
       id: 'tours',

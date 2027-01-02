@@ -3,7 +3,7 @@
 import { FC, Suspense, useEffect } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useSignupSchool } from '@/hooks/useSignupSchools'
-import SignupShell, { UnknownSchool } from '@/components/signup/SignupShell'
+import SignupShell, { UncheckedSchool, UnknownSchool } from '@/components/signup/SignupShell'
 import RoleChooser from '@/components/signup/RoleChooser'
 
 /**
@@ -17,7 +17,7 @@ const SchoolSignupChooser: FC = () => {
   const router = useRouter()
   const searchParams = useSearchParams()
   const slug = params?.schoolSlug ?? ''
-  const { school, pending } = useSignupSchool(slug)
+  const { school, pending, failed, retry } = useSignupSchool(slug)
   const legacyRole = searchParams?.get('role')?.toLowerCase()
   const forwardTo = legacyRole === 'parent' || legacyRole === 'teacher' ? legacyRole : null
 
@@ -26,7 +26,7 @@ const SchoolSignupChooser: FC = () => {
   }, [school, forwardTo, router, slug])
 
   if (pending) return null
-  if (!school) return <UnknownSchool />
+  if (!school) return failed ? <UncheckedSchool onRetry={retry} /> : <UnknownSchool />
   if (forwardTo) return null
 
   return (

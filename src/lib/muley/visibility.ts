@@ -20,7 +20,7 @@ export type MuleyConfig =
     }
 
 const NO_MULEY = [
-  '/observe', '/login', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-token',
+  '/observe', '/login', '/signup', '/start', '/forgot-password', '/reset-password', '/verify-email', '/verify-email-token',
   '/school-approval', '/student-invite', '/email-login', '/qr', '/forbidden',
 ]
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)

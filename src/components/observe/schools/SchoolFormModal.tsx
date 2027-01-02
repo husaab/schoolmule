@@ -11,9 +11,9 @@ import Modal from '@/components/shared/modal'
 import {
   Button, Field, FieldRow, FormSection, ModalBody, ModalFooter, ModalHeader, inputClass, selectClass,
 } from '@/components/shared/modalKit'
-import LogoPicker, { type LogoChoice } from './LogoPicker'
+import LogoPicker, { type LogoChoice } from '@/components/branding/LogoPicker'
 import {
-  adminInviteError, adminsToSend, blankAdmin, cleanSchoolName, codeFromName, isBlankAdmin, schoolNameError,
+  adminInviteError, adminsToSend, blankAdmin, cleanSchoolName, codeFromName, hiddenSchoolNote, isBlankAdmin, schoolNameError,
 } from '@/lib/observeSchools'
 import { getSchoolSlug } from '@/lib/schoolUtils'
 import {
@@ -160,7 +160,7 @@ export default function SchoolFormModal({ isOpen, school, schools, onClose, onSa
               <input type="checkbox" className="mt-0.5 h-4 w-4 cursor-pointer accent-cyan-600" checked={showOnSignup} onChange={(e) => setShowOnSignup(e.target.checked)} />
               <span>
                 Show on the signup page
-                <span className="block text-xs text-slate-400">Families and staff pick their school there. A hidden school can&apos;t be signed up for; its administrators still invite people.</span>
+                <span className="block text-xs text-slate-400">Families and staff pick their school there. {hiddenSchoolNote(school?.origin ?? 'founder')}</span>
               </span>
             </label>
             {!editing && showOnSignup && (
