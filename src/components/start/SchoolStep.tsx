@@ -244,7 +244,8 @@ export default function SchoolStep({
             email={email}
             value={password}
             onChange={(next) => { setRefusedPassword(null); onPassword(next) }}
-            error={refusedPassword?.text ?? problems.password}
+            // Once the school is made the password is let go of, while this may still be here: that is no mistake of theirs.
+            error={creating ? null : refusedPassword?.text ?? problems.password}
             autoFocus={asking === 'opened'}
           />
         ) : !needed && (

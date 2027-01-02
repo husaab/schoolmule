@@ -2,7 +2,7 @@
 // brings back, and the sentences for each refusal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  SIZE_BANDS, START_GRADES, accountProblems, asksForPassword, backToAccount, blankProgress, clearProgress, codeSent, defaultLinkName,
+  SIZE_BANDS, START_GRADES, accountProblems, asksForPassword, backToAccount, blankProgress, choseAPassword, clearProgress, codeSent, defaultLinkName,
   emailProven, isPasswordRefusal, linkNameError, linkNameStatus, loadProgress, nextCodeBoxes, refusedNameText, saveProgress, schoolProblems, startErrorText, startPasswordError,
   startSchoolYear, wrongCodeText,
 } from './schoolStart'
@@ -244,6 +244,15 @@ describe('the password', () => {
     expect(startPasswordError('short', false)).toBe('Your password must be at least 6 characters.')
   })
 
+  it('only spaces is no password, with a code or with Google; spaces in one are kept and counted', () => {
+    for (const required of [true, false]) {
+      expect(startPasswordError('      ', required), String(required)).toBe('Choose a password.')
+      expect(startPasswordError(' ', required), String(required)).toBe('Choose a password.')
+      expect(startPasswordError(' made ', required), String(required)).toBeNull()
+    }
+    expect(asksForPassword(true, '        ')).toBe(true)
+  })
+
   it('is asked for on the school step when a code proved the email and there is none: the page was refreshed', () => {
     expect(asksForPassword(true, '')).toBe(true)
     expect(asksForPassword(true, 'short')).toBe(true)
@@ -255,8 +264,20 @@ describe('the password', () => {
     expect(asksForPassword(false, 'made-up')).toBe(true)
   })
 
+  it('was chosen by everyone a code let in, also once a refresh lost it, and with Google by whoever typed one', () => {
+    const at = (step: 'code' | 'school', provenBy: 'code' | 'google' | null) => ({ ...blankProgress(), step, provenBy })
+    expect(choseAPassword(at('school', 'code'), 'made-up')).toBe(true)
+    expect(choseAPassword(at('school', 'code'), '')).toBe(true)
+    expect(choseAPassword(at('code', null), '')).toBe(true)
+    expect(choseAPassword(at('school', 'google'), 'made-up')).toBe(true)
+    expect(choseAPassword(at('school', 'google'), '')).toBe(false)
+    expect(choseAPassword(at('school', null), '')).toBe(false)
+  })
+
   it('knows the refusals that belong at its field', () => {
     expect(['PASSWORD_NEEDED', 'PASSWORD_WEAK', 'LINK_TAKEN', null].map(isPasswordRefusal)).toEqual([true, true, false, false])
+    // Ours, whatever the server adds for a page that is older than this.
+    expect(startErrorText('PASSWORD_NEEDED', 'Choose a password for your account. If you see no place for one, refresh the page.')).toBe('Choose a password for your account.')
     // The server's own words: it knows which rule.
     expect(startErrorText('PASSWORD_WEAK', 'Use something else.')).toBe('Use something else.')
   })

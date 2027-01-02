@@ -60,6 +60,12 @@ test('start a school, land in it, and find its sign-up page', async ({ page, bro
   await page.getByText('50 to 150').click();
   await page.locator('input[type=file]').setInputFiles(LOGO);
   await page.getByRole('checkbox', { name: /I agree to the/ }).check();
+  // Once the school is made the page lets go of the password, though it waits for the logo, and calls that no mistake.
+  await page.route('**/school-setup/logo', async (route) => {
+    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+    await expect(page.getByText('Choose a password.', { exact: true })).toHaveCount(0);
+    await route.continue();
+  });
   await page.getByRole('button', { name: 'Create my school' }).click();
 
   // Inside: signed in as its admin, with the logo in the menu.

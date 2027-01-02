@@ -19,9 +19,9 @@ const codeStep = (password = '') => renderToStaticMarkup(createElement(CodeStep,
   fullName: 'Test Admin', email: 'admin@example.test', signupId: 's1', resendAt: null, password, onPassword: nothing,
   onCodeSent: nothing, onProven: nothing, onDifferentEmail: nothing, onRefused: () => false,
 }))
-const schoolStep = (needsPassword: boolean, password = '') => renderToStaticMarkup(createElement(SchoolStep, {
+const schoolStep = (needsPassword: boolean, password = '', creating = false) => renderToStaticMarkup(createElement(SchoolStep, {
   email: 'admin@example.test', ticket: 't1', draft: blankProgress().school, onChange: nothing, logo: { kind: 'keep' }, logoLost: false, onLogo: nothing,
-  needsPassword, password, onPassword: nothing, creating: false, onCreate: async () => {}, onDifferentEmail: nothing, onRefused: () => false,
+  needsPassword, password, onPassword: nothing, creating, onCreate: async () => {}, onDifferentEmail: nothing, onRefused: () => false,
 }))
 
 describe('the field', () => {
@@ -36,6 +36,17 @@ describe('the field', () => {
     expect(text(html)).toContain('At least 6 characters')
     // For a password manager to file it under the right account.
     expect(html).toMatch(/<input[^>]*autoComplete="username"[^>]*value="admin@example.test"/i)
+  })
+
+  it('is left alone by the keyboard: nothing corrected, capitalised or underlined', () => {
+    expect(field(draw())).toMatch(/autoCorrect="off"/i)
+    expect(field(draw())).toMatch(/autoCapitalize="none"/i)
+    expect(field(draw())).toMatch(/spellcheck="false"/i)
+  })
+
+  it('ticks the rule off only for a password that will do', () => {
+    const ticked = (value: string) => draw({ value }).includes('text-emerald-600')
+    expect(['', 'short', '        ', 'made-up'].map(ticked)).toEqual([false, false, false, true])
   })
 
   it('says what is wrong at the field, for a screen reader too', () => {

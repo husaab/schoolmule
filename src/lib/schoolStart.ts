@@ -232,9 +232,16 @@ export function accountProblems({ fullName, email }: { fullName: string; email: 
   }
 }
 
-/** What is wrong with the password, by the rule and in the words of Settings; null when nothing is, or none is needed. */
-export const startPasswordError = (password: string, required: boolean): string | null =>
-  !password && !required ? null : passwordDraftError('set', { oldPassword: '', newPassword: password, confirmPassword: password })
+/**
+ * What is wrong with the password, by the rule and in the words of Settings;
+ * null when nothing is, or none is needed. Only spaces is no password, though
+ * one may have them: it is sent just as it was typed.
+ */
+export function startPasswordError(password: string, required: boolean): string | null {
+  if (!password && !required) return null
+  const newPassword = password.trim() ? password : ''
+  return passwordDraftError('set', { oldPassword: '', newPassword, confirmPassword: newPassword })
+}
 
 /**
  * Whether the school step shows the password's field as it opens: when one is
@@ -242,6 +249,14 @@ export const startPasswordError = (password: string, required: boolean): string 
  * (they went back and used Google), so that nothing unseen is ever sent.
  */
 export const asksForPassword = (needed: boolean, password: string): boolean => (needed ? startPasswordError(password, true) !== null : password !== '')
+
+/**
+ * Whether an account that was made from here has a password. By the way in as
+ * well as by what is typed: a refresh loses the password, and nobody gets an
+ * account with a code and without one.
+ */
+export const choseAPassword = ({ step, provenBy }: Pick<StartProgress, 'step' | 'provenBy'>, password: string): boolean =>
+  step === 'code' || provenBy === 'code' || password !== ''
 
 export type SchoolProblems = { name?: string; linkName?: string; grades?: string; sizeBand?: string; password?: string; terms?: string }
 
@@ -287,6 +302,8 @@ const ERROR_TEXT: Record<string, string> = {
   ACCOUNT_EXISTS: 'You already have a SchoolMule account. Sign in instead.',
   SIGNUPS_CLOSED: "We're not taking new schools online right now. Book a demo and we'll set you up.",
   SIGNUPS_FULL: "We've reached today's limit for new schools. Try again tomorrow, or book a demo.",
+  // The server's says more, for a page from before there was a place for one.
+  PASSWORD_NEEDED: 'Choose a password for your account.',
   TICKET_EXPIRED: "It's been a while, so please confirm your email again. What you typed is still here.",
   LINK_TAKEN: LINK_NAME_REFUSED.taken,
 }

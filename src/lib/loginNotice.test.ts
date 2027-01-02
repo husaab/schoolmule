@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LOGIN_NOTICE_APPROVED, LOGIN_NOTICE_LINK_EXPIRED, LOGIN_NOTICE_SCHOOL_READY, LOGIN_NOTICE_SUSPENDED, loginNoticeFor } from './loginNotice'
+import { LOGIN_NOTICE_APPROVED, LOGIN_NOTICE_LINK_EXPIRED, LOGIN_NOTICE_SCHOOL_READY, LOGIN_NOTICE_SCHOOL_READY_PASSWORD, LOGIN_NOTICE_SUSPENDED, loginNoticeFor } from './loginNotice'
 
 describe('loginNoticeFor', () => {
   it('says why someone was sent to sign in again', () => {
@@ -18,6 +18,10 @@ describe('loginNoticeFor', () => {
 
   it('sends a founder whose school was made, but who could not be signed in, to their email', () => {
     expect(loginNoticeFor(LOGIN_NOTICE_SCHOOL_READY)).toEqual({ tone: 'good', text: 'Your school is ready. Check your email to sign in.' })
+  })
+
+  it('or to the password they chose, when they chose one', () => {
+    expect(loginNoticeFor(LOGIN_NOTICE_SCHOOL_READY_PASSWORD)).toEqual({ tone: 'good', text: 'Your school is ready. Sign in with your email and password.' })
   })
 
   it('is nothing for no notice, or one it doesn’t know', () => {

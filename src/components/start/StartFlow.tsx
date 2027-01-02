@@ -7,17 +7,17 @@
 // and the step they are on, is kept for this tab, so a refresh loses nothing but
 // the password and a picked logo.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { trackEvent } from '@/components/marketing/film/filmEvents'
 import type { LogoChoice } from '@/components/branding/LogoPicker'
 import { SignupFrame } from '@/components/signup/SignupShell'
 import { GET_STARTED_PATH } from '@/lib/authRouting'
 import {
-  backToAccount, blankProgress, clearProgress, codeSent, emailProven, loadProgress, LOGO_AGAIN, saveProgress, startErrorText,
+  backToAccount, blankProgress, choseAPassword, clearProgress, codeSent, emailProven, loadProgress, LOGO_AGAIN, saveProgress, startErrorText,
   type ProvenBy, type SchoolDraft, type StartProgress,
 } from '@/lib/schoolStart'
-import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_SCHOOL_READY } from '@/lib/loginNotice'
+import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_SCHOOL_READY, LOGIN_NOTICE_SCHOOL_READY_PASSWORD } from '@/lib/loginNotice'
 import { isApiError } from '@/services/apiClient'
 import { getToken } from '@/services/authService'
 import { uploadSchoolLogo } from '@/services/schoolSetupService'
@@ -102,6 +102,10 @@ export default function StartFlow() {
 
   useEffect(() => { if (!leaving) saveProgress(progress) }, [progress, leaving])
 
+  // Read when a refusal comes, so that onRefused stays the same one while they type.
+  const hasPassword = useRef(false)
+  useEffect(() => { hasPassword.current = choseAPassword(progress, password) }, [progress, password])
+
   const toAccount = useCallback((why: string | null) => {
     setNotice(why)
     setReturning(true)
@@ -119,12 +123,12 @@ export default function StartFlow() {
       toAccount(startErrorText(err.code, err.message))
       return true
     }
-    // Their school was made, but the answer that signs them in never got here. The welcome email has the way in.
+    // Their school was made, but the answer that signs them in never got here. They know the way in, or the welcome email has it.
     if (err.code === 'SCHOOL_READY_SIGN_IN') {
       setLeaving(true)
       clearProgress()
       trackEvent('start_school_created')
-      router.replace(`/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_SCHOOL_READY}`)
+      router.replace(`/login?${LOGIN_NOTICE_PARAM}=${hasPassword.current ? LOGIN_NOTICE_SCHOOL_READY_PASSWORD : LOGIN_NOTICE_SCHOOL_READY}`)
       return true
     }
     return false
@@ -159,6 +163,8 @@ export default function StartFlow() {
     }
     // The school exists: sign its founder in before anything else can go wrong.
     startSession(session)
+    // Done with. The page stays up while a logo is saved.
+    setPassword('')
     clearProgress()
     trackEvent('start_school_created')
     // A logo that won't save is only a note.
