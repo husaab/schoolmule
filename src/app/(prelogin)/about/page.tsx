@@ -85,7 +85,7 @@ export default function AboutPage() {
           <h2 id="founder-about-title" className="sr-only">
             Who builds SchoolMule
           </h2>
-          <FounderNote quote="I build SchoolMule, and I work with every school directly: setting up your classes, your report card and your staff. When something isn’t right, you email me." />
+          <FounderNote />
           <p className="text-slate-600">
             {USAGE_CLAIM}. Write to{' '}
             <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-brand-ink underline-offset-4 hover:underline">

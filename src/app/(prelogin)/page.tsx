@@ -318,7 +318,7 @@ export default function HomePage() {
           <h2 id="founder-title" className="sr-only">
             Who builds SchoolMule
           </h2>
-          <FounderNote quote="I build SchoolMule, and I work with every school directly: setting up your classes, your report card and your staff. When something isn’t right, you email me." />
+          <FounderNote />
           <p className="text-slate-600">{USAGE_CLAIM}.</p>
         </Container>
       </Section>
