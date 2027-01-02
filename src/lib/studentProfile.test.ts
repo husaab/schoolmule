@@ -56,6 +56,8 @@ describe('parseTab', () => {
     expect(parseTab('grades', tabs)).toBe('overview')
     expect(parseTab('attendance', tabs)).toBe('attendance')
     expect(profileTabsFor({ grades: true }).map((t) => t.key)).toContain('grades')
+    expect(profileTabsFor({ grades: true }).map((t) => t.key)).not.toContain('high-school')
+    expect(profileTabsFor({ grades: false, highSchool: true }).map((t) => t.key)).toEqual(['overview', 'high-school', 'attendance', 'reports', 'messages'])
   })
 })
 

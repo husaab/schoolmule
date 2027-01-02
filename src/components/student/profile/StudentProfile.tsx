@@ -29,6 +29,7 @@ import { getStudentOverview, getStudentTermGrades } from '@/services/studentProf
 import { listConversations } from '@/services/messagingService'
 import { isApiError } from '@/services/apiClient'
 import { gradebookHref, parseTab, profileTabsFor, type ProfileTab } from '@/lib/studentProfile'
+import { isSecondaryGrade } from '@/lib/grades'
 import { accessInfo, effectiveStaffRole } from '@/lib/permissions'
 import type { OpenStudentProfile, StudentProfileView } from '@/lib/studentProfileUrl'
 import type { ConversationItem } from '@/services/types/messaging'
@@ -37,6 +38,7 @@ import ProfileHeader from './ProfileHeader'
 import TermPicker from './TermPicker'
 import OverviewTab from './OverviewTab'
 import GradesTab from './GradesTab'
+import HighSchoolTab from '@/components/highSchool/record/HighSchoolTab'
 import AttendanceTab from './AttendanceTab'
 import ReportsTab from './ReportsTab'
 import MessagesTab from './MessagesTab'
@@ -60,8 +62,6 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
   const access = accessInfo(user)
   const hasAnalytics = access.permissions.has('analytics')
   const canManageStudent = access.permissions.has('students')
-  const tabs = profileTabsFor({ grades: hasAnalytics })
-  const tab = parseTab(view.tab, tabs)
   const termParam = view.term || null
   const openClassId = view.classId || null
 
@@ -95,6 +95,11 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
       cancelled = true
     }
   }, [studentId, reloadKey])
+
+  // Credits and diploma progress: a Grade 9 to 12 student's, for whoever keeps the record.
+  const highSchool = Boolean(overview) && access.permissions.has('high_school_records') && isSecondaryGrade(overview?.student.grade)
+  const tabs = profileTabsFor({ grades: hasAnalytics, highSchool })
+  const tab = parseTab(view.tab, tabs)
 
   // ── One term's grades; runs alongside the overview (the server picks the default term) ──
   const [grades, setGrades] = useState<StudentTermGrades | null>(null)
@@ -287,6 +292,8 @@ const StudentProfile: React.FC<StudentProfileProps> = ({ view, onView, onClose }
               </div>
             )}
           </>
+        ) : tab === 'high-school' ? (
+          <HighSchoolTab studentId={studentId} />
         ) : tab === 'attendance' ? (
           <AttendanceTab overview={overview} />
         ) : tab === 'reports' ? (

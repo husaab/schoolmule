@@ -1,11 +1,12 @@
 // services/highSchoolService.ts
 // Grades 9 to 12 (/api/high-school): the school's own switch and asking
-// SchoolMule to confirm its Ontario credits, its courses, and each reporting
-// period's marks.
+// SchoolMule to confirm its Ontario credits, its courses, each reporting
+// period's marks, and each student's credits and diploma progress.
 
 import apiClient from './apiClient'
 import type {
-  Course, CourseInput, CourseList, HighSchoolSettings, HighSchoolSettingsInput, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass, ReportingPeriod, ReportingPeriodInput,
+  Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
+  PriorCreditInput, RecordCorrection, RecordDetails, ReportingPeriod, ReportingPeriodInput, RequirementId,
 } from './types/highSchool'
 
 type Envelope<T> = { status: string; message?: string; data: T }
@@ -88,3 +89,28 @@ export const lockMarks = act('lock')
 /** Corrects one locked entry; the reason is kept with it. */
 export const correctMark = async (resultId: string, body: Omit<MarkEntryInput, 'attemptId'> & { reason: string }) =>
   (await apiClient<Envelope<MarkSheet>>(`${base}/results/${resultId}`, { method: 'PATCH', body, expected: sheetRefusals })).data
+
+// ── A student's record. Every change answers the whole record. ──
+
+const student = (studentId: string) => `${base}/students/${studentId}/record`
+const changeRecord = async (path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: object) =>
+  (await apiClient<Envelope<HighSchoolRecord>>(path, { method, ...(body && { body }), expected: sheetRefusals })).data
+
+/** 404 NO_RECORD for a student in Grade 8 or below. */
+export const getHighSchoolRecord = async (studentId: string) => (await apiClient<Envelope<HighSchoolRecord>>(student(studentId), { expected: [404] })).data
+export const saveRecordDetails = (studentId: string, body: Partial<RecordDetails>) => changeRecord(student(studentId), 'PATCH', body)
+/** What it was when the student left a class: a withdrawal a transcript shows, or nothing to record. */
+export const decideLeaving = (studentId: string, attemptId: string, body: { as: 'withdrawn' | 'void'; mark?: number; reason?: string }) =>
+  changeRecord(`${student(studentId)}/courses/${attemptId}/leaving`, 'PUT', body)
+export const setCountsAs = (studentId: string, attemptId: string, body: { countsAs: string | null; substitution?: boolean; reason?: string }) =>
+  changeRecord(`${student(studentId)}/courses/${attemptId}/counts-as`, 'PUT', body)
+export const addPriorCredit = (studentId: string, body: PriorCreditInput) => changeRecord(`${student(studentId)}/prior`, 'POST', body)
+export const updatePriorCredit = (studentId: string, attemptId: string, body: PriorCreditInput) => changeRecord(`${student(studentId)}/prior/${attemptId}`, 'PATCH', body)
+export const deletePriorCredit = (studentId: string, attemptId: string) => changeRecord(`${student(studentId)}/prior/${attemptId}`, 'DELETE')
+export const addCommunityHours = (studentId: string, body: HoursInput) => changeRecord(`${student(studentId)}/hours`, 'POST', body)
+export const updateCommunityHours = (studentId: string, entryId: string, body: HoursInput) => changeRecord(`${student(studentId)}/hours/${entryId}`, 'PATCH', body)
+export const deleteCommunityHours = (studentId: string, entryId: string) => changeRecord(`${student(studentId)}/hours/${entryId}`, 'DELETE')
+/** `how: null` takes it back. */
+export const setRequirement = (studentId: string, requirement: RequirementId, body: { how: string | null; metOn?: string | null; mark?: number | null; note?: string }) =>
+  changeRecord(`${student(studentId)}/requirements/${requirement}`, 'PUT', body)
+export const getCorrections = async (attemptId: string) => (await apiClient<Envelope<{ corrections: RecordCorrection[] }>>(`${base}/corrections/${attemptId}`)).data.corrections

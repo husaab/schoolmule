@@ -202,3 +202,116 @@ export interface MarkEntryInput {
   esl?: boolean
   iep?: boolean
 }
+
+// ── A student's record: credits and diploma progress ──
+
+export type AttemptStatus = 'enrolled' | 'left' | 'withdrawn' | 'void' | 'completed' | 'failed'
+
+/** One course on the record: taken here, at another school, or credits granted as equivalent. */
+export interface CourseAttempt {
+  attemptId: string
+  source: 'class' | 'transfer' | 'equivalent'
+  classId: string | null
+  code: string | null
+  title: string
+  grade: SecondaryGrade | null
+  courseType: string | null
+  subjectArea: string | null
+  isMinistry: boolean
+  creditValue: number
+  creditEarned: number
+  online: boolean
+  span: CourseSpan | null
+  status: AttemptStatus
+  startedOn: string | null
+  endedOn: string | null
+  completedOn: string | null
+  mark: number | null
+  /** Of credits granted as equivalent: how many are compulsory. */
+  compulsoryCredits: number | null
+  /** The requirement the office counts it toward; null lets SchoolMule work it out. */
+  countsAs: string | null
+  substitution: boolean
+  otherSchool: string | null
+  reason: string | null
+  locked: boolean
+  corrections: number
+}
+
+export type RequirementId = 'literacy' | 'financial_literacy' | 'online'
+
+export interface CommunityHours {
+  entryId: string
+  doneOn: string
+  hours: number
+  activity: string
+  organization: string | null
+}
+
+export interface DiplomaProgress {
+  rules: { from: number; label: string; compulsory: number } | null
+  credits: { needed: number; earned: number; left: number }
+  compulsory: {
+    needed: number | null
+    left: number | null
+    /** Compulsory credits granted as equivalent, which fill any requirement. */
+    granted: number
+    slots: { id: string; label: string; needed: number; earned: number; courses: string[] }[]
+  }
+  other: { id: 'hours' | RequirementId; label: string; met: boolean; needed?: number; done?: number; how: string | null; metOn: string | null }[]
+  substitutions: { used: number; allowed: number }
+  /** Courses whose credit is already counted under a better try. */
+  repeated: string[]
+  ready: boolean
+  certificateReady: boolean
+  /** Of 600, once there are six Grade 12 credits; 480 makes an Ontario Scholar. */
+  scholarTotal: number | null
+}
+
+export interface RecordDetails {
+  legalLastName: string | null
+  legalFirstNames: string | null
+  grade9Year: number
+  enteredOn: string | null
+  leftOn: string | null
+  hoursRequired: number
+  diplomaOn: string | null
+  certificateOn: string | null
+  notes: string | null
+}
+
+export interface HighSchoolRecord {
+  studentId: string
+  name: string
+  grade: string
+  record: RecordDetails
+  attempts: CourseAttempt[]
+  requirements: Partial<Record<RequirementId, { how: string; metOn: string | null; mark: number | null; note: string | null }>>
+  hours: CommunityHours[]
+  progress: DiplomaProgress
+  /** Courses the student left, until the office says what that was. */
+  undecided: string[]
+  options: { slots: { id: string; label: string }[]; methods: Record<RequirementId, Record<string, string>> }
+}
+
+export interface PriorCreditInput {
+  source: 'transfer' | 'equivalent'
+  code?: string
+  title?: string
+  grade?: string
+  mark?: number
+  credits?: number
+  compulsoryCredits?: number
+  completedOn: string
+  otherSchool?: string
+  online?: boolean
+}
+export interface HoursInput { doneOn: string; hours: number; activity: string; organization: string }
+
+export interface RecordCorrection {
+  before: Record<string, unknown>
+  after: Record<string, unknown>
+  reason: string
+  changedAt: string
+  changedBy: string | null
+}

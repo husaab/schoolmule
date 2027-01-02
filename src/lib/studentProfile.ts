@@ -5,19 +5,24 @@
 import type { AssessmentScoreCell, StudentData } from '@/services/types/analytics'
 import type { AttendanceDay, AttendanceStatus, ProfileTerm } from '@/services/types/studentProfile'
 
-export type ProfileTab = 'overview' | 'grades' | 'attendance' | 'reports' | 'messages'
+export type ProfileTab = 'overview' | 'grades' | 'high-school' | 'attendance' | 'reports' | 'messages'
 
 export const PROFILE_TABS: { key: ProfileTab; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'grades', label: 'Grades' },
+  { key: 'high-school', label: 'High school' },
   { key: 'attendance', label: 'Attendance' },
   { key: 'reports', label: 'Reports' },
   { key: 'messages', label: 'Messages' },
 ]
 
-/** The tabs a viewer gets: the Grades tab needs `analytics` (its data is the analytics student detail). */
-export const profileTabsFor = ({ grades }: { grades: boolean }): { key: ProfileTab; label: string }[] =>
-  grades ? PROFILE_TABS : PROFILE_TABS.filter((t) => t.key !== 'grades')
+/**
+ * The tabs a viewer gets: Grades needs `analytics` (its data is the analytics
+ * student detail); High school needs `high_school_records` and a student in
+ * Grade 9 or above.
+ */
+export const profileTabsFor = ({ grades, highSchool = false }: { grades: boolean; highSchool?: boolean }): { key: ProfileTab; label: string }[] =>
+  PROFILE_TABS.filter((t) => (t.key !== 'grades' || grades) && (t.key !== 'high-school' || highSchool))
 
 /** The tab named in the URL, or Overview when it is unknown or not one of `tabs` (e.g. ?profileTab=grades without analytics). */
 export const parseTab = (value: string | null | undefined, tabs: { key: ProfileTab }[] = PROFILE_TABS): ProfileTab =>
