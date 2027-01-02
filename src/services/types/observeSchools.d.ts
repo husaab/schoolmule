@@ -102,6 +102,9 @@ export interface SchoolSignups {
     method: 'code' | 'google'
     state: SchoolSignupState
     schoolCode: string | null
+    /** Known once the school is made, when given. Absent on an older server. */
+    heardFrom?: string | null
+    cameFrom?: string | null
     createdAt: string
   }[]
 }

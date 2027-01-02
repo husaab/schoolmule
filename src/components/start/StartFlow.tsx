@@ -13,6 +13,7 @@ import { trackEvent } from '@/components/marketing/film/filmEvents'
 import type { LogoChoice } from '@/components/branding/LogoPicker'
 import { SignupFrame } from '@/components/signup/SignupShell'
 import { GET_STARTED_PATH } from '@/lib/authRouting'
+import { cameFrom, rememberFrom } from '@/lib/marketing/cameFrom'
 import {
   backToAccount, blankProgress, choseAPassword, clearProgress, codeSent, emailProven, loadProgress, LOGO_AGAIN, saveProgress, startErrorText,
   type ProvenBy, type SchoolDraft, type StartProgress,
@@ -101,6 +102,7 @@ export default function StartFlow() {
   const checkingSession = !user.id && !creating && !askedLongEnough && Boolean(getToken())
 
   useEffect(() => { if (!leaving) saveProgress(progress) }, [progress, leaving])
+  useEffect(() => rememberFrom(window.location.search), [])
 
   // Read when a refusal comes, so that onRefused stays the same one while they type.
   const hasPassword = useRef(false)
@@ -155,8 +157,9 @@ export default function StartFlow() {
   const create = async (school: NewSchool) => {
     setCreating(true)
     let session
+    const from = cameFrom()
     try {
-      session = await createSchool({ ticket: progress.ticket ?? '', ...school, acceptTerms: true })
+      session = await createSchool({ ticket: progress.ticket ?? '', ...school, acceptTerms: true, ...(from && { cameFrom: from }) })
     } catch (err) {
       setCreating(false)
       throw err

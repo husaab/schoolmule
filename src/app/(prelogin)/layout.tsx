@@ -5,6 +5,7 @@ import WebsiteRedirect from '@/components/landing/WebsiteRedirect'
 import NavBar from '@/components/prenavbar/navbar/Navbar'
 import Footer from '@/components/prefooter/Footer'
 import MarketingProviders from '@/components/marketing/MarketingProviders'
+import RememberFrom from '@/components/marketing/RememberFrom'
 import JsonLd from '@/components/marketing/JsonLd'
 import { organizationSchema } from '@/lib/marketing/seo'
 
@@ -26,6 +27,7 @@ export default function PreloginLayout({ children }: { children: React.ReactNode
         <WebsiteRedirect />
       </Suspense>
       <JsonLd data={organizationSchema} />
+      <RememberFrom />
       <MarketingProviders>
         <NavBar />
         <main id="main">{children}</main>

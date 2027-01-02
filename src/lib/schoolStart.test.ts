@@ -110,7 +110,7 @@ describe('the steps', () => {
 
   it('starts on the account, every grade ticked', () => {
     expect(blankProgress()).toMatchObject({ step: 'account', signupId: null, ticket: null })
-    expect(blankProgress().school).toEqual({ name: '', linkName: null, grades: START_GRADES, sizeBand: null, termCount: 2 })
+    expect(blankProgress().school).toEqual({ name: '', linkName: null, grades: START_GRADES, sizeBand: null, termCount: 2, heardFrom: '' })
   })
 
   it('a sent code opens the code step and says when another may be sent', () => {
@@ -151,7 +151,7 @@ describe('what a refresh brings back', () => {
 
   const progress = {
     ...emailProven(blankProgress(), { ticket: 'ticket-1', email: 'admin@example.test', fullName: 'Test Admin' }, 'code'),
-    school: { name: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK', 'SK', '1'], sizeBand: '50_150' as const, termCount: 3 as const },
+    school: { name: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK', 'SK', '1'], sizeBand: '50_150' as const, termCount: 3 as const, heardFrom: 'search' },
   }
 
   it('round-trips, and clearing empties it', () => {
@@ -227,8 +227,8 @@ describe('what a refresh brings back', () => {
       sessionStorage.setItem(key, junk)
       expect(loadProgress(), junk).toBeNull()
     }
-    sessionStorage.setItem(key, JSON.stringify({ step: 'account', school: { grades: ['9', '1', 'JK'], sizeBand: 'huge', termCount: 7 } }))
-    expect(loadProgress()?.school).toEqual({ name: '', linkName: null, grades: ['JK', '1'], sizeBand: null, termCount: 2 })
+    sessionStorage.setItem(key, JSON.stringify({ step: 'account', school: { grades: ['9', '1', 'JK'], sizeBand: 'huge', termCount: 7, heardFrom: 'nobody' } }))
+    expect(loadProgress()?.school).toEqual({ name: '', linkName: null, grades: ['JK', '1'], sizeBand: null, termCount: 2, heardFrom: '' })
   })
 })
 
@@ -291,7 +291,7 @@ describe('the forms', () => {
     expect(accountProblems({ fullName: 'x'.repeat(101), email: 'admin@example.test' }).fullName).toMatch(/100/)
   })
 
-  const school = { name: 'Maple Grove Academy', linkName: null, grades: ['JK'], sizeBand: '50_150' as const, termCount: 2 as const }
+  const school = { name: 'Maple Grove Academy', linkName: null, grades: ['JK'], sizeBand: '50_150' as const, termCount: 2 as const, heardFrom: '' }
 
   it('a filled-in school has nothing wrong with it', () => {
     expect(schoolProblems(school, 'available', true)).toEqual({})
@@ -301,7 +301,7 @@ describe('the forms', () => {
   })
 
   it('names each thing that is missing', () => {
-    expect(schoolProblems({ name: ' x ', linkName: '1a', grades: [], sizeBand: null, termCount: 2 }, 'invalid', false)).toEqual({
+    expect(schoolProblems({ name: ' x ', linkName: '1a', grades: [], sizeBand: null, termCount: 2, heardFrom: '' }, 'invalid', false)).toEqual({
       name: "Enter your school's name.",
       linkName: 'Start with a letter.',
       grades: 'Pick at least one grade.',

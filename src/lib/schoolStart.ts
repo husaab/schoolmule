@@ -7,7 +7,7 @@
 // the backend's (services/schoolSignup/rules.js). Which names are taken or
 // reserved is the server's to say.
 
-import { cleanSchoolName, codeFromName, SCHOOL_NAME_MAX, SCHOOL_NAME_MIN } from '@/lib/observeSchools'
+import { cleanSchoolName, codeFromName, HEARD_FROM, SCHOOL_NAME_MAX, SCHOOL_NAME_MIN } from '@/lib/observeSchools'
 import { passwordDraftError } from '@/lib/passwordSettings'
 import type { CodeSent, LinkNameCheck, SignupProof, SizeBand, TermCount } from '@/services/types/schoolSignup'
 
@@ -120,6 +120,8 @@ export interface SchoolDraft {
   grades: string[]
   sizeBand: SizeBand | null
   termCount: TermCount
+  /** One of HEARD_FROM, or '' while it isn't answered. It never has to be. */
+  heardFrom: string
 }
 
 /** How they proved their email. A code makes an account that needs a password; Google's may have one. */
@@ -150,7 +152,7 @@ export const blankProgress = (): StartProgress => ({
   resendAt: null,
   ticket: null,
   provenBy: null,
-  school: { name: '', linkName: null, grades: [...START_GRADES], sizeBand: null, termCount: DEFAULT_TERM_COUNT },
+  school: { name: '', linkName: null, grades: [...START_GRADES], sizeBand: null, termCount: DEFAULT_TERM_COUNT, heardFrom: '' },
   logoPicked: false,
 })
 
@@ -202,6 +204,7 @@ function readProgress(raw: string | null): StartProgress | null {
       grades: Array.isArray(grades) ? START_GRADES.filter((g) => grades.includes(g)) : [...START_GRADES],
       sizeBand: SIZE_BANDS.find((b) => b.value === saved.school?.sizeBand)?.value ?? null,
       termCount: TERM_SPLITS.find((t) => t.value === saved.school?.termCount)?.value ?? DEFAULT_TERM_COUNT,
+      heardFrom: HEARD_FROM.find((h) => h.value === saved.school?.heardFrom)?.value ?? '',
     },
     logoPicked: saved.logoPicked === true,
   }
