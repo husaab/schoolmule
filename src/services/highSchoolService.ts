@@ -7,7 +7,7 @@ import apiClient, { ApiError, handleSessionFailure, isApiError } from './apiClie
 import { refusalText } from '@/lib/readOnly'
 import type { CommentsStatus } from '@/lib/reportRoster'
 import type {
-  Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, LeftBehindTerm, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
+  ClassWithoutCourse, Course, CourseInput, CourseList, HighSchoolRecord, HighSchoolSettings, HighSchoolSettingsInput, HoursInput, LeftBehindTerm, MarkEntryInput, MarkSheet, MinistryCourse, PeriodClass,
   PriorCreditInput, RecordCorrection, RecordDetails, ReportingPeriod, ReportingPeriodInput, RequirementId, Transcript, TranscriptIssue,
 } from './types/highSchool'
 
@@ -73,9 +73,9 @@ export const deleteReportingPeriod = async (periodId: string) => {
   await apiClient(`${base}/reporting-periods/${periodId}`, { method: 'DELETE', expected: refusals })
 }
 
-/** Every class it reports on for the office; a teacher's own classes for a teacher. */
+/** Every class it reports on, and its term's classes with no course: all of them for the office, a teacher's own for a teacher. */
 export const getPeriodClasses = async (periodId: string) =>
-  (await apiClient<Envelope<{ period: ReportingPeriod; classes: PeriodClass[] }>>(`${base}/reporting-periods/${periodId}/classes`)).data.classes
+  (await apiClient<Envelope<{ period: ReportingPeriod; classes: PeriodClass[]; withoutCourse: ClassWithoutCourse[] }>>(`${base}/reporting-periods/${periodId}/classes`)).data
 
 /** For the Report Cards page: whose marks are all locked, and which courses still wait. */
 export const getReportCardReadiness = async (periodId: string) =>

@@ -19,11 +19,12 @@ import PageHeader, { PAGE, PAGE_BODY, PAGE_LEAD, headerPrimary } from '@/compone
 import { useAccess } from '@/hooks/useAccess'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
+import { classHref } from '@/lib/classroomRoutes'
 import { STATUS_TONE, countByStatus, currentPeriod, dayWords, periodRoles, roleLabel, statusWords } from '@/lib/courseMarks'
 import { todayIso } from '@/lib/paymentRequests'
 import { deleteReportingPeriod, getPeriodClasses, getReportingPeriods, makeReportingPeriods } from '@/services/highSchoolService'
 import { getTermsBySchool } from '@/services/termService'
-import type { MarkSheetStatus, PeriodClass, ReportingPeriod } from '@/services/types/highSchool'
+import type { ClassWithoutCourse, MarkSheetStatus, PeriodClass, ReportingPeriod } from '@/services/types/highSchool'
 import type { TermPayload } from '@/services/types/term'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
@@ -45,7 +46,7 @@ function CourseMarks() {
   const filters = useFilterParams()
   const [periods, setPeriods] = useState<ReportingPeriod[] | null>(null)
   const [terms, setTerms] = useState<TermPayload[]>([])
-  const [classes, setClasses] = useState<{ periodId: string; rows: PeriodClass[] | null } | null>(null)
+  const [classes, setClasses] = useState<{ periodId: string; rows: PeriodClass[] | null; withoutCourse: ClassWithoutCourse[] } | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [modal, setModal] = useState<{ period: ReportingPeriod | null } | null>(null)
@@ -64,10 +65,14 @@ function CourseMarks() {
   useEffect(() => {
     if (!openId) return
     let live = true
-    getPeriodClasses(openId).then((rows) => { if (live) setClasses({ periodId: openId, rows }) }, () => { if (live) setClasses({ periodId: openId, rows: null }) })
+    getPeriodClasses(openId).then(
+      (d) => { if (live) setClasses({ periodId: openId, rows: d.classes, withoutCourse: d.withoutCourse }) },
+      () => { if (live) setClasses({ periodId: openId, rows: null, withoutCourse: [] }) },
+    )
     return () => { live = false }
   }, [openId, periods])
   const rows = classes?.periodId === openId ? classes?.rows : undefined
+  const withoutCourse = rows ? classes!.withoutCourse : []
   const counts = rows ? countByStatus(rows) : null
   const status = STATUSES.find((s) => s === filters.get('status')) ?? ''
   const shown = rows?.filter((c) => !status || c.status === status) ?? []
@@ -181,6 +186,25 @@ function CourseMarks() {
                 <ul className="mt-2">{shown.map(row)}</ul>
                 {shown.length === 0 && <p className="py-10 text-center text-sm text-slate-500">No class is {statusWords(status as MarkSheetStatus).toLowerCase()} here.</p>}
               </>
+            )}
+            {withoutCourse.length > 0 && (
+              <section aria-labelledby="without-course" className="mt-8">
+                <h2 id="without-course" className="font-display text-base font-semibold text-slate-900">Classes with no course</h2>
+                <p className="mt-0.5 text-sm text-slate-600">They report no marks. If one should, open it and choose its course.</p>
+                <ul className="mt-2">
+                  {withoutCourse.map((c) => (
+                    <li key={c.classId} className="border-b border-line">
+                      <Link href={classHref(c.classId, 'settings')} className="flex min-h-14 items-center gap-3 py-2 transition-colors hover:bg-side focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-900">Grade {c.grade} {c.subject}</span>
+                          <span className="block truncate text-sm text-slate-500">{c.teacherName}</span>
+                        </span>
+                        <ChevronRightIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
           </>
         )}

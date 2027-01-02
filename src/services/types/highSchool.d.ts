@@ -161,6 +161,9 @@ export interface PeriodClass {
   returnedNote: string | null
 }
 
+/** A Grade 9 to 12 class with no course: it reports no marks. */
+export type ClassWithoutCourse = Pick<PeriodClass, 'classId' | 'subject' | 'grade' | 'teacherName'>
+
 export interface MarkSheetStudent {
   attemptId: string
   studentId: string
