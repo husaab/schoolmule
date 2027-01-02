@@ -6,6 +6,7 @@ import Modal from '../../shared/modal'
 import { useUserStore } from '@/store/useUserStore'
 import { useAccess } from '@/hooks/useAccess'
 import { pickableTeachers, defaultLead } from '@/lib/classTeacherChoices'
+import { defaultTermId } from '@/lib/defaultTerm'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { createClass } from '@/services/classService'
 import type { ClassPayload } from '@/services/types/class'
@@ -103,6 +104,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
         const res = await getTermsBySchool(user.school!)
         if (res.status === 'success') {
           setTerms(res.data)
+          setTermId((current) => defaultTermId(res.data, current))
         } else {
           showNotification('Failed to load terms list', 'error')
         }

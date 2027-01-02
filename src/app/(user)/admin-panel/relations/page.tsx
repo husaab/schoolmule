@@ -6,16 +6,19 @@ import AdminBackLink from '@/components/adminPanel/AdminBackLink';
 import Spinner from '@/components/Spinner';
 import SearchableSelect from '@/components/ui/SearchableSelect';
 import { useUserStore } from '@/store/useUserStore';
-import { useEffect, useState, useMemo, Suspense } from 'react';
+import { useCallback, useEffect, useState, useMemo, Suspense } from 'react';
 import { getAllParentStudents } from '@/services/parentStudentService';
 import { ParentStudentPayload } from '@/services/types/parentStudent';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useFilterParams, useDebouncedParam } from '@/hooks/useFilterParams';
-import AddRelationModal, { PresetStudent } from '@/components/relation/add/page';
+import AddPeopleModal from '@/components/adminUsers/addPeople/AddPeopleModal';
+import AddRelationModal from '@/components/relation/add/page';
+import type { PresetStudent } from '@/components/relation/StudentPicker';
 import DeleteRelationModal from '@/components/relation/delete/page';
 import EditRelationModal from '@/components/relation/edit/page';
 import { getGradeDisplayName, getGradeNumericValue, GradeValue } from '@/lib/schoolUtils';
 import {
+  LinkIcon,
   MagnifyingGlassIcon,
   PencilSquareIcon,
   PlusIcon,
@@ -23,7 +26,7 @@ import {
   UserIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
-import PageHeader, { PAGE_BODY, headerPrimary } from '@/components/shell/PageHeader'
+import PageHeader, { PAGE_BODY, headerButton, headerPrimary } from '@/components/shell/PageHeader'
 
 interface FamilyGroup {
   studentId: string;
@@ -42,31 +45,31 @@ const ParentStudentRelationsContent = () => {
   const [loading, setLoading] = useState(true);
   const gradeFilter = get('grade');
   const [searchTerm, setSearchTerm] = useDebouncedParam(filters, 'q');
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [addPresetStudent, setAddPresetStudent] = useState<PresetStudent | null>(null);
+  /** Add parents, for these children; null while it is closed. */
+  const [addingFor, setAddingFor] = useState<PresetStudent[] | null>(null);
+  const [showLinkModal, setShowLinkModal] = useState(false);
   const [deletingRelation, setDeletingRelation] = useState<ParentStudentPayload | null>(null);
   const [editingRelation, setEditingRelation] = useState<ParentStudentPayload | null>(null);
 
-  useEffect(() => {
-    const loadRelations = async () => {
-      if (!user.school || user.school === 'null') return;
+  const loadRelations = useCallback(async () => {
+    if (!user.school || user.school === 'null') return;
 
-      try {
-        const res = await getAllParentStudents();
-        if (res.status === 'success' && res.data) {
-          setRelations(res.data);
-        } else {
-          notify('Failed to load parent-student relations', 'error');
-        }
-      } catch {
+    try {
+      const res = await getAllParentStudents();
+      if (res.status === 'success' && res.data) {
+        setRelations(res.data);
+      } else {
         notify('Failed to load parent-student relations', 'error');
-      } finally {
-        setLoading(false);
       }
-    };
-
-    loadRelations();
+    } catch {
+      notify('Failed to load parent-student relations', 'error');
+    } finally {
+      setLoading(false);
+    }
   }, [user.school, notify]);
+  useEffect(() => {
+    void loadRelations();
+  }, [loadRelations]);
 
   const grades = useMemo(() => {
     const set = new Set<string>();
@@ -128,10 +131,7 @@ const ParentStudentRelationsContent = () => {
     );
   };
 
-  const openAdd = (preset: PresetStudent | null) => {
-    setAddPresetStudent(preset);
-    setShowAddModal(true);
-  };
+  const openAdd = (preset: PresetStudent | null) => setAddingFor(preset ? [preset] : []);
 
   const hasFilters = searchTerm !== '' || gradeFilter !== '';
 
@@ -144,10 +144,16 @@ const ParentStudentRelationsContent = () => {
           title="Parent-Student Relations"
           meta={loading ? undefined : `${groups.length} student${groups.length !== 1 ? 's' : ''} · ${filteredRelations.length} relation${filteredRelations.length !== 1 ? 's' : ''}`}
           back={<AdminBackLink />}
+          actions={(
+            <button type="button" onClick={() => setShowLinkModal(true)} className={headerButton}>
+              <LinkIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              Link an account
+            </button>
+          )}
           primary={(
             <button type="button" onClick={() => openAdd(null)} className={headerPrimary}>
               <PlusIcon className="h-4 w-4" />
-              Add Relation
+              Add parents
             </button>
           )}
         />
@@ -200,7 +206,7 @@ const ParentStudentRelationsContent = () => {
                   className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent text-white rounded-xl hover:bg-accent-strong transition-all font-medium cursor-pointer"
                 >
                   <PlusIcon className="h-5 w-5" />
-                  Add your first relation
+                  Add parents
                 </button>
               )}
             </div>
@@ -293,14 +299,11 @@ const ParentStudentRelationsContent = () => {
       </main>
 
       <AddRelationModal
-        isOpen={showAddModal}
-        presetStudent={addPresetStudent}
-        onClose={() => {
-          setShowAddModal(false);
-          setAddPresetStudent(null);
-        }}
+        isOpen={showLinkModal}
+        onClose={() => setShowLinkModal(false)}
         onAdd={handleAdd}
       />
+      {addingFor && <AddPeopleModal isOpen start="parents" family={addingFor} onClose={() => setAddingFor(null)} onChanged={loadRelations} />}
       {deletingRelation && (
         <DeleteRelationModal
           isOpen={true}

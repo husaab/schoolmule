@@ -223,6 +223,8 @@ export interface ClassStreamData {
   /** Dated classwork in the next two weeks, earliest first. */
   upcoming: ComingUpRow[]
   audience: StreamAudience
+  /** The class has something in its gradebook. Missing from an older server. */
+  hasAssessments?: boolean
 }
 
 // ---------------------------------------------------------------------------

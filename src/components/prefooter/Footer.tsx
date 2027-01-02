@@ -2,7 +2,7 @@ import { FC } from 'react'
 import Link from 'next/link'
 import Logo from '@/components/marketing/Logo'
 import StoreBadges from '@/components/marketing/StoreBadges'
-import { CONTACT_EMAIL, PRODUCT_LINKS, SCHOOL_LINKS } from '@/lib/marketing/site'
+import { CONTACT_EMAIL, PRODUCT_LINKS, RESOURCE_LINKS, SCHOOL_LINKS } from '@/lib/marketing/site'
 import AccountColumn from './AccountColumn'
 import FooterColumn from './FooterColumn'
 
@@ -24,6 +24,7 @@ const COLUMNS = [
     ],
   },
   { title: 'Schools', links: SCHOOL_LINKS },
+  { title: 'Guides', links: RESOURCE_LINKS },
   {
     title: 'Company',
     links: [
@@ -38,11 +39,11 @@ const Footer: FC = () => {
   const year = new Date().getFullYear()
   return (
     <footer className="mk border-t border-hairline bg-white">
-      <div className="mx-auto grid w-full max-w-[1200px] gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.3fr_2fr] lg:px-8">
+      <div className="mx-auto grid w-full max-w-[1200px] gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_2.8fr] lg:px-8">
         <div className="grid content-start gap-4">
           <Logo />
           <p className="max-w-xs leading-relaxed text-slate-600">
-            The school system for small independent schools in Ontario, from JK to Grade 8.
+            School management software for small private schools in Ontario, JK to Grade 8.
           </p>
           <a
             href={`mailto:${CONTACT_EMAIL}`}
@@ -56,7 +57,7 @@ const Footer: FC = () => {
             <StoreBadges from="footer" placement="footer" />
           </div>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
           {COLUMNS.map((col) => (
             <FooterColumn key={col.title} title={col.title} links={col.links} />
           ))}

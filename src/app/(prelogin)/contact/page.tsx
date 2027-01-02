@@ -8,7 +8,7 @@ import { breadcrumbSchema, pageMetadata } from '@/lib/marketing/seo'
 import { CONTACT_EMAIL, DEMO_MINUTES } from '@/lib/marketing/site'
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Contact',
+  title: 'Contact SchoolMule',
   description: 'Ask SchoolMule anything: pricing for your school, switching from what you use now, or how something works.',
   path: '/contact',
 })

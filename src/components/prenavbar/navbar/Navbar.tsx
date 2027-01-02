@@ -12,7 +12,7 @@ import { useSignedInHome } from '@/components/marketing/useSignedInHome'
 
 // The website's navbar: a floating bar with the main call to action, "Start
 // your school", always in reach (on phones it tops the menu). Product opens a
-// menu with the overview first, then the four views, then the school pages.
+// menu with the overview first, then the four views, then the kinds of school.
 //
 // Also used by the sign-in and sign-up pages, so it takes no props. A
 // signed-in visitor gets one way back to the app instead of Log in, Sign up,
@@ -20,6 +20,7 @@ import { useSignedInHome } from '@/components/marketing/useSignedInHome'
 
 const NAV = [
   { href: '/pricing', label: 'Pricing' },
+  { href: '/guides', label: 'Guides' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
 ]
@@ -156,14 +157,14 @@ const NavBar: FC = () => {
                     </Link>
                   ))}
                   <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                    Built for small independent schools in Ontario, from JK to Grade 8.
+                    Made for small private schools in Ontario, JK to Grade 8.
                   </p>
                 </div>
               </div>
             </div>
           </div>
           {NAV.map((l) => (
-            <Link key={l.href} href={l.href} className={linkClass(pathname === l.href)}>
+            <Link key={l.href} href={l.href} className={linkClass(pathname === l.href || !!pathname?.startsWith(`${l.href}/`))}>
               {l.label}
             </Link>
           ))}
@@ -243,6 +244,7 @@ const NavBar: FC = () => {
               {l.label}
             </Link>
           ))}
+          <p className="px-3 pb-1 pt-4 text-sm font-medium text-slate-600">By school</p>
           {SCHOOL_LINKS.map((l) => (
             <Link key={l.href} href={l.href} className="mk-rise flex items-center gap-3 rounded-2xl px-3 py-3 text-lg font-semibold text-ink hover:bg-mist [animation-delay:220ms]">
               <span aria-hidden className="size-2.5 rounded-full bg-slate-300" />

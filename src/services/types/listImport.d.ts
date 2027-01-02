@@ -3,7 +3,7 @@
 // lists): /api/list-import. A batch is the files dropped at one time; each
 // sheet in them says what it holds and which field each column goes to.
 
-export type ImportKind = 'students' | 'staff' | 'classes'
+export type ImportKind = 'students' | 'staff' | 'parents' | 'classes'
 export type SheetKind = ImportKind | 'unknown' | 'skip'
 
 export type ImportStatus = 'draft' | 'applied' | 'undone'
@@ -65,6 +65,8 @@ export interface ImportSummary {
   rows?: ImportCounts
   /** Records it made, once it has come in. */
   created?: ImportCounts
+  /** Parents who had an account, and were linked to their children. */
+  linkedParents?: number
   // What the check said, once it has come in: the first 200 of each. The three lists go after 30 days, and aren't in the list of imports.
   /** Rows that didn't come in. */
   leftOut?: { rows: number; problems?: ImportProblem[] }
@@ -84,13 +86,17 @@ export interface ImportAdmin {
   email: string
 }
 
-/** A student (with a grade) or a member of staff (with an email) who isn't here yet. */
+/** A student (with a grade), or a member of staff or a parent (with an email), who isn't here yet. */
 export interface NewPerson {
   sheetId: string
   row: number
   name: string
   grade?: string
   email?: string
+  /** A parent's children, by name. */
+  children?: string[]
+  /** A parent who can sign in already, and is only linked to these children. */
+  hasAccount?: boolean
 }
 
 /** A class that will be made, and who gets it. */
@@ -117,7 +123,7 @@ export interface ImportBatch extends ImportListItem {
   sheets: ImportSheet[]
   /** The year its lists go into. Absent from a server that doesn't say. */
   schoolYear?: { id: string; label: string }
-  /** Staff this batch made who have no invitation yet. Absent on a draft. */
+  /** Staff and parents this batch made who have no invitation yet. Absent on a draft. */
   invitesPending?: number
   /** What the undo did, once it is undone. */
   undone?: UndoneResult
@@ -145,6 +151,8 @@ export interface CheckCounts {
   already: number
   /** Rows left out. A row that comes in without a value isn't one. */
   problems: number
+  /** Parents who have an account and get linked to their children. */
+  linked?: number
 }
 
 export interface ImportProblem {
@@ -176,6 +184,8 @@ export interface ImportCheck {
   newStudentsTotal: number
   newStaff: NewPerson[]
   newStaffTotal: number
+  newParents: NewPerson[]
+  newParentsTotal: number
   admins: ImportAdmin[]
   adminsTotal: number
   /** The classes that will be made. */
@@ -191,12 +201,17 @@ export interface ImportCheck {
 
 export interface ImportApplied {
   counts: Record<ImportKind, { created: number }>
+  linkedParents?: number
   invitesPending: number
 }
 
 export interface ImportInvites {
   sent: number
+  /** Today's limit is reached (`full`), or the email couldn't be sent. They can be tried again. */
   refused: number
+  /** Who this call didn't get to. */
+  left: number
+  full: boolean
 }
 
 export interface KeptRecord {

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import LogoPicker, { type LogoChoice } from '@/components/branding/LogoPicker'
-import { cleanSchoolName } from '@/lib/observeSchools'
+import { cleanSchoolName, HEARD_FROM } from '@/lib/observeSchools'
 import {
-  asksForPassword, defaultLinkName, isPasswordRefusal, linkNameError, linkNameStatus, LOGO_AGAIN, refusedNameText, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startPasswordError, startSchoolYear,
+  asksForPassword, defaultLinkName, isPasswordRefusal, linkNameError, linkNameStatus, LOGO_AGAIN, refusedNameText, schoolNameProblem, schoolProblems, SIZE_BANDS, START_GRADES, startPasswordError, startSchoolYear, TERM_SPLITS,
   type LinkNameAnswer, type SchoolDraft, type SchoolProblems,
 } from '@/lib/schoolStart'
 import { isApiError } from '@/services/apiClient'
@@ -136,7 +136,7 @@ export default function SchoolStep({
       return
     }
     try {
-      await onCreate({ schoolName: cleanSchoolName(draft.name), linkName, grades: draft.grades, sizeBand: draft.sizeBand, ...(password && { password }) })
+      await onCreate({ schoolName: cleanSchoolName(draft.name), linkName, grades: draft.grades, sizeBand: draft.sizeBand, termCount: draft.termCount, ...(password && { password }), ...(draft.heardFrom && { heardFrom: draft.heardFrom }) })
     } catch (err) {
       if (onRefused(err)) return
       const next = failureOf(err)
@@ -221,6 +221,20 @@ export default function SchoolStep({
           <FieldError id="start-size-error">{problems.sizeBand}</FieldError>
         </fieldset>
 
+        <fieldset aria-describedby="start-term-dates">
+          <legend className={labelClass}>How is your school year split?</legend>
+          <div className="flex flex-wrap gap-2">
+            {TERM_SPLITS.map(({ value, label }) => (
+              <Chip key={value} id={`start-term-count-${value}`} type="radio" name="term-count" checked={draft.termCount === value} onChange={() => onChange({ termCount: value })} className="h-11 flex-[1_1_90px] px-2">
+                {label}
+              </Chip>
+            ))}
+          </div>
+          <p id="start-term-dates" className="mt-2 text-sm text-slate-600">
+            {TERM_SPLITS.find((t) => t.value === draft.termCount)?.dates.join(', ')}. You can change the dates later.
+          </p>
+        </fieldset>
+
         <div>
           <p className={labelClass}>School logo <span className="font-medium text-slate-500">(optional)</span></p>
           <LogoPicker
@@ -251,6 +265,14 @@ export default function SchoolStep({
         ) : !needed && (
           <button type="button" onClick={() => setAsking('opened')} className={`${linkClass} cursor-pointer text-sm`}>Add a password too</button>
         )}
+
+        <div>
+          <label htmlFor="start-heard" className={labelClass}>How did you hear about SchoolMule? <span className="font-medium text-slate-500">(optional)</span></label>
+          <select id="start-heard" value={draft.heardFrom} onChange={(e) => onChange({ heardFrom: e.target.value })} className={`${fieldClass(false)} cursor-pointer`}>
+            <option value="">Choose one</option>
+            {HEARD_FROM.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
 
         <div>
           <label htmlFor="start-terms" className="flex cursor-pointer items-start gap-3 text-sm text-slate-700">

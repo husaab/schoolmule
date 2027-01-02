@@ -25,6 +25,8 @@ import VoidQrCardsModal from '@/components/studentAccounts/VoidQrCardsModal'
 import ViewAsStudentModal from '@/components/studentAccounts/ViewAsStudentModal'
 import CancelInviteModal from '@/components/studentAccounts/CancelInviteModal'
 import ImportEmailsModal from '@/components/studentAccounts/ImportEmailsModal'
+import ImportDialog from '@/components/listImport/ImportDialog'
+import { useListImportOn } from '@/hooks/useListImportOn'
 import {
   getStudentAccounts,
   printQrCards,
@@ -55,12 +57,14 @@ import {
   gradeLabel,
   isStatusFilter,
   printNeedsConfirm,
+  readyToInvite,
   settingsSummary,
   type RowAction,
   type StatusFilter,
 } from '@/lib/studentAccounts'
 import {
   ArrowPathIcon,
+  ArrowUpTrayIcon,
   Cog6ToothIcon,
   InboxArrowDownIcon,
   ExclamationTriangleIcon,
@@ -85,6 +89,7 @@ type ModalState =
   | { kind: 'delete'; row: StudentAccountRow }
   | { kind: 'cancel_invite'; row: StudentAccountRow }
   | { kind: 'import' }
+  | { kind: 'import_students' }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -96,6 +101,7 @@ const StudentAccountsContent = () => {
   const { topGrade } = useSchoolGrades()
   // Accounts are the `users` area; the classroom settings behind the header
   // button are school setup (the API refuses a save without it).
+  const offersImport = useListImportOn()
   const canEditSettings = useUserStore((s) => can(s.user, 'school_setup'))
 
   const filters = useFilterParams()
@@ -171,6 +177,8 @@ const StudentAccountsContent = () => {
     })
   }, [shown])
 
+  // Everyone on the page who has an email and no login yet.
+  const ready = useMemo(() => (settings ? readyToInvite(scoped, settings) : []), [scoped, settings])
   const selectedRows = useMemo(() => shown.filter((r) => selected.has(r.studentId)), [shown, selected])
 
   const replaceRow = (next: StudentAccountRow) =>
@@ -352,6 +360,12 @@ const StudentAccountsContent = () => {
     }
   }
   const closeModal = () => setModal(null)
+  const importEmails = (look: string) => (
+    <button type="button" onClick={() => setModal({ kind: 'import' })} className={look}>
+      <InboxArrowDownIcon className={`h-4 w-4 ${look === headerButton ? 'text-slate-500' : ''}`} />
+      Import emails
+    </button>
+  )
 
   return (
     <>
@@ -361,18 +375,29 @@ const StudentAccountsContent = () => {
         <PageHeader
           title="Student accounts"
           back={<AdminBackLink />}
-          actions={canEditSettings && (
-            <button type="button" onClick={() => settings && setModal({ kind: 'settings' })} disabled={!settings} className={headerButton}>
-              <Cog6ToothIcon className="h-4 w-4 text-slate-500" />
-              Classroom settings
-            </button>
+          actions={(
+            <>
+              {canEditSettings && (
+                <button type="button" onClick={() => settings && setModal({ kind: 'settings' })} disabled={!settings} className={headerButton}>
+                  <Cog6ToothIcon className="h-4 w-4 text-slate-500" />
+                  Classroom settings
+                </button>
+              )}
+              {offersImport && (
+                <button type="button" onClick={() => setModal({ kind: 'import_students' })} className={headerButton}>
+                  <ArrowUpTrayIcon className="h-4 w-4 text-slate-500" />
+                  Import students
+                </button>
+              )}
+              {ready.length > 0 && importEmails(headerButton)}
+            </>
           )}
-          primary={(
-            <button type="button" onClick={() => setModal({ kind: 'import' })} className={headerPrimary}>
-              <InboxArrowDownIcon className="h-4 w-4" />
-              Import emails
+          primary={ready.length > 0 ? (
+            <button type="button" onClick={() => setModal({ kind: 'invite', rows: ready })} className={headerPrimary}>
+              <PaperAirplaneIcon className="h-4 w-4" />
+              {ready.length === 1 ? 'Invite the student who is ready' : `Invite all ${ready.length} who are ready`}
             </button>
-          )}
+          ) : importEmails(headerPrimary)}
         />
         <div className={PAGE_BODY}>
           <p className={PAGE_LEAD}>{settings ? settingsSummary(settings, topGrade) : 'Invite students with the email they already have.'}</p>
@@ -635,6 +660,7 @@ const StudentAccountsContent = () => {
           onInvite={(ids) => void inviteSaved(ids)}
         />
       )}
+      <ImportDialog kind="students" isOpen={modal?.kind === 'import_students'} onClose={closeModal} onChanged={load} />
       {modal?.kind === 'cancel_invite' && (
         <CancelInviteModal isOpen onClose={closeModal} row={modal.row} onSaved={replaceRow} />
       )}

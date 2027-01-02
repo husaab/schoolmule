@@ -170,8 +170,8 @@ describe('setupOf', () => {
 describe('checkSaved', () => {
   const none = { create: 0, already: 0, problems: 0 }
   const answer: ImportCheck = {
-    counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, classes: none }, problems: [], problemCounts: {}, ready: true,
-    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
+    counts: { students: { create: 3, already: 0, problems: 0 }, staff: none, parents: none, classes: none }, problems: [], problemCounts: {}, ready: true,
+    newStudents: [], newStudentsTotal: 0, newStaff: [], newStaffTotal: 0, newParents: [], newParentsTotal: 0, admins: [], adminsTotal: 0, classPlan: [], classPlanTotal: 0, changedColumns: [], enrolSummary: null, checkToken: 't1',
   }
   const flow = (over: Partial<Parameters<typeof checkSaved>[0]> = {}) => {
     const now = { sheets: [sheet('a', 'name')] }

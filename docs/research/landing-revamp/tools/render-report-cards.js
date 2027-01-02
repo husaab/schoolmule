@@ -249,12 +249,46 @@ function skReportCardHTML() {
   return out;
 }
 
+// ── Faith-school report cards (/for/christian-schools, /for/islamic-schools) ─
+// The same general template, with the school's own subjects first. Invented
+// students and teachers, like the rest.
+const schoolTypeReportCardHTML = ({ student, subjects }) => () =>
+  getReportCardHTML({
+    schoolInfo: SCHOOL_INFO,
+    schoolAssets: SCHOOL_ASSETS,
+    term: 'Term 1',
+    student: { school: 'Brightwater Academy', ...student },
+    subjects: subjects.map(([subject, grade]) => ({ subject, grade })),
+    feedbacks: subjects.map(([subject, , work_habits, behavior, comment]) => ({ subject, work_habits, behavior, comment })),
+    generatedDate: '2027-02-12',
+  });
+
+const bibleReportCardHTML = schoolTypeReportCardHTML({
+  student: { name: 'Emma Clarke', grade: '4', oen: '234-567-890', homeroomTeacher: 'Rachel Bennett', daysOfAbsence: 1 },
+  subjects: [
+    ['Bible', 90.5, 'E', 'E', 'Emma listens closely and asks thoughtful questions about the stories we read. She retold the parable of the Good Samaritan in her own words and linked it to how we treat each other at recess. Next step: support her answers with a verse from the passage.'],
+    ['Math', 87.0, 'G', 'E', 'Emma multiplies two-digit numbers accurately and explained her steps clearly in our bake sale project. Next step: estimate first, so that she can spot an answer that does not make sense.'],
+    ['Language Arts', 84.5, 'G', 'E', 'Emma writes with imagination and reads aloud with expression. Next step: reread her work for missing punctuation.'],
+  ],
+});
+
+const quranReportCardHTML = schoolTypeReportCardHTML({
+  student: { name: 'Yusuf Karim', grade: '5', oen: '345-678-901', homeroomTeacher: 'Layla Saleh', daysOfAbsence: 2 },
+  subjects: [
+    ['Quran', 92.0, 'E', 'E', 'Yusuf recites clearly and is careful with his tajweed. He revises his earlier surahs each week without being reminded. Next step: slow down at the longer verses so that every letter is heard.'],
+    ['Math', 88.5, 'G', 'E', 'Yusuf solves multi-step problems with decimals and checks his own work. Next step: write down each step, even when he can do it in his head.'],
+    ['Arabic', 85.0, 'G', 'E', 'Yusuf reads short passages with improving accuracy. Next step: use three new words in full sentences each week.'],
+  ],
+});
+
 // ── Render ──────────────────────────────────────────────────────────────────
 // pages: which PDF pages to export. Page 1 -> <name>.jpg, page N -> <name>-pN.jpg
 const JOBS = [
   { name: 'report-card-grade5', html: grade5ReportCardHTML, pages: [1, 2] },
   { name: 'progress-report-grade5', html: grade5ProgressReportHTML, pages: [1] },
   { name: 'kindergarten-report', html: skReportCardHTML, pages: [1] },
+  { name: 'report-card-bible', html: bibleReportCardHTML, pages: [2] },
+  { name: 'report-card-quran', html: quranReportCardHTML, pages: [2] },
 ];
 
 const FORBIDDEN = /\bundefined\b|\bnull\b|\bNaN\b|\[object|al ?haadi|majida/;

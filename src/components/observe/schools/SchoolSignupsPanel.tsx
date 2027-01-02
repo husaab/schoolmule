@@ -8,7 +8,7 @@ import Panel from '@/components/observe/Panel'
 import StateBlock from '@/components/observe/StateBlock'
 import { SchoolPill } from '@/components/observe/pills'
 import { fmtDateTime, timeAgo } from '@/components/observe/format'
-import { signupCountsLine, signupStateLabel } from '@/lib/observeSchools'
+import { signupCountsLine, signupSource, signupStateLabel } from '@/lib/observeSchools'
 import { listSchoolSignups } from '@/services/observeSchoolsService'
 import type { SchoolSignups, SchoolSignupState } from '@/services/types/observeSchools'
 
@@ -46,13 +46,14 @@ export default function SchoolSignupsPanel() {
         <StateBlock kind="empty" message="Nobody has started a school yet" />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-y border-white/[0.06] text-left text-[11px] uppercase tracking-wide text-slate-500">
                 <th scope="col" className="px-5 py-2 font-semibold">Person</th>
                 <th scope="col" className="px-3 py-2 font-semibold">How</th>
                 <th scope="col" className="px-3 py-2 font-semibold">Got to</th>
                 <th scope="col" className="px-3 py-2 font-semibold">School</th>
+                <th scope="col" className="px-3 py-2 font-semibold">Heard from</th>
                 <th scope="col" className="px-5 py-2 text-right font-semibold">Started</th>
               </tr>
             </thead>
@@ -66,6 +67,7 @@ export default function SchoolSignupsPanel() {
                   <td className="px-3 py-2.5 text-xs text-slate-400">{s.method === 'google' ? 'Google' : 'Email code'}</td>
                   <td className={`px-3 py-2.5 text-xs font-medium ${STATE_TONE[s.state]}`}>{signupStateLabel(s.state)}</td>
                   <td className="px-3 py-2.5 text-xs text-slate-500">{s.schoolCode ? <SchoolPill school={s.schoolCode} /> : '–'}</td>
+                  <td className="px-3 py-2.5 text-xs text-slate-400">{signupSource(s) ?? '–'}</td>
                   <td className="px-5 py-2.5 text-right text-xs text-slate-400" title={fmtDateTime(s.createdAt)}>{timeAgo(s.createdAt)}</td>
                 </tr>
               ))}

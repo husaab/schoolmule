@@ -75,6 +75,23 @@ export const hiddenSchoolNote = (origin: ObserveSchool['origin']): string =>
     ? 'Hidden, this school can still be reached by its own link and by search.'
     : "A hidden school can't be signed up for; its administrators still invite people."
 
+/** The answers to "How did you hear about SchoolMule?" on /start. The backend keeps the same words (services/schoolSignup/source.js). */
+export const HEARD_FROM: { value: string; label: string }[] = [
+  { value: 'school', label: 'Another school' },
+  { value: 'search', label: 'Google or another search' },
+  { value: 'ai', label: 'ChatGPT or another AI' },
+  { value: 'social', label: 'Facebook, LinkedIn or Reddit' },
+  { value: 'event', label: 'An association or event' },
+  { value: 'letter', label: 'A letter or email from SchoolMule' },
+  { value: 'other', label: 'Something else' },
+]
+
+/** Where a new school came from: their answer, then the link they followed. Null when neither is known. */
+export function signupSource({ heardFrom, cameFrom }: { heardFrom?: string | null; cameFrom?: string | null }): string | null {
+  const answer = HEARD_FROM.find((h) => h.value === heardFrom)?.label
+  return [answer, cameFrom ? `link: ${cameFrom}` : null].filter(Boolean).join(' · ') || null
+}
+
 const SIGNUP_STATES: Record<SchoolSignupState, string> = {
   code_sent: 'Code sent',
   has_account: 'Already had an account',

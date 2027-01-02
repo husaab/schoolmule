@@ -35,6 +35,7 @@ export default function FeatureRows({ features, columns = 2 }: { features: Featu
           <li key={f.title} className="border-b border-hairline">
             <button
               type="button"
+              aria-label={`${f.title}: ${f.summary}`}
               onClick={() => {
                 setOpen(f)
                 trackEvent('feature_open', { feature: f.title })
@@ -42,7 +43,7 @@ export default function FeatureRows({ features, columns = 2 }: { features: Featu
               className="group grid w-full grid-cols-[5.5rem_1fr_auto] items-center gap-4 py-4 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 sm:grid-cols-[7rem_1fr_auto] sm:gap-5"
             >
               <span className="relative block aspect-[8/5] overflow-hidden rounded-lg bg-mist ring-1 ring-ink/[0.06]">
-                <Image src={f.src} alt="" fill sizes="112px" className="object-cover object-left-top" />
+                <Image src={f.src} alt={f.alt} fill sizes="112px" className="object-cover object-left-top" />
               </span>
               <span className="grid gap-0.5">
                 <span className="font-semibold text-ink">{f.title}</span>

@@ -10,7 +10,7 @@ import { WEBSITE_PATHS, isPublicFormPath, isPublicShopPath, resolveRedirect } fr
 import { PLANS, formatPrice } from '@/lib/billing'
 import { isWebsiteSection } from '@/lib/publicRoutes'
 import { PRICE_ANSWER, PRICE_CHOICES, PRICING_DESCRIPTION, pricedSoftwareSchema } from './pricing'
-import { MARKETING_PAGES } from './site'
+import { MARKETING_PAGES, OPEN_PAGES } from './site'
 
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
 
@@ -86,10 +86,9 @@ describe('/pricing', () => {
   it('opens signed out, and every website page behaves the same', () => {
     const nobody = { id: null, role: null, isVerifiedEmail: false, isVerifiedSchool: false }
     expect(resolveRedirect('/pricing', { hasToken: false, user: nobody })).toBeNull()
-    // The free timetable generator is a tool, not a way in: someone signed in may use it too, so it never sends them home.
-    const forSignedInToo: string[] = ['/timetable-generator']
-    expect(MARKETING_PAGES.filter((p) => !WEBSITE_PATHS.includes(p) && !forSignedInToo.includes(p))).toEqual([])
-    expect(WEBSITE_PATHS.filter((p) => forSignedInToo.includes(p))).toEqual([])
-    expect(MARKETING_PAGES.map((p) => p.split('/')[1]).filter((s) => s && !isWebsiteSection(s))).toEqual([])
+    expect(MARKETING_PAGES.filter((p) => !WEBSITE_PATHS.includes(p))).toEqual([])
+    // The guides and the free timetable generator aren't a way in: someone signed in may use them too, so they never send them home.
+    expect(WEBSITE_PATHS.filter((p) => (OPEN_PAGES as readonly string[]).includes(p))).toEqual([])
+    expect([...MARKETING_PAGES, ...OPEN_PAGES].map((p) => p.split('/')[1]).filter((s) => s && !isWebsiteSection(s))).toEqual([])
   })
 })

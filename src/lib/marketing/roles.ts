@@ -67,9 +67,9 @@ export const ROLE_PAGES: RolePageData[] = [
     pill: 'For principals, owners and office staff',
     title: { plain: 'See the whole school, ', accent: 'without chasing it.' },
     lead: 'Report cards, timetables, staff hours, approvals and every family conversation, in one place your whole office shares.',
-    metaTitle: 'School Administration Software for Independent Schools',
+    metaTitle: 'Private School Administration Software',
     metaDescription:
-      'Report cards for a whole class at once, timetables built from your rules, staff hours by pay period, approvals, staff roles and every family conversation. Built for Ontario independent schools.',
+      'Run a small private school from one place: registration, attendance, report cards, timetables, staff hours and every family message. Free for 30 days.',
     chapter: 'office',
     jobs: [
       {
@@ -136,9 +136,9 @@ export const ROLE_PAGES: RolePageData[] = [
     pill: 'For teachers',
     title: { plain: 'Attendance and grades in minutes. ', accent: 'Families told in one click.' },
     lead: 'Your day, your classes and your families in one place. Enter a grade once, and students and parents see it when you publish.',
-    metaTitle: 'Gradebook, Attendance and Report Card Software for Teachers',
+    metaTitle: 'Gradebook and Report Cards for Small Schools',
     metaDescription:
-      'A gradebook that saves as you type, attendance in seconds, Publish & Notify emails to families, and parent questions that arrive with the assessment attached.',
+      'An online gradebook for small schools that saves as teachers type, with attendance, report card comments, and grades sent to parents in one click.',
     chapter: 'teachers',
     jobs: [
       {
@@ -205,9 +205,9 @@ export const ROLE_PAGES: RolePageData[] = [
     pill: 'For parents and guardians',
     title: { plain: 'Know how your child is doing, ', accent: 'without calling the office.' },
     lead: 'Grades with the teacher’s feedback, a short summary of the week, and a direct line to the teacher, from any phone.',
-    metaTitle: 'Parent Portal for Independent Schools',
+    metaTitle: 'Parent Portal for Small Private Schools',
     metaDescription:
-      'Parents see their child’s grades with the teacher’s feedback, a short summary of the week and the school calendar, and can ask the teacher about a specific grade. No app needed.',
+      'See your child’s published grades, attendance and report cards, and ask the teacher a question from the grade itself. No app needed.',
     chapter: 'parents',
     existingUsers: true,
     jobs: [

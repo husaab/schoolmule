@@ -4,7 +4,7 @@
 import { keptInOrder, keptReason, summaryLine } from '@/lib/listImport'
 import type { UndoneResult } from '@/services/types/listImport'
 
-const WHAT = { student: 'Student', user: 'Staff', class: 'Class' }
+const WHAT = { student: 'Student', user: 'Account', class: 'Class' }
 const SHOWN = 50
 
 interface Props {

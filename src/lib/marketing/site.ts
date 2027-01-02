@@ -47,7 +47,8 @@ export const FILM = {
   poster: '/videos/schoolmule-demo-poster.jpg',
   length: '1:41',
   seconds: 101,
-  uploadDate: '2026-10-24',
+  // With its time zone, which Google asks for (Search Console, Videos).
+  uploadDate: '2026-10-24T09:00:00-04:00',
 }
 
 export interface Chapter {
@@ -86,8 +87,27 @@ export const PRODUCT_LINKS = [
   { href: '/for/students', label: 'Students', blurb: 'Classwork, quizzes and feedback', view: 'students' as ViewKey },
 ]
 
-export const SCHOOL_LINKS = [{ href: '/for/islamic-schools', label: 'Islamic schools' }]
+export const SCHOOL_LINKS = [
+  { href: '/for/private-schools', label: 'Private schools' },
+  { href: '/for/new-schools', label: 'New schools' },
+  { href: '/for/islamic-schools', label: 'Islamic schools' },
+  { href: '/for/christian-schools', label: 'Christian schools' },
+  { href: '/for/montessori-schools', label: 'Montessori schools' },
+  { href: '/for/micro-schools', label: 'Micro-schools' },
+  { href: '/high-school', label: 'High schools (coming)' },
+]
 
+/** The footer's reading list. */
+export const RESOURCE_LINKS = [
+  { href: '/guides', label: 'All guides' },
+  { href: '/guides/start-a-private-school-in-ontario', label: 'Start a private school' },
+  { href: '/guides/new-school-records-checklist', label: 'New school checklist' },
+  { href: '/guides/ontario-private-school-report-cards', label: 'Ontario report cards' },
+  { href: '/guides/school-management-software-cost', label: 'What software costs' },
+  { href: '/compare', label: 'Compare SchoolMule' },
+]
+
+// Someone signed in who opens one of these goes home instead (lib/websiteVisit).
 export const MARKETING_PAGES = [
   '/',
   '/product',
@@ -96,29 +116,75 @@ export const MARKETING_PAGES = [
   '/for/teachers',
   '/for/parents',
   '/for/students',
+  '/for/private-schools',
+  '/for/new-schools',
   '/for/islamic-schools',
+  '/for/christian-schools',
+  '/for/montessori-schools',
+  '/for/micro-schools',
   '/about',
   '/demo',
   '/contact',
-  '/timetable-generator',
 ] as const
+
+// Pages for anyone, signed in or not: a teacher whose school uses SchoolMule
+// can open a guide or the timetable generator from Google without being sent
+// to the dashboard.
+export const OPEN_PAGES = [
+  '/timetable-generator',
+  '/guides',
+  '/guides/start-a-private-school-in-ontario',
+  '/guides/new-school-records-checklist',
+  '/guides/ontario-private-school-report-cards',
+  '/guides/school-management-software-cost',
+  '/compare',
+  '/compare/dreamclass',
+  '/compare/gradelink',
+  '/compare/edsby',
+  '/compare/google-classroom-and-spreadsheets',
+  '/high-school',
+  '/privacy',
+  '/terms',
+] as const
+
+export type WebsitePage = (typeof MARKETING_PAGES)[number] | (typeof OPEN_PAGES)[number]
 
 // When each page's words last changed, for the sitemap's <lastmod>. Google
 // only trusts lastmod when it is accurate, so bump a page's date when you
 // change what it says (not for styling), and add new pages here.
-export const PAGE_UPDATED: Record<(typeof MARKETING_PAGES)[number] | '/privacy' | '/terms', string> = {
-  '/': '2026-12-30',
-  '/product': '2026-10-26',
+export const PAGE_UPDATED: Record<WebsitePage, string> = {
+  '/': '2027-01-02',
+  '/product': '2027-01-02',
   '/pricing': '2027-01-02',
-  '/for/school-leaders': '2026-10-26',
-  '/for/teachers': '2026-11-27',
-  '/for/parents': '2026-11-27',
+  '/for/school-leaders': '2027-01-02',
+  '/for/teachers': '2027-01-02',
+  '/for/parents': '2027-01-02',
   '/for/students': '2026-11-27',
-  '/for/islamic-schools': '2026-12-30',
-  '/about': '2026-10-26',
+  '/for/private-schools': '2027-01-02',
+  '/for/new-schools': '2027-01-02',
+  '/for/islamic-schools': '2027-01-02',
+  '/for/christian-schools': '2027-01-02',
+  '/for/montessori-schools': '2027-01-02',
+  '/for/micro-schools': '2027-01-02',
+  '/guides': '2027-01-02',
+  '/guides/start-a-private-school-in-ontario': '2027-01-02',
+  '/guides/new-school-records-checklist': '2027-01-02',
+  '/guides/ontario-private-school-report-cards': '2027-01-02',
+  '/guides/school-management-software-cost': '2027-01-02',
+  '/compare': '2027-01-02',
+  '/compare/dreamclass': '2027-01-02',
+  '/compare/gradelink': '2027-01-02',
+  '/compare/edsby': '2027-01-02',
+  '/compare/google-classroom-and-spreadsheets': '2027-01-02',
+  '/high-school': '2027-01-02',
+  '/about': '2027-01-02',
   '/demo': '2026-12-30',
   '/contact': '2026-10-25',
-  '/timetable-generator': '2026-12-29',
+  '/timetable-generator': '2027-01-02',
   '/privacy': '2027-01-02',
   '/terms': '2026-10-25',
 }
+
+/** "January 2, 2027", for a page that says when it was last checked. */
+export const longDate = (iso: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })

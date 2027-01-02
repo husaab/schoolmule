@@ -28,6 +28,9 @@ import DraftsPanel from '@/components/classes/home/DraftsPanel'
 import ToReviewPanel from '@/components/classes/home/ToReviewPanel'
 import { useCollapsedGrades } from '@/hooks/useCollapsedGrades'
 import { useFilterParams } from '@/hooks/useFilterParams'
+import { useListImportOn } from '@/hooks/useListImportOn'
+import { IMPORT_PARAM } from '@/lib/oneKindImport'
+import ImportDialog from '@/components/listImport/ImportDialog'
 import {
   allCollapsed,
   cardLabels,
@@ -83,7 +86,10 @@ function ClassesHomeContent() {
   const canWrite = (user.role === 'ADMIN' && can(user, 'school_setup')) || selectedYear?.isActive !== false
   const showNotification = useNotificationStore((s) => s.showNotification)
 
-  const { get, setParams } = useFilterParams()
+  const { get, setParams } = useFilterParams({ transient: [IMPORT_PARAM] })
+  const offersImport = useListImportOn() && canWrite
+  const importing = offersImport && get(IMPORT_PARAM) === '1'
+  const setImporting = (open: boolean) => setParams({ [IMPORT_PARAM]: open ? '1' : null })
   const view: ClassesView = get('view') === 'list' ? 'list' : 'cards'
   const term = get('term', 'active')
   const showArchived = get('archived') === '1'
@@ -283,6 +289,7 @@ function ClassesHomeContent() {
           view={view}
           onViewChange={(v) => setParams({ view: v === 'cards' ? null : v })}
           onAdd={canWrite ? () => setShowAdd(true) : undefined}
+          onImport={offersImport ? () => setImporting(true) : undefined}
         />
         <div className={`${PAGE_BODY} flex flex-col gap-4`}>
           <ClassesToolbar
@@ -339,6 +346,7 @@ function ClassesHomeContent() {
         </div>
       </main>
 
+      <ImportDialog kind="classes" isOpen={importing} onClose={() => setImporting(false)} onChanged={load} />
       {showAdd && <ClassAddModal isOpen onClose={() => setShowAdd(false)} onAdd={() => void load()} />}
 
       {identityCard && (

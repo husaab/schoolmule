@@ -11,6 +11,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import SearchableSelect from '@/components/ui/SearchableSelect'
 import UserViewModal from '@/components/adminUsers/UserViewModal'
 import UserFormModal from '@/components/adminUsers/UserFormModal'
+import AddPeopleModal from '@/components/adminUsers/addPeople/AddPeopleModal'
 import UserDeleteModal from '@/components/adminUsers/UserDeleteModal'
 import UserArchiveModal from '@/components/adminUsers/UserArchiveModal'
 import UserUnarchiveModal from '@/components/adminUsers/UserUnarchiveModal'
@@ -29,6 +30,8 @@ import {
 } from '@/components/adminUsers/userDisplay'
 import { AccessRoleChip } from '@/components/adminRoles/roleDisplay'
 import { useAccess } from '@/hooks/useAccess'
+import type { PeopleKind } from '@/lib/addPeople'
+import { IMPORT_PARAM } from '@/lib/oneKindImport'
 import { getSchoolUsers } from '@/services/adminUserService'
 import { SchoolRole, SchoolUser } from '@/services/types/adminUser'
 import type { PreviewView } from '@/lib/previewViews'
@@ -58,6 +61,10 @@ const ROLE_TABS: { value: RoleFilter; label: string }[] = [
   { value: 'PARENT', label: 'Parents' },
 ]
 
+/** The page with Add people open on this kind. */
+const ADD_PARAM = 'add'
+const peopleKind = (value: string): PeopleKind | null => (value === 'staff' || value === 'parents' ? value : null)
+
 // The access-role filter: any, the built-ins only, or one custom role (by id).
 const ACCESS_ANY = 'ALL'
 const ACCESS_BUILT_IN = 'builtin'
@@ -69,7 +76,7 @@ const UsersContent = () => {
   const { fullAdmin } = useAccess()
   // Filters live in the URL (and the page's filter memory) so Back, refresh
   // and sidebar re-clicks restore them. Modal/selection state stays local.
-  const filters = useFilterParams()
+  const filters = useFilterParams({ transient: [ADD_PARAM, IMPORT_PARAM] })
   const { get, setParams } = filters
   const [users, setUsers] = useState<SchoolUser[]>([])
   const [loading, setLoading] = useState(true)
@@ -81,13 +88,17 @@ const UsersContent = () => {
   const statusFilter = get('status', 'ALL') as StatusFilter
   const accessFilter = get('access', ACCESS_ANY)
 
+  // Add people opens from a link too (Muley, the app), on the form or on the spreadsheet import.
+  const importing = peopleKind(get(IMPORT_PARAM))
+  const adding = importing ?? peopleKind(get(ADD_PARAM))
+  const setAdding = (kind: PeopleKind | null) => setParams({ [ADD_PARAM]: kind, [IMPORT_PARAM]: null })
+
   const [viewing, setViewing] = useState<SchoolUser | null>(null)
   const [editing, setEditing] = useState<SchoolUser | null>(null)
   const [deleting, setDeleting] = useState<SchoolUser | null>(null)
   const [archiving, setArchiving] = useState<SchoolUser | null>(null)
   const [unarchiving, setUnarchiving] = useState<SchoolUser | null>(null)
   const [previewing, setPreviewing] = useState<{ user: SchoolUser; view?: PreviewView } | null>(null)
-  const [adding, setAdding] = useState(false)
 
   const load = useCallback(async () => {
     setError(null)
@@ -183,9 +194,9 @@ const UsersContent = () => {
             </Link>
           )}
           primary={(
-            <button type="button" onClick={() => setAdding(true)} className={headerPrimary}>
+            <button type="button" onClick={() => setAdding(roleFilter === 'PARENT' ? 'parents' : 'staff')} className={headerPrimary}>
               <UserPlusIcon className="h-4 w-4" />
-              Add user
+              Add people
             </button>
           )}
         />
@@ -507,17 +518,8 @@ const UsersContent = () => {
           }}
         />
       )}
-      {(adding || editing) && (
-        <UserFormModal
-          isOpen
-          onClose={() => {
-            setAdding(false)
-            setEditing(null)
-          }}
-          user={editing}
-          onSaved={upsert}
-        />
-      )}
+      {editing && <UserFormModal isOpen onClose={() => setEditing(null)} user={editing} onSaved={upsert} />}
+      {adding && <AddPeopleModal isOpen start={adding} onClose={() => setAdding(null)} onChanged={load} importFirst={importing !== null} />}
       {deleting && (
         <UserDeleteModal
           isOpen={Boolean(deleting)}

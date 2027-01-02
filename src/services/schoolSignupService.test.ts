@@ -33,9 +33,9 @@ describe('schoolSignupService', () => {
       [() => continueWithGoogle({ code: 'popup' }), 'google', { code: 'popup' }],
       [() => checkLinkName({ ticket: 't1', name: 'Maple Grove Academy', linkName: 'maplegrove' }), 'check', { ticket: 't1', name: 'Maple Grove Academy', linkName: 'maplegrove' }],
       [
-        () => createSchool({ ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', acceptTerms: true }),
+        () => createSchool({ ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', termCount: 2, acceptTerms: true }),
         'school',
-        { ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', acceptTerms: true },
+        { ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', termCount: 2, acceptTerms: true },
       ],
     ]
     for (const [call, route, body] of calls) {
@@ -48,7 +48,7 @@ describe('schoolSignupService', () => {
 
   it('a password travels with the school, in the body', async () => {
     fetchMock.mockResolvedValue(answer(200, { status: 'success', data: {} }))
-    await createSchool({ ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', acceptTerms: true, password: 'made-up' })
+    await createSchool({ ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', termCount: 2, acceptTerms: true, password: 'made-up' })
     expect(lastCall().path).toBe('/public/school-signup/school')
     expect(JSON.parse(lastCall().body as string).password).toBe('made-up')
   })

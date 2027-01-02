@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
-  adminInviteError, adminSummary, adminsToSend, blankAdmin, codeFromName, hiddenSchoolNote, logoFileError, schoolNameError, signupCountsLine, signupStateLabel,
+  adminInviteError, adminSummary, adminsToSend, blankAdmin, codeFromName, hiddenSchoolNote, logoFileError, schoolNameError, signupCountsLine, signupSource, signupStateLabel,
 } from './observeSchools'
 
 describe('observeSchools', () => {
+  it('says where a new school came from, as far as it is known', () => {
+    expect(signupSource({ heardFrom: 'search', cameFrom: 'ofis' })).toBe('Google or another search · link: ofis')
+    expect(signupSource({ heardFrom: null, cameFrom: 'letter' })).toBe('link: letter')
+    for (const none of [{}, { heardFrom: null, cameFrom: null }, { heardFrom: 'a word from a newer server' }]) expect(signupSource(none)).toBeNull()
+  })
+
   it('previews the same code the server makes', () => {
     expect(codeFromName('Greenhill Islamic School')).toBe('GREENHILLISLAMICSCHOOL')
     expect(codeFromName('École Sainte-Thérèse')).toBe('ECOLESAINTETHERESE')

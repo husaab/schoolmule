@@ -57,6 +57,10 @@ const notice = (id: string, postedAt: string, extra: Partial<StreamNotice> = {})
   ...extra,
 })
 
+// The posts below are from October 2026: a date in another year says its year.
+beforeAll(() => void vi.useFakeTimers({ now: new Date('2026-10-20T16:00:00Z'), toFake: ['Date'] }))
+afterAll(() => void vi.useRealTimers())
+
 describe('buildFeed', () => {
   it('interleaves posts and notices newest first', () => {
     const feed = buildFeed(

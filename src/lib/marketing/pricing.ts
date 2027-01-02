@@ -20,8 +20,9 @@ export const PRICE_ANSWER =
   `SchoolMule is free for 30 days, with no card. After that it is ${small.price} for a school with ${small.range}, ${medium.price} for ${medium.range} and ${large.price} for ${large.range}, plus applicable taxes. ` +
   `Every plan has every feature, and paying by the year gives you two months free. ${planRange(BIGGER)}, talk to us.`
 
+/** What Google shows under the pricing page's title. */
 export const PRICING_DESCRIPTION =
-  `SchoolMule is free for 30 days, with no card. Then ${PLANS.slice(0, -1).map((p) => formatPrice(p.monthlyCents)).join(', ')} or ${formatPrice(PLANS[PLANS.length - 1].monthlyCents)} a month by the size of your school, with every feature in every plan.`
+  `School software priced in Canadian dollars: ${PLANS.slice(0, -1).map((p) => formatPrice(p.monthlyCents)).join(', ')} or ${formatPrice(PLANS[PLANS.length - 1].monthlyCents)} a month by the size of your school. Every feature in every plan, free for 30 days, with no card.`
 
 /** "$790, $1,790 or $2,750" */
 export const ANNUAL_PRICES = `${PLANS.slice(0, -1).map((p) => formatPrice(p.annualCents)).join(', ')} or ${formatPrice(PLANS[PLANS.length - 1].annualCents)}`

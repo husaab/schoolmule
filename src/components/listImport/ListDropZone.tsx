@@ -4,8 +4,8 @@
 // your lists). The files are read at once, and the page that says what was
 // understood opens. Nothing is saved to the school here. The line about OpenAI
 // is here because this is the last moment before anything is sent.
-// With `onStudents` (Students → Import students) it takes one file of students
-// and hands on what was read.
+// With `only` (ImportDialog) it takes one file of that kind and hands on what
+// was read.
 
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import Link from 'next/link'
@@ -14,9 +14,9 @@ import { ArrowUpTrayIcon, ExclamationTriangleIcon } from '@heroicons/react/24/ou
 import Spinner from '@/components/Spinner'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import { AI_PRIVACY_PATH, IMPORT_ACCEPT, YOUR_IMPORTS_PATH, checkFiles, dropFailure, importPath } from '@/lib/listImport'
-import { oneFile, readStudentList } from '@/lib/studentListImport'
+import { ONE_KIND, oneFile, readList } from '@/lib/oneKindImport'
 import { createBatch, deleteBatch, updateSheet } from '@/services/listImportService'
-import type { ImportBatch } from '@/services/types/listImport'
+import type { ImportBatch, ImportKind } from '@/services/types/listImport'
 
 interface Trouble {
   says: string[]
@@ -28,27 +28,18 @@ interface Trouble {
 }
 
 const LISTS = {
-  title: 'Drop your files here',
-  about: 'Student lists, staff lists and class lists. Excel or CSV, in whatever layout you keep them.',
-  choose: 'Choose files',
+  drop: 'Drop your files here',
+  needs: 'Student lists, staff lists and class lists. Excel or CSV, in whatever layout you keep them.',
   picker: 'Your lists',
   after: 'We show you what we understood before anything is added to your school, and you can undo an import afterwards. Up to 6 files at a time, 2 MB each.',
 }
-const STUDENTS: typeof LISTS = {
-  title: 'Drop your student list here',
-  about: 'CSV or Excel, in whatever layout you keep it. It needs each student’s name and grade. Parents’ contact details can come in too.',
-  choose: 'Choose a file',
-  picker: 'Your student list',
-  after: 'You check everything before it is added to your school, and you can undo it afterwards. Up to 1,000 students and 2 MB.',
-}
-
 interface Props {
-  /** Only one file of students is wanted. `sure`: it reads like a list of students. */
-  onStudents?: (batch: ImportBatch, sure: boolean) => void
+  /** Only one file of this kind is wanted. `sure`: it reads like one. */
+  only?: { kind: ImportKind; onRead: (batch: ImportBatch, sure: boolean) => void }
 }
 
-export default function ListDropZone({ onStudents }: Props) {
-  const says = onStudents ? STUDENTS : LISTS
+export default function ListDropZone({ only }: Props) {
+  const says = only ? ONE_KIND[only.kind] : LISTS
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const here = useRef(true)
@@ -73,9 +64,9 @@ export default function ListDropZone({ onStudents }: Props) {
     setTrouble(null)
     setReading(files)
     try {
-      if (onStudents) {
-        const { batch, sure } = await readStudentList(files[0], { createBatch, updateSheet, deleteBatch })
-        if (here.current) onStudents(batch, sure)
+      if (only) {
+        const { batch, sure } = await readList(files[0], only.kind, { createBatch, updateSheet, deleteBatch })
+        if (here.current) only.onRead(batch, sure)
         // The dialog was closed meanwhile, so nobody is waiting for it.
         else void deleteBatch(batch.batchId).catch(() => {})
         return
@@ -93,7 +84,7 @@ export default function ListDropZone({ onStudents }: Props) {
 
   const take = (picked: File[]) => {
     if (reading || !picked.length) return
-    const tooMany = onStudents && oneFile(picked)
+    const tooMany = only && oneFile(picked)
     if (tooMany) return setTrouble({ says: [tooMany], files: [], next: null })
     const { files, problems } = checkFiles(picked)
     if (problems.length) setTrouble({ says: problems, files, next: files.length ? 'others' : null })
@@ -127,7 +118,7 @@ export default function ListDropZone({ onStudents }: Props) {
 
         {reading ? (
           <div role="status">
-            <p className="font-display text-xl font-semibold text-slate-900">{onStudents ? 'Matching your columns…' : reading.length === 1 ? 'Reading your file…' : `Reading your ${reading.length} files…`}</p>
+            <p className="font-display text-xl font-semibold text-slate-900">{only ? 'Matching your columns…' : reading.length === 1 ? 'Reading your file…' : `Reading your ${reading.length} files…`}</p>
             <p className="mx-auto mt-1 max-w-[46ch] break-words text-[15px] text-slate-600">
               {reading.map((f) => f.name).join(', ')}. This can take up to a minute.
             </p>
@@ -135,9 +126,9 @@ export default function ListDropZone({ onStudents }: Props) {
         ) : (
           <>
             <div>
-              <h2 className="font-display text-xl font-semibold text-slate-900">{says.title}</h2>
+              <h2 className="font-display text-xl font-semibold text-slate-900">{says.drop}</h2>
               <p className="mx-auto mt-1 max-w-[46ch] text-pretty text-[15px] text-slate-600">
-                {says.about}
+                {says.needs}
               </p>
             </div>
             {trouble && (
@@ -156,8 +147,8 @@ export default function ListDropZone({ onStudents }: Props) {
                 </button>
               )}
               {/* In the dialog it takes the keyboard, which would stay on the page behind. */}
-              <button type="button" autoFocus={Boolean(onStudents)} onClick={() => input.current?.click()} className={trouble?.next ? headerButton : headerPrimary}>
-                {!trouble ? says.choose : onStudents ? 'Choose another file' : 'Choose other files'}
+              <button type="button" autoFocus={Boolean(only)} onClick={() => input.current?.click()} className={trouble?.next ? headerButton : headerPrimary}>
+                {only ? (trouble ? 'Choose another file' : 'Choose a file') : trouble ? 'Choose other files' : 'Choose files'}
               </button>
             </div>
             {/* What it says is in the privacy policy too: change both together. */}
@@ -170,7 +161,7 @@ export default function ListDropZone({ onStudents }: Props) {
         <input
           ref={input}
           type="file"
-          multiple={!onStudents}
+          multiple={!only}
           hidden
           accept={IMPORT_ACCEPT}
           aria-label={says.picker}

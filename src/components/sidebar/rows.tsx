@@ -4,7 +4,7 @@
 // window is), a finger's 44 px in the phone's drawer.
 
 import Link from 'next/link'
-import type { ComponentType, ReactNode, SVGProps } from 'react'
+import { useId, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { navTourTarget } from '@/components/tours/navTargets'
 import { AreaTile, areaOf, type Area } from '@/components/shell/areas'
@@ -93,9 +93,15 @@ export function NavSection({ label, path, icon, isOpen, onToggle, isActive, badg
   )
 }
 
-/** Splits a long section into groups. */
-export function SubNavGroup({ label }: { label: string }) {
-  return <p className="select-none pb-1 pl-11 pt-3 text-xs text-(--side-muted)">{label}</p>
+/** A group of pages in a long section, under its own heading. */
+export function SubNavGroup({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div role="group" aria-labelledby={id} className="space-y-0.5">
+      <p id={id} className="mb-1 ml-11 mr-3 select-none border-b border-(--side-rule) pb-1.5 pt-4 text-[13px] font-semibold leading-5 text-(--side-strong)">{label}</p>
+      {children}
+    </div>
+  )
 }
 
 export function SubNavItem({ href, label, isActive, dot }: { href: string; label: string; isActive: boolean; dot?: string }) {

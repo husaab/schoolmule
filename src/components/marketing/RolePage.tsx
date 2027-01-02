@@ -7,6 +7,7 @@ import FilmPlayer from './film/FilmPlayer'
 import WatchFilmButton from './film/WatchFilmButton'
 import { PhoneFrame, SampleData, ScreenFrame, Tray } from './frames'
 import JsonLd from './JsonLd'
+import StartLink from './StartLink'
 import StoreBadges from './StoreBadges'
 import { Accent, Container, cx, H1, H2, Lead, Pill, Section } from './ui'
 import { SAME_MOMENT, type RolePageData } from '@/lib/marketing/roles'
@@ -65,7 +66,8 @@ export default function RolePage({ data }: { data: RolePageData }) {
             </H1>
             <Lead className="mk-rise mk-rise-2">{data.lead}</Lead>
             <div className="mk-rise mk-rise-3 flex w-full flex-wrap gap-3 max-sm:[&>*]:w-full">
-              <DemoLink from={`${data.slug}-hero`} />
+              {/* Parents and students can't start a school: theirs asks the school to. */}
+              {data.closer ? <DemoLink from={`${data.slug}-hero`} /> : <StartLink from={`${data.slug}-hero`}>Start your school free</StartLink>}
               <WatchFilmButton from={`${data.slug}-hero`} start={clip.start} showLength={false}>
                 Watch this part
               </WatchFilmButton>

@@ -21,7 +21,7 @@ import { USAGE_CLAIM, VIEW_COLOURS, type ViewKey } from '@/lib/marketing/site'
 // plan has. Every price comes from lib/billing; say only what the billing page
 // and the backend really do.
 
-export const metadata: Metadata = pageMetadata({ title: 'Pricing', description: PRICING_DESCRIPTION, path: PRICING_PATH })
+export const metadata: Metadata = pageMetadata({ title: 'School Management Software Pricing in CAD', description: PRICING_DESCRIPTION, path: PRICING_PATH })
 
 type Included = [Tone, typeof BookOpenIcon, string]
 
@@ -155,7 +155,10 @@ export default function PricingPage() {
               </div>
             ))}
           </div>
-          <TextLink href="/product" className="mt-10">See how SchoolMule works</TextLink>
+          <div className="mt-10 flex flex-wrap gap-x-8 gap-y-3">
+            <TextLink href="/product">See how SchoolMule works</TextLink>
+            <TextLink href="/guides/school-management-software-cost">What other school software costs</TextLink>
+          </div>
         </Container>
       </Section>
 

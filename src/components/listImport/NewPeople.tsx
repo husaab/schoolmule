@@ -3,7 +3,7 @@
 // Who will be made, by name, before anything is. A school that already has
 // records sees here if someone it has would come in a second time.
 
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { ChevronDownIcon } from '@heroicons/react/24/outline'
 import { gradeLabel } from '@/lib/studentAccounts'
 import type { NewPerson } from '@/services/types/listImport'
@@ -13,6 +13,7 @@ import { useFirst } from './useFirst'
 const WORDS = {
   students: { title: 'New students', about: 'Each of them is added as a new student. Look for anyone your school already has.' },
   staff: { title: 'New staff', about: 'Each of them gets a new account. Look for anyone your school already has.' },
+  parents: { title: 'Parents and their children', about: 'A parent sees their child’s marks, reports and messages. Make sure each one has the right child.' },
 }
 const FEW = 10
 
@@ -39,10 +40,16 @@ export default function NewPeople({ kind, people, total }: { kind: keyof typeof 
       <div id={id} hidden={!open} className="text-slate-600">
         <p className="text-sm">{about}</p>
         <ul className="mt-3 grid grid-cols-1 gap-x-10 border-t border-line text-sm md:grid-cols-2">
-          {shown.map(({ sheetId, row, name, grade, email }) => (
-            <li key={`${sheetId}-${row}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2">
-              <bdi className="min-w-0 break-words font-medium text-slate-900">{name}</bdi>
-              <span className="min-w-0 break-words">{grade ? gradeLabel(grade) : email && <Email>{email}</Email>}</span>
+          {shown.map(({ sheetId, row, name, grade, email, children, hasAccount }) => (
+            <li key={`${sheetId}-${row}-${email ?? ''}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2">
+              <span className="min-w-0 break-words">
+                <bdi className="font-medium text-slate-900">{name || email}</bdi>
+                {children && <span className="block">{children.map((child, i) => <Fragment key={`${i} ${child}`}>{i > 0 && ', '}<bdi>{child}</bdi></Fragment>)}</span>}
+              </span>
+              <span className="min-w-0 break-words">
+                {grade ? gradeLabel(grade) : email && <Email>{email}</Email>}
+                {hasAccount && <span className="block text-xs text-slate-500">Has an account</span>}
+              </span>
             </li>
           ))}
         </ul>

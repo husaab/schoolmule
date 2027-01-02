@@ -2,7 +2,10 @@ import apiClient from './apiClient';
 import {
   AdminUserResponse,
   ImpersonationStart,
+  InvitedUser,
   InviteUserRequest,
+  ParentInviteStatus,
+  ParentsOnFile,
   SchoolUser,
   SchoolUserDetails,
   UpdateSchoolUserRequest,
@@ -19,9 +22,20 @@ export const getSchoolUsers = () =>
 export const getSchoolUserDetails = (userId: string) =>
   apiClient<AdminUserResponse<SchoolUserDetails>>(`/admin/users/${userId}`);
 
+/** GET /admin/users/parents-on-file — who is on the students' files and has no account yet */
+export const getParentsOnFile = () =>
+  apiClient<AdminUserResponse<ParentsOnFile>>('/admin/users/parents-on-file');
+
+/** POST /admin/users/invite-parents — up to ten of them: the server waits 0.6 s between two emails */
+export const inviteParentsOnFile = (emails: string[]) =>
+  apiClient<AdminUserResponse<{ results: { email: string; status: ParentInviteStatus }[] }>>('/admin/users/invite-parents', {
+    method: 'POST',
+    body: { emails },
+  });
+
 /** POST /admin/users — creates a pre-approved account and emails a set-password link */
 export const inviteSchoolUser = (payload: InviteUserRequest) =>
-  apiClient<AdminUserResponse<SchoolUser & { inviteSent: boolean }>>('/admin/users', {
+  apiClient<AdminUserResponse<InvitedUser>>('/admin/users', {
     method: 'POST',
     body: payload,
   });

@@ -11,7 +11,7 @@ import {
   DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, columnTitle, fieldGroups, fieldLabel, FIELDS, headingRows, keepPlaces, lookTwice,
   namesAreWritten, readings, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, valueChoices, type Reading,
 } from '@/lib/listImport'
-import { STUDENTS_OR_NOT, columnExamples } from '@/lib/studentListImport'
+import { columnExamples, inOrOut } from '@/lib/oneKindImport'
 import type { ImportColumn, ImportKind, ImportSheet, NameOrder, SheetPatch } from '@/services/types/listImport'
 import Said from './Said'
 
@@ -191,12 +191,12 @@ interface Props {
   locked: boolean
   /** "14 rows had text only in columns that aren't brought in." */
   unread?: string
-  /** Only students come in (Students → Import students): its columns show what is in them, and it is asked only whether the sheet comes in, where the file has several. */
-  studentsOnly?: 'one sheet' | 'several sheets'
+  /** Only this kind comes in (ImportDialog): its columns show what is in them, and it is asked only whether the sheet comes in, where the file has several. */
+  only?: { kind: ImportKind; asks: boolean }
   onChange: (patch: SheetPatch) => void
 }
 
-export default function SheetCard({ sheet, title, headingsFoundIn, startingOver, failed, locked, unread, studentsOnly, onChange }: Props) {
+export default function SheetCard({ sheet, title, headingsFoundIn, startingOver, failed, locked, unread, only, onChange }: Props) {
   const id = useId()
   const { kind } = sheet
   const says = startingOver ? null : sheetSays(sheet) ?? sheetDoubts(sheet)
@@ -250,9 +250,9 @@ export default function SheetCard({ sheet, title, headingsFoundIn, startingOver,
           </div>
           {kind !== 'skip' && skipped && <p className="mt-1 text-sm text-slate-600">{skipped}</p>}
         </div>
-        {studentsOnly !== 'one sheet' && (
+        {(!only || only.asks) && (
           <div className="max-w-full overflow-x-auto p-0.5">
-            <Segmented label={`What ${title} holds`} options={studentsOnly ? STUDENTS_OR_NOT : KIND_CHOICES} value={kind} disabled={locked} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
+            <Segmented label={`What ${title} holds`} options={only ? inOrOut(only.kind) : KIND_CHOICES} value={kind} disabled={locked} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
           </div>
         )}
       </div>
@@ -282,7 +282,7 @@ export default function SheetCard({ sheet, title, headingsFoundIn, startingOver,
         <>
           {kind !== 'unknown' && sheet.columns.length > 0 && (
             <div className="border-t border-line pb-1">
-              <Columns sheet={sheet} kind={kind} disabled={startingOver || locked} examples={Boolean(studentsOnly)} onChange={send} />
+              <Columns sheet={sheet} kind={kind} disabled={startingOver || locked} examples={Boolean(only)} onChange={send} />
             </div>
           )}
           {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} sheet={sheet} reading={reading} disabled={locked} onChange={change} />)}
