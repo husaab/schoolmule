@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { blockFlowables, type RenderCtx } from './blocks';
-import { DEFAULT_TEMPLATES } from './defaults';
+import { DEFAULT_TEMPLATES, defaultTemplate, defaultTemplateFor } from './defaults';
 import { SCALES } from './defaults/scales';
 import { DEFAULT_MARK_RULES } from './format';
 import { mergeText } from './merge';
 import { sampleReportData } from './sample';
-import type { Block, ReportData, SkillsTableBlock, SubjectCardsBlock, TemplateDoc } from './types';
+import type { Block, DocType, ReportData, ReportWording, SkillsTableBlock, SubjectCardsBlock, TemplateDoc } from './types';
 
-/** The default a grade gets with nothing assigned: the first match in the list. */
-function automaticDefault(docType: string, grade: string): string | undefined {
-  return DEFAULT_TEMPLATES.find((d) => d.docType === docType && d.grades.includes(grade))?.key;
-}
+/** The default a grade gets with nothing assigned. */
+const automaticDefault = (docType: DocType, grade: string, wording: ReportWording = 'islamic'): string | undefined => defaultTemplateFor(docType, grade, wording)?.key;
 
 function ctxFor(data: ReportData, doc: Partial<TemplateDoc> = {}): RenderCtx {
   const scales = [SCALES.egsnProgress, SCALES.skCard];
@@ -56,6 +54,43 @@ describe('built-in defaults', () => {
     expect(keys.indexOf('report-card-t1t2final')).toBeGreaterThan(keys.indexOf('report-card-standard'));
   });
 
+  it('gives a neutral school its own progress report, and every other document the same one', () => {
+    for (const grade of ['1', '4', '8']) {
+      expect(automaticDefault('progress_report', grade, 'neutral')).toBe('progress-standard-neutral');
+      expect(automaticDefault('progress_report', grade, 'islamic')).toBe('progress-standard');
+      expect(automaticDefault('report_card', grade, 'neutral')).toBe('report-card-standard');
+    }
+    for (const grade of ['JK', 'SK']) {
+      for (const docType of ['progress_report', 'report_card'] as const) {
+        expect(automaticDefault(docType, grade, 'neutral')).toBe(automaticDefault(docType, grade, 'islamic'));
+      }
+    }
+  });
+
+  // The JK and SK designs name "Arabic and Quran" only to lay that section out when a school has it; nothing prints without it.
+  it('says nothing of a faith, or of Common Core, in the neutral progress report', () => {
+    const neutral = JSON.stringify(defaultTemplate('progress-standard-neutral'));
+    expect(neutral).not.toMatch(/islam|akhlaq|qur.?an|arabic|core standards/i);
+    expect(neutral).toContain('STUDENT BEHAVIOUR & CONDUCT');
+    expect(neutral).toContain('Courtesy & Manners');
+    expect(neutral).toContain('Curriculum Expectations:');
+  });
+
+  it('differs from the Islamic one in that row, heading and label only', () => {
+    const strings = (key: string) => JSON.stringify(defaultTemplate(key)).match(/"(?:[^"\\]|\\.)*"/g)!;
+    const islamic = strings('progress-standard');
+    const neutral = strings('progress-standard-neutral');
+    expect(neutral).toHaveLength(islamic.length);
+    expect(islamic.filter((t, i) => t !== neutral[i])).toEqual([
+      '"Student Behaviour & Islamic Conduct"',
+      '"STUDENT BEHAVIOUR & ISLAMIC CONDUCT"',
+      '"STUDENT BEHAVIOUR & ISLAMIC CONDUCT"',
+      '"Islamic Manners (Akhlaq)"',
+      '"Demonstrates humility, patience, forgiveness, and good manners."',
+      '"Core Standards Progress:"',
+    ]);
+  });
+
   it('keeps legacy one-school text out of the kindergarten cards', () => {
     for (const key of ['report-card-jk', 'report-card-sk']) {
       const json = JSON.stringify(DEFAULT_TEMPLATES.find((d) => d.key === key)!.build());
@@ -64,6 +99,21 @@ describe('built-in defaults', () => {
       expect(json).toContain('teacherSignature');
       expect(json).toContain('{{page.number}}');
     }
+  });
+});
+
+describe('the sample students', () => {
+  const words = (wording?: ReportWording) =>
+    (['JK', 'SK', '2', '4', 'worst'] as const).flatMap((key) => (['progress_report', 'report_card'] as const).map((docType) => JSON.stringify(sampleReportData(key, docType, wording)))).join();
+
+  it('show no Islamic subject unless the school is one', () => {
+    expect(words()).not.toMatch(/islam|qur.?an|arabic|surah/i);
+    expect(words('neutral')).toBe(words());
+    expect(words('islamic')).toMatch(/Islamic Studies/);
+  });
+
+  it('give both the same number of subjects, so a preview fills the same pages', () => {
+    for (const key of ['2', '4'] as const) expect(sampleReportData(key, 'report_card', 'neutral').subjects).toHaveLength(sampleReportData(key, 'report_card', 'islamic').subjects.length);
   });
 });
 

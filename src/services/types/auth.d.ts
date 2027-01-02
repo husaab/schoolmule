@@ -49,6 +49,8 @@ export interface SessionExtras {
   schoolTrialEndsAt?: string | null;
   /** The Get started checklist is open, for this person. */
   schoolSetupOpen?: boolean;
+  /** How its built-in reports are worded (lib/reportWording). */
+  schoolReportWording?: import('@/reportkit/types').ReportWording;
   /** The school's plan with SchoolMule; null where plans are off, and for a school that never pays here. */
   schoolBilling?: import('./billing').SchoolBilling | null;
   /** The school's high school grades; null for a JK to Grade 8 school. */

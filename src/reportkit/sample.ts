@@ -1,5 +1,5 @@
 import { gradeLabel, gradeNumber } from './format';
-import type { CommentRow, DocType, LearningSkillRow, MarkValue, ReportData, SkillGroup, SubjectRow } from './types';
+import type { CommentRow, DocType, LearningSkillRow, MarkValue, ReportData, ReportWording, SkillGroup, SubjectRow } from './types';
 
 /**
  * Synthetic report data for previews and tests: a student per grade band and
@@ -91,8 +91,17 @@ const SK_COMMENT_ROWS: Array<[string, string, string]> = [
   ['french', 'French', ''],
 ];
 
-const SUBJECTS_PRIMARY = ['Language', 'Mathematics', 'Science and Technology', 'Social Studies', 'Arabic', 'Islamic Studies', 'Quran', 'French', 'Physical Education', 'The Arts'];
-const SUBJECTS_JUNIOR = ['English', 'Mathematics', 'Science and Technology', 'Social Studies', 'Arabic', 'Islamic Studies', 'Quran', 'French', 'Physical Education', 'Visual Arts', 'Computer Studies'];
+const SUBJECTS_PRIMARY: Record<ReportWording, string[]> = {
+  islamic: ['Language', 'Mathematics', 'Science and Technology', 'Social Studies', 'Arabic', 'Islamic Studies', 'Quran', 'French', 'Physical Education', 'The Arts'],
+  neutral: ['Language', 'Mathematics', 'Science and Technology', 'Social Studies', 'French', 'Health Education', 'Physical Education', 'Music', 'Drama', 'Visual Arts'],
+};
+const SUBJECTS_JUNIOR: Record<ReportWording, string[]> = {
+  islamic: ['English', 'Mathematics', 'Science and Technology', 'Social Studies', 'Arabic', 'Islamic Studies', 'Quran', 'French', 'Physical Education', 'Visual Arts', 'Computer Studies'],
+  neutral: ['English', 'Mathematics', 'Science and Technology', 'Social Studies', 'French', 'Health Education', 'Physical Education', 'Music', 'Drama', 'Visual Arts', 'Computer Studies'],
+};
+
+/** Sections and comment rows only an Islamic school's sample shows (names, and the SK comment rows' keys). */
+const ISLAMIC_ONLY = new Set(['Arabic', 'Islamic Studies', 'Arabic and Quran', 'quran', 'arabic', 'islamic_studies']);
 const TEACHERS = ['Ms. Layla Saleh', 'Mr. Karim Aziz', 'Ms. Huda Nasser', 'Mr. Tariq Rahman', 'Ms. Dalal Youssef'];
 const MARKS = [92.4, 86.75, 78.2, 81.5, 73.9, 88.1, 67.45, 95.0, 84.3, 'I' as const, 59.8, 90.2];
 const EGSN = ['E', 'G', 'G', 'S', 'E', 'G', 'N', 'G'];
@@ -153,7 +162,8 @@ function subjects(first: string, list: string[], long: boolean): SubjectRow[] {
   });
 }
 
-export function sampleReportData(key: SampleKey, docType: DocType = 'progress_report'): ReportData {
+export function sampleReportData(key: SampleKey, docType: DocType = 'progress_report', wording: ReportWording = 'neutral'): ReportData {
+  const fits = ([name]: [string, ...unknown[]]) => wording === 'islamic' || !ISLAMIC_ONLY.has(name);
   const worst = key === 'worst';
   const grade = worst ? 'SK' : key;
   const [first, last] = worst ? ['Muhammad-Abdulrahman', 'Al-Khatib Abou-Haidar'] : NAMES[grade];
@@ -162,12 +172,12 @@ export function sampleReportData(key: SampleKey, docType: DocType = 'progress_re
   let skillGroups: SkillGroup[] = [];
   if (grade === 'JK') {
     skillGroups =
-      docType === 'report_card' ? skills(JK_DOMAINS, ['DV', 'BG', 'DV', 'NI'], 'jk', worst) : skills(JK_PROGRESS_DOMAINS, ['D', 'B', 'D', 'I', 'D', 'N'], 'jk', worst);
+      docType === 'report_card' ? skills(JK_DOMAINS.filter(fits), ['DV', 'BG', 'DV', 'NI'], 'jk', worst) : skills(JK_PROGRESS_DOMAINS.filter(fits), ['D', 'B', 'D', 'I', 'D', 'N'], 'jk', worst);
   }
-  if (grade === 'SK') skillGroups = skills(SK_SUBJECTS, docType === 'report_card' ? ['E', 'P', 'DV', 'P', 'EM'] : ['G', 'S', 'G', 'NI', 'G', 'E'], 'sk', worst);
+  if (grade === 'SK') skillGroups = skills(SK_SUBJECTS.filter(fits), docType === 'report_card' ? ['E', 'P', 'DV', 'P', 'EM'] : ['G', 'S', 'G', 'NI', 'G', 'E'], 'sk', worst);
 
   // The progress reports' comment rows, every row present (as the backend sends them).
-  const commentRows = !kinder || docType !== 'progress_report' ? [] : grade === 'JK' ? JK_COMMENT_ROWS : SK_COMMENT_ROWS;
+  const commentRows = !kinder || docType !== 'progress_report' ? [] : grade === 'JK' ? JK_COMMENT_ROWS : SK_COMMENT_ROWS.filter(fits);
   const comments: CommentRow[] = commentRows.map(([k, label, caption], i) => ({ key: k, label, caption, text: comment(first, label.toLowerCase(), i, worst || i < 2) }));
 
   const learningSkills: LearningSkillRow[] = LEARNING_SKILLS.map(([name, descriptors], i) => ({
@@ -214,7 +224,7 @@ export function sampleReportData(key: SampleKey, docType: DocType = 'progress_re
       teacherAssistant: kinder ? 'Ms. Rima Khatib' : '',
       daysAbsent: worst ? 27 : 4,
     },
-    subjects: kinder ? [] : subjects(first, n <= 3 ? SUBJECTS_PRIMARY : SUBJECTS_JUNIOR, worst),
+    subjects: kinder ? [] : subjects(first, (n <= 3 ? SUBJECTS_PRIMARY : SUBJECTS_JUNIOR)[wording], worst),
     skills: skillGroups,
     comments,
     learningSkills: grade === 'JK' || worst ? learningSkills : n >= 1 ? learningSkills : [],

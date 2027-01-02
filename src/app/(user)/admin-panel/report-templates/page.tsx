@@ -343,7 +343,7 @@ function DefaultCard({ d, onCustomize }: { d: DefaultTemplateSummary; onCustomiz
   const sample = d.grades.includes('JK') ? 'JK' : d.grades.includes('SK') ? 'SK' : d.grades.includes('1') ? '2' : '4';
   return (
     <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" data-testid={`default-card-${d.key}`}>
-      <div className="flex justify-center rounded-xl bg-slate-50 p-3">{doc ? <TemplateThumb doc={doc} sample={sample} width={180} /> : <div className="h-[233px] w-[180px]" />}</div>
+      <div className="flex justify-center rounded-xl bg-slate-50 p-3">{doc ? <TemplateThumb doc={doc} sample={sample} wording={d.wording} width={180} /> : <div className="h-[233px] w-[180px]" />}</div>
       <div className="mt-3 flex-1">
         <p className="text-sm font-semibold text-slate-900">{d.name}</p>
         <p className="mt-0.5 text-xs text-slate-500">{d.description}</p>

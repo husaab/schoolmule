@@ -16,6 +16,7 @@ import {
 import { useCellStatus } from '@/components/assessments/scores/useCellStatus'
 import { useModifiedMarks } from '@/components/assessments/scores/useModifiedMarks'
 import { isEffectivelyModified } from '@/lib/modifiedMark'
+import { showDay } from '@/lib/calendarDay'
 import StatusControl from '@/components/assessments/scores/StatusControl'
 import { pillClass } from '@/components/assessments/scores/ScoreCell'
 import { isCourseGradebook, worthWords } from '@/lib/assessmentGroups'
@@ -362,7 +363,7 @@ export default function StudentAssessmentsModal({
             Worth: {worthWords(assessment, course)} | Out of: {assessment.maxScore}
           </div>
           {assessment.date && (
-            <div className="text-xs text-gray-500">Date: {new Date(assessment.date).toLocaleDateString()}</div>
+            <div className="text-xs text-gray-500">Date: {showDay(assessment.date)}</div>
           )}
           {note && <div className={`text-xs ${NOTE_TONE[note.tone]} mt-1`}>{note.text}</div>}
         </div>
@@ -464,7 +465,7 @@ export default function StudentAssessmentsModal({
                         </div>
                         {group.parent.date && (
                           <div className="text-xs text-blue-600">
-                            Date: {new Date(group.parent.date).toLocaleDateString()}
+                            Date: {showDay(group.parent.date)}
                           </div>
                         )}
                       </div>

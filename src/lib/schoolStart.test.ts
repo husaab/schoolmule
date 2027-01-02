@@ -2,8 +2,8 @@
 // brings back, and the sentences for each refusal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  SIZE_BANDS, START_GRADES, accountProblems, backToAccount, blankProgress, clearProgress, codeSent, defaultLinkName,
-  emailProven, linkNameError, linkNameStatus, loadProgress, nextCodeBoxes, refusedNameText, saveProgress, schoolProblems, startErrorText,
+  SIZE_BANDS, START_GRADES, accountProblems, asksForPassword, backToAccount, blankProgress, choseAPassword, clearProgress, codeSent, defaultLinkName,
+  emailProven, isPasswordRefusal, linkNameError, linkNameStatus, loadProgress, nextCodeBoxes, refusedNameText, saveProgress, schoolProblems, startErrorText, startPasswordError,
   startSchoolYear, wrongCodeText,
 } from './schoolStart'
 
@@ -106,7 +106,7 @@ describe('nextCodeBoxes', () => {
 describe('the steps', () => {
   const started = { ...blankProgress(), fullName: 'Test Admin', email: 'admin@example.test' }
   const waiting = codeSent(started, { signupId: 'signup-1', resendInSeconds: 60 }, NOW)
-  const proven = emailProven(waiting, { ticket: 'ticket-1', email: 'admin@example.test', fullName: 'Test Admin' })
+  const proven = emailProven(waiting, { ticket: 'ticket-1', email: 'admin@example.test', fullName: 'Test Admin' }, 'code')
 
   it('starts on the account, JK to 8 ticked', () => {
     expect(blankProgress()).toMatchObject({ step: 'account', signupId: null, ticket: null })
@@ -118,16 +118,16 @@ describe('the steps', () => {
   })
 
   it('a proven email opens the school step with the address the server proved', () => {
-    expect(proven).toMatchObject({ step: 'school', ticket: 'ticket-1', signupId: null })
+    expect(proven).toMatchObject({ step: 'school', ticket: 'ticket-1', signupId: null, provenBy: 'code' })
     // Google skips the code, and may prove another address than the one typed.
-    const google = emailProven(started, { ticket: 'ticket-2', email: 'other@example.test', fullName: 'Test Owner' })
-    expect(google).toMatchObject({ step: 'school', email: 'other@example.test', fullName: 'Test Owner' })
+    const google = emailProven(started, { ticket: 'ticket-2', email: 'other@example.test', fullName: 'Test Owner' }, 'google')
+    expect(google).toMatchObject({ step: 'school', provenBy: 'google', email: 'other@example.test', fullName: 'Test Owner' })
   })
 
   it('going back drops the proof and keeps what was typed', () => {
     const typed = { ...proven, school: { ...proven.school, name: 'Maple Grove Academy' } }
     expect(backToAccount(typed)).toMatchObject({
-      step: 'account', ticket: null, signupId: null, email: 'admin@example.test', school: { name: 'Maple Grove Academy' },
+      step: 'account', ticket: null, signupId: null, provenBy: null, email: 'admin@example.test', school: { name: 'Maple Grove Academy' },
     })
   })
 })
@@ -150,7 +150,7 @@ describe('what a refresh brings back', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const progress = {
-    ...emailProven(blankProgress(), { ticket: 'ticket-1', email: 'admin@example.test', fullName: 'Test Admin' }),
+    ...emailProven(blankProgress(), { ticket: 'ticket-1', email: 'admin@example.test', fullName: 'Test Admin' }, 'code'),
     school: { name: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK', 'SK', '1'], sizeBand: '50_150' as const },
   }
 
@@ -160,6 +160,26 @@ describe('what a refresh brings back', () => {
     clearProgress()
     expect(loadProgress()).toBeNull()
     expect(sessionStorage.size()).toBe(0)
+  })
+
+  it('never keeps a password, whoever hands it one', () => {
+    expect(Object.keys(blankProgress())).not.toContain('password')
+    const withPassword = { ...progress, password: 'made-up-secret', school: { ...progress.school, password: 'made-up-secret' } }
+    saveProgress(withPassword)
+    expect(sessionStorage.getItem('sm.schoolStart')).not.toMatch(/password|made-up-secret/)
+    expect(loadProgress()).toEqual(progress)
+  })
+
+  it('remembers how the email was proved, for whether a password is needed', () => {
+    for (const provenBy of ['code', 'google'] as const) {
+      saveProgress({ ...progress, provenBy })
+      expect(loadProgress()?.provenBy).toBe(provenBy)
+    }
+    // A page that was open before this was kept, or anything odd.
+    for (const provenBy of [undefined, 'apple', 1]) {
+      sessionStorage.setItem('sm.schoolStart', JSON.stringify({ ...progress, provenBy }))
+      expect(loadProgress()?.provenBy, String(provenBy)).toBeNull()
+    }
   })
 
   it('remembers that a logo was picked, though not the logo', () => {
@@ -209,6 +229,57 @@ describe('what a refresh brings back', () => {
     }
     sessionStorage.setItem(key, JSON.stringify({ step: 'account', school: { grades: ['13', '1', 'JK'], sizeBand: 'huge' } }))
     expect(loadProgress()?.school).toEqual({ name: '', linkName: null, grades: ['JK', '1'], sizeBand: null })
+  })
+})
+
+describe('the password', () => {
+  it('follows the same rule, in the same words, as everywhere else', () => {
+    expect(startPasswordError('', true)).toBe('Choose a password.')
+    expect(startPasswordError('short', true)).toBe('Your password must be at least 6 characters.')
+    expect(startPasswordError('made-up', true)).toBeNull()
+  })
+
+  it('may be left out with Google, but not be too short', () => {
+    expect(startPasswordError('', false)).toBeNull()
+    expect(startPasswordError('short', false)).toBe('Your password must be at least 6 characters.')
+  })
+
+  it('only spaces is no password, with a code or with Google; spaces in one are kept and counted', () => {
+    for (const required of [true, false]) {
+      expect(startPasswordError('      ', required), String(required)).toBe('Choose a password.')
+      expect(startPasswordError(' ', required), String(required)).toBe('Choose a password.')
+      expect(startPasswordError(' made ', required), String(required)).toBeNull()
+    }
+    expect(asksForPassword(true, '        ')).toBe(true)
+  })
+
+  it('is asked for on the school step when a code proved the email and there is none: the page was refreshed', () => {
+    expect(asksForPassword(true, '')).toBe(true)
+    expect(asksForPassword(true, 'short')).toBe(true)
+    expect(asksForPassword(true, 'made-up')).toBe(false)
+  })
+
+  it('with Google, only shown when one was typed already: nothing unseen is ever sent', () => {
+    expect(asksForPassword(false, '')).toBe(false)
+    expect(asksForPassword(false, 'made-up')).toBe(true)
+  })
+
+  it('was chosen by everyone a code let in, also once a refresh lost it, and with Google by whoever typed one', () => {
+    const at = (step: 'code' | 'school', provenBy: 'code' | 'google' | null) => ({ ...blankProgress(), step, provenBy })
+    expect(choseAPassword(at('school', 'code'), 'made-up')).toBe(true)
+    expect(choseAPassword(at('school', 'code'), '')).toBe(true)
+    expect(choseAPassword(at('code', null), '')).toBe(true)
+    expect(choseAPassword(at('school', 'google'), 'made-up')).toBe(true)
+    expect(choseAPassword(at('school', 'google'), '')).toBe(false)
+    expect(choseAPassword(at('school', null), '')).toBe(false)
+  })
+
+  it('knows the refusals that belong at its field', () => {
+    expect(['PASSWORD_NEEDED', 'PASSWORD_WEAK', 'LINK_TAKEN', null].map(isPasswordRefusal)).toEqual([true, true, false, false])
+    // Ours, whatever the server adds for a page that is older than this.
+    expect(startErrorText('PASSWORD_NEEDED', 'Choose a password for your account. If you see no place for one, refresh the page.')).toBe('Choose a password for your account.')
+    // The server's own words: it knows which rule.
+    expect(startErrorText('PASSWORD_WEAK', 'Use something else.')).toBe('Use something else.')
   })
 })
 

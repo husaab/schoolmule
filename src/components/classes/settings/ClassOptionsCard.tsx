@@ -161,7 +161,7 @@ export default function ClassOptionsCard({
             'onReportCard',
             <span>
               Print on report cards
-              <span className="block text-xs text-slate-500">Off: progress reports only, for a class with no marks such as Salaat.</span>
+              <span className="block text-xs text-slate-500">Off: progress reports only, for a class with no marks such as Assembly.</span>
             </span>,
           )}
           <label className="flex flex-col gap-1.5 text-sm text-slate-800">
@@ -192,7 +192,7 @@ export default function ClassOptionsCard({
             <span>
               Goals and comment only on progress reports
               <span className="block text-xs text-slate-500">
-                No ratings print. Teachers pick Excellent, Good, Satisfactory or Needs Improvement to fill in the comment, for a class such as Salaat.
+                No ratings print. Teachers pick Excellent, Good, Satisfactory or Needs Improvement to fill in the comment, for a class such as Assembly.
               </span>
             </span>,
           )}

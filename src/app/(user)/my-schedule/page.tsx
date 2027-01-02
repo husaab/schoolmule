@@ -25,6 +25,7 @@ import {
   dateForDay,
   fillableByDay,
   isoDayOf,
+  sessionClassLine,
   sessionsOn,
   timeBounds,
   toGridFixedBlocks,
@@ -121,7 +122,7 @@ const MyScheduleContent: React.FC = () => {
                         {formatMin(s.startMin)}–{formatMin(s.endMin)}
                       </p>
                     </div>
-                    <p className="text-sm text-slate-500 truncate">{s.classGroupName}</p>
+                    <p className="text-sm text-slate-500 truncate">{sessionClassLine(s)}</p>
                     {s.roomName && (
                       <p className="flex items-center gap-1 text-xs text-slate-400 mt-1">
                         <MapPinIcon className="h-3.5 w-3.5" />

@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="Last updated 29 December 2026">
+    <LegalPage title="Privacy Policy" updated="Last updated 2 January 2027">
       <p>
         SchoolMule is school administration software used by schools to manage student
         records, attendance, grades, report cards and registration forms. This policy
@@ -201,6 +201,32 @@ export default function PrivacyPolicyPage() {
         with storage turned off; OpenAI may keep them for up to 30 days to monitor for abuse.
       </p>
 
+      {/* The free timetable generator's own words (components/timetableGenerator/copy.ts PRIVACY_LINE,
+          HOME.deleted) must agree with this section. */}
+      <h2 id="timetable-generator" className="scroll-mt-28">Free timetable generator</h2>
+      <p>
+        Anyone can make a timetable on our website, without a SchoolMule account. You describe your
+        school, camp, event or league in your own words, and can add files such as a PDF or a photo.
+        Your words and what is in your files are sent to OpenAI through its API, on our behalf, to
+        work out your setup, and so are the changes you ask for afterwards, with your setup. A photo
+        is sent without the place it was taken or the camera&apos;s details. Files are deleted from
+        SchoolMule once they&apos;re read. Only what was read from them is kept, as part of your
+        setup. OpenAI may keep requests for up to 30 days to monitor for abuse. Under OpenAI&apos;s
+        API terms, data sent through its API is not used to train its models by default.
+      </p>
+      <ul>
+        <li><strong>What we keep</strong>: to save your work, your email address, the name of your school or organization, your name and role, your setup (the classes, people, rooms and activities you gave us), the timetables you make, whether you asked for timetable tips and SchoolMule news, and the network address your workspace was made from. We email tips only if you ticked the box for them.</li>
+        <li><strong>Who sees it</strong>: the SchoolMule team can see your name, role, email address and organization, and is told when you save your work or ask to move your school. Anyone with a link you share can see that timetable, but not change it.</li>
+        <li><strong>How long</strong>: your workspace is kept until you delete it, so you can come back to it.</li>
+        <li><strong>Deleting it</strong>: Delete my workspace deletes your setup, your timetables and every name in them, and your email address with them. We keep only a scrambled form of your email address, which we can match but can&apos;t read back, with how many free timetables it used, so the 3 free timetables can&apos;t be claimed twice. It holds no name, no setup and no timetable.</li>
+      </ul>
+      <p>
+        Inside SchoolMule, staff who make their school&apos;s timetable can describe their school the
+        same way in the schedule planner. What they type and add is sent to OpenAI in the same way,
+        with the names of the school&apos;s classes, teachers, rooms and subjects, so it spells them
+        the same.
+      </p>
+
       <h2>Service providers</h2>
       <p>
         We rely on a small number of providers to run the service, each with access only
@@ -212,7 +238,7 @@ export default function PrivacyPolicyPage() {
         <li><strong>Vercel</strong> — website hosting and page-view analytics.</li>
         <li><strong>Resend</strong> — transactional email.</li>
         <li><strong>Expo</strong> — delivers the app&apos;s push notifications, through Apple&apos;s and Google&apos;s notification services.</li>
-        <li><strong>OpenAI</strong> — the AI features described above, including Muley.</li>
+        <li><strong>OpenAI</strong> — the AI features described above, including Muley and the timetable generator.</li>
         <li><strong>Intuit QuickBooks</strong> — where a school connects QuickBooks Online, to show tuition balances.</li>
         <li><strong>Calendly</strong> — booking a demo from our website.</li>
         <li><strong>Google</strong> — when you choose to sign in with Google, and where a school has connected the optional Sheets integration described above.</li>

@@ -39,6 +39,7 @@ const extras = {
   schoolSlug: 'test',
   schoolTrialEndsAt: '2027-01-28T15:00:00.000Z',
   schoolSetupOpen: true,
+  schoolReportWording: 'neutral' as const,
   schoolBilling: { state: 'trial', daysLeft: 5, until: '2027-01-28T15:00:00.000Z' } as SchoolBilling | null,
   highSchool: { topGrade: '12', credits: false } as SessionHighSchool | null,
 }
@@ -246,6 +247,7 @@ describe("the school's name, logo and password in the session", () => {
     delete older.schoolSlug
     delete older.schoolTrialEndsAt
     delete older.schoolSetupOpen
+    delete older.schoolReportWording
     delete older.schoolBilling
     expect(refreshAccessFlags(older as typeof signIn, 'session-token')).toBe(false)
     expect(setUser).not.toHaveBeenCalled()
@@ -261,7 +263,7 @@ describe("the school's name, logo and password in the session", () => {
       isVerifiedEmail: true, isVerifiedSchool: false, isPlatformOwner: false,
       fullName: 'Demo Parent', avatar: null, photoUrl: null, ...extras,
     }
-    for (const change of [{ schoolSetupOpen: false }, { schoolTrialEndsAt: null }, { schoolSlug: 'test2' }]) {
+    for (const change of [{ schoolSetupOpen: false }, { schoolTrialEndsAt: null }, { schoolSlug: 'test2' }, { schoolReportWording: 'islamic' as const }]) {
       setUser.mockReset()
       expect(refreshAccessFlags({ ...signIn, ...change }, 'session-token'), Object.keys(change)[0]).toBe(true)
       expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ ...setup, ...change }))

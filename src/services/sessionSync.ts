@@ -24,7 +24,7 @@ const sessionChangedSince = (sentToken: string | null) => !sentToken || getToken
 
 type SignInData = SessionData | LoginResponse['data'] | RegisterResponse['data']
 
-type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen' | 'schoolBilling' | 'highSchool'
+type Extras = 'schoolName' | 'schoolLogoUrl' | 'hasPassword' | 'schoolSlug' | 'schoolTrialEndsAt' | 'schoolSetupOpen' | 'schoolReportWording' | 'schoolBilling' | 'highSchool'
 
 // What the session says about the school and its plan, and whether the account has a
 // password. A payload from an older backend lacks some or all of them: keep
@@ -37,6 +37,7 @@ const sessionExtrasOf = (data: SignInData, current?: User): Pick<User, Extras> =
   schoolSlug: data.schoolSlug !== undefined ? data.schoolSlug : (current?.schoolSlug ?? null),
   schoolTrialEndsAt: data.schoolTrialEndsAt !== undefined ? data.schoolTrialEndsAt : (current?.schoolTrialEndsAt ?? null),
   schoolSetupOpen: data.schoolSetupOpen ?? current?.schoolSetupOpen,
+  schoolReportWording: data.schoolReportWording ?? current?.schoolReportWording,
   schoolBilling: data.schoolBilling !== undefined ? data.schoolBilling : (current?.schoolBilling ?? null),
   highSchool: data.highSchool !== undefined ? data.highSchool : (current?.highSchool ?? null),
 })
@@ -131,6 +132,7 @@ export const refreshAccessFlags = (data: SessionData, sentToken: string | null):
     next.schoolSlug !== (current.schoolSlug ?? null) ||
     next.schoolTrialEndsAt !== (current.schoolTrialEndsAt ?? null) ||
     next.schoolSetupOpen !== current.schoolSetupOpen ||
+    next.schoolReportWording !== current.schoolReportWording ||
     !samePlan(next.schoolBilling, current.schoolBilling) ||
     next.highSchool?.topGrade !== current.highSchool?.topGrade ||
     next.highSchool?.credits !== current.highSchool?.credits ||

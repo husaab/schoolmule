@@ -15,7 +15,14 @@ const STORE_CREDITS =
   'Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc., registered in the U.S. and other countries. Google Play and the Google Play logo are trademarks of Google LLC.'
 
 const COLUMNS = [
-  { title: 'Product', links: [...PRODUCT_LINKS.map(({ href, label }) => ({ href, label })), { href: '/pricing', label: 'Pricing' }] },
+  {
+    title: 'Product',
+    links: [
+      ...PRODUCT_LINKS.map(({ href, label }) => ({ href, label })),
+      { href: '/pricing', label: 'Pricing' },
+      { href: '/timetable-generator', label: 'Free timetable generator' },
+    ],
+  },
   { title: 'Schools', links: SCHOOL_LINKS },
   {
     title: 'Company',

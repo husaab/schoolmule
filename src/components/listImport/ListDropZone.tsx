@@ -4,6 +4,8 @@
 // your lists). The files are read at once, and the page that says what was
 // understood opens. Nothing is saved to the school here. The line about OpenAI
 // is here because this is the last moment before anything is sent.
+// With `onStudents` (Students → Import students) it takes one file of students
+// and hands on what was read.
 
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import Link from 'next/link'
@@ -12,7 +14,9 @@ import { ArrowUpTrayIcon, ExclamationTriangleIcon } from '@heroicons/react/24/ou
 import Spinner from '@/components/Spinner'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
 import { AI_PRIVACY_PATH, IMPORT_ACCEPT, YOUR_IMPORTS_PATH, checkFiles, dropFailure, importPath } from '@/lib/listImport'
-import { createBatch } from '@/services/listImportService'
+import { oneFile, readStudentList } from '@/lib/studentListImport'
+import { createBatch, deleteBatch, updateSheet } from '@/services/listImportService'
+import type { ImportBatch } from '@/services/types/listImport'
 
 interface Trouble {
   says: string[]
@@ -23,7 +27,28 @@ interface Trouble {
   tooMany?: boolean
 }
 
-export default function ListDropZone() {
+const LISTS = {
+  title: 'Drop your files here',
+  about: 'Student lists, staff lists and class lists. Excel or CSV, in whatever layout you keep them.',
+  choose: 'Choose files',
+  picker: 'Your lists',
+  after: 'We show you what we understood before anything is added to your school, and you can undo an import afterwards. Up to 6 files at a time, 2 MB each.',
+}
+const STUDENTS: typeof LISTS = {
+  title: 'Drop your student list here',
+  about: 'CSV or Excel, in whatever layout you keep it. It needs each student’s name and grade. Parents’ contact details can come in too.',
+  choose: 'Choose a file',
+  picker: 'Your student list',
+  after: 'You check everything before it is added to your school, and you can undo it afterwards. Up to 1,000 students and 2 MB.',
+}
+
+interface Props {
+  /** Only one file of students is wanted. `sure`: it reads like a list of students. */
+  onStudents?: (batch: ImportBatch, sure: boolean) => void
+}
+
+export default function ListDropZone({ onStudents }: Props) {
+  const says = onStudents ? STUDENTS : LISTS
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const here = useRef(true)
@@ -48,6 +73,13 @@ export default function ListDropZone() {
     setTrouble(null)
     setReading(files)
     try {
+      if (onStudents) {
+        const { batch, sure } = await readStudentList(files[0], { createBatch, updateSheet, deleteBatch })
+        if (here.current) onStudents(batch, sure)
+        // The dialog was closed meanwhile, so nobody is waiting for it.
+        else void deleteBatch(batch.batchId).catch(() => {})
+        return
+      }
       const batch = await createBatch(files)
       // Gone somewhere else meanwhile: it waits under Your imports.
       if (here.current) router.push(importPath(batch.batchId))
@@ -61,6 +93,8 @@ export default function ListDropZone() {
 
   const take = (picked: File[]) => {
     if (reading || !picked.length) return
+    const tooMany = onStudents && oneFile(picked)
+    if (tooMany) return setTrouble({ says: [tooMany], files: [], next: null })
     const { files, problems } = checkFiles(picked)
     if (problems.length) setTrouble({ says: problems, files, next: files.length ? 'others' : null })
     else void read(files)
@@ -93,7 +127,7 @@ export default function ListDropZone() {
 
         {reading ? (
           <div role="status">
-            <p className="font-display text-xl font-semibold text-slate-900">{reading.length === 1 ? 'Reading your file…' : `Reading your ${reading.length} files…`}</p>
+            <p className="font-display text-xl font-semibold text-slate-900">{onStudents ? 'Matching your columns…' : reading.length === 1 ? 'Reading your file…' : `Reading your ${reading.length} files…`}</p>
             <p className="mx-auto mt-1 max-w-[46ch] break-words text-[15px] text-slate-600">
               {reading.map((f) => f.name).join(', ')}. This can take up to a minute.
             </p>
@@ -101,9 +135,9 @@ export default function ListDropZone() {
         ) : (
           <>
             <div>
-              <h2 className="font-display text-xl font-semibold text-slate-900">Drop your files here</h2>
+              <h2 className="font-display text-xl font-semibold text-slate-900">{says.title}</h2>
               <p className="mx-auto mt-1 max-w-[46ch] text-pretty text-[15px] text-slate-600">
-                Student lists, staff lists and class lists. Excel or CSV, in whatever layout you keep them.
+                {says.about}
               </p>
             </div>
             {trouble && (
@@ -121,8 +155,9 @@ export default function ListDropZone() {
                   {trouble.next === 'again' ? 'Try again' : trouble.files.length === 1 ? 'Continue with the other file' : `Continue with the other ${trouble.files.length} files`}
                 </button>
               )}
-              <button type="button" onClick={() => input.current?.click()} className={trouble?.next ? headerButton : headerPrimary}>
-                {trouble ? 'Choose other files' : 'Choose files'}
+              {/* In the dialog it takes the keyboard, which would stay on the page behind. */}
+              <button type="button" autoFocus={Boolean(onStudents)} onClick={() => input.current?.click()} className={trouble?.next ? headerButton : headerPrimary}>
+                {!trouble ? says.choose : onStudents ? 'Choose another file' : 'Choose other files'}
               </button>
             </div>
             {/* What it says is in the privacy policy too: change both together. */}
@@ -135,10 +170,10 @@ export default function ListDropZone() {
         <input
           ref={input}
           type="file"
-          multiple
+          multiple={!onStudents}
           hidden
           accept={IMPORT_ACCEPT}
-          aria-label="Your lists"
+          aria-label={says.picker}
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? [])
             e.target.value = ''
@@ -147,7 +182,7 @@ export default function ListDropZone() {
         />
       </div>
       <p className="mt-3 max-w-[68ch] text-sm text-slate-600">
-        We show you what we understood before anything is added to your school, and you can undo an import afterwards. Up to 6 files at a time, 2 MB each.
+        {says.after}
       </p>
     </div>
   )

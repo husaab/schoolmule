@@ -8,6 +8,7 @@
 import React, { useState } from 'react'
 import Modal from '../../shared/modal'
 import { AssessmentPayload } from '@/services/types/assessment'
+import { showDay } from '@/lib/calendarDay'
 import type { ScoreRow } from '@/components/assessments/scores/types'
 import { useCellStatus } from '@/components/assessments/scores/useCellStatus'
 import {
@@ -142,7 +143,7 @@ const ExcludedAssessmentsModal: React.FC<ExcludedAssessmentsModalProps> = ({
                       <p className="mt-0.5 truncate text-xs text-slate-500">
                         {assessment.weightPoints || assessment.weightPercent || 0} points
                         {category && ` · in ${category}`}
-                        {assessment.date && ` · ${new Date(assessment.date).toLocaleDateString()}`}
+                        {assessment.date && ` · ${showDay(assessment.date)}`}
                       </p>
                     </div>
 

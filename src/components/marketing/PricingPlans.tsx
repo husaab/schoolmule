@@ -5,17 +5,18 @@ import StartLink from './StartLink'
 import { TextLink } from './ui'
 
 /**
- * The three plans side by side, then the schools over 300, then the way to
- * start. Both prices are on every card, so there is nothing to switch.
+ * The homepage's prices: the three plans side by side, then the schools over
+ * 300, then the way to start. Both prices are on every card, so there is
+ * nothing to switch. The pricing page has PricePicker.
  */
-export default function PricingPlans({ from, headingLevel: Heading = 'h3' }: { from: string; headingLevel?: 'h2' | 'h3' }) {
+export default function PricingPlans({ from }: { from: string }) {
   return (
     <div className="grid gap-5">
       <ul className="grid gap-5 md:grid-cols-3">
         {PLANS.map((plan) => (
           <li key={plan.key} className="grid content-start gap-6 rounded-[1.25rem] bg-white p-7 ring-1 ring-hairline">
             <div className="grid gap-1">
-              <Heading className="text-xl font-semibold text-ink">{plan.name}</Heading>
+              <h3 className="text-xl font-semibold text-ink">{plan.name}</h3>
               <p className="text-slate-600">{planRange(plan)}</p>
             </div>
             <div className="grid gap-1">
@@ -30,7 +31,7 @@ export default function PricingPlans({ from, headingLevel: Heading = 'h3' }: { f
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-[1.25rem] bg-white px-7 py-6 ring-1 ring-hairline">
         <div className="grid gap-1">
-          <Heading className="text-xl font-semibold text-ink">{planRange(BIGGER)}</Heading>
+          <h3 className="text-xl font-semibold text-ink">{planRange(BIGGER)}</h3>
           <p className="text-slate-600">We agree on a price with you, with the same features.</p>
         </div>
         <TextLink href="/contact" className="min-h-11">Talk to us</TextLink>

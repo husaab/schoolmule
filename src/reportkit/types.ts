@@ -14,6 +14,13 @@
  */
 
 export type DocType = 'report_card' | 'progress_report';
+
+/**
+ * How a school's built-in reports are worded (School Settings, `schools.report_wording`).
+ * 'islamic' adds Islamic conduct to the grades 1–8 progress report and the Quran,
+ * Arabic and Islamic Studies rows to the SK one; 'neutral' prints neither.
+ */
+export type ReportWording = 'neutral' | 'islamic';
 export type PageSize = 'letter' | 'a4';
 
 /** Page sizes in CSS px (96 dpi). */

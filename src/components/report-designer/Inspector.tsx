@@ -1022,7 +1022,7 @@ function SkillsTableEditor({ block, set }: { block: SkillsTableBlock; set: SetBl
             </IconBtn>
           </div>
         ))}
-        <button type="button" onClick={() => set({ sideBySide: [...pairs, ['Arabic and Quran', 'French']] } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong">
+        <button type="button" onClick={() => set({ sideBySide: [...pairs, ['French', 'Creativity']] } as Partial<Block>)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong">
           <PlusIcon className="h-3 w-3" /> Print two groups side by side
         </button>
         {pairs.length > 0 && (
@@ -1082,7 +1082,7 @@ function SubjectCardsEditor({ block, set }: { block: SubjectCardsBlock; set: Set
         )}
         <Toggle checked={block.showTeacher} onChange={(v) => set({ showTeacher: v || undefined } as Partial<Block>)} label="Show the teacher's name" />
         <Toggle checked={block.showCoreStandards} onChange={(v) => set({ showCoreStandards: v || undefined } as Partial<Block>)} label="Show core standards progress" />
-        <Row label="Goals heading" hint="Printed over the goals paragraph of a goals-and-comment class, such as Salaat.">
+        <Row label="Goals heading" hint="Printed over the goals paragraph of a goals-and-comment class, such as Assembly.">
           <TextInput value={block.goalsLabel} onChange={(v) => set({ goalsLabel: v || undefined } as Partial<Block>, 'gl')} />
         </Row>
         <Toggle checked={block.showComment} onChange={(v) => set({ showComment: v || undefined } as Partial<Block>)} label="Show teacher comments" />

@@ -24,6 +24,7 @@ import { useUserStore } from '@/store/useUserStore'
 import { can } from '@/lib/permissions'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useMinuteOfDay } from '@/components/schedulePlanner/useMinuteOfDay'
+import { uniqueLessons } from '@/lib/combinedLessons'
 import { dayLabel } from '@/components/schedulePlanner/timeUtils'
 import {
   closureLine,
@@ -109,6 +110,9 @@ function SchoolScheduleContent() {
 
   // ─── Derived data ─────────────────────────────────────────────────────────
   const filtered = useMemo(() => applyFilters(sessions, filters, user.id), [sessions, filters, user.id])
+  // A combined lesson comes once per class but is one period of the week.
+  const periodCount = useMemo(() => uniqueLessons(sessions).length, [sessions])
+  const shownCount = useMemo(() => uniqueLessons(filtered).length, [filtered])
   const classOptions = useMemo(() => distinctSorted(sessions.map((s) => s.classGroupName)), [sessions])
   const teacherOptions = useMemo(() => distinctSorted(sessions.map((s) => s.teacherName)), [sessions])
   const courseOptions = useMemo(() => distinctSorted(sessions.map((s) => s.courseName)), [sessions])
@@ -306,8 +310,8 @@ function SchoolScheduleContent() {
             <p className="ml-auto text-xs text-slate-500">
               {filtersActive ? (
                 <>
-                  <span className="tabular-nums font-medium text-slate-700">{filtered.length}</span> of{' '}
-                  <span className="tabular-nums">{sessions.length}</span> periods
+                  <span className="tabular-nums font-medium text-slate-700">{shownCount}</span> of{' '}
+                  <span className="tabular-nums">{periodCount}</span> periods
                   <button
                     type="button"
                     onClick={clearFilters}
@@ -319,7 +323,7 @@ function SchoolScheduleContent() {
                 </>
               ) : (
                 <>
-                  <span className="tabular-nums font-medium text-slate-700">{sessions.length}</span> periods a
+                  <span className="tabular-nums font-medium text-slate-700">{periodCount}</span> periods a
                   week
                 </>
               )}
@@ -390,6 +394,7 @@ function SchoolScheduleContent() {
                     sessions={agendaSessions.filter((s) => s.dayOfWeek === d)}
                     nowMin={d === todayIso ? nowMin : null}
                     userId={user.id}
+                    perClass={by === 'class'}
                     emptyText="Nothing scheduled."
                   />
                 </section>
@@ -400,6 +405,7 @@ function SchoolScheduleContent() {
               sessions={agendaSessions}
               nowMin={isToday ? nowMin : null}
               userId={user.id}
+              perClass={by === 'class'}
               emptyText={filtersActive ? 'No periods match these filters.' : `Nothing scheduled on ${dayLabel(day)}.`}
             />
           )}

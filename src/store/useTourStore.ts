@@ -99,7 +99,7 @@ export const useTourStore = create<TourStore>((set, get) => {
           skewMs: Number.isNaN(serverNow) ? 0 : serverNow - Date.now(),
         })
       } catch {
-        // Not loaded: nothing is offered, the ? menu still works.
+        // Not loaded: nothing is offered, the tours list still works.
       }
     },
 

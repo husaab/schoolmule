@@ -46,6 +46,13 @@ describe('schoolSignupService', () => {
     }
   })
 
+  it('a password travels with the school, in the body', async () => {
+    fetchMock.mockResolvedValue(answer(200, { status: 'success', data: {} }))
+    await createSchool({ ticket: 't1', schoolName: 'Maple Grove Academy', linkName: 'maplegrove', grades: ['JK'], sizeBand: '50_150', acceptTerms: true, password: 'made-up' })
+    expect(lastCall().path).toBe('/public/school-signup/school')
+    expect(JSON.parse(lastCall().body as string).password).toBe('made-up')
+  })
+
   it('asks whether sign-up is open', async () => {
     fetchMock.mockResolvedValue(answer(200, { status: 'success', data: { open: false } }))
     expect(await getSignupStatus()).toEqual({ open: false })

@@ -19,6 +19,7 @@ export interface SchoolPayload {
   emailAddresses?: { academics: string; messages: string }; // what parents see in the From line
   principalName?: string;           // printed on report cards ({{school.principal}}), '' = not set
   boardName?: string;               // the report cards' "Board:" line ({{school.board}}), e.g. "Private"
+  reportWording?: import('@/reportkit/types').ReportWording; // how the built-in reports are worded
   createdAt: string;              // ISO datetime string
   lastUpdatedAt?: string;         // ISO datetime string
 }
@@ -51,6 +52,7 @@ export interface UpdateSchoolRequest {
   emailReplyTo?: string[];
   principalName?: string;  // omitted = unchanged, '' = clear
   boardName?: string;
+  reportWording?: import('@/reportkit/types').ReportWording; // omitted = unchanged
 }
 
 /**

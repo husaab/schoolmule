@@ -298,7 +298,7 @@ const ClassAddModal: React.FC<ClassAddModalProps> = ({ isOpen, onClose, onAdd })
                   required
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g. Islamic Studies"
+                  placeholder="e.g. Science"
                   className={inputClass}
                 />
               </Field>

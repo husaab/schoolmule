@@ -29,6 +29,8 @@ import { useAccess } from '@/hooks/useAccess'
 import { preparableTermIds } from '@/lib/nextTerm'
 import { GET_STARTED_PATH } from '@/lib/authRouting'
 import { torontoDateKey } from '@/lib/studentAccounts'
+import { showDay } from '@/lib/calendarDay'
+import { REPORT_WORDINGS, REPORT_WORDING_HINT, reportWordingLabel, type ReportWording } from '@/lib/reportWording'
 
 const SchoolSettingsPage = () => {
   const router = useRouter()
@@ -55,7 +57,8 @@ const SchoolSettingsPage = () => {
     academicYearEndDate: '',
     emailReplyTo: '',
     principalName: '',
-    boardName: ''
+    boardName: '',
+    reportWording: undefined as ReportWording | undefined
   })
   
   // Term modal states
@@ -84,7 +87,8 @@ const SchoolSettingsPage = () => {
           academicYearEndDate: res.data.academicYearEndDate ? res.data.academicYearEndDate.split('T')[0] : '',
           emailReplyTo: (res.data.emailReplyTo || []).join(', '),
           principalName: res.data.principalName || '',
-          boardName: res.data.boardName || ''
+          boardName: res.data.boardName || '',
+          reportWording: res.data.reportWording
         })
       } 
     } catch (err) {
@@ -158,7 +162,8 @@ const SchoolSettingsPage = () => {
         academicYearEndDate: schoolFormData.academicYearEndDate || undefined,
         emailReplyTo: schoolFormData.emailReplyTo.split(/[,\n;]+/).map((e) => e.trim()).filter(Boolean),
         principalName: schoolFormData.principalName.trim(),
-        boardName: schoolFormData.boardName.trim()
+        boardName: schoolFormData.boardName.trim(),
+        reportWording: schoolFormData.reportWording
       }
 
       const res = await updateSchool(schoolData.schoolId, payload)
@@ -166,7 +171,7 @@ const SchoolSettingsPage = () => {
         showNotification('School information updated successfully', 'success')
         setIsEditingSchool(false)
         fetchSchoolData()
-        // The menu and the sign-up poster take the school's name from the session.
+        // The menu and the sign-up poster take the school's name from the session, and the SK gradebook its rows.
         void refreshSession()
       } else {
         showNotification('Failed to update school information', 'error')
@@ -239,7 +244,8 @@ const SchoolSettingsPage = () => {
         academicYearEndDate: schoolData.academicYearEndDate ? schoolData.academicYearEndDate.split('T')[0] : '',
         emailReplyTo: (schoolData.emailReplyTo || []).join(', '),
         principalName: schoolData.principalName || '',
-        boardName: schoolData.boardName || ''
+        boardName: schoolData.boardName || '',
+        reportWording: schoolData.reportWording
       })
     }
   }
@@ -339,17 +345,13 @@ const SchoolSettingsPage = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year Start</label>
                     <p className="text-gray-900">
-                      {schoolData?.academicYearStartDate 
-                        ? new Date(schoolData.academicYearStartDate).toLocaleDateString() 
-                        : 'Not set'}
+                      {schoolData?.academicYearStartDate ? showDay(schoolData.academicYearStartDate) : 'Not set'}
                     </p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year End</label>
                     <p className="text-gray-900">
-                      {schoolData?.academicYearEndDate 
-                        ? new Date(schoolData.academicYearEndDate).toLocaleDateString() 
-                        : 'Not set'}
+                      {schoolData?.academicYearEndDate ? showDay(schoolData.academicYearEndDate) : 'Not set'}
                     </p>
                   </div>
                   <div>
@@ -359,6 +361,10 @@ const SchoolSettingsPage = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">School board</label>
                     <p className="text-gray-900" data-testid="school-board">{schoolData?.boardName || 'Not set'}</p>
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Report wording</label>
+                    <p className="text-gray-900" data-testid="school-report-wording">{reportWordingLabel(schoolData?.reportWording)}</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Parent emails are sent from</label>
@@ -484,6 +490,18 @@ const SchoolSettingsPage = () => {
                       <p className="text-gray-500 text-sm mt-1">The report cards&apos; &ldquo;Board:&rdquo; line. A public school writes its school board; a private school usually writes Private.</p>
                     </div>
                     <div className="md:col-span-2">
+                      <label htmlFor="school-report-wording" className="block text-sm font-medium text-gray-700 mb-1">Report wording</label>
+                      <select
+                        id="school-report-wording"
+                        value={schoolFormData.reportWording ?? ''}
+                        onChange={(e) => setSchoolFormData(prev => ({ ...prev, reportWording: e.target.value as ReportWording }))}
+                        className="w-full border border-gray-300 rounded-lg bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                      >
+                        {REPORT_WORDINGS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+                      </select>
+                      <p className="text-gray-500 text-sm mt-1">{REPORT_WORDING_HINT}</p>
+                    </div>
+                    <div className="md:col-span-2">
                       <label htmlFor="school-email-reply-to" className="block text-sm font-medium text-gray-700 mb-1">Parent replies go to</label>
                       <input
                         id="school-email-reply-to"
@@ -585,7 +603,7 @@ const SchoolSettingsPage = () => {
                           </div>
                           <p className="text-gray-600">Academic Year: {term.academicYear}</p>
                           <p className="text-gray-600">
-                            {new Date(term.startDate).toLocaleDateString()} - {new Date(term.endDate).toLocaleDateString()}
+                            {showDay(term.startDate)} - {showDay(term.endDate)}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-3">

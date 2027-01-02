@@ -1,5 +1,5 @@
 // src/lib/tours/eligibility.ts
-// Who a tour is for, whether to offer it now, and what the ? menu lists.
+// Who a tour is for, whether to offer it now, and what the tours list shows.
 
 import { canAny } from '@/lib/permissions'
 import { stepsFor } from './registry'
@@ -8,7 +8,7 @@ import type { ProgressMap, TourCtx, TourDefinition, TourProgress, TourStatus } f
 /**
  * Welcome tours are offered only to accounts created on or after this
  * moment (midnight in Toronto on the day the framework shipped). Everyone
- * older finds them in the ? menu instead.
+ * older finds them in the tours list instead.
  */
 export const TOURS_LAUNCH_AT = '2026-11-22T05:00:00.000Z'
 
@@ -43,7 +43,7 @@ export function isOfferable(def: TourDefinition, ctx: TourCtx, progress: TourPro
   }
   const row = current(def, progress)
   if (!row) return true
-  if (row.status !== 'offered') return false // in progress, finished or dismissed: the ? menu has it
+  if (row.status !== 'offered') return false // in progress, finished or dismissed: the tours list has it
   return !row.snoozedUntil || Date.parse(row.snoozedUntil) <= ctx.now.getTime()
 }
 
@@ -61,7 +61,7 @@ const menuStatus = (status: TourStatus | undefined): MenuStatus =>
   status === 'in_progress' ? 'in_progress' : status === 'completed' ? 'done' : 'new'
 
 /**
- * The ? menu: every tour for this person that has started being offered,
+ * The tours list: every tour for this person that has started being offered,
  * whatever its end date or the new-accounts rule, so a finished tour can be
  * replayed and a welcome tour found by anyone. Unfinished first.
  */

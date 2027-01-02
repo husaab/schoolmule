@@ -47,7 +47,8 @@ import {
 } from '@/lib/kindergartenSave'
 import { aiFetch } from '@/services/aiClient'
 import { aiFailure, refusedBy } from '@/lib/aiFailure'
-import { SK_PROGRESS_COMMENT_ROWS, ratedStandardsForRow, type SKProgressCommentRow } from '@/lib/skProgressComments'
+import { ratedStandardsForRow, skProgressRows, type SKProgressCommentRow } from '@/lib/skProgressComments'
+import { wordingOf } from '@/lib/reportWording'
 import { ClassHeaderActions } from '@/components/classes/page/ClassHeader'
 import Segmented from '@/components/shared/Segmented'
 import { headerButton, headerPrimary } from '@/components/shell/PageHeader'
@@ -111,6 +112,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
   const [subjectComments, setSubjectComments] = useState<Record<string, string>>({})
   // Progress report "Strengths / Next Steps" rows: row key -> comment
   const [progressComments, setProgressComments] = useState<Record<string, string>>({})
+  const progressRows = skProgressRows(wordingOf(user), progressComments)
 
   // AI generation state
   const [generatingAI, setGeneratingAI] = useState<Set<string>>(new Set())
@@ -356,7 +358,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
 
     const requests =
       activeTab === 'progress_report'
-        ? SK_PROGRESS_COMMENT_ROWS.filter((row) => ratedStandardsForRow(row, subjects, ratings).length > 0).map(
+        ? progressRows.filter((row) => ratedStandardsForRow(row, subjects, ratings).length > 0).map(
             handleGenerateRowComment
           )
         : subjects
@@ -756,7 +758,7 @@ export default function SKGradebookWorkspace({ classId, classData, commentRules,
                         <p className="text-emerald-50 text-xs mt-0.5">Printed on the last page of the progress report.</p>
                       </div>
                       <div className="divide-y divide-slate-100">
-                        {SK_PROGRESS_COMMENT_ROWS.map((row) => {
+                        {progressRows.map((row) => {
                           const busy = generatingAI.has(rowKeyOf(row))
                           const canGenerate = ratedStandardsForRow(row, subjects, ratings).length > 0
                           const fieldId = `sk-progress-comment-${row.key}`

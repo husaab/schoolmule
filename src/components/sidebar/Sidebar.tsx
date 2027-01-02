@@ -18,6 +18,7 @@ import {
   PresentationChartLineIcon,
   UserCircleIcon,
   IdentificationIcon,
+  QuestionMarkCircleIcon,
   SparklesIcon,
   TrophyIcon,
   CalendarDaysIcon,
@@ -45,7 +46,6 @@ import { inboxBadgeCount, inboxBadgeLabel } from '@/components/messaging/formatt
 import { getNewSubmissionCount } from '@/services/registrationService'
 import ChildSwitcher from '@/components/parent/ChildSwitcher'
 import ScheduleMenu from '@/components/schedulePlanner/ScheduleMenu'
-import HelpMenu from '@/components/tours/HelpMenu'
 import { ViewSwitchRow } from '@/components/navbar/ViewSwitcher'
 import AccountMenu from './AccountMenu'
 import SchoolMuleHome from '@/components/branding/SchoolMuleHome'
@@ -465,7 +465,7 @@ const Sidebar = () => {
 
         {/* What's New (not shown to parents) */}
         {!isParent && <NavItem href="/whats-new" icon={SparklesIcon} label="What's New" isActive={pathname === '/whats-new'} dot={hasUnread} />}
-        <HelpMenu variant="row" />
+        <NavItem href="/support" icon={QuestionMarkCircleIcon} label="Help" isActive={pathname === '/support'} />
         <NavItem href="/settings" label="Settings" icon={Cog6ToothIcon} isActive={pathname === '/settings'} />
       </nav>
 

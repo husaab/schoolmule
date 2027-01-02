@@ -11,9 +11,12 @@ import { SparklesIcon } from '@heroicons/react/24/outline';
 import CertificatePreview from './CertificatePreview';
 import { Button, inputClass } from '@/components/shared/modalKit';
 import { suggestCertificateDesigns } from '@/services/certificateTemplateService';
+import { useUserStore } from '@/store/useUserStore';
+import { wordingOf, type ReportWording } from '@/lib/reportWording';
 import type { CertificateDesign, CertificateSuggestion } from '@/services/types/certificateTemplate';
 
-const IDEAS = ["Qur'an memorization, Juz' 30", 'Honour roll for Term 1', 'Perfect attendance', 'Kindness award'];
+const IDEAS = ['Honour roll for Term 1', 'Perfect attendance', 'Kindness award'];
+const OWN_IDEA: Record<ReportWording, string> = { islamic: "Qur'an memorization, Juz' 30", neutral: 'Most improved in reading' };
 
 interface Props {
   design: CertificateDesign;
@@ -21,6 +24,7 @@ interface Props {
 }
 
 export default function CertificateSuggest({ design, onUse }: Props) {
+  const ideas = [OWN_IDEA[useUserStore((s) => wordingOf(s.user))], ...IDEAS];
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<AiFailure | null>(null);
@@ -70,7 +74,7 @@ export default function CertificateSuggest({ design, onUse }: Props) {
           </Button>
         </form>
         <div className="flex flex-wrap gap-1.5">
-          {IDEAS.map((idea) => (
+          {ideas.map((idea) => (
             <button
               key={idea}
               type="button"

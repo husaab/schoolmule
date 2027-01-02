@@ -4,13 +4,14 @@
 // its grades were read, and its first rows. Everything can be changed.
 
 import { useSchoolGrades } from '@/hooks/useSchoolGrades'
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { ChevronDownIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import Segmented from '@/components/shared/Segmented'
 import {
   DONT_BRING_IN, KIND_CHOICES, columnName, columnNote, columnTitle, fieldGroups, fieldLabel, FIELDS, headingRows, keepPlaces, lookTwice,
   namesAreWritten, readings, sampleOf, sectionKept, sendTo, sheetDoubts, sheetNotes, sheetSays, skippedLine, valueChoices, type Reading,
 } from '@/lib/listImport'
+import { STUDENTS_OR_NOT, columnExamples } from '@/lib/studentListImport'
 import type { ImportColumn, ImportKind, ImportSheet, NameOrder, SheetPatch } from '@/services/types/listImport'
 import Said from './Said'
 
@@ -50,7 +51,12 @@ function GoesTo({ kind, column, disabled, onChange }: { kind: ImportKind; column
   )
 }
 
-function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind: ImportKind; disabled: boolean; onChange: (column: ImportColumn, field: string | null) => void }) {
+function Columns({ sheet, kind, disabled, examples, onChange }: { sheet: ImportSheet; kind: ImportKind; disabled: boolean; examples: boolean; onChange: (column: ImportColumn, field: string | null) => void }) {
+  /** What is in a column: its first values where they are wanted, else how it is filled. */
+  const holds = (column: ImportColumn) => {
+    const values = examples ? columnExamples(sheet, column) : []
+    return values.length ? values.map((value, i) => <Fragment key={value}>{i > 0 && ', '}<bdi>{value}</bdi></Fragment>) : columnNote(column)
+  }
   return (
     <div>
       <table className="w-full table-fixed text-sm">
@@ -67,9 +73,9 @@ function Columns({ sheet, kind, disabled, onChange }: { sheet: ImportSheet; kind
               <th scope="row" className="break-words px-4 py-2.5 text-left font-medium text-slate-900">
                 <span title={columnTitle(column)}>{columnName(column)}</span>
                 {/* A phone has no room for its own column. */}
-                <span className="block font-normal text-slate-600 sm:hidden">{columnNote(column)}</span>
+                <span className="line-clamp-2 font-normal text-slate-600 sm:hidden">{holds(column)}</span>
               </th>
-              <td className="px-4 py-2.5 text-slate-600 max-sm:hidden">{columnNote(column)}</td>
+              <td className="px-4 py-2.5 text-slate-600 max-sm:hidden"><span className="line-clamp-2 break-words">{holds(column)}</span></td>
               <td className="px-4 py-2">
                 <GoesTo
                   kind={kind}
@@ -185,10 +191,12 @@ interface Props {
   locked: boolean
   /** "14 rows had text only in columns that aren't brought in." */
   unread?: string
+  /** Only students come in (Students → Import students): its columns show what is in them, and it is asked only whether the sheet comes in, where the file has several. */
+  studentsOnly?: 'one sheet' | 'several sheets'
   onChange: (patch: SheetPatch) => void
 }
 
-export default function SheetCard({ sheet, title, headingsFoundIn, startingOver, failed, locked, unread, onChange }: Props) {
+export default function SheetCard({ sheet, title, headingsFoundIn, startingOver, failed, locked, unread, studentsOnly, onChange }: Props) {
   const id = useId()
   const { kind } = sheet
   const says = startingOver ? null : sheetSays(sheet) ?? sheetDoubts(sheet)
@@ -242,9 +250,11 @@ export default function SheetCard({ sheet, title, headingsFoundIn, startingOver,
           </div>
           {kind !== 'skip' && skipped && <p className="mt-1 text-sm text-slate-600">{skipped}</p>}
         </div>
-        <div className="max-w-full overflow-x-auto p-0.5">
-          <Segmented label={`What ${title} holds`} options={KIND_CHOICES} value={kind} disabled={locked} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
-        </div>
+        {studentsOnly !== 'one sheet' && (
+          <div className="max-w-full overflow-x-auto p-0.5">
+            <Segmented label={`What ${title} holds`} options={studentsOnly ? STUDENTS_OR_NOT : KIND_CHOICES} value={kind} disabled={locked} onChange={(next) => { if (next !== kind) change({ kind: next }) }} />
+          </div>
+        )}
       </div>
 
       {says && (
@@ -272,7 +282,7 @@ export default function SheetCard({ sheet, title, headingsFoundIn, startingOver,
         <>
           {kind !== 'unknown' && sheet.columns.length > 0 && (
             <div className="border-t border-line pb-1">
-              <Columns sheet={sheet} kind={kind} disabled={startingOver || locked} onChange={send} />
+              <Columns sheet={sheet} kind={kind} disabled={startingOver || locked} examples={Boolean(studentsOnly)} onChange={send} />
             </div>
           )}
           {!startingOver && readings(sheet).map((reading) => <Values key={reading.field} sheet={sheet} reading={reading} disabled={locked} onChange={change} />)}

@@ -15,7 +15,7 @@ export { FONT_FAMILIES, fontFaceCss, fontFiles, fontStack, DEFAULT_FONT } from '
 export { planPages } from './splitPlan';
 export { sampleReportData, SAMPLE_OPTIONS } from './sample';
 export type { SampleKey } from './sample';
-export { DEFAULT_TEMPLATES, defaultTemplate } from './defaults';
+export { DEFAULT_TEMPLATES, defaultTemplate, defaultTemplateFor } from './defaults';
 export type { DefaultTemplateDef } from './defaults';
 export { SCALES } from './defaults/scales';
 export { BUILTIN_IMAGES, BUILTIN_IMAGE_PATH, isBuiltinImage, builtinImageLabel, builtinImagesIn } from './images';

@@ -5,7 +5,8 @@
 // mounted there, because the messages button runs the unread poll.
 
 import { FC } from 'react';
-import { Bars3Icon } from '@heroicons/react/24/outline';
+import Link from 'next/link';
+import { Bars3Icon, QuestionMarkCircleIcon } from '@heroicons/react/24/outline';
 import { useSidebarStore } from '@/store/useSidebarStore';
 import { useUserStore } from '@/store/useUserStore';
 import { trialLineFor } from '@/lib/schoolSetup';
@@ -13,7 +14,6 @@ import { userSchoolName } from '@/lib/schoolUtils';
 import TrialLine from '@/components/billing/TrialLine';
 import SchoolLogo from '@/components/branding/SchoolLogo';
 import InboxBell from '@/components/messaging/InboxBell';
-import HelpMenu from '@/components/tours/HelpMenu';
 import AskMuley from '@/components/muley/AskMuley';
 import { usePastYear } from '@/hooks/useSchoolYears';
 
@@ -42,7 +42,9 @@ const NavBar: FC = () => {
           <TrialLine text={trial} className="block w-fit max-w-full truncate text-xs leading-4" />
         )}
       </div>
-      <HelpMenu />
+      <Link href="/support" aria-label="Help" title="Help" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-fill hover:text-slate-900">
+        <QuestionMarkCircleIcon className="h-6 w-6" />
+      </Link>
       <InboxBell />
       <AskMuley variant="icon" />
     </nav>

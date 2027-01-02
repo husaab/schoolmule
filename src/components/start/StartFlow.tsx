@@ -4,19 +4,20 @@
 // to their email), then the school's details, then straight in as its first
 // admin. Nobody is signed in until the school exists; until then the server's
 // ticket carries the proof of their email from step to step. What they typed,
-// and the step they are on, is kept for this tab, so a refresh loses nothing.
+// and the step they are on, is kept for this tab, so a refresh loses nothing but
+// the password and a picked logo.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { trackEvent } from '@/components/marketing/film/filmEvents'
 import type { LogoChoice } from '@/components/branding/LogoPicker'
 import { SignupFrame } from '@/components/signup/SignupShell'
 import { GET_STARTED_PATH } from '@/lib/authRouting'
 import {
-  backToAccount, blankProgress, clearProgress, codeSent, emailProven, loadProgress, LOGO_AGAIN, saveProgress, startErrorText,
-  type SchoolDraft, type StartProgress,
+  backToAccount, blankProgress, choseAPassword, clearProgress, codeSent, emailProven, loadProgress, LOGO_AGAIN, saveProgress, startErrorText,
+  type ProvenBy, type SchoolDraft, type StartProgress,
 } from '@/lib/schoolStart'
-import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_SCHOOL_READY } from '@/lib/loginNotice'
+import { LOGIN_NOTICE_PARAM, LOGIN_NOTICE_SCHOOL_READY, LOGIN_NOTICE_SCHOOL_READY_PASSWORD } from '@/lib/loginNotice'
 import { isApiError } from '@/services/apiClient'
 import { getToken } from '@/services/authService'
 import { uploadSchoolLogo } from '@/services/schoolSetupService'
@@ -85,6 +86,8 @@ export default function StartFlow() {
   const [progress, setProgress] = useState<StartProgress>(() => loadProgress() ?? blankProgress())
   const [returning, setReturning] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // In memory and nowhere else: a refresh loses it, and the school step asks for it again.
+  const [password, setPassword] = useState('')
   // Kept here, not on the school step, so confirming the email again doesn't lose it. A refresh does.
   const [logo, setLogo] = useState<LogoChoice>({ kind: 'keep' })
   const logoLost = progress.logoPicked && logo.kind !== 'new'
@@ -98,6 +101,10 @@ export default function StartFlow() {
   const checkingSession = !user.id && !creating && !askedLongEnough && Boolean(getToken())
 
   useEffect(() => { if (!leaving) saveProgress(progress) }, [progress, leaving])
+
+  // Read when a refusal comes, so that onRefused stays the same one while they type.
+  const hasPassword = useRef(false)
+  useEffect(() => { hasPassword.current = choseAPassword(progress, password) }, [progress, password])
 
   const toAccount = useCallback((why: string | null) => {
     setNotice(why)
@@ -116,12 +123,12 @@ export default function StartFlow() {
       toAccount(startErrorText(err.code, err.message))
       return true
     }
-    // Their school was made, but the answer that signs them in never got here. The welcome email has the way in.
+    // Their school was made, but the answer that signs them in never got here. They know the way in, or the welcome email has it.
     if (err.code === 'SCHOOL_READY_SIGN_IN') {
       setLeaving(true)
       clearProgress()
       trackEvent('start_school_created')
-      router.replace(`/login?${LOGIN_NOTICE_PARAM}=${LOGIN_NOTICE_SCHOOL_READY}`)
+      router.replace(`/login?${LOGIN_NOTICE_PARAM}=${hasPassword.current ? LOGIN_NOTICE_SCHOOL_READY_PASSWORD : LOGIN_NOTICE_SCHOOL_READY}`)
       return true
     }
     return false
@@ -132,10 +139,10 @@ export default function StartFlow() {
     setProgress((p) => codeSent(p, sent, Date.now()))
   }
 
-  const onProven = (proof: SignupProof) => {
+  const onProven = (proof: SignupProof, by: ProvenBy) => {
     trackEvent('start_email_proven')
     setNotice(null)
-    setProgress((p) => emailProven(p, proof))
+    setProgress((p) => emailProven(p, proof, by))
   }
 
   const changeSchool = (patch: Partial<SchoolDraft>) => setProgress((p) => ({ ...p, school: { ...p.school, ...patch } }))
@@ -156,6 +163,8 @@ export default function StartFlow() {
     }
     // The school exists: sign its founder in before anything else can go wrong.
     startSession(session)
+    // Done with. The page stays up while a logo is saved.
+    setPassword('')
     clearProgress()
     trackEvent('start_school_created')
     // A logo that won't save is only a note.
@@ -181,7 +190,7 @@ export default function StartFlow() {
     )
   }
 
-  const { step, fullName, email, signupId, resendAt, ticket, school } = progress
+  const { step, fullName, email, signupId, resendAt, ticket, provenBy, school } = progress
   return (
     <SignupFrame variant="start" signInLine={false}>
       <div className="space-y-6">
@@ -197,6 +206,9 @@ export default function StartFlow() {
             logo={logo}
             logoLost={logoLost}
             onLogo={pickLogo}
+            needsPassword={provenBy === 'code'}
+            password={password}
+            onPassword={setPassword}
             creating={creating}
             onCreate={create}
             onDifferentEmail={() => toAccount(null)}
@@ -208,8 +220,10 @@ export default function StartFlow() {
             email={email}
             signupId={signupId}
             resendAt={resendAt}
+            password={password}
+            onPassword={setPassword}
             onCodeSent={onCodeSent}
-            onProven={onProven}
+            onProven={(proof) => onProven(proof, 'code')}
             onDifferentEmail={() => toAccount(null)}
             onRefused={onRefused}
           />
@@ -221,7 +235,7 @@ export default function StartFlow() {
             returning={returning}
             notice={notice && logoLost ? `${notice} ${LOGO_AGAIN}` : notice}
             onCodeSent={onCodeSent}
-            onProven={onProven}
+            onProven={(proof) => onProven(proof, 'google')}
             onRefused={onRefused}
           />
         )}

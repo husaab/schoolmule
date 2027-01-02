@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SK_PROGRESS_COMMENT_ROWS, ratedStandardsForRow } from './skProgressComments'
+import { SK_PROGRESS_COMMENT_ROWS, ratedStandardsForRow, skProgressRows } from './skProgressComments'
 
 const subject = (name: string, standards: string[]) => ({
   name,
@@ -24,6 +24,16 @@ describe('SK progress report comment rows', () => {
       'Language Arts', 'Mathematics', 'Science', 'Social Studies', 'Quran', 'Arabic', 'Islamic Studies', 'Creativity', 'French',
     ])
     expect(new Set(SK_PROGRESS_COMMENT_ROWS.map((r) => r.key)).size).toBe(9)
+  })
+
+  it('a school with the neutral wording has the six that are not about the faith', () => {
+    expect(skProgressRows('islamic')).toEqual(SK_PROGRESS_COMMENT_ROWS)
+    expect(skProgressRows('neutral').map((r) => r.label)).toEqual(['Language Arts', 'Mathematics', 'Science', 'Social Studies', 'Creativity', 'French'])
+  })
+
+  it('never hides a row something is written in, or one being cleared', () => {
+    const rows = skProgressRows('neutral', { arabic: 'Knows the letters.', quran: '', islamic_studies: null })
+    expect(rows.map((r) => r.key)).toEqual(['language_arts', 'mathematics', 'science', 'social_studies', 'quran', 'arabic', 'creativity', 'french'])
   })
 
   it('Language Arts is written from Language and both Literacy subjects', () => {
